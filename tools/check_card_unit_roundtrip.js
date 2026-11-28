@@ -211,6 +211,87 @@ function loadPage(captured) {
   ok('U-⑦ 换算后给出提示文案（走 terms 单源）',
     /TERMS\.card\.priceUnitConv/.test(EDIT_U) && !!require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card.priceUnitConv);
 
+  // ===== S 组（R786 交叉审计）：两条写入路径的明细行字段集必须一致 =====
+  // 为什么用"结构比对"而不是 grep 某个字段名：grep 只能证「这个字段在某处存在」，
+  //   而本缺陷的形状是「保存路径有、同步路径没有」——**只有做差集才看得见**。
+  // 为什么必须先测解析器自己：v1 版探针的解析器把行内注释当代码，漏掉了 brand_spec/line_kind，
+  //   差集算出来「一致」是**假绿**。解析器不自检的守卫，等于没有守卫。
+  const stripComments = (src) => {
+    let out = '', s = null;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i], nx = src[i + 1];
+      if (s) { out += ch; if (ch === '\\') { out += src[i + 1]; i++; continue; } if (ch === s) s = null; continue; }
+      if (ch === '"' || ch === "'" || ch === '`') { s = ch; out += ch; continue; }
+      if (ch === '/' && nx === '/') { while (i < src.length && src[i] !== '\n') i++; out += '\n'; continue; }
+      if (ch === '/' && nx === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i++; continue; }
+      out += ch;
+    }
+    return out;
+  };
+  const keysOfBlock = (rawSrc, marker) => {
+    const src = stripComments(rawSrc);
+    const at = src.indexOf(marker);
+    if (at < 0) return { error: 'marker not found: ' + marker, keys: [] };
+    const p = src.indexOf('{', at);
+    let depth = 0, end = -1, s = null;
+    for (let q = p; q < src.length; q++) {
+      const ch = src[q];
+      if (s) { if (ch === '\\') { q++; continue; } if (ch === s) s = null; continue; }
+      if (ch === '"' || ch === "'" || ch === '`') { s = ch; continue; }
+      if (ch === '{') depth++;
+      else if (ch === '}') { depth--; if (depth === 0) { end = q; break; } }
+    }
+    const body = src.slice(p + 1, end);
+    const keys = []; let d = 0, str = null, token = '';
+    for (let q = 0; q < body.length; q++) {
+      const ch = body[q];
+      if (str) { if (ch === '\\') { q++; continue; } if (ch === str) str = null; continue; }
+      if (ch === '"' || ch === "'" || ch === '`') { str = ch; continue; }
+      if (ch === '{' || ch === '(' || ch === '[') { d++; continue; }
+      if (ch === '}' || ch === ')' || ch === ']') { d--; continue; }
+      if (d > 0) continue;
+      if (ch === ':') { const k = token.trim(); if (/^[A-Za-z_$][\w$]*$/.test(k)) keys.push(k); token = ''; continue; }
+      if (ch === ',') { token = ''; continue; }
+      token += ch;
+    }
+    return { keys };
+  };
+  const diffKeys = (a, b) => a.filter((x) => b.indexOf(x) < 0);
+  const SRC_SAVE_IDX = require('fs').readFileSync(path.join(ROOT, 'cloudfunctions/saveCostCard/index.js'), 'utf8');
+  const SRC_SYNC_IDX = require('fs').readFileSync(path.join(ROOT, 'cloudfunctions/syncCostCard/index.js'), 'utf8');
+
+  const mSave = keysOfBlock(SRC_SAVE_IDX, 'manualLines.push({');
+  const mSync = keysOfBlock(SRC_SYNC_IDX, 'const manualLines = existingLines.filter((l) => l.input_type === 2).map((l) => ({');
+  const iSave = keysOfBlock(SRC_SAVE_IDX, "await da.insert('shop_cost_card_line', {");
+  const iSync = keysOfBlock(SRC_SYNC_IDX, "await da.insert('shop_cost_card_line', {");
+
+  ok('S-⓪ 解析器自检：抽到的键里必须有 line_kind / brand_spec（否则差集是假绿）',
+    mSave.keys.indexOf('line_kind') >= 0 && mSave.keys.indexOf('brand_spec') >= 0
+    && mSync.keys.indexOf('brand_spec') >= 0 && iSave.keys.length > 15 && iSync.keys.length > 15,
+    'save=' + mSave.keys.length + ' sync=' + mSync.keys.length + ' iSave=' + iSave.keys.length + ' iSync=' + iSync.keys.length);
+
+  const dManual = diffKeys(mSave.keys, mSync.keys);
+  ok('S-① 同步路径手工行快照 ⊇ 保存路径（缺一即静默降级）',
+    dManual.length === 0, dManual.length ? '缺：' + dManual.join('、') : '字段集一致');
+
+  // 这 5 个是 R786 实测丢过的那批，单独钉死 —— 断言写在"具体键"上，
+  // 才不会被"未来两边都忘掉同一个字段"这种共同缺陷绕过。
+  const MUST = ['line_kind', 'group_name', 'price_unit', 'manual_price_fen', 'manual_yield'];
+  const lost = MUST.filter((k) => mSync.keys.indexOf(k) < 0);
+  ok('S-② 同步手工行必须保留 line_kind/group_name/price_unit/manual_*（R786 实测丢过）',
+    lost.length === 0, lost.length ? '缺：' + lost.join('、') : MUST.join('/') + ' 全在');
+
+  const dIns = diffKeys(iSave.keys, iSync.keys).concat(diffKeys(iSync.keys, iSave.keys));
+  ok('S-③ 两条路径的明细行落库列集必须相同（快照改对但落库不写 = 白改）',
+    dIns.length === 0, dIns.length ? '差异：' + dIns.join('、') : '落库列集一致');
+
+  // S-④：line_kind 之所以是"真错账"而不是"显示问题"——它直接改缩放系数
+  const spec = require(path.join(ROOT, 'cloudfunctions/common/specDerive.js'));
+  const halfPreset = spec.SPEC_PRESETS.find((x) => x.spec_key === 'half');
+  ok('S-④ line_kind 参与规格缩放：半份下 调料/耗材 系数=1、主料=0.5（丢了它规格成本就少算）',
+    halfPreset && halfPreset.coef.season === 1 && halfPreset.coef.pack === 1 && halfPreset.coef.main === 0.5,
+    halfPreset ? JSON.stringify(halfPreset.coef) : '无 half 预置');
+
   console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN === 0 ? 0 : 1);
 })();

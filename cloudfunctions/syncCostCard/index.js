@@ -99,12 +99,17 @@ exports.main = async (event) => {
       let merged;
       try {
         const rebuilt = rebuildSnapshotLines(lines.filter((l) => l.input_type !== 2), materialsById);
+        // R786：影响面预览与第 6 步**同一份字段集**（预览只算基础成本，line_kind 不参与；
+        //   但两份形状不一致迟早会让人以为「预览和同步算的不是一个东西」）。
         const manual = lines.filter((l) => l.input_type === 2).map((l) => ({
           material_id: '', material_name: l.material_name || '', quantity: l.quantity || 0,
           net_unit_cost: l.net_unit_cost || 0, input_type: 2,
           brand_spec: l.brand_spec || '', purchase_unit: l.purchase_unit || '',
           purchase_price: l.purchase_price || 0, convert_factor: l.convert_factor || 0,
           yield_rate: l.yield_rate || 0,
+          line_kind: l.line_kind || 'main', group_name: l.group_name || '',
+          price_unit: l.price_unit || '', manual_price_fen: l.manual_price_fen || 0,
+          manual_yield: l.manual_yield || 0,
         }));
         const out = [];
         let cursor = 0;
@@ -241,6 +246,16 @@ exports.main = async (event) => {
       return fail(e.code || ERROR_CODES.SYSTEM_ERROR, e.message);
     }
     // 手工行原样快照（material_id 空、保留原 net_unit_cost）
+    // 🔴 R786（交叉审计）：字段集必须与 saveCostCard/index.js 的手工行快照**逐字段对齐**。
+    //   改前这里只搬 9 个字段，比保存路径少 5 个 ⇒ 点一次「同步」就静默降级：
+    //     · line_kind 回落 'main' ⇒ 规格缩放把「调料/耗材不减半」按主料系数缩
+    //       ⇒ 半份成本少算（实测 3.50 元 → 2.75 元）、半份毛利率虚高 1.97pp。这是**真错账**。
+    //     · price_unit / manual_price_fen / manual_yield 丢 ⇒ 二次打开回显回落「0.00x 元/克」
+    //       ⇒ R639/R640 三层修复被同步路径打回原形。
+    //     · group_name 丢 ⇒ 分组折叠全并进一组。
+    //   ⚠️ 别只改这里：落库那段（第 10 步 insert）原来也没有 price_unit / manual_* 三列，
+    //     「快照改对了、落库不写」＝白改（R640b 的教训：判据必须盯每一层接缝）。
+    //   守卫：tools/check_card_unit_roundtrip.js 的 S 组按**源码结构**比对两条路径的字段集。
     const manualLines = existingLines.filter((l) => l.input_type === 2).map((l) => ({
       material_id: '',
       material_name: l.material_name || '',
@@ -253,6 +268,13 @@ exports.main = async (event) => {
       purchase_price: l.purchase_price || 0,
       convert_factor: l.convert_factor || 0,
       yield_rate: l.yield_rate || 0,
+      // M3.14（R150）：组件分类 + 分组名（引擎不算成本，但 specDerive 靠它决定缩放系数）
+      line_kind: l.line_kind || 'main',
+      group_name: l.group_name || '',
+      // R639/R640：老板填的原单位口径（只供回显还原，引擎不读）
+      price_unit: l.price_unit || '',
+      manual_price_fen: l.manual_price_fen || 0,
+      manual_yield: l.manual_yield || 0,
     }));
     const mergedNewLines = [];
     let archiveCursor = 0;
@@ -380,8 +402,13 @@ exports.main = async (event) => {
         net_unit_cost: ln.net_unit_cost,   // 快照：原料最新净料单位成本
         // 🔴 H2（2026-10-27 审计）：与 saveCostCard/index.js 的明细 insert 字段集保持一致。
         //   漏这两列 ⇒ sync 重建的 line_kind 落不了库，规格缩放照旧失效。
+        // 🔴 R786：H2 当时只对齐了 line_kind/group_name，**price_unit / manual_price_fen / manual_yield 三列仍缺**
+        //   ⇒ 同步后手工行的原单位口径落不了库 ⇒ 二次打开回落克价。字段集守卫见 S 组。
         line_kind: ln.line_kind || 'main',
         group_name: ln.group_name || '',
+        price_unit: ln.price_unit || '',
+        manual_price_fen: ln.manual_price_fen || 0,
+        manual_yield: ln.manual_yield || 0,
         // 任务1（S0）：快照补 5 字段
         brand_spec: ln.brand_spec || '',
         purchase_unit: ln.purchase_unit || '',
