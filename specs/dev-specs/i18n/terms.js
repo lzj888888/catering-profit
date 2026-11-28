@@ -2262,6 +2262,12 @@ const TERMS = {
     matPriceSaved: '原料价已保存',
     matImpactAsk: (n) => `用到这个原料的 ${n} 道菜，成本卡里还是旧价 —— 成本卡不会自己跟着变。要看这次涨价影响多少吗？`,
     matImpactAskUnknown: '用这个原料的菜，成本卡里还是旧价 —— 成本卡不会自己跟着变。要看影响面吗？',
+    // 🔴 R784：同步**半成品**后的二阶依赖提示（改前完全静默：同步完红油，用它的成品卡还是旧成本）
+    syncHalfTitle: '半成品已更新',
+    syncHalfDep: (n, names) => `还有 ${n} 道菜用到它（${names}），它们的成本不会自动跟着变 —— 要不要一起去同步？`,
+    // ⚠️ 按钮 ≤4 字符（平台硬限制，tools/check_modal_button_len.js 守着）
+    syncHalfGo: '去同步',
+    syncHalfSkip: '先算了',
     matImpactGo: '看影响面',
     matImpactSkip: '先算了',
     matVirtual: '虚拟原料',

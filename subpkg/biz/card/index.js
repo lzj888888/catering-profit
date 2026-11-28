@@ -580,8 +580,33 @@ Page({
       wx.hideLoading();
       // #21（2026-10-31）：服务端内容级幂等 —— 成本/明细都没变时不建新版本，回 `unchanged`。
       //   这里必须显式说一句，否则"版本号没涨"会被老板当成没生效。
-      if (r && r.unchanged) wx.showToast({ title: TERMS.card.syncNoChange, icon: 'none' });
-      else wx.showToast({ title: TERMS.card.syncDone, icon: 'success' });
+      // 🔴 R784：这一张若是**半成品**，`dependent_cards` 会带回"用它的成品卡"——
+      //   它们的成本不会跟着变（快照隔离），改前完全静默 ⇒ 老板以为已经全更新了。
+      //   unchanged 时不提示：成本没变，依赖自然也不需要动。
+      const dep = (!(r && r.unchanged) && r && Array.isArray(r.dependent_cards)) ? r.dependent_cards : [];
+      if (r && r.unchanged) {
+        wx.showToast({ title: TERMS.card.syncNoChange, icon: 'none' });
+      } else if (dep.length > 0) {
+        const n = dep.length;
+        const names = dep.slice(0, 3).map((x) => x.name).join('、')
+          + (n > 3 ? ' 等' : '');
+        wx.showModal({
+          title: TERMS.card.syncHalfTitle,
+          content: TERMS.card.syncHalfDep(n, names),
+          confirmText: TERMS.card.syncHalfGo,
+          cancelText: TERMS.card.syncHalfSkip,
+          confirmColor: '#1e3a5f',
+          success: (m) => {
+            if (!m.confirm) return;
+            // 🔴 只提示不给路 = 死指路（R572）：直接进多选并**预选**这些卡，老板点一下就同步完。
+            const sel = {};
+            dep.forEach((d) => { sel[d.card_code] = true; });
+            this.setData({ selectMode: true, selected: sel });
+          },
+        });
+      } else {
+        wx.showToast({ title: TERMS.card.syncDone, icon: 'success' });
+      }
       this.load();
     } catch (err) { wx.hideLoading(); api.toastError(err); }
     // ⚠️ 必须复位：否则一次网络失败就把同步按钮永久锁死，老板只能杀进程重进。

@@ -416,9 +416,49 @@ exports.main = async (event) => {
     // 若尚无虚拟（理论上已有），不新建——保持与 saveCostCard 一致即可
   }
 
+  // 🔴 R784：同步**半成品**后，引用它虚拟原料的成品卡**不会跟着变**（快照隔离）。
+  //   改前一个字都不提示 ⇒ 老板同步完红油，以为那 10 道菜也更新了，实际全是旧成本。
+  //   这里只**报出依赖**（返回 dependent_cards），绝不自动级联改卡 —— 与 M3.19
+  //   「影响面页只展示、绝不一键改卡」同一条纪律：一次悄悄改 10 张卡比不改更危险。
+  let dependentCards = [];
+  if (virtualMaterialId) {
+    try {
+      // ① 全店卡按 card_code 取**最新版本**（旧版本不需要同步，也不该出现在提示里）
+      const allRes = await da.listAll('shop_cost_card', { shop_id: shopId });
+      const latestMap = new Map();
+      ((allRes && allRes.data) || []).forEach((c) => {
+        const code = String(c.card_code || '');
+        if (!code) return;
+        const v = Number(c.version) || 0;
+        const cur = latestMap.get(code);
+        if (!cur || v > cur.version) latestMap.set(code, { version: v, name: c.name || '' });
+      });
+      // ② 明细行里引用了这个虚拟原料的卡
+      const lineRes = await da.listAll('shop_cost_card_line', {
+        shop_id: shopId, material_id: virtualMaterialId,
+      });
+      const seen = new Set();
+      ((lineRes && lineRes.data) || []).forEach((ln) => {
+        const code = String(ln.card_code || '');
+        if (!code || code === String(cardCode)) return;            // 排除半成品自己
+        const L = latestMap.get(code);
+        if (!L) return;                                            // 卡已删
+        // 只认最新版本：旧版本的行还留在库里（只 INSERT），把它们算进来会虚增提示数量
+        if ((Number(ln.card_version) || 0) !== L.version) return;
+        if (seen.has(code)) return;
+        seen.add(code);
+        dependentCards.push({ card_code: code, name: L.name });
+      });
+    } catch (e) {
+      // fail-soft：依赖查不到不能把同步本身搞失败（同步已经成功落库了）
+      dependentCards = [];
+    }
+  }
+
   const out = {
     shop_id: shopId,
     card_code: cardCode,
+    dependent_cards: dependentCards,
     new_version: nextVersion,
     old_version: latestCard.version || (nextVersion - 1),
     total_cost_fen: result.unit_cost_fen,

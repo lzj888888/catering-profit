@@ -339,6 +339,40 @@ const badF = analyze(GOOD_EDIT, BAD_BTN);
 ok('R7 反样本·按钮超 4 字 ⇒ 判否', badF.length > 0 && badF.some((f) => f.indexOf('D2') === 0));
 
 // ================= 扫描面自失效护栏 =================
+// ===== R784：同步**半成品**后的二阶依赖 =====
+//   场景：同步红油卡 → 它的虚拟原料单价更新了 → 但**用红油的 10 道成品卡仍是旧快照**。
+//   改前 `syncCostCard` 只回 `virtual_material_id`，全仓没有任何地方反查「谁引用了它」
+//   ⇒ 老板同步完以为都更新了，实际那 10 道菜全是旧成本，且**一个字都不提示**。
+//   这比"改原料价"更隐蔽：后者有 R406 的弹窗，前者什么都没有。
+const SYNC = 'cloudfunctions/syncCostCard/index.js';
+const CARD_LIST = 'subpkg/biz/card/index.js';
+const syncSrc = read(SYNC);
+const cardListSrc = read(CARD_LIST);
+// 只取 dependent 计算那一段（到 const out 为止）：全文匹配容易撞上无关代码
+const depStart = syncSrc.indexOf('let dependentCards');
+const depEnd = syncSrc.indexOf('const out = {', depStart);
+const depSeg = depStart >= 0 && depEnd > depStart ? syncSrc.slice(depStart, depEnd) : '';
+
+ok('⑧ 同步半成品后必须返回 dependent_cards（不许只回 virtual_material_id 就完事）',
+  syncSrc.indexOf('dependent_cards: dependentCards') >= 0, depSeg.length ? '已返回' : '缺');
+
+ok('⑨ 反查对象是「引用了该虚拟原料的明细行」（按 material_id 查 line 表）',
+  depSeg.indexOf("'shop_cost_card_line'") >= 0 && depSeg.indexOf('material_id: virtualMaterialId') >= 0);
+
+ok('⑩ 🔴 只认**最新版本**（旧版本行仍留在库里，不排除会虚增提示数量）',
+  depSeg.indexOf('ln.card_version') >= 0 && depSeg.indexOf('!== L.version') >= 0);
+
+ok('⑪ 排除半成品自己（不能把自己算成依赖）',
+  depSeg.indexOf('code === String(cardCode)') >= 0);
+
+ok('⑫ 🔴 前端收到依赖必须弹窗，且「去同步」要**预选**那些卡（只提示不给路＝死指路 R572）',
+  cardListSrc.indexOf('dependent_cards') >= 0
+    && cardListSrc.indexOf('TERMS.card.syncHalfDep(') >= 0
+    && /sel\[d\.card_code\] = true/.test(cardListSrc));
+
+ok('⑬ unchanged 时不提示依赖（成本没变，依赖自然也不用动）',
+  /const dep = \(!\(r && r\.unchanged\)/.test(cardListSrc));
+
 ok('S5 断言数下界（≥20）', pass + problems.length >= 20, String(pass + problems.length));
 
 // ================= 结论 =================
