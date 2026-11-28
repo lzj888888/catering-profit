@@ -147,12 +147,16 @@ if (!hasSvc) {
     rF.totals.qty === 1 && rF.unmatched.length === 0, 'qty=' + rF.totals.qty);
 
   // ---- 1-G C-10 回归：snapshot_month 走 UTC ----
-  // created_at = 1790789400000 = 2026-09-30T17:30Z ⇒ UTC 是 9 月
-  // （本地时区 UTC+8 ⇒ 10-01 ⇒ 本地实现会误给 '2026-10'）
+  // created_at = 1790789400000 = 2026-09-30T17:30Z
+  // 🔴 R785：归月口径已改为**东八区**（业务口径优先）—— 这一刻北京是 2026-10-01 01:30，
+  //   所以 snapshot_month 应为 '2026-10'。改前守「UTC 铁律」会给 '2026-09'
+  //   （即 R232 C-10 登记、本轮修的缺陷：每月 1 日 0–8 点建卡归上月）。
+  //   反恒真由两点共同保证：① 本文件 1-⑯（空输入不崩、函数真被调到）
+  //   ② check_excel_date_utc 的 4-⑥（同一时间戳按**纯 UTC** 仍会得 2026-09 ⇒ 样本有区分力）。
   const rG = buildDishReview([{ dish_key: '红烧肉', qty: 1, amount: 2000 }],
     [{ card_code: 'C001', version: 1, name: '红烧肉', total_cost: 900, created_at: 1790789400000 }], D);
-  check('1-⑮ snapshot_month 走 UTC 单源（1790789400000 ⇒ 2026-09）',
-    rG.dine_in[0].snapshot_month === '2026-09', 'snapshot_month=' + rG.dine_in[0].snapshot_month);
+  check('1-⑮ snapshot_month 按东八区归月（1790789400000 = 北京 2026-10-01 01:30 ⇒ 2026-10）',
+    rG.dine_in[0].snapshot_month === '2026-10', 'snapshot_month=' + rG.dine_in[0].snapshot_month);
 
   // ---- 1-H 反恒真：证明上面判据有鉴别力（把错口径也算出来，差异真实存在）----
   const rH = buildDishReview([], [], D);

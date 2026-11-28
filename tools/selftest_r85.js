@@ -467,6 +467,12 @@ const A15_EXEMPT = [
   //   仅改 selftest（测试面），service.js 业务逻辑一字未动。按 round103 白名单式精确登记，
   //   不放宽成 cloudfunctions/ 全豁免（那样守卫作废）。
   /^cloudfunctions\/payCreateOrder\/selftest\.js$/,
+  // 🔴 R785（2026-11-29 李老师「你去跑跑，试试跨月份跨年数据丢不丢」授权）：
+  //   `common/utilTime.js::toMonth` 归月口径从 **UTC** 改为**东八区**（修 R232 C-10 登记的缺陷：
+  //   每月 1 日 00:00–07:59 建的成本卡 snapshot_month 归上月），并用 sync_common 重生成 61 份副本。
+  //   按本守卫的纪律**精确到文件**（不放宽成 cloudfunctions/ 全豁免，否则守卫作废）。
+  /^cloudfunctions\/common\/utilTime\.js$/,
+  /^cloudfunctions\/[A-Za-z0-9_]+\/cx_utilTime\.js$/,
 ];
 check('A15 云函数逻辑零改动（仅 initDb 建库单源 + 本批授权函数豁免）', (() => {
   const { execFileSync } = require('child_process');

@@ -12,10 +12,14 @@
 //     **23:54:17** 而非午夜 ⇒ 取日历日时**系统性早一天**。
 //     ⇒ 整张表的 biz_date 错位一天、且**全程零报错**。
 //
-//   C-10（现在就算错）
+//   C-10（R232 登记 / **R785 已修**）
 //     getDishReview 重写了一份 monthOf()（本地时区），而单源 common/utilTime.js::toMonth
 //     用 UTC，且 utilTime 文件头明文写着「铁律：时间统一 UTC」。
 //     ⇒ 每月 1 日 00:00~08:00（UTC+8）创建的成本卡，snapshot_month 算出**上一个**月。
+//     🔴 R785：当时为守"UTC 铁律"选择保留此缺陷。本轮判**业务口径优先** ——
+//     snapshot_month 是给老板看的提示（"该卡成本为 X 月快照"），他心里的月份是北京时间。
+//     toMonth 改为 +8h 后取 UTC 字段（不依赖服务器时区，云端恒 UTC）⇒ 4-⑤ 期望值随之从
+//     2026-09 改为 2026-10，4-⑥ 护栏改为"纯 UTC 会得 2026-09"以保持样本有区分力。
 //
 // ===== 🔴 守卫写法纪律：判行为不判字面 =====
 //   我最初设计的判据是「扫描源码里的 getFullYear() / getMonth() 并判红」—— **这个判据是错的**！
@@ -148,9 +152,9 @@ function stripComments(src) {
 }
 const reviewCode = stripComments(reviewSrc);
 
-check('4-① 单源 utilTime.js 仍用 UTC（getUTC* 取月份）',
-  /getUTCFullYear\(\)/.test(utilSrc) && /getUTCMonth\(\)/.test(utilSrc),
-  'toMonth 用 getUTC*');
+check('4-① 单源 utilTime.js 按**东八区**归月（真 UTC 毫秒 +8h 后取 UTC 字段 ≡ 北京字段）',
+  /CN_OFFSET_MS/.test(utilSrc) && /getUTCFullYear\(\)/.test(utilSrc),
+  '东八区归月（CN_OFFSET_MS）');
 check('4-② getDishReview **代码里**（非注释）确从 common.utilTime 取 toMonth',
   /common\.utilTime/.test(reviewCode) && /toMonth/.test(reviewCode),
   '剥离注释后仍命中 `common.utilTime` + `toMonth`');
@@ -170,17 +174,21 @@ check('4-④ 单源 toMonth 可达', typeof toMonth === 'function', typeof toMon
 if (typeof toMonth === 'function') {
   const localBoundary = new Date(2026, 9, 1, 7, 0, 0).getTime();   // 本地 2026-10-01 07:00 CST
   const got = toMonth(localBoundary);
-  check('4-⑤ 边界时间戳经**单源 toMonth** 归属 2026-09（本地口径会错成 2026-10）',
-    got === '2026-09',
+  // 🔴 R785：期望值从 '2026-09' 改为 '2026-10'。
+  //   改前守的是「UTC 铁律」：那一刻 UTC 还是 2026-09-30 23:00 ⇒ 老板 10 月 1 日早上建的卡，
+  //   页面提示「该卡成本为 9 月快照」。C-10 早就登记了这个现象（见文件头），本轮判**业务口径优先**：
+  //   snapshot_month 是给人看的提示，中国用户心里的月份就是北京时间。
+  check('4-⑤ 边界时间戳经**单源 toMonth** 按东八区归 **2026-10**（纯 UTC 口径会错成 2026-09）',
+    got === '2026-10',
     new Date(localBoundary).toISOString() + ' ⇒ ' + got);
 
-  // 对照：同时间戳按本地口径应得到 2026-10 —— 证明这条样本**确实能区分**两种口径
+  // 对照：同时间戳若按**纯 UTC** 取月会得到 2026-09 —— 证明这条样本能区分"有没有 +8h 偏移"
   const lb = new Date(localBoundary);
   const p = (n) => String(n).padStart(2, '0');
-  const asLocal = `${lb.getFullYear()}-${p(lb.getMonth() + 1)}`;
-  check('4-⑥ 自失效护栏：同一时间戳用本地口径确会得到 2026-10（⇒ 样本有区分力，非恒绿）',
-    asLocal === '2026-10' && got === '2026-09',
-    `本地 ${asLocal} ≠ UTC ${got}`);
+  const asUtc = `${lb.getUTCFullYear()}-${p(lb.getUTCMonth() + 1)}`;
+  check('4-⑥ 自失效护栏：同一时间戳按纯 UTC 会得 2026-09（⇒ 样本能区分是否加了东八区偏移，非恒绿）',
+    asUtc === '2026-09' && got === '2026-10',
+    `纯UTC ${asUtc} ≠ 东八区 ${got}`);
 } else {
   check('4-⑤ toMonth 边界判据', false, 'toMonth 不可达');
   check('4-⑥ 样本区分力护栏', false, 'toMonth 不可达');
