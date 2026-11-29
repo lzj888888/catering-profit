@@ -206,5 +206,16 @@ console.log('\n===== K 组件类型收起（不再每行摊 5 个）=====');
     })());
 }
 
+// K-⑧（R796）：跨族行保存前必须确认
+// 为什么：计数单位（件/个/箱）的原料配重量用量（克），成本按"个"的净价乘克数——算得出来但是错的，
+//   而且会进版本链。项目纪律是"报出但不替老板改"，所以只确认一次（confirmText=仍要保存）。
+{
+  const JS2 = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+  ok('K-⑧ 🔴 保存前对「单位对不上」的行做确认（确认了照存，不硬拦）',
+    JS2.indexOf('confirmCrossUnit()') >= 0
+    && JS2.indexOf("if (!(await this.confirmCrossUnit())) return;") >= 0
+    && JS2.indexOf('l.unit_warn') >= 0);
+}
+
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

@@ -1876,12 +1876,34 @@ Page({
     wx.navigateBack();
   },
   // 保存 → saveCostCard（后端重算落库；编辑 = 带 card_code 另存新版本）
+  // 🔴 R796：跨族行保存前确认。为什么值得打断一次：
+  //   计数单位（件/个/箱）的原料配重量用量（克），成本会按"个"的净料价乘克数 —— 数字能算出来，
+  //   但它是错的，而且会进版本链（老板拿着错成本定价）。项目纪律是"报出但不替老板改"，
+  //   所以这里只确认一次，确认了照存。
+  confirmCrossUnit() {
+    const bad = (this.data.lines || []).filter((l) => l && l.unit_warn);
+    if (!bad.length) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      wx.showModal({
+        title: TERMS.card.unitWarnTitle,
+        content: TERMS.card.unitWarnSaveAsk(bad.length),
+        confirmText: TERMS.card.unitWarnSaveYes,
+        cancelText: TERMS.card.unitWarnSaveNo,
+        confirmColor: '#1e3a5f',
+        success: (r) => resolve(!!r.confirm),
+        fail: () => resolve(false),
+      });
+    });
+  },
+
   async onSave() {
     // 🔴 R547（M5）：读不到卡（loadMissing）⇒ **一律不保存**。
     //   按钮虽然已隐藏，但页面里还有别的入口可能回到保存路径（返回键/二次渲染/未来新增的入口），
     //   这条判据是最后一道闸：保住"空白表单不会被当成用户本意写进版本链"。
     if (this.data.loadMissing) { wx.showToast({ title: TERMS.card.loadMissingRetry, icon: 'none' }); return; }
     if (!this.data.name.trim()) { wx.showToast({ title: TERMS.card.dishName, icon: 'none' }); return; }
+    // R796：跨族单位确认（确认了照存，不硬拦）
+    if (!(await this.confirmCrossUnit())) return;
     // 🔴 R426（队列 #32）：金额栏读不成 ⇒ **拦在提交前**。为什么必须这里拦：
     //   本页金额走 `Number(x) || 0`，读不成会变成 0 / NaN 一路到云端（0 是合法金额 ⇒ 无从拒），
     //   而 `utils/api.js` 会把后端 fail 的 msg 覆盖成通用文案（R271）⇒ 真出错老板也不知道是哪一格。
