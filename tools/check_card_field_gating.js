@@ -191,5 +191,20 @@ console.log('\n===== K 组件类型收起（不再每行摊 5 个）=====');
     JS.indexOf('kindOpenIdx: -1') >= 0 && !/kindOpenIdx\s*:\s*\[/.test(JS));
 }
 
+// K-⑤~⑦（R790d）：成本为 0 时必须说清「是没填价」，不能只显示 ¥0.00
+// 背景：列表页会显「成本待补」，但编辑页只显示「单份成本 ¥0.00」——
+//   老板分不清是「没填单价」还是「真的 0 元」，会拿假数去定价（与 R786 修的是同一类问题）。
+{
+  ok('K-⑤ 编辑页有「成本为 0」的说明文案（terms 单源，非页面硬编码）',
+    !!require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card.costZeroHint);
+  ok('K-⑥ 提示只在「已填内容且成本为 0」时出现（空表单不许跳出来吓人）',
+    WXML.indexOf('!previewCostFen && hasFilledLine && !previewStale') >= 0);
+  ok('K-⑦ hasFilledLine 由 commitLines 维护（唯一写入口），编辑态 load 也初始化',
+    (function () {
+      const JS = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+      return JS.indexOf('hasFilledLine: hasFilled') >= 0 && JS.indexOf('init.hasFilledLine =') >= 0;
+    })());
+}
+
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

@@ -407,6 +407,8 @@
     <button class="btn-small" style="min-height:88rpx;margin-left:12rpx;" wx:if="{{reversePriceFen > 0}}" bindtap="applyReverse">{{t.reverseApply}}</button>
     <view class="muted" wx:if="{{reversePriceFen > 0}}">{{t.reverseResult}}：{{t.cur}}{{reverseResultPreview}}</view>
     <view class="muted" wx:if="{{previewCostFen > 0}}">{{t.totalCost}}：<text style="color:#1e3a5f;">{{t.cur}}{{previewCost}}</text></view>
+    <!-- 🔴 R790d：成本是 0 但明细已填东西 ⇒ 说清是「没填价」，不是「真的 0 元」 -->
+    <view class="muted" wx:if="{{!previewCostFen && hasFilledLine && !previewStale}}" style="color:#c0392b;font-size:26rpx;margin-top:8rpx;">{{t.costZeroHint}}</view>
     <view class="muted" style="font-size:22rpx;margin-top:-4rpx;" wx:if="{{previewCostFen > 0}}">{{t.costNote}}</view>
   </view>
 

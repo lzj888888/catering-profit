@@ -176,6 +176,7 @@ Page({
       targetMargin: TERMS.card.targetMargin,
       reverseResult: TERMS.card.reverseResult,
       totalCost: TERMS.card.totalCost,
+      costZeroHint: TERMS.card.costZeroHint,
       cur: '¥',
       cancel: TERMS.buttons.cancel,
       loading: TERMS.ui.loading,
@@ -325,6 +326,8 @@ Page({
     stickyMargin: '',
     stickyHint: '',
     previewStale: false,   // R635：成本是上一次算的（当前明细不完整）
+    // 🔴 R790d：有没有实质填了一行（有名字或有用量）—— 区分「成本 0 因为没填价」与「还没开始填」
+    hasFilledLine: false,
     reverseResultPreview: '',
     previewCost: '',
     // M3.37 团购试算（纯前端、不落库；费率无默认值 ⇒ 只进 placeholder）
@@ -731,6 +734,7 @@ Page({
         }
       }
       if (!init.lines || init.lines.length === 0) init.lines = renumber([emptyLine()]);
+      init.hasFilledLine = (init.lines || []).some((l) => String(l.material_name || '').trim() !== '' || Number(l.qty) > 0);
       // 分类回显：自由文本，直接回显；候选 chips = 本店填过的 + 建议池（不再做"补进枚举"）
       init.catChips = this.buildCatChips(init.category);
       this.setData(init);
@@ -1455,7 +1459,8 @@ Page({
     const rn = renumber(lines);
     // 🔴 R675：不再同步 hasPreset / estBanner —— 估算卡机制随品类默认模板一起删掉了
     //   （编辑页已经**不可能**产生 isPreset 行，横幅永远不显示，留着就是死代码）。
-    this.setData({ lines: rn });
+    const hasFilled = (rn || []).some((l) => String(l.material_name || '').trim() !== '' || Number(l.qty) > 0);
+    this.setData({ lines: rn, hasFilledLine: hasFilled });
     this.scheduleLive();          // R624：料一变，成本与毛利率自己跟着变
     this.refreshHint();           // R625：同时更新「还差哪个数」
     return rn;
