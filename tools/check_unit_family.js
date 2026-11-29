@@ -868,5 +868,18 @@ console.log('');
 ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同步改读侧）',
   fs.readFileSync(path.join(ROOT, 'cloudfunctions/getMaterial/service.js'), 'utf8').indexOf('base_unit: doc.base_unit') >= 0);
 
+// U-⑦ / U-⑧（R794 · 真机截图）：数据对了，但**提示的单位词**还按采购单位写
+//   现场：采购单位「件」、换算填「20 斤」⇒ 实际 10000 克；页面两处都写「1 件 = 10000 个」，
+//   老板以为按个算。数值没错（净料成本 ¥0.0200/克 是对的），错的是那个「个」字。
+{
+  const MAT_E2 = fs.readFileSync(path.join(ROOT, 'subpkg/biz/material/edit.js'), 'utf8');
+  const MAT_I2 = fs.readFileSync(path.join(ROOT, 'subpkg/biz/material/index.js'), 'utf8');
+  ok('U-⑦ 原料编辑页提示的结果单位跟着「换算那栏选的单位」走（不是采购单位的基准词）',
+    MAT_E2.indexOf('const w = units.baseWordOf(cu)') >= 0
+    && MAT_E2.indexOf('convertHint: TERMS.card.matConvertHintOf(u, f, w)') >= 0);
+  ok('U-⑧ 原料列表 spec_line 用落库的 base_unit，老数据回落采购单位',
+    MAT_I2.indexOf('(m.base_unit || units.baseWordOf(m.purchase_unit') >= 0);
+}
+
 console.log('===== 单位池 / 计量族 / 单价单位守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

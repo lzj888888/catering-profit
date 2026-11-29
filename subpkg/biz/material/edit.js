@@ -253,8 +253,11 @@ Page({
   refreshUnitHint() {
     const u = String(this.data.purchase_unit || TERMS.card.matUnitDefault).trim() || TERMS.card.matUnitDefault;
     const f = Number(this.data.convert_factor) || 0;
-    const w = units.baseWordOf(u);
-    const cu = this.data.convUnit || w;
+    const cu = this.data.convUnit || units.baseWordOf(u);
+    // 🔴 R794（真机截图为证）：提示里的「结果单位」必须跟着**换算那一栏选的单位**走。
+    //   反例：采购单位「件」、换算填「20 斤」⇒ 实际是 10000 **克**（20×500），
+    //   旧代码用 baseWordOf(件)=个 去写，页面显示成「1 件 = 10000 个」——老板以为按个算。
+    const w = units.baseWordOf(cu);
     this.setData({
       // 标签说「这个系数用哪个单位表达」（round155 起随右侧所选单位走，不再恒为克）
       convertLabel: TERMS.card.matConvertOf(cu),
