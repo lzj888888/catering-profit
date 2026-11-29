@@ -3842,6 +3842,7 @@ const TERMS = {
     stWatch: '关注',
     stWarn: '偏高',
     planWhy: '为什么这么判',
+    planWhyBasisPre: '判定口径：',
     basisToggle: '判定依据与近三月利润',
     indTitle: '11 项拆解',
     indHint: '按丢分多少排，最上面的最该动',

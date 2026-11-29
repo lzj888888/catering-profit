@@ -132,7 +132,7 @@
 .dg-act-lv.lv-later { color: #3b6d11; background: #e9f2dd; }
 .dg-act-lbl { font-size: 28rpx; color: #2b3a4d; font-weight: 600; }
 .dg-act-tx { font-size: 28rpx; color: #2b3a4d; line-height: 1.7; }
-.dg-act-bd, .dg-act-src { margin-top: 8rpx; font-size: 28rpx; line-height: 1.6; }
+.dg-act-bd, .dg-act-src, .dg-act-why { margin-top: 8rpx; font-size: 28rpx; line-height: 1.6; }
 
 /* 售后直达：照 R193 透明覆盖层写法（.cell/.lbl/.val/.card2 继承全局 app.wxss）。
    button 只接点击，视觉由普通 .cell 渲染；别把 .cell 塞进 button（居中样式会赢）。 */

@@ -57,14 +57,14 @@
         <text class="dg-act-lbl">{{a.label}}</text>
       </view>
       <view class="dg-act-tx">{{a.text}}</view>
-      <!-- 🔴 R789：边界与来源折起来（文字一字未改，只是默认不占视线）。
-           要看的老板点一下「为什么这么判」，判定口径与数据来源照旧全在。 -->
+      <!-- 🔴 R789b：真机反馈「点开为什么这么判看不到文字」—— 原来这里只放 boundary（业态不适用说明）
+           与 ruleId，而老板问的"为什么"其实是**判定口径**（参考线/阈值）。现在三段都给，且**没内容的段不渲染**。 -->
       <block wx:if="{{planWhyOpen}}">
-        <view class="muted dg-act-bd" wx:if="{{a.boundary}}">{{a.boundary}}</view>
-        <view class="muted dg-act-src" wx:if="{{a.source}}">{{a.source}}</view>
+        <view class="muted dg-act-why" wx:for="{{a.whyLines}}" wx:key="index" wx:for-item="w">{{w}}</view>
       </block>
     </view>
-    <view class="ind-rest" wx:if="{{planActions.length}}" bindtap="togglePlanWhy">
+    <!-- 没有可展开的内容就不显示这个开关（点开是空的最伤人） -->
+    <view class="ind-rest" wx:if="{{planWhyHas}}" bindtap="togglePlanWhy">
       <text class="muted">{{t.planWhy}}</text>
       <text class="ind-rest-btn">{{planWhyOpen ? t.collapse : t.expand}}</text>
     </view>
@@ -124,7 +124,7 @@
        注意**折叠必须从「账本不足的出路」之后开始** —— moreMonthsText 那段是"数据不足怎么办"的唯一出路，
        藏起来老板就卡死了，所以它留在折叠外。 -->
   <view class="dg-card">
-    <view class="dg-sec-hd" bindtap="toggleBasis">{{t.basisToggle}}<text class="ind-rest-btn">　{{basisOpen ? t.collapse : t.expand}}</text></view>
+    <view class="dg-sec-hd" bindtap="toggleBasis">{{t.basisToggle}}<text class="ind-rest-btn" wx:if="{{basisLines.length || basisMonths.length || memberLine}}">　{{basisOpen ? t.collapse : t.expand}}</text></view>
     <block wx:if="{{basisOpen}}">
       <view class="muted basis-line" wx:for="{{basisLines}}" wx:key="index" wx:for-item="line">{{line}}</view>
       <!-- 会员销售占比：展示用，不进评分（引擎不消费它，但填了必须看得见） -->

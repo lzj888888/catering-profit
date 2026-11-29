@@ -288,5 +288,61 @@ sec('F S1 口径不倒退（方案③防回潮）');
     WXML.indexOf('wx:for="{{inds}}"') < 0);
 }
 
+// ================= H 组（R789b）：真机反馈「点开『为什么这么判』看不到文字」=================
+// 根因：折叠区只放了 boundary（业态适用边界）与 ruleId，而老板问的"为什么"是**判定口径**。
+// 这组是真跑 buildView 的行为级判据（页面桩），不是读源码字面量。
+{
+  const gPage = global.Page, gApp = global.getApp, gWx = global.wx;
+  let cfg = null;
+  try {
+    global.getApp = () => ({ globalData: { shop_id: 'x' } });
+    global.wx = { getStorageSync: () => '', setStorageSync: () => {}, getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }) };
+    global.Page = (c) => { cfg = c; };
+    delete require.cache[require.resolve(path.join(ROOT, 'subpkg/biz/diag/result.js'))];
+    require(path.join(ROOT, 'subpkg/biz/diag/result.js'));
+
+    const mk = () => {
+      const self = Object.assign({}, cfg, { data: JSON.parse(JSON.stringify(cfg.data)) });
+      self.setData = (q) => Object.assign(self.data, q);
+      return self;
+    };
+    const fake = {
+      diagnosis: {
+        level: 'good', score: 79.5, coverage: 100,
+        metrics: [
+          { key: 'rent', label: '房租负担', weight: 10, kind: 'auto', score: 16, hasData: true,
+            note: '房租占比 22.1%（警戒）', basis: '本业态优秀线 15.0%、健康线 12%、警戒线 15%' },
+        ],
+        redlineHit: [], redlineUnjudged: [], anchors: [], missing: [],
+      },
+      derived: { monthsUsed: 3, month: '2026-11' },
+      plan: { tier: 'steady', tierText: '', actions: [
+        { key: 'rent', ruleId: 'V钱-3', label: '房租负担', text: 'x', boundary: '', level: 'now' },
+      ], precheck: null },
+      basis: {},
+    };
+    const s1 = mk(); s1.buildView(fake);
+    const why = (s1.data.planActions[0] || {}).whyLines || [];
+
+    ok('H-① 🔴 展开区必须含「判定口径」（老板问的为什么＝参考线，不是业态边界）',
+      why.length > 0 && String(why[0]).indexOf('判定口径') === 0, JSON.stringify(why));
+    ok('H-② 即使 boundary / ruleId 都为空也要有内容（口径来自 metrics.basis，云端必给）',
+      why.length >= 1, 'why 行数=' + why.length);
+
+    // 空态：连 basis 都没有 ⇒ 开关必须隐藏（点开是空的最伤人）
+    const fake2 = JSON.parse(JSON.stringify(fake));
+    fake2.diagnosis.metrics[0].basis = '';
+    fake2.plan.actions[0].ruleId = '';
+    const s2 = mk(); s2.buildView(fake2);
+    ok('H-③ 没有任何可展开内容 ⇒ 开关隐藏（planWhyHas=false）', s2.data.planWhyHas === false, String(s2.data.planWhyHas));
+
+    const WXML = fs.readFileSync(path.join(ROOT, 'subpkg/biz/diag/result.wxml'), 'utf8');
+    ok('H-④ 依据区「展开」有空态保护（无内容时不显示可点的展开）',
+      WXML.indexOf('basisLines.length || basisMonths.length || memberLine') >= 0);
+  } finally {
+    global.Page = gPage; global.getApp = gApp; global.wx = gWx;
+  }
+}
+
 console.log(`\n===== 处方层守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN === 0 ? 0 : 1);

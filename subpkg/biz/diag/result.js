@@ -65,6 +65,7 @@ Page({
       expand: T.expand,
       collapse: T.collapse,
       planWhy: T.planWhy,
+      planWhyBasisPre: T.planWhyBasisPre,
       basisToggle: T.basisToggle,
       indHint: T.indHint,
       missTitle: T.missTitle,
@@ -111,6 +112,7 @@ Page({
     restText: '',
     restOpen: false,
     planWhyOpen: false,
+    planWhyHas: false,
     basisOpen: false,
     miss: [],
     missMoreText: '',
@@ -203,6 +205,9 @@ Page({
         barW: has ? Math.max(0, Math.min(100, Math.round(sc))) : 0,
         lostText: has ? (T.indLostPre + lost + T.indLostSuf) : '',
         note: m.note || '',
+        // 🔴 R789b：「为什么这么判」要回答的是**判定口径**（参考线/阈值），不是业态适用边界。
+        //   云端 metrics 早就带 basis（如「本业态警戒 25.0%（含城市系数 1）」），前端此前一直没用。
+        basis: m.basis || '',
         cls: !has ? 'na' : (sc >= 80 ? 'good' : (sc >= 60 ? 'watch' : 'warn')),
       };
     });
@@ -315,15 +320,30 @@ Page({
     //   不拼中文、不算数、不生成新判断。数据不足/无短板时给明确出路，不给空卡片。
     const planRaw = (d && d.plan) || {};
     const LV_AC = { now: T.actLevelNow, try: T.actLevelTry, later: T.actLevelLater };
-    const planActions = (planRaw.actions || []).map((a) => ({
-      key: a.key || '',
-      label: a.label || '',
-      text: a.text || '',
-      boundary: a.boundary ? (T.actBoundaryPre + a.boundary) : '',
-      source: a.ruleId ? (T.actSourcePre + a.ruleId + T.actSourceSuf) : '',
-      levelText: LV_AC[a.level] || '',
-      levelClass: a.level || 'try',
-    }));
+    // 🔴 R789b：真机反馈「点开『为什么这么判』看不到文字」——
+    //   根因是这里只带了 boundary（业态不适用说明）与 ruleId，而**老板问的"为什么"是判定口径**。
+    //   现在把对应指标的 note+basis 也带进来（云端早已返回，前端一直没接），并算出"到底有没有东西可展开"，
+    //   没东西就不显示这个开关（点开是空的最伤人）。
+    const metricByKey = new Map(inds.map((x) => [x.key, x]));
+    const planActions = (planRaw.actions || []).map((a) => {
+      const mb = metricByKey.get(a.key) || null;
+      const whyLines = [];
+      if (mb && mb.basis) whyLines.push(T.planWhyBasisPre + mb.basis);
+      if (a.boundary) whyLines.push(T.actBoundaryPre + a.boundary);
+      if (a.ruleId) whyLines.push(T.actSourcePre + a.ruleId + T.actSourceSuf);
+      return {
+        key: a.key || '',
+        label: a.label || '',
+        text: a.text || '',
+        whyText: whyLines.join('\n'),
+        whyLines,
+        boundary: a.boundary ? (T.actBoundaryPre + a.boundary) : '',
+        source: a.ruleId ? (T.actSourcePre + a.ruleId + T.actSourceSuf) : '',
+        levelText: LV_AC[a.level] || '',
+        levelClass: a.level || 'try',
+      };
+    });
+    const planWhyHas = planActions.some((a) => a.whyLines && a.whyLines.length > 0);
     // 🔴 R772：数据不足分两种说法 —— 缺「记账自动项」和缺「要去找的项」，
     //   老板该做的事完全不同（一个要等一两个月，一个今天就能补）。
     //   判据用引擎已分类好的 kind：auto = 记账自动，manual = 手填/去查。
@@ -410,6 +430,7 @@ Page({
       moreMonthsText,
       planTierText: planRaw.tierText || '',
       planActions,
+      planWhyHas,
       planInsufficient,
       planRedlineNote,
       watchFocus,
