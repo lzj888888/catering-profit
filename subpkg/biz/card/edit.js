@@ -135,6 +135,7 @@ Page({
       // R786：模式 B 的辅料是整批口径（模板里按 calcMode 二选一）
       auxAmountBatch: TERMS.card.auxAmountBatch,
       // R788：规格区「复制成独立卡」入口（半份/小份是估算，要准就走这条路）
+      lineKind: TERMS.card.lineKind,
       specCopyToCard: TERMS.card.specCopyToCard,
       specEstimateTag: TERMS.card.specEstimateTag,
       specCopyHint: TERMS.card.specCopyHint,
@@ -337,6 +338,8 @@ Page({
     priceUnits: units.QTY_UNITS.slice(),
     // round150（M3.14）组件类型 chips：**只有键 + 中文名**，键集 ≡ 服务端 LINE_KINDS。
     kindChips: Object.keys(TERMS.card.lineKind).map((k) => ({ key: k, label: TERMS.card.lineKind[k] })),
+    // 🔴 R790：哪一行的组件类型选择器是展开的（-1 = 全收起）。同一时间只开一行，避免整页都是选项。
+    kindOpenIdx: -1,
     // round150（M3.15）规格行：**只有键 + 中文名**（系数单源在服务端 ⇒ 页面只送 spec_key + 售价）。
     specRows: freshSpecRows(),
     lines: [],
@@ -1706,12 +1709,19 @@ Page({
   },
 
   // ===== round150（M3.14）组件类型 =====
+  // 🔴 R790：折叠态点一下展开、再点收起。为什么只开一行：一张卡 10 行，全展开就是 50 个选项盖回来。
+  toggleKind(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    this.setData({ kindOpenIdx: this.data.kindOpenIdx === idx ? -1 : idx });
+  },
   pickKind(e) {
     const idx = Number(e.currentTarget.dataset.idx);
     const key = e.currentTarget.dataset.kind;
     if (!key) return;
     const lines = this.data.lines.slice();
     lines[idx] = Object.assign({}, lines[idx], { line_kind: key });
+    // 选完立即收起（否则选完还摊着 5 个，等于没改）
+    this.setData({ kindOpenIdx: -1 });
     this.editLineStripPreset(idx, lines);
   },
 

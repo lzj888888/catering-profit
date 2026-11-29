@@ -171,5 +171,25 @@ ok('P-R708-④ 反恒真：若统计前不剔注释（数到注释里的 lean: t
     idx < 0 ? '未找到字段' : '实测前 2 行 ' + (seg.indexOf('!lean') >= 0 ? '含(红)' : '不含'));
 });
 
+// ===== K（R790）：组件类型不再摊 5 个选项 =====
+// 背景：R678 李老师已说过「每行都要选主料/辅料/调料，填起来容易疲劳」，
+//   当时只做到"自动推断、不必手选"，5 个 chip 仍常显 ⇒ 10 行的卡 50 个选项。
+//   现在收起成一个当前值，点开才 5 个、选完自动收回。
+console.log('\n===== K 组件类型收起（不再每行摊 5 个）=====');
+{
+  const JS = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+  const chipsBlock = (WXML.match(/<block wx:if="\{\{kindOpenIdx === index\}\}">[\s\S]*?<\/block>/) || [''])[0];
+  ok('K-① 5 个选项只在展开块里（常显区不得再 wx:for kindChips）',
+    chipsBlock.indexOf('kindChips') >= 0
+    && (WXML.match(/wx:for="\{\{kindChips\}\}"/g) || []).length === 1,
+    'kindChips 出现次数=' + (WXML.match(/wx:for="\{\{kindChips\}\}"/g) || []).length);
+  ok('K-② 收起态显示当前值（t.lineKind[kind]），点它展开',
+    WXML.indexOf('bindtap="toggleKind"') >= 0 && WXML.indexOf('t.lineKind[') >= 0);
+  ok('K-③ 选中后必须收起（否则选完还摊着，等于没改）',
+    /pickKind[\s\S]{0,400}kindOpenIdx: -1/.test(JS));
+  ok('K-④ 同一时间只开一行（kindOpenIdx 是单值，不是数组）',
+    JS.indexOf('kindOpenIdx: -1') >= 0 && !/kindOpenIdx\s*:\s*\[/.test(JS));
+}
+
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

@@ -245,11 +245,15 @@
     </block>
 
     <!-- round150（M3.14）组件类型：**只影响规格试算，不影响这份成本**。
-         为什么必须有它：半份菜的「调料不减半」（否则没味）、耗材也不减半 ⇒ 分类错了半份成本就错。 -->
+         为什么必须有它：半份菜的「调料不减半」（否则没味）、耗材也不减半 ⇒ 分类错了半份成本就错。
+         🔴 R790：不再把 5 个选项摊在每一行下面（R678 李老师就说过「每行都要选，填起来容易疲劳」，
+           当时只做到"自动推断、不必手选"，噪音还在）。现在收起成**一个当前值**，点它才展开、选完自动收回。
+         10 行的卡从 50 个选项变成 10 个标签。 -->
     <view class="kind-row" wx:if="{{!lean}}">
       <text class="kind-lbl">{{t.lineKindTitle}}</text>
-      <block wx:for="{{kindChips}}" wx:for-item="kc" wx:for-index="ki" wx:key="key">
-        <text class="kind-chip {{lines[index].line_kind === kc.key ? 'kind-on' : ''}}" data-idx="{{index}}" data-kind="{{kc.key}}" bindtap="pickKind">{{kc.label}}</text>
+      <text class="kind-chip kind-on kind-cur" data-idx="{{index}}" bindtap="toggleKind">{{t.lineKind[lines[index].line_kind] || t.lineKind.main}}</text>
+      <block wx:if="{{kindOpenIdx === index}}">
+        <text class="kind-chip" wx:for="{{kindChips}}" wx:for-item="kc" wx:for-index="ki" wx:key="key" data-idx="{{index}}" data-kind="{{kc.key}}" bindtap="pickKind">{{kc.label}}</text>
       </block>
     </view>
     <!-- round153：删行操作放到**整行的最末尾**并写明语义 —— 它是"删掉这一整行原料"，
