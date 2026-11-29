@@ -255,5 +255,38 @@ sec('F S1 口径不倒退（方案③防回潮）');
     && diag.coverage === 100);
 }
 
+// ================= G 组（R789）：诊断页信息密度 —— 前 3 件常显，其余折叠 =================
+// 为什么守这个：老板读不完 11 条就不动。但"少显示"和"少告诉"是两件事 ——
+//   折叠行必须说清还有几项，且两条关键出路（数据不足怎么补 / 判定依据）绝不能被藏。
+{
+  const WXML = fs.readFileSync(path.join(ROOT, 'subpkg/biz/diag/result.wxml'), 'utf8');
+  const JS = fs.readFileSync(path.join(ROOT, 'subpkg/biz/diag/result.js'), 'utf8');
+  const TMS = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.diagResult;
+
+  ok('G-① 指标区只常显 topInds（不得再 for inds 全量平铺）',
+    WXML.indexOf('wx:for="{{topInds}}"') >= 0 && WXML.indexOf('wx:for="{{inds}}"') < 0);
+
+  ok('G-② 折叠行必须带 restText（说清还有几项、其中几项需关注）',
+    WXML.indexOf('wx:if="{{restText}}"') >= 0 && WXML.indexOf('{{restText}}') >= 0
+    && typeof TMS.restSome === 'string' && TMS.restSome.indexOf('{n}') >= 0 && TMS.restSome.indexOf('{m}') >= 0);
+
+  ok('G-③ 折叠默认收起，且每次重算复位（否则上次展开会让首屏又变长）',
+    JS.indexOf('restOpen: false') >= 0 && WXML.indexOf('bindtap="toggleRest"') >= 0);
+
+  ok('G-④ 数据不足的出路（moreMonthsText）必须在依据折叠区之外 —— 藏起来老板就卡死',
+    (function () {
+      const iF = WXML.indexOf('wx:if="{{basisOpen}}"');
+      const iB = WXML.indexOf('</block>', iF);
+      const iM = WXML.indexOf('moreMonthsText', iB);
+      return iF >= 0 && iB > iF && iM > iB;
+    })());
+
+  ok('G-⑤ 诊断文案不许出现 pp / pts 这类缩写（老板看不懂，用"你的 32%，警戒 25%"并列两个数）',
+    !/\d\s*pp|\bpts\b/.test(JSON.stringify(TMS)));
+
+  ok('G-⑥ 反恒真：旧形态（for inds 全量）一旦回到 wxml，G-① 必须判不通过',
+    WXML.indexOf('wx:for="{{inds}}"') < 0);
+}
+
 console.log(`\n===== 处方层守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN === 0 ? 0 : 1);

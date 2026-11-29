@@ -291,7 +291,7 @@ const CASES = [
   { key: 'check_m2_matrix_manage', rel: 'tools/check_m2_matrix_manage.js' }, // 19 条（P 前置 + A 键在空/填 + B 键缺失派生相异 + C 源锚锁 R533/单页收敛/删键回退 + E 自失效）
   // D6（2026-10-27 拍板）：透视表按人工过滤（fixLabor 生效，不再被覆盖）—— 11 条 = P2 + A4 + B1 + C2 + E2
   { key: 'check_m2_matrix_pivot', rel: 'tools/check_m2_matrix_pivot.js' }, // 11 条（P 前置加载 + A 真实 buildPivot 按人工过滤/cells 两态相异 + B 回退第一档 + C 源锚锁 R534/删条件回退 + E 自失效）
-  { key: 'check_diag_engine', rel: 'tools/check_diag_engine.js' }, // 42 条（E 引擎 18 + J 权益判定 12 + F 指纹 5 + S 数据层 7；含缺项不计分母/红线优先/未判定≠未命中/缓存不扣额度四组反恒真）
+  { key: 'check_diag_engine', rel: 'tools/check_diag_engine.js' }, // 72 条（E/J/F/S 各组；R789 加 T 组 2 条：商圈/借贷枚举不许漏进 note —— 真机在「最该动的 3 件」里看到 heavy/slight_down）
   // 2-D 批次（2026-11-05）：M1 三字段 + A11 摊销三件套 + A20 补录通道 —— 32 条 = S2 + A7 + B7 + C4 + D9 + E1 + 下界自证 2
   { key: 'check_m1_extra_fields', rel: 'tools/check_m1_extra_fields.js' }, // 32 条（含 4 条反面断言：禁参考利润 / 禁 ?0 兜底 / 禁裸键 / 禁中文枚举进载荷；变异复核 3/3 点名转红）
   { key: 'check_three_cost', rel: 'tools/check_three_cost.js' }, // 25 条（A17/A18：两处阈值逐业态相等 5 + 三项刚性行为 6 + 会员占比 5 + 接线 7 + 派生防漂移 2）
@@ -308,7 +308,7 @@ const CASES = [
   //   而门禁照旧全绿。9 条 = A 4 + B 3 + C 2。
   { key: 'check_diag_facts_sync', rel: 'tools/check_diag_facts_sync.js' }, // 19 条（A 4 + B 3 + C 2 + D 7 + E 3）
   { key: 'check_redline_sync', rel: 'tools/check_redline_sync.js' },      // 19 条（A 抽取器自证 2 + B 逐条比对 6 + C 反向裸阈值 3 + D 覆盖面 4；R778 加 E 段 4 条分档文案）
-  { key: 'check_diag_actions', rel: 'tools/check_diag_actions.js' },       // 39 条（A 7 + B 10 + C 7 + D 5 + E 4 + F 6；R766 补 C⑤~⑦：数据不足时已算出的危险信号不许被吞）
+  { key: 'check_diag_actions', rel: 'tools/check_diag_actions.js' },       // 47 条（A 7 + B 10 + C 7 + D 5 + E 4 + F 6 + G 6；R789 补 G 组：诊断页前 3 件常显/折叠行说明条数/出路不许被藏/禁 pp 缩写）
   { key: 'check_m2_input_box', rel: 'tools/check_m2_input_box.js' },       // 13 条（A 10 + B 4 去掉重复计数见实跑）
   { key: 'check_m2_semantic_diff', rel: 'tools/check_m2_semantic_diff.js' }, // 14 条（A 7 + B 7）
   { key: 'check_m3_entry_naming', rel: 'tools/check_m3_entry_naming.js' },  // 28 条（R615 入口归属/命名一致；R707 判据反转：A-① M3 不许有导入卡 + A-①b 反恒真、A-② 升级成守全部卡都有语、A-④/④b/④c 入口搬到排行榜并验首屏位置、B-② 反向断言死登记、B-③b goImport 悬空检测）   // 23 条（A 9 + B 7 + C 7 卡名≡页标题）

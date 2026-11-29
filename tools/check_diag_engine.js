@@ -501,5 +501,20 @@ check('S-⑦ 🔴 额度表与订阅表**物理隔离**：额度不得存进 sho
   C.INDEXES.shop_entitlement.every((ix) => Object.keys(ix.keys).every((k) => k === 'user_id' || k === 'expire_at')),
   C.INDEXES.shop_entitlement.map((ix) => ix.name).join(','));
 
+// T 组（R789 · 真机扒出来的）：枚举值不许漏进 note
+//   实测现场：老板在「最该动的 3 件」里看到「借贷 heavy」「商圈 slight_down」—— 引擎把枚举 key 直接拼进了文案。
+//   行为级判据：真跑引擎、真读 note/evidence，不 grep 源码。
+{
+  const r = E.evaluateDiagnosis(Object.assign({}, FULL, { businessDistrict: 'slight_down', debtLevel: 'heavy' }));
+  const allTxt = (r.metrics || []).map((m) => (m.note || '') + '|' + (m.basis || '')).join(' ')
+    + ' ' + (r.redlineHit || []).map((x) => x.evidence || '').join(' ');
+  check('T-① 商圈枚举不许漏进 note（slight_down ⇒ 中文，不是英文 key）',
+    allTxt.indexOf('slight_down') < 0 && allTxt.indexOf('小幅下滑') >= 0,
+    (r.metrics || []).filter((m) => m.key === 'district').map((m) => m.note)[0] || '(无)');
+  check('T-② 借贷枚举不许漏进 note（heavy ⇒ 中文，不是英文 key）',
+    !/(^|[^a-z])heavy([^a-z]|$)/.test(allTxt) && allTxt.indexOf('大额') >= 0,
+    (r.metrics || []).filter((m) => m.key === 'debt').map((m) => m.note)[0] || '(无)');
+}
+
 console.log(`\n===== 诊断引擎与权益判定守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN ? 1 : 0);

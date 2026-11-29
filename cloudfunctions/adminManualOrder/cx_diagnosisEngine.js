@@ -110,6 +110,16 @@ const DIAG_ENUM = {
   revenueFeel: ['better', 'same', 'worse'],
   businessDistrict: ['growing', 'stable', 'slight_down', 'clear_down', 'structural_loss'],
   debtLevel: ['none', 'light', 'heavy'],
+  // 🔴 R789：枚举值**不许直接进 note** —— 真机实测老板看到的是「借贷 heavy」「商圈 slight_down」。
+  //   引擎里这两项一直把 k 原样拼进 note；这里补两张中文表，判据与分数一字不动。
+  //   ⚠️ 只改文案：map 里的分数映射、红线阈值全部保持原样（守卫 E/F 段会盯）。
+};
+
+// 🔴 R789：枚举 → 老板看得懂的中文。枚举值**不许直接进 note**（真机实测出现过「借贷 heavy」「商圈 slight_down」）。
+//   只改文案：分数映射与红线阈值一字未动。
+const DIAG_ENUM_TXT = {
+  businessDistrict: { growing: '在增长', stable: '平稳', slight_down: '小幅下滑', clear_down: '明显下滑', structural_loss: '结构性流失' },
+  debtLevel: { none: '不靠借钱', light: '少量借钱', heavy: '大额、持续借贷' },
 };
 
 // ===== 三、工具 =====
@@ -379,7 +389,7 @@ const METRICS = [
       const map = { growing: 100, stable: 85, slight_down: 70, clear_down: 45, structural_loss: 0 };
       const k = String(i.businessDistrict || '');
       if (!(k in map)) return { score: null, note: '缺商圈变化', basis: '' };
-      return { score: map[k], note: `商圈 ${k}`, basis: '五档枚举（增长/平稳/小降/明显降/结构性流失）' };
+      return { score: map[k], note: `商圈${DIAG_ENUM_TXT.businessDistrict[k] || k}`, basis: '五档枚举（增长/平稳/小降/明显降/结构性流失）' };
     },
   },
   // 10 租约稳定性 5 —— ≥24 月 100；分段递减；<3 月 10
@@ -404,7 +414,7 @@ const METRICS = [
       const map = { none: 100, light: 60, heavy: 10 };
       const k = String(i.debtLevel || '');
       if (!(k in map)) return { score: null, note: '缺借贷情况', basis: '' };
-      return { score: map[k], note: `借贷 ${k}`, basis: '无/少量/大量持续' };
+      return { score: map[k], note: `资金链：${DIAG_ENUM_TXT.debtLevel[k] || k}`, basis: '无/少量/大量持续' };
     },
   },
 ];
@@ -525,7 +535,7 @@ const REDLINES = [
       if (o.outflow < 0) return { judged: true, hit: false, evidence: `借贷 ${d}，但当前不亏损（不像输血维持）` };
       const months = cash / o.outflow;
       const th = REDLINE_TH.R5.months;
-      return { judged: true, hit: d === 'heavy' && months < th, evidence: `借贷 ${d}，照当前亏损速度还能撑 ${months.toFixed(1)} 个月（<${th} 且大量持续即触发）` };
+      return { judged: true, hit: d === 'heavy' && months < th, evidence: `${DIAG_ENUM_TXT.debtLevel[d] || ('借贷 ' + d)}，照当前亏损速度还能撑 ${months.toFixed(1)} 个月（<${th} 且大量持续即触发）` };
     },
   },
   {
@@ -705,6 +715,7 @@ module.exports = {
   tOf,
   LEVEL_CUT,
   DIAG_ENUM,
+  DIAG_ENUM_TXT,
   METRICS,
   REDLINES,
   evaluateDiagnosis,

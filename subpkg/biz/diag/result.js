@@ -60,6 +60,12 @@ Page({
       signalNone: T.signalNone,
       focusTitle: T.focusTitle,
       indTitle: T.indTitle,
+      // R789：前 3 件 + 折叠开关（wxml 三角色要用到这几个键）
+      topTitle: T.topTitle,
+      expand: T.expand,
+      collapse: T.collapse,
+      planWhy: T.planWhy,
+      basisToggle: T.basisToggle,
       indHint: T.indHint,
       missTitle: T.missTitle,
       missHint: T.missHint,
@@ -99,6 +105,13 @@ Page({
     signalMore: 0,
     signalMoreText: '',
     inds: [],
+    // 🔴 R789：前 3 件常显 + 其余折叠（解释不删，只改"什么时候显示"）
+    topInds: [],
+    restInds: [],
+    restText: '',
+    restOpen: false,
+    planWhyOpen: false,
+    basisOpen: false,
     miss: [],
     missMoreText: '',
     missAutoHint: '',
@@ -197,6 +210,19 @@ Page({
       if (a.hasData !== b.hasData) return a.hasData ? -1 : 1;
       return b._lost - a._lost;
     });
+
+    // ---- R789：只把「最该动的 3 件」摆在明面上，其余折进一行 ----
+    //   为什么是 3：老板一屏能同时比较的上限就 3 条；11 条平铺时他只会滑过去、一条都不动。
+    //   ⚠️ 不删任何一项：其余项仍在 restInds 里，展开就能看，判据与文字一字未改。
+    const withData = inds.filter((x) => x.hasData);
+    const topInds = withData.slice(0, 3).map((x) => Object.assign({}, x, {
+      stateText: x.cls === 'good' ? T.stGood : (x.cls === 'watch' ? T.stWatch : T.stWarn),
+    }));
+    const restInds = inds.slice(withData.slice(0, 3).length);
+    const restBad = restInds.filter((x) => x.hasData && x.cls !== 'good').length;
+    const restText = restInds.length === 0 ? '' : (restBad > 0
+      ? T.restSome.replace('{n}', String(restInds.length)).replace('{m}', String(restBad))
+      : T.restAllGood.replace('{n}', String(restInds.length)));
 
     // ---- 最该看的一条：先看有没有命中，再看短板 ----
     //   为什么无命中时要拿短板充位：否则会出现「预警 77 分」+「没有触发风险信号」
@@ -365,6 +391,12 @@ Page({
       signalMore,
       signalMoreText: signalMore > 0 ? (T.signalMorePre + signalMore + T.signalMoreSuf) : '',
       inds,
+      topInds,
+      restInds,
+      restText,
+      restOpen: false,   // 每次重算都收回折叠态（避免上次的展开状态让首屏又变长）
+      planWhyOpen: false,
+      basisOpen: false,
       miss,
       missMoreText,
       // 🔴 只在**一本账都没有**时提示"先记一个月账"。
@@ -385,6 +417,12 @@ Page({
       planEmpty,
     });
   },
+
+  // R789：三个折叠开关（其余项 / 处方依据 / 判定依据）。
+  //   刻意用 setData 布尔而非 view 的 wx:if 内联表达式 —— 状态要能被"重新算一次"复位（见 setData 处）。
+  toggleRest() { this.setData({ restOpen: !this.data.restOpen }); },
+  togglePlanWhy() { this.setData({ planWhyOpen: !this.data.planWhyOpen }); },
+  toggleBasis() { this.setData({ basisOpen: !this.data.basisOpen }); },
 
   // 售后兜底：结果与老板观感不符时当场反馈；客服入口见 wxml（open-type=contact）
   onFeedback() {
