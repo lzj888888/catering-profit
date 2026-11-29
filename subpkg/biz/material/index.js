@@ -98,7 +98,7 @@ Page({
         yield_rate: m.yield_rate || 0,
         // round151：基准单位词随计量族走（重量→克 / 体积→毫升 / 计数→个）—— 由 units.baseWordOf 单源给出。
         //   改前写死「克」⇒ 按「箱/个」采购的原料会显示成「1 箱 = 24 克」，纯误导。
-        spec_line: '1 ' + (m.purchase_unit || TERMS.card.matUnitDefault) + ' = ' + (m.convert_factor || 0) + ' ' + (m.base_unit || units.baseWordOf(m.purchase_unit || TERMS.card.matUnitDefault))
+        spec_line: '1 ' + (m.purchase_unit || TERMS.card.matUnitDefault) + ' = ' + (m.convert_factor || 0) + ' ' + units.baseWordOf(m.base_unit || m.purchase_unit || TERMS.card.matUnitDefault)
           + (m.yield_rate ? ' · ' + TERMS.card.matYield.replace(/（%）$/, '') + ' ' + m.yield_rate + '%' : ''),
         net_cost: m.net_unit_cost > 0 ? (m.net_unit_cost / 10000).toFixed(4) : '0.0000',
         is_virtual: !!m.is_virtual,

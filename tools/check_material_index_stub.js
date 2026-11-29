@@ -416,7 +416,7 @@ function M(o) {
     return { degraded: mp.data.pinned.length > 0, detail: 'pinned=' + JSON.stringify(mp.data.pinned) };
   });
 
-  await mut('M-2 换算基准写死「克」', "units.baseWordOf(m.purchase_unit || TERMS.card.matUnitDefault)", "'克'",
+  await mut('M-2 换算基准写死「克」', "units.baseWordOf(m.base_unit || m.purchase_unit || TERMS.card.matUnitDefault)", "'克'",
     'A-④ 箱→个', async (mc) => {
       reset(); mats = [M({ id: 'm3', purchase_unit: '箱', convert_factor: 24, yield_rate: 0 })];
       const mp = fresh(mc); await mp.load();

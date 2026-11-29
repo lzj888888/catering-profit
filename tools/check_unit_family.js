@@ -44,7 +44,12 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 let pass = 0, fail = 0;
-const ok = (m) => { console.log('  ✅ ' + m); pass++; };
+// 🔴 R795：原实现只打印、无条件通过 ⇒ 带条件的断言全成了恒真（本仓踩过一次）。
+//   现在：第二参数显式 false ⇒ 判红；不传 / 传字符串（当 detail）⇒ 维持原语义。
+const ok = (m, cond) => {
+  if (cond === false) { console.log('  ❌ ' + m); fail++; return; }
+  console.log('  ✅ ' + m); pass++;
+};
 const bad = (m) => { console.log('  ❌ ' + m); fail++; };
 
 function read(rel) {
@@ -851,14 +856,14 @@ console.log('');
   const CARD_E = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
 
   ok('U-① saveMaterial 校验层透传 base_unit（缺省空串 = 老数据兼容）',
-    SAVE_V.indexOf('base_unit:') >= 0 && SAVE_V.indexOf("'base_unit'") >= 0);
+    SAVE_V.indexOf('base_unit:') >= 0 && SAVE_V.indexOf('m.base_unit') >= 0);
   ok('U-② saveMaterial 两个分支都落库 base_unit（编辑 update / 新增 insert）—— 只补一处会「测着绿、新增还是丢」',
     (SAVE_I.match(/base_unit: m\.base_unit/g) || []).length >= 2,
     '出现 ' + (SAVE_I.match(/base_unit: m\.base_unit/g) || []).length + ' 次');
   ok('U-③ 原料页提交带 base_unit（老板选的那个单位）',
-    MAT_E.indexOf('base_unit: String(this.data.convUnit') >= 0);
+    MAT_E.indexOf('base_unit: units.baseWordOf(String(this.data.convUnit') >= 0);
   ok('U-④ 原料页回填优先 base_unit，老数据回落 baseWordOf（兼容，不改历史显示）',
-    MAT_E.indexOf('m.base_unit || units.baseWordOf(pu)') >= 0);
+    MAT_E.indexOf('units.baseWordOf(m.base_unit || pu)') >= 0);
   ok('U-⑤ 🔴 成本卡判跨族用基准单位（不是采购单位）—— 否则改完照样误报「单位不符」',
     CARD_E.indexOf('const base = m.base_unit ||') >= 0 && CARD_E.indexOf('isCrossFamily(base, qu)') >= 0);
 }
@@ -878,7 +883,7 @@ ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同�
     MAT_E2.indexOf('const w = units.baseWordOf(cu)') >= 0
     && MAT_E2.indexOf('convertHint: TERMS.card.matConvertHintOf(u, f, w)') >= 0);
   ok('U-⑧ 原料列表 spec_line 用落库的 base_unit，老数据回落采购单位',
-    MAT_I2.indexOf('(m.base_unit || units.baseWordOf(m.purchase_unit') >= 0);
+    MAT_I2.indexOf('units.baseWordOf(m.base_unit || m.purchase_unit') >= 0);
 }
 
 console.log('===== 单位池 / 计量族 / 单价单位守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
