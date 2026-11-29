@@ -840,5 +840,28 @@ if (!c37.ok) bad('C37 影子样本「整包口径齐备」被判红 ⇒ 判据�
 else ok('C37 影子样本「整包口径齐备」判绿（不假红）');
 
 console.log('');
+// U 组（R792 · 真机报的 P0）：老板把「1件=10000个」改成「1件=250克」，保存后又变回「个」
+// 根因三条：① 库里没有 base_unit 字段，老板选的"克"无处可存；
+//          ② 回填用 baseWordOf(采购单位) 硬推 ⇒ "件"永远变"个"；
+//          ③ 成本卡判跨族也只看采购单位 ⇒ 改完仍报"单位不符"。
+{
+  const SAVE_V = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveMaterial/validate.js'), 'utf8');
+  const SAVE_I = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveMaterial/index.js'), 'utf8');
+  const MAT_E = fs.readFileSync(path.join(ROOT, 'subpkg/biz/material/edit.js'), 'utf8');
+  const CARD_E = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+
+  ok('U-① saveMaterial 校验层透传 base_unit（缺省空串 = 老数据兼容）',
+    SAVE_V.indexOf('base_unit:') >= 0 && SAVE_V.indexOf("'base_unit'") >= 0);
+  ok('U-② saveMaterial 真落库 base_unit（校验过≠落库过）',
+    SAVE_I.indexOf('base_unit: m.base_unit') >= 0);
+  ok('U-③ 原料页提交带 base_unit（老板选的那个单位）',
+    MAT_E.indexOf('base_unit: String(this.data.convUnit') >= 0);
+  ok('U-④ 原料页回填优先 base_unit，老数据回落 baseWordOf（兼容，不改历史显示）',
+    MAT_E.indexOf('m.base_unit || units.baseWordOf(pu)') >= 0);
+  ok('U-⑤ 🔴 成本卡判跨族用基准单位（不是采购单位）—— 否则改完照样误报「单位不符」',
+    CARD_E.indexOf('const base = m.base_unit ||') >= 0 && CARD_E.indexOf('isCrossFamily(base, qu)') >= 0);
+}
+
+
 console.log('===== 单位池 / 计量族 / 单价单位守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

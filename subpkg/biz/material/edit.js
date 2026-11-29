@@ -159,7 +159,8 @@ Page({
           const pu = m.purchase_unit || TERMS.card.matUnitDefault;
           const cf = String(m.convert_factor || units.suggestConvert(pu) || 1);
           // round155：把库里存的「克数」还原成右侧二元组（右单位默认取该采购单位的基准词）
-          const cw = units.baseWordOf(pu);
+          // 🔴 R792：回填优先用库里存的基准单位（老板当时选的克/个），老数据才回落按采购单位推
+          const cw = m.base_unit || units.baseWordOf(pu);
           // 🔴 R406：原值快照取**表单即将呈现的值**（而不是库里的裸值）——
           //   库里缺字段时表单会回落成 100/建议换算，若拿裸值做基线，老板什么都没改也会被判成"改了"。
           const yr0 = String(m.yield_rate || 100);
@@ -306,6 +307,8 @@ Page({
       name: this.data.name.trim(),
       brand_spec: this.data.brand_spec,
       purchase_unit: String(this.data.purchase_unit || '').trim() || TERMS.card.matUnitDefault,
+      // 🔴 R792：把「换算那一栏选的是什么单位」一起存 —— 否则老板填的「克」回来变成「个」
+      base_unit: String(this.data.convUnit || '').trim(),
       purchase_price_fen: purchasePriceFen,
       convert_factor: cf,
       yield_rate: yr,

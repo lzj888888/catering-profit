@@ -49,6 +49,10 @@ function validateInput(event) {
       name: m.name.trim(),
       brand_spec: (typeof m.brand_spec === 'string') ? m.brand_spec : '',
       purchase_unit: (typeof m.purchase_unit === 'string') ? m.purchase_unit : '斤',
+      // 🔴 R792：基准单位（老板换算那一栏选的是克还是个）—— 库里原来只有 convert_factor，
+      //   单位信息无处可存 ⇒ 回填只能拿 baseWordOf(采购单位) 猜，把「件」硬当成「个」。
+      //   缺省空串 = 老数据，回填回落原逻辑（行为不变）。
+      base_unit: (typeof m.base_unit === 'string') ? String(m.base_unit).trim() : '',
       purchase_price_fen: purchasePriceFen,
       convert_factor: convertFactor,
       yield_rate: yieldRate,

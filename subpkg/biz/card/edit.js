@@ -1182,9 +1182,13 @@ Page({
   //   规则：只有「计数族 ↔ 计量族」才算跨族。重量↔体积**不算** —— 既有口径就是 1 毫升≈1 克
   //   （水/油/酱油密度≈1），那是**有意支持**的换算，不该报警。
   unitWarnOf(m, l) {
-    const pu = m.purchase_unit || TERMS.card.matUnitDefault;
+    // 🔴 R792：判跨族要看**基准单位**（换算后的那一侧），不是采购单位。
+    //   真机反例：豆腐按"件"买、1 件 = 250 克 —— 采购单位"件"属计数族，被误判成与"克"跨族，
+    //   于是老板把换算改成克也照样报「单位不符」。
+    //   老数据没有 base_unit ⇒ 回落 baseWordOf(采购单位)，与改前行为一致。
+    const base = m.base_unit || units.baseWordOf(m.purchase_unit || TERMS.card.matUnitDefault);
     const qu = l.qty_unit || units.BASE_UNIT;
-    return units.isCrossFamily(pu, qu) ? TERMS.card.unitCrossWarn(pu, qu) : '';
+    return units.isCrossFamily(base, qu) ? TERMS.card.unitCrossWarn(base, qu) : '';
   },
   // 换用量单位：**必须同步换算数值**（1000 克 → 1 千克），否则同一个菜换个单位成本差 1000 倍。
   //   ⚠️ 这是本页最容易写错的一格，守卫 tools/check_unit_convert.js 专盯「只改标签不改数」。
