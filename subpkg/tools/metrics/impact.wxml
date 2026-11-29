@@ -5,7 +5,7 @@
   <view class="empty" wx:if="{{affected.length === 0}}">{{t.impactEmpty}}</view>
 
   <view class="card2" wx:for="{{affected}}" wx:key="card_code">
-    <view class="card-title">{{item.name}}</view>
+    <view class="card-title">{{item.name}}<text wx:if="{{item.semi_tag}}" class="semi-tag">{{item.semi_tag}}</text></view>
     <view class="cell">
       <text class="lbl">{{t.impactPrice}}</text>
       <text class="val">{{t.cur}}{{item.price}}</text>
@@ -24,6 +24,7 @@
     </view>
     <view class="warn" wx:if="{{item.below_band}}">{{item.band_hint}}</view>
     <view class="muted" wx:if="{{item.drift_down}}" style="color:{{item.drift_color}};">{{item.drift_tag}}</view>
+    <view class="warn" wx:if="{{item.semi_hint}}">{{item.semi_hint}}</view>
   </view>
 </view>
 <view wx:else class="container"><view class="muted">{{t.loading}}</view></view>

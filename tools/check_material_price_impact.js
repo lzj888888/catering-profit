@@ -433,6 +433,19 @@ ok('⑬ unchanged 时不提示依赖（成本没变，依赖自然也不用动�
     SAVE_SVC.pickDependentCards(cards, lines, '', 'CC_A').length === 0);
 }
 
+// I 组（R790c）：影响面必须标出「半成品卡」—— 同步它只是第一跳
+// 实测缺口：改五花肉价，影响面只列「红烧肉 + 红油(半成品)」两张，
+//   老板以为处理完两张就完事，而用红油的 10 道菜成本仍是旧的。
+{
+  const syncSrc2 = read('cloudfunctions/syncCostCard/index.js');
+  ok('I-① dry_run 的 affected 带 is_semi，且判据是 calc_mode === 2（不是名字猜的）',
+    syncSrc2.indexOf('is_semi: card.calc_mode === 2') >= 0);
+  ok('I-② 影响面页真的把它显示出来（存了不显示＝白做）',
+    fs.readFileSync(path.join(ROOT, 'subpkg/tools/metrics/impact.wxml'), 'utf8').indexOf('item.semi_hint') >= 0
+    && fs.readFileSync(path.join(ROOT, 'subpkg/tools/metrics/impact.js'), 'utf8').indexOf('impactSemiWarn') >= 0);
+}
+
+
 ok('S5 断言数下界（≥20）', pass + problems.length >= 20, String(pass + problems.length));
 
 // ================= 结论 =================

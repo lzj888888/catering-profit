@@ -6,3 +6,6 @@
 .val { font-size: 30rpx; color: #1e3a5f; }
 .warn { font-size: 28rpx; color: #c0392b; line-height: 1.5; margin: 10rpx 4rpx; min-height: 88rpx; display: flex; align-items: center; }
 .empty { font-size: 28rpx; color: #776C5E; text-align: center; padding: 60rpx 0; }
+
+/* R790c：半成品标记（同步它只是第一跳，用它的菜还要再同步） */
+.semi-tag { margin-left: 12rpx; font-size: 22rpx; color: #854F0B; background: #FAEEDA; border-radius: 6rpx; padding: 2rpx 10rpx; }

@@ -74,8 +74,8 @@
        为什么：老板要的不是读完 11 条，是 10 秒知道先改哪一件。11 条全摊开时他只会一路滑过去、一条都不动。
        ⚠️ 一个字都没删：其余项仍在下面折叠区，展开即见，判据与文字与改前逐字一致。
        折叠行必须写清「还有几项、其中几项需关注」——否则老板会以为系统只查了 3 项。 -->
-  <view class="dg-card">
-    <view class="dg-sec-hd">{{t.topTitle}}</view>
+  <view class="dg-card" wx:if="{{topInds.length}}">
+    <view class="dg-sec-hd">{{topTitleText}}</view>
     <view class="ind" wx:for="{{topInds}}" wx:key="key" wx:for-item="m">
       <view class="ind-hd">
         <text class="ind-lbl">{{m.label}}</text>

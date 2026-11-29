@@ -2579,6 +2579,10 @@ const TERMS = {
     impactDeltaHigh: '高 {v} 个点',
     impactDeltaLow: '低 {v} 个点',
     impactDeltaSame: '基本没变',
+    // R790c：半成品卡受影响时，必须说清「还要再走一轮」——否则老板同步完以为完事，
+    //   而用它的那些菜成本仍是旧的（这是「原材料变动」链条里最容易漏的一跳）。
+    impactSemiTag: '半成品',
+    impactSemiWarn: '这张是半成品 —— 同步它之后，用到它的菜还要再同步一轮，否则那些菜的成本仍是旧的',
     impactBelowBand: (x) => `已跌破本业态参考带下限（${x}%）`,
     impactDriftDown: (o, n) => `档位 ${o}→${n}`,
     impactDriftLow: '已跌进低毛利',
@@ -3838,7 +3842,8 @@ const TERMS = {
 
     // 🔴 R789：诊断页从「11 项全平铺」改成「前 3 件常显 + 其余折叠」。
     //   为什么：老板要的不是读完 11 条，是 10 秒知道先改哪一件；解释不删，折进「为什么」。
-    topTitle: '最该动的 3 件',
+    // R790c：件数按实际（数据不足时可能只有 1~2 项），不许写死 3 —— 标题说 3 件、下面只有 1 行 = 自相矛盾
+    topTitle: '最该动的 {n} 件',
     restAllGood: '其余 {n} 项都在参考带内',
     restSome: '其余 {n} 项，其中 {m} 项需关注',
     expand: '展开',

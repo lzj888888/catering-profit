@@ -102,6 +102,10 @@ Page({
               .replace('{v}', Math.abs(dv).toFixed(1));
           })(),
           below_band: !!a.below_band,
+          // 🔴 R790c：半成品卡单独标出（同步它只是第一跳，用到它的菜还要再同步）
+          is_semi: !!a.is_semi,
+          semi_tag: a.is_semi ? TERMS.card.impactSemiTag : '',
+          semi_hint: a.is_semi ? TERMS.card.impactSemiWarn : '',
           band_floor: a.band_floor_pct != null ? a.band_floor_pct : 0,
           band_hint: a.below_band ? TERMS.card.impactBelowBand(a.band_floor_pct) : '',
           drift_tag: driftTag,

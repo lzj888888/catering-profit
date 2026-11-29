@@ -288,6 +288,14 @@ sec('F S1 口径不倒退（方案③防回潮）');
     WXML.indexOf('wx:for="{{inds}}"') < 0);
 }
 
+  ok('G-⑦ 标题件数按实际显示（不许写死「3 件」—— 数据不足时只有 1~2 项，标题与内容会自相矛盾）',
+    (function () {
+      const T2 = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.diagResult;
+      const jsSrc = fs.readFileSync(path.join(ROOT, 'subpkg/biz/diag/result.js'), 'utf8');
+      return String(T2.topTitle).indexOf('{n}') >= 0
+        && jsSrc.indexOf("T.topTitle.replace('{n}', String(topInds.length))") >= 0;
+    })());
+
 // ================= H 组（R789b）：真机反馈「点开『为什么这么判』看不到文字」=================
 // 根因：折叠区只放了 boundary（业态适用边界）与 ruleId，而老板问的"为什么"是**判定口径**。
 // 这组是真跑 buildView 的行为级判据（页面桩），不是读源码字面量。

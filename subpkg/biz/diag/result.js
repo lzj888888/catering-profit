@@ -108,6 +108,7 @@ Page({
     inds: [],
     // 🔴 R789：前 3 件常显 + 其余折叠（解释不删，只改"什么时候显示"）
     topInds: [],
+    topTitleText: '',
     restInds: [],
     restText: '',
     restOpen: false,
@@ -225,6 +226,8 @@ Page({
     }));
     const restInds = inds.slice(withData.slice(0, 3).length);
     const restBad = restInds.filter((x) => x.hasData && x.cls !== 'good').length;
+    // R790c：标题件数按实际显示（写死「3 件」而只有 1 项 = 自相矛盾）
+    const topTitleText = T.topTitle.replace('{n}', String(topInds.length));
     const restText = restInds.length === 0 ? '' : (restBad > 0
       ? T.restSome.replace('{n}', String(restInds.length)).replace('{m}', String(restBad))
       : T.restAllGood.replace('{n}', String(restInds.length)));
@@ -412,6 +415,7 @@ Page({
       signalMoreText: signalMore > 0 ? (T.signalMorePre + signalMore + T.signalMoreSuf) : '',
       inds,
       topInds,
+      topTitleText,
       restInds,
       restText,
       restOpen: false,   // 每次重算都收回折叠态（避免上次的展开状态让首屏又变长）

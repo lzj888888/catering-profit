@@ -308,7 +308,7 @@ const CASES = [
   //   而门禁照旧全绿。9 条 = A 4 + B 3 + C 2。
   { key: 'check_diag_facts_sync', rel: 'tools/check_diag_facts_sync.js' }, // 19 条（A 4 + B 3 + C 2 + D 7 + E 3）
   { key: 'check_redline_sync', rel: 'tools/check_redline_sync.js' },      // 19 条（A 抽取器自证 2 + B 逐条比对 6 + C 反向裸阈值 3 + D 覆盖面 4；R778 加 E 段 4 条分档文案）
-  { key: 'check_diag_actions', rel: 'tools/check_diag_actions.js' },       // 51 条（A~F + G 6 + H 4；R789 加 G 组：前 3 件常显/折叠行说明条数/出路不许被藏/禁 pp；R789b 加 H 组：点开「为什么这么判」必须有判定口径、空态隐藏开关）
+  { key: 'check_diag_actions', rel: 'tools/check_diag_actions.js' },       // 52 条（A~F + G 7 + H 4；R789 加 G 组：前 3 件常显/折叠行说明条数/出路不许被藏/禁 pp；R789b 加 H 组：点开「为什么这么判」必须有判定口径、空态隐藏开关）
   { key: 'check_m2_input_box', rel: 'tools/check_m2_input_box.js' },       // 13 条（A 10 + B 4 去掉重复计数见实跑）
   { key: 'check_m2_semantic_diff', rel: 'tools/check_m2_semantic_diff.js' }, // 14 条（A 7 + B 7）
   { key: 'check_m3_entry_naming', rel: 'tools/check_m3_entry_naming.js' },  // 28 条（R615 入口归属/命名一致；R707 判据反转：A-① M3 不许有导入卡 + A-①b 反恒真、A-② 升级成守全部卡都有语、A-④/④b/④c 入口搬到排行榜并验首屏位置、B-② 反向断言死登记、B-③b goImport 悬空检测）   // 23 条（A 9 + B 7 + C 7 卡名≡页标题）

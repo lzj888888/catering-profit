@@ -151,6 +151,9 @@ exports.main = async (event) => {
         new_gross_margin_pct: noPrice ? null : newResult.gross_margin_pct,
         band_floor_pct: bandFloor,
         below_band: !noPrice && newResult.gross_margin_pct < bandFloor,
+        // 🔴 R790c：半成品卡要单独标出来 —— 同步它只是第一跳，用到它的成品卡还得再同步一轮。
+        //   不标的话老板看到「2 张受影响」就以为处理完了（实际还牵着一串菜）。
+        is_semi: card.calc_mode === 2,
       });
     }
 
