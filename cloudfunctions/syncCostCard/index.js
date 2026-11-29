@@ -17,7 +17,7 @@ const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
 const { buildComboLines, judgeComboRef } = common.comboDerive;   // M3.16 套餐（派生层单源）
-const { rebuildSnapshotLines, calcCostCard, cardParamFromDoc, syncContentEqual } = require('./service');
+const { rebuildSnapshotLines, calcCostCard, cardParamFromDoc, syncContentEqual, pickDependentCards } = require('./service');
 const { validateInput } = require('./validate');
 
 // 🔒 R213 写限流（批次 0 §2.2.5 · openid 维度 60 次/分钟）
@@ -353,8 +353,15 @@ exports.main = async (event) => {
   for (const c of versions) if ((c.version || 0) >= nextVersion) nextVersion = (c.version || 0) + 1;
 
   const now = nowUtc();
+  // 🔴 R786：与 saveCostCard 同口径记下成本可信度（同步后原料价变了，可信度可能由假变真）
+  const syncTrustMissing = [];
+  if (newLines.length === 0) syncTrustMissing.push('明细行');
+  else if (!newLines.some((l) => (Number(l.quantity) || 0) > 0 && (Number(l.net_unit_cost) || 0) > 0)) syncTrustMissing.push('有效用量/成本');
+
   const cardDoc = {
     card_code: cardCode,
+    cost_untrusted: syncTrustMissing.length > 0,
+    cost_missing: syncTrustMissing,
     version: nextVersion,
     shop_id: shopId,
     name: latestCard.name || '',
@@ -450,32 +457,11 @@ exports.main = async (event) => {
   let dependentCards = [];
   if (virtualMaterialId) {
     try {
-      // ① 全店卡按 card_code 取**最新版本**（旧版本不需要同步，也不该出现在提示里）
+      // ⚠️ 选卡规则已收到 service.js::pickDependentCards（纯函数、可单测、与 saveCostCard 同字副本）——
+      //   原来这段选卡逻辑**内联在 Controller 里**，同一套规则在 save 与 sync 各写一遍 ⇒ 迟早漂移。
       const allRes = await da.listAll('shop_cost_card', { shop_id: shopId });
-      const latestMap = new Map();
-      ((allRes && allRes.data) || []).forEach((c) => {
-        const code = String(c.card_code || '');
-        if (!code) return;
-        const v = Number(c.version) || 0;
-        const cur = latestMap.get(code);
-        if (!cur || v > cur.version) latestMap.set(code, { version: v, name: c.name || '' });
-      });
-      // ② 明细行里引用了这个虚拟原料的卡
-      const lineRes = await da.listAll('shop_cost_card_line', {
-        shop_id: shopId, material_id: virtualMaterialId,
-      });
-      const seen = new Set();
-      ((lineRes && lineRes.data) || []).forEach((ln) => {
-        const code = String(ln.card_code || '');
-        if (!code || code === String(cardCode)) return;            // 排除半成品自己
-        const L = latestMap.get(code);
-        if (!L) return;                                            // 卡已删
-        // 只认最新版本：旧版本的行还留在库里（只 INSERT），把它们算进来会虚增提示数量
-        if ((Number(ln.card_version) || 0) !== L.version) return;
-        if (seen.has(code)) return;
-        seen.add(code);
-        dependentCards.push({ card_code: code, name: L.name });
-      });
+      const lineRes = await da.listAll('shop_cost_card_line', { shop_id: shopId, material_id: virtualMaterialId });
+      dependentCards = pickDependentCards((allRes && allRes.data) || [], (lineRes && lineRes.data) || [], virtualMaterialId, cardCode);
     } catch (e) {
       // fail-soft：依赖查不到不能把同步本身搞失败（同步已经成功落库了）
       dependentCards = [];

@@ -70,6 +70,8 @@ Page({
       totalCost: TERMS.card.totalCost,
       price: TERMS.card.price,
       grossMargin: TERMS.card.grossMargin,
+      // R786：成本待补（不给百分比）
+      costBad: TERMS.card.costBad,
       version: TERMS.card.version,
       viewVersion: TERMS.nav.viewVersion,
       syncPrice: TERMS.nav.syncPrice,
@@ -185,6 +187,19 @@ Page({
     //   从本页 navigateTo 到编辑页再返回，栈深会变回 1，必须每次重算才准。
     this.setData({ island: islandBack.need() });
     this.load();
+    // 🔴 R786：编辑页保存半成品卡后，把「用到它的成品卡」名单交过来（globalData 交接，不走路由参数——
+    //   card_code 里有下划线/中文，拼 query 要 encode 两道，容易漏）。
+    //   收到就**直接进多选并预选**：只提示不给路 = 死指路（R572）。
+    try {
+      const app = getApp();
+      const pre = app && app.globalData && app.globalData.cardSyncPreselect;
+      if (Array.isArray(pre) && pre.length > 0) {
+        const sel = {};
+        pre.forEach((c) => { if (c) sel[c] = true; });
+        app.globalData.cardSyncPreselect = null;
+        this.setData({ selectMode: true, selected: sel });
+      }
+    } catch (e) { /* 交接失败不影响列表加载 */ }
   },
 
   // R731：孤岛态点「回首页」—— 本页是 M3，回「菜品账」hub（tabBar 页，必须 switchTab）
@@ -208,7 +223,11 @@ Page({
       } catch (err) { pinned = []; }
       const all = (d.list || []).map((c) => {
         // R298Y：未定价（price_fen=0）⇒ margin = null ⇒ 色带显「—」+ 灰，且三档筛选**永不命中**
-        const margin = c.price_fen > 0 ? c.gross_margin_pct : null;
+        // 🔴 R786（F2）：成本不可信（有行原料没填价 ⇒ 成本算 0）⇒ 毛利率一律不出数。
+        //   改前它会显示 100% 并排在毛利榜前面 —— 老板据此定价必亏（缺数 ≠ 0，本仓红线）。
+        //   后端 getCostCard 的 trustworthy 由 assessCardTrust 逐行现算（存量卡也覆盖）。
+        const costBad = c.trustworthy === false;
+        const margin = (!costBad && c.price_fen > 0) ? c.gross_margin_pct : null;
         return {
           card_code: c.card_code,
           version: c.version,
@@ -219,6 +238,7 @@ Page({
           price: c.price_fen > 0 ? api.fenToYuan(c.price_fen, 2) : '—',
           price_fen: c.price_fen,
           margin,
+          cost_bad: costBad,          // R786：列表上换成「成本待补」，不给百分比
           // 🔴 R298Y：色值也取自单源（改前是 wxml 里内联的三元表达式，与筛选口径各写各的 ⇒ 35% 的卡自相矛盾）
           margin_color: band.colorOf(margin),
           calc_mode: c.calc_mode,

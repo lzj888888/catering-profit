@@ -486,8 +486,10 @@ console.log('\n============ ⑧ 全渠道 totals（R254）============');
     && m8.grossFen === 4800 && m8.dishCount === 6 && m8.unmatchedCount === 4,
     JSON.stringify(m8));
   const z8 = (typeof mergeTotals8 === 'function') ? mergeTotals8(undefined, undefined) : null;
+  // R786：字段数 6 → 7（新增 noCostCount = 成本待补道数）。判据仍是「缺省入参不抛、不出 NaN」，
+  //   故这里同步为 7 —— 若将来再加字段，这条会红，提醒回到这里确认新字段的缺省语义。
   check('8-② 缺省入参按 0 处理（不抛、不产出 NaN）',
-    !!z8 && Object.keys(z8).length === 6
+    !!z8 && Object.keys(z8).length === 7
     && Object.keys(z8).every(function (k) { return z8[k] === 0; }),
     JSON.stringify(z8));
 
@@ -958,6 +960,50 @@ function section15() {
     c0.days === 0 && c0.coveredDays === 0 && c0.hasInterval === false && c0.hasUnknown === false);
 }
 section15();
+
+// ⑰ 段（R786 · 交叉审计 F2）：0 元成本的卡**不进排行**（否则毛利率 100%、排第一、污染四象限）
+(function section17() {
+  const S = require(path.join(ROOT, 'cloudfunctions/getDishReview/service.js'));
+  const norm = (x) => String(x == null ? '' : x).trim();
+  const deps = { normalizeDishName: norm, toMonth: () => '2026-11', lookupCardCode: () => '' };
+  const sales = [
+    { dish_key: '红烧肉', qty: 10, amount: 48000, platform: 'pos' },
+    { dish_key: '可乐', qty: 5, amount: 2500, platform: 'pos' },
+  ];
+  // 红烧肉成本正常；可乐的卡是「全行成本 0」（原料没填价）
+  const cards = [
+    { card_code: 'c1', version: 1, name: '红烧肉', total_cost: 2000, price_list: 4800 },
+    { card_code: 'c2', version: 1, name: '可乐', total_cost: 0, price_list: 500 },
+  ];
+  const r = S.buildDishReview(sales, cards, deps);
+  const names = r.dine_in.map((x) => x.name);
+  check('17-① 🔴 0 元成本的卡不进排行（改前毛利率 100% 会排第一）',
+    names.indexOf('可乐') < 0 && names.indexOf('红烧肉') >= 0, 'ranked=' + names.join(','));
+  check('17-② 它必须单列在 no_cost 里（不静默吞掉，红线 17 同族）',
+    Array.isArray(r.noCost) && r.noCost.length === 1 && r.noCost[0].name === '可乐',
+    'noCost=' + JSON.stringify((r.noCost || []).map((x) => x.name)));
+  check('17-③ totals.noCostCount 与名单一致（页面据此说「另有 N 道」）',
+    r.totals.noCostCount === (r.noCost || []).length, 'n=' + r.totals.noCostCount);
+
+  // 写入标记优先：即使 total_cost>0，只要写时判了不可信，也不进排行
+  const cards2 = [{ card_code: 'c3', version: 1, name: '可乐', total_cost: 500, price_list: 500, cost_untrusted: true, cost_missing: ['有效用量/成本'] }];
+  const r2 = S.buildDishReview([{ dish_key: '可乐', qty: 5, amount: 2500, platform: 'pos' }], cards2, deps);
+  check('17-④ 写入标记 cost_untrusted=true 优先于 total_cost（存量兜底 + 新卡标记两条路都走）',
+    r2.dine_in.length === 0 && r2.noCost.length === 1 && r2.noCost[0].reason === '有效用量/成本',
+    'ranked=' + r2.dine_in.length + ' reason=' + (r2.noCost[0] || {}).reason);
+
+  // 反证：成本正常的卡必须照常进榜（防"一刀切全剔"的假修）
+  const r3 = S.buildDishReview([{ dish_key: '红烧肉', qty: 10, amount: 48000, platform: 'pos' }],
+    [{ card_code: 'c1', version: 1, name: '红烧肉', total_cost: 2000, price_list: 4800 }], deps);
+  check('17-⑤ 反证：正常成本卡照常进榜、毛利率 = 58.33%（证明 ① 不是把所有菜都剔了）',
+    r3.dine_in.length === 1 && Math.abs(r3.dine_in[0].marginPct - 58.33) < 0.02,
+    'margin=' + (r3.dine_in[0] || {}).marginPct);
+
+  // 出参装配：云函数必须把 no_cost 带出去（否则页面无从解释"少了 N 道"）
+  const IDX = fs.readFileSync(path.join(ROOT, 'cloudfunctions/getDishReview/index.js'), 'utf8');
+  check('17-⑥ getDishReview 出参必须含 no_cost（页面要说「另有 N 道」，不许静默少给）',
+    IDX.indexOf('no_cost: dineNoCost') >= 0);
+})();
 
 // ⑯ 段（R574 / #110）：前端**真的**按云端 flag 选文案（不是把三种情况都写成一句话）
 function section16() {

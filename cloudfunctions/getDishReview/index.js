@@ -114,7 +114,7 @@ exports.main = async (event) => {
   //   🔴 分流在 service 层做（splitSales 可复算），不在 index 做业务判断。
   const { dineIn, takeaway: takeawaySales } = splitSales(allSales);
   const deps = { normalizeDishName, toMonth, lookupCardCode };
-  const { dine_in: ranked, unmatched, totals: dineTotals } = buildDishReview(dineIn, cards, deps);
+  const { dine_in: ranked, unmatched, noCost: dineNoCost, totals: dineTotals } = buildDishReview(dineIn, cards, deps);
   const takeawayResult = buildTakeawayReview(takeawaySales, cards, deps);
 
   // 🔴🔴 R254：顶层 totals 必须是【堂食 + 外卖】的全渠道合计 —— 原只取堂食一份，
@@ -261,6 +261,9 @@ exports.main = async (event) => {
     // 无外卖数据 ⇒ null（空态，不默认 0，红线 18）；有数据 ⇒ { by_platform, totals }
     takeaway: Object.keys(takeawayResult.by_platform).length ? takeawayResult : null,
     unmatched,
+    // 🔴 R786：成本待补的堂食菜（原料没填价 ⇒ 成本算 0）——**不进排行、不进四象限**，单列告知。
+    //   页面必须说出「另有 N 道菜成本没填全」，否则「少了 N 道」看着像丢数据（红线 17 同族）。
+    no_cost: dineNoCost,
     totals,                 // 🔴 R254：全渠道合计（堂食 + 各外卖平台），不再是「仅堂食」
     // R272：覆盖率 C 档口径 + 自助餐人均食材成本（分母剔除零售、自助计分子；自助另走人均成本）
     coverageA: coverage.coverageA,

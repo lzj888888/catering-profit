@@ -359,11 +359,16 @@ ok('⑧ 同步半成品后必须返回 dependent_cards（不许只回 virtual_ma
 ok('⑨ 反查对象是「引用了该虚拟原料的明细行」（按 material_id 查 line 表）',
   depSeg.indexOf("'shop_cost_card_line'") >= 0 && depSeg.indexOf('material_id: virtualMaterialId') >= 0);
 
+// 🔴 R786：选卡规则从 Controller 内联搬进了 service.js::pickDependentCards（两个包内同字副本）
+//   ⇒ ⑩/⑪ 的扫描面随之改到单源文件。**判据本身不变**（仍盯"只认最新版本""排除自己"两条不变量），
+//   行为级证据另见 ⑭~⑲（真跑 fixture，比 grep 强）。
+const depRuleSeg = read('cloudfunctions/saveCostCard/service.js');
+
 ok('⑩ 🔴 只认**最新版本**（旧版本行仍留在库里，不排除会虚增提示数量）',
-  depSeg.indexOf('ln.card_version') >= 0 && depSeg.indexOf('!== L.version') >= 0);
+  depRuleSeg.indexOf('ln.card_version') >= 0 && depRuleSeg.indexOf('!== L.version') >= 0);
 
 ok('⑪ 排除半成品自己（不能把自己算成依赖）',
-  depSeg.indexOf('code === String(cardCode)') >= 0);
+  depRuleSeg.indexOf('code === String(selfCardCode || ') >= 0);
 
 ok('⑫ 🔴 前端收到依赖必须弹窗，且「去同步」要**预选**那些卡（只提示不给路＝死指路 R572）',
   cardListSrc.indexOf('dependent_cards') >= 0
@@ -372,6 +377,61 @@ ok('⑫ 🔴 前端收到依赖必须弹窗，且「去同步」要**预选**那
 
 ok('⑬ unchanged 时不提示依赖（成本没变，依赖自然也不用动）',
   /const dep = \(!\(r && r\.unchanged\)/.test(cardListSrc));
+
+// ================= ⑭~⑲（R786 · 交叉审计 F4）：保存半成品卡也要报依赖 =================
+// 背景：R784 只补了 syncCostCard 这条入口。老板**改配方**（编辑半成品卡 → 保存）时同样会更新虚拟原料，
+//   引用它的成品卡同样静默变旧 —— 而"改配方"比"点同步"自然得多。
+// 选卡规则已抽成 service.js::pickDependentCards（两个包内同字副本），这里对拍 + 钉住接线。
+{
+  const SAVE_SVC = require(path.join(ROOT, 'cloudfunctions/saveCostCard/service.js'));
+  const SYNC_SVC = require(path.join(ROOT, 'cloudfunctions/syncCostCard/service.js'));
+  const saveIdx = read('cloudfunctions/saveCostCard/index.js');
+  const syncIdx = read('cloudfunctions/syncCostCard/index.js');
+  const editPage = read('subpkg/biz/card/edit.js');
+  const cardList = read('subpkg/biz/card/index.js');
+
+  // fixture：两张成品卡引用同一个虚拟原料；其中一张有两行（去重）；另一张只有旧版本引用（版本过滤）
+  const cards = [
+    { card_code: 'CC_A', version: 1, name: '老A' }, { card_code: 'CC_A', version: 2, name: 'A' },
+    { card_code: 'CC_B', version: 1, name: 'B' },
+    { card_code: 'VM_SELF', version: 1, name: '红油(半成品)' },
+  ];
+  const lines = [
+    { card_code: 'CC_A', card_version: 2, material_id: 'VM1', quantity: 1 },
+    { card_code: 'CC_A', card_version: 2, material_id: 'VM1', quantity: 2 },   // 同卡两行 ⇒ 去重
+    { card_code: 'CC_B', card_version: 1, material_id: 'VM1', quantity: 1 },
+    { card_code: 'VM_SELF', card_version: 1, material_id: 'VM1', quantity: 1 }, // 自己 ⇒ 排除
+    { card_code: 'CC_B', card_version: 9, material_id: 'VM1', quantity: 1 },    // 非最新版本 ⇒ 不算
+    { card_code: 'CC_C', card_version: 1, material_id: 'VM9', quantity: 1 },    // 别的原料 ⇒ 不算
+  ];
+  const a = SAVE_SVC.pickDependentCards(cards, lines, 'VM1', 'VM_SELF');
+  const b = SYNC_SVC.pickDependentCards(cards, lines, 'VM1', 'VM_SELF');
+
+  ok('⑭ 两个包内的 pickDependentCards **逐字相同且输出一致**（云函数不能跨包 require，只能靠对拍）',
+    JSON.stringify(a) === JSON.stringify(b) && a.length === 2,
+    JSON.stringify(a));
+
+  ok('⑮ 选卡规则三条不变量：只认最新版本 / 排除自己 / 同卡去重',
+    a.length === 2 && a[0].card_code === 'CC_A' && a[1].card_code === 'CC_B'
+    && a.every((x) => x.card_code !== 'VM_SELF'),
+    a.map((x) => x.card_code).join(','));
+
+  ok('⑯ saveCostCard 真的接线：调用 pickDependentCards 且出参带 dependent_cards',
+    saveIdx.indexOf('pickDependentCards(') >= 0 && saveIdx.indexOf('dependent_cards: dependentCards') >= 0);
+
+  ok('⑰ 编辑页保存成功后有依赖弹窗（写配方这条路也要提示）',
+    editPage.indexOf('notifyDependents') >= 0
+    && editPage.indexOf('o.dependent_cards') >= 0
+    && editPage.indexOf('TERMS.card.syncHalfDep(') >= 0);
+
+  ok('⑱ 🔴「去同步」要**预选**：编辑页把名单交给列表页，列表页 onShow 消费并进多选（只提示不给路＝死指路 R572）',
+    editPage.indexOf('cardSyncPreselect') >= 0
+    && cardList.indexOf('cardSyncPreselect') >= 0
+    && /selectMode: true, selected: sel/.test(cardList));
+
+  ok('⑲ 反证：virtualMaterialId 为空 ⇒ 返回空数组（普通菜保存不做这两次全表查询）',
+    SAVE_SVC.pickDependentCards(cards, lines, '', 'CC_A').length === 0);
+}
 
 ok('S5 断言数下界（≥20）', pass + problems.length >= 20, String(pass + problems.length));
 

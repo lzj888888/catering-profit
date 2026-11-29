@@ -73,6 +73,8 @@ function rankReview(sales, cards, deps) {
   const lookupCardCode = deps.lookupCardCode;            // 可空 ⇒ 无映射表时退化为纯名称匹配
   const ranked = [];
   const unmatched = [];
+  // 🔴 R786：卡的成本不可信（全行成本为 0 / 0 元卡）⇒ 不进排名，单列
+  const noCost = [];
   for (const [dishKey, a] of agg) {
     let cardCode = '';
     if (typeof lookupCardCode === 'function') {
@@ -84,6 +86,24 @@ function rankReview(sales, cards, deps) {
     const card = cardCode ? latestByCode.get(cardCode) : null;
     if (!card) {
       unmatched.push({ dish_key: dishKey, name: dishKey, qty: a.qty, amountFen: a.amountFen });
+      continue;
+    }
+    // 🔴 R786（交叉审计 F2）：**0 元成本的卡不进排名**。
+    //   改前：Number(card.total_cost) || 0 ⇒ 成本 0、毛利 = 营收、毛利率 100%
+    //   ⇒ 它会被排在**毛利榜第一**，而四象限直接吃这份 ranked
+    //   ⇒ 老板看到一道「明星菜」，实际是没填原料单价。
+    //   判据两条取或：① 写入时记的 cost_untrusted（R786 起新卡才有）② total_cost<=0（存量卡兜底）。
+    //   为什么不许给 0：0 是「成本是 0 元」的断言，而我们并不知道 —— 缺数 ≠ 0（本仓红线）。
+    const untrusted = (card.cost_untrusted === true) || !(Number(card.total_cost) > 0);
+    if (untrusted) {
+      noCost.push({
+        dish_key: dishKey,
+        name: card.name || dishKey,
+        qty: a.qty,
+        amountFen: a.amountFen,
+        card_code: cardCode,
+        reason: (card.cost_missing && card.cost_missing[0]) || '成本未填全',
+      });
       continue;
     }
     const unitCostFen = Number(card.total_cost) || 0;
@@ -114,9 +134,11 @@ function rankReview(sales, cards, deps) {
     grossFen: ranked.reduce((s, x) => s + x.grossFen, 0),
     dishCount: ranked.length,
     unmatchedCount: unmatched.length,
+    // R786：成本待补（不进排名、不进四象限）的道数 —— 页面必须说出来，否则「少了 N 道」像丢数据
+    noCostCount: noCost.length,
   };
 
-  return { ranked, unmatched, totals };
+  return { ranked, unmatched, noCost, totals };
 }
 
 /**
@@ -127,8 +149,8 @@ function rankReview(sales, cards, deps) {
  * @returns {{dine_in:Array, unmatched:Array, totals:Object}}
  */
 function buildDishReview(sales, cards, deps) {
-  const { ranked, unmatched, totals } = rankReview(sales, cards, deps);
-  return { dine_in: ranked, unmatched, totals };
+  const { ranked, unmatched, noCost, totals } = rankReview(sales, cards, deps);
+  return { dine_in: ranked, unmatched, noCost, totals };
 }
 
 /**
@@ -153,18 +175,19 @@ function buildTakeawayReview(sales, cards, deps) {
   }
 
   const by_platform = {};
-  const totals = { qty: 0, amountFen: 0, costFen: 0, grossFen: 0, dishCount: 0, unmatchedCount: 0 };
+  const totals = { qty: 0, amountFen: 0, costFen: 0, grossFen: 0, dishCount: 0, unmatchedCount: 0, noCostCount: 0 };
   for (const [p, list] of byPlatform) {
-    const { ranked, unmatched, totals: t } = rankReview(list, cards, deps);
+    const { ranked, unmatched, noCost, totals: t } = rankReview(list, cards, deps);
     // v1.7 C-5：零价高销量行照常入榜，仅加标记
     for (const r of ranked) r.zeroAmount = (r.amountFen === 0 && r.qty > 0);
-    by_platform[p] = { ranked, unmatched, totals: t };
+    by_platform[p] = { ranked, unmatched, noCost, totals: t };
     totals.qty += t.qty;
     totals.amountFen += t.amountFen;
     totals.costFen += t.costFen;
     totals.grossFen += t.grossFen;
     totals.dishCount += t.dishCount;
     totals.unmatchedCount += t.unmatchedCount;
+    totals.noCostCount += (t.noCostCount || 0);
   }
   return { by_platform, totals };
 }
@@ -188,7 +211,7 @@ function buildTakeawayReview(sales, cards, deps) {
  * @param {Object} b 外卖 totals（缺省视为全 0）
  * @returns {{qty:number, amountFen:number, costFen:number, grossFen:number, dishCount:number, unmatchedCount:number}}
  */
-const TOTALS_FIELDS = ['qty', 'amountFen', 'costFen', 'grossFen', 'dishCount', 'unmatchedCount'];
+const TOTALS_FIELDS = ['qty', 'amountFen', 'costFen', 'grossFen', 'dishCount', 'unmatchedCount', 'noCostCount'];
 
 function mergeTotals(a, b) {
   const out = {};

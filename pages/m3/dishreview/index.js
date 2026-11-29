@@ -655,6 +655,17 @@ Page({
     if (!quadrant.ok && !quadrant.reason && dineIn.length === 0 && tkDishCnt > 0) {
       quadrant = { ok: false, reason: 'no_dinein', notText: TERMS.card.quadNoDineIn, cells: [] };
     }
+    // 🔴 R786（F2）：成本待补的菜（原料没填价 ⇒ 成本算 0）**不进排行也不进四格**，
+    //   后端 getDishReview 已把它们单列在 no_cost 里。这里必须**说出来**：
+    //   少了 N 道却一个字不提，老板会以为数据丢了（红线 17 同族）。
+    //   ⚠️ 挂在 quadrant 上而不是单独一块：它解释的正是"四格里为什么少了这些菜"。
+    const noCostRows = Array.isArray(d.no_cost) ? d.no_cost : [];
+    if (noCostRows.length > 0) {
+      quadrant = Object.assign({}, quadrant, {
+        noCostCount: noCostRows.length,
+        noCostText: TERMS.card.quadNoCost.replace('{n}', String(noCostRows.length)),
+      });
+    }
 
     // 🔴 R249-B（附带发现，与 is_deleted 同轮修）：外卖的「未匹配菜品」**只**嵌在
     //   `takeaway.by_platform[p].unmatched` 里，而前端**从不读**它（只读顶层 `d.unmatched`，

@@ -132,6 +132,8 @@ Page({
       secCost: TERMS.card.secCost,
       secPrice: TERMS.card.secPrice,
       grossMargin: TERMS.card.grossMargin,
+      // R786：模式 B 的辅料是整批口径（模板里按 calcMode 二选一）
+      auxAmountBatch: TERMS.card.auxAmountBatch,
       stickyRecalc: TERMS.card.stickyRecalc,
       stickyEmpty: TERMS.card.stickyEmpty,
       needLineForCalc: TERMS.card.needLineForCalc,
@@ -1378,7 +1380,44 @@ Page({
       title: TERMS.ui.savedDone,
       content: receipt + (extra ? '\n' + extra : ''),
       showCancel: false,
-      success: () => wx.navigateBack(),
+      success: () => {
+        // 🔴 R786：这是**半成品卡**且真有成品卡引用它 ⇒ 先提示依赖，确认后再返回（顺序不能反：
+        //   navigateBack 之后页面已销毁，弹窗弹不出来）。
+        const dep = (o && Array.isArray(o.dependent_cards)) ? o.dependent_cards : [];
+        if (dep.length > 0) { this.notifyDependents(dep); return; }
+        wx.navigateBack();
+      },
+    });
+  },
+
+  // 🔴 R786（交叉审计 F4）：保存半成品卡后告知「还有 N 道菜用到它，成本没跟着变」。
+  //   为什么保存这条路也要：改配方比点「同步」自然得多 —— 老板改完红油以为 10 道菜都更新了。
+  //   为什么只报出、不自动改：与 M3.19 / R784 同一条纪律（一次悄悄改 10 张卡比不改更危险）。
+  //   为什么给「去同步」：只提示不给路 = 死指路（R572）。
+  notifyDependents(dep, stay) {
+    const list = Array.isArray(dep) ? dep.filter((d) => d && d.card_code) : [];
+    if (list.length === 0) { if (!stay) wx.navigateBack(); return; }
+    const n = list.length;
+    const names = list.slice(0, 3).map((x) => x.name || x.card_code).join('、') + (n > 3 ? ' 等' : '');
+    wx.showModal({
+      title: TERMS.card.syncHalfTitle,
+      content: TERMS.card.syncHalfDep(n, names),
+      confirmText: TERMS.card.syncHalfGo,
+      cancelText: TERMS.card.syncHalfSkip,
+      confirmColor: '#1e3a5f',
+      success: (m) => {
+        if (m.confirm) {
+          // 名单交给列表页（onShow 里消费），由它进多选并**预选**这些卡
+          try {
+            const app = getApp();
+            if (app) { app.globalData = app.globalData || {}; app.globalData.cardSyncPreselect = list.map((d) => d.card_code); }
+          } catch (e) { /* 交接失败：退回只返回，不阻断 */ }
+          wx.navigateBack();
+          return;
+        }
+        // 新增态（stay=true）点是/否都留在本页继续录下一道；编辑态一律返回列表
+        if (!stay) wx.navigateBack();
+      },
     });
   },
 
@@ -1968,6 +2007,9 @@ Page({
         const gFen = Number(oc.gross_profit_fen) || 0;
         const mh = moneyHint(cFen, cFen + gFen, this.data.targetMargin);
         this.afterSaved(card.name, oc.quota, mh.text);
+        // 🔴 R786：新增的半成品卡若有成品卡引用它，同样要告知（stay=true：不打断连续录入）
+        const dep2 = Array.isArray(oc.dependent_cards) ? oc.dependent_cards : [];
+        if (dep2.length > 0) this.notifyDependents(dep2, true);
       }
     } catch (e) {
       this.setData({ saving: false });

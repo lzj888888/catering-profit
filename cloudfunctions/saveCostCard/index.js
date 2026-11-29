@@ -29,7 +29,7 @@ const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
 const { buildComboLines, judgeComboRef } = common.comboDerive;   // M3.16 套餐（派生层单源）
-const { buildSnapshotLines, calcCostCard, wouldCreateCycle, judgeCardQuota, netUnitCostWan } = require('./service');
+const { buildSnapshotLines, calcCostCard, wouldCreateCycle, judgeCardQuota, netUnitCostWan, pickDependentCards } = require('./service');
 const { validateInput } = require('./validate');
 
 // 🔒 R213 写限流（批次 0 §2.2.5 · openid 维度 60 次/分钟）
@@ -346,6 +346,14 @@ exports.main = async (event) => {
     };
   }
 
+  // 🔴 R786（交叉审计 F2）：把「这张卡的成本可不可信」在**写入时**定下来。
+  //   为什么不在读的时候算：getDishReview 只读 shop_cost_card（不读明细行），
+  //   而可信度必须看每一行的净料成本 —— 写时算一次，读侧零额外查询。
+  //   判据与 getCostCard/resolve.js::assessCardTrust 同口径（无有效行 ⇒ 不可信）。
+  const trustMissing = [];
+  if (snap.lines.length === 0) trustMissing.push('明细行');
+  else if (!snap.lines.some((l) => (Number(l.quantity) || 0) > 0 && (Number(l.net_unit_cost) || 0) > 0)) trustMissing.push('有效用量/成本');
+
   const createdBy = userId;
   const cardDoc = {
     card_code: cardCode,
@@ -355,6 +363,9 @@ exports.main = async (event) => {
     //   'draft' 目前**无任何生产者**（尚无"只存不算"的入口），此字段是为将来草稿态预留的空间 + 计数口径的锚点。
     //   ⚠️ 计数侧按 `!== 'draft'` 兼容存量（见 checkQuota/index.js 注释），新增也必须显式赋值，不可依赖默认值。
     calc_status: 'calculated',
+    // R786：成本可信度（true=有行成本是 0/缺 ⇒ 毛利率不可信）。存量卡无此字段 ⇒ 读侧按 total_cost>0 兜底
+    cost_untrusted: trustMissing.length > 0,
+    cost_missing: trustMissing,
     name: card.name,
     category: card.category || '',
     tags: card.tags || '',
@@ -471,6 +482,24 @@ exports.main = async (event) => {
     }
   }
 
+  // 🔴 R786（交叉审计 F4）：保存**半成品**后，引用它虚拟原料的成品卡也不会跟着变（快照隔离）。
+  //   改前只有 syncCostCard 返回 dependent_cards（R784），**保存这条路一个字都不提示** ⇒
+  //   老板改完红油配方以为 10 道菜都更新了，实际全是旧成本 —— 而且"改配方"比"点同步"更自然、更常见。
+  //   纪律同 R784：只**报出**名单，绝不自动级联改卡（一次悄悄改 10 张卡比不改更危险）。
+  //   ⚠️ 只在真的更新了虚拟原料时才算（virtualMaterialId 非空）——普通菜保存不做这两次全表查询。
+  let dependentCards = [];
+  if (virtualMaterialId) {
+    try {
+      const allRes = await da.listAll('shop_cost_card', { shop_id: shopId });
+      const lineRes = await da.listAll('shop_cost_card_line', { shop_id: shopId, material_id: virtualMaterialId });
+      // 选卡规则单源：service.js::pickDependentCards（与 syncCostCard 同字副本，守卫 ⑭ 对拍）
+      dependentCards = pickDependentCards((allRes && allRes.data) || [], (lineRes && lineRes.data) || [], virtualMaterialId, cardCode);
+    } catch (e) {
+      // fail-soft：依赖查不到不能把保存本身搞失败（卡已经落库了）
+      dependentCards = [];
+    }
+  }
+
   const out = {
     shop_id: shopId,
     card_code: cardCode,
@@ -485,6 +514,7 @@ exports.main = async (event) => {
     reverse_price_fen: result.reverse_price_fen,
     lines: lineRows,
     virtual_material_id: virtualMaterialId,
+    dependent_cards: dependentCards,   // R786：只报出不改卡（前端据此提示「去同步」）
     client_request_id: clientRequestId || '',
     quota: quotaOut,        // R643：{used, limit, remain, is_paid}；编辑已有卡（不占额度）时为 null
   };

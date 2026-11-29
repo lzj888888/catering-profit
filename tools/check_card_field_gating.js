@@ -29,8 +29,15 @@ const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card;
 const GATE = "inputMode === 'pro' || showMore";
 
 // 取「某个标签所在的 field/line 开始标签」—— 往回找最近的一个 <view class="field"...> 或 <view class="line"...>
+// 🔴 R786：标签可以是三元表达式（模式 B 用 auxAmountBatch「整批」，模式 A 用 auxAmount）。
+//   ⇒ 查找面从「{{t.key}} 精确串」放宽到「t.key 出现在模板里」，否则一改成三元就"字段未找到"。
+function keyPos(labelKey) {
+  const exact = WXML.indexOf('{{t.' + labelKey + '}}');
+  if (exact >= 0) return exact;
+  return WXML.indexOf('t.' + labelKey);   // 三元里的 t.auxAmountBatch / t.auxAmount
+}
 function openTagOf(labelKey) {
-  const i = WXML.indexOf('{{t.' + labelKey + '}}');
+  const i = keyPos(labelKey);
   if (i < 0) return null;
   const before = WXML.slice(0, i);
   const m = before.match(/<view class="(field|line)"[^>]*>/g);

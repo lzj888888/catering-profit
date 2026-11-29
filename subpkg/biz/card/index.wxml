@@ -103,7 +103,8 @@
       <text class="val">{{t.cur}}{{item.total_cost}}</text>
       <text class="dot">·</text>
       <text class="lbl">{{t.grossMargin}}</text>
-      <text class="val" style="color:{{item.margin_color}};">{{item.margin === null ? '—' : (item.margin) + '%'}}</text>
+      <!-- 🔴 R786：成本不可信时不给百分比（改前它会显示 100%，老板据此定价必亏） -->
+      <text class="val" style="color:{{item.margin_color}};">{{item.cost_bad ? t.costBad : (item.margin === null ? '—' : (item.margin) + '%')}}</text>
       <text class="dot">·</text>
       <text class="lbl">{{t.version}} {{item.version}}</text>
     </view>

@@ -14,7 +14,7 @@ const { makeAdapter } = common.dataAdapter;
 const { comboInsight } = common.comboDerive;         // M3.16 套餐（派生层单源）
 const { cardToOutput, groupLinesByCard } = require('./service');
 const { validateInput } = require('./validate');
-const { resolveEffectiveCards } = require('./resolve'); // P0-0 护栏：所有成本计算经此取「生效卡」
+const { resolveEffectiveCards, assessCardTrust } = require('./resolve'); // P0-0 护栏：所有成本计算经此取「生效卡」
 
 // 🔴 R547（M6）：原来这里是 `loadLines` 的**逐卡**版本（在 for 循环里 await），N 张卡 = N 次串行查询
 //   ⇒ 20 张卡要 21 次库往返（本函数还要 listAll 全部版本行，本身就慢），手机端首屏肉眼可见地卡。
@@ -92,6 +92,13 @@ exports.main = async (event) => {
     }
     out.prev_total_cost_fen = prevCost && prevCost.cost != null ? prevCost.cost : null;
     out.lines = linesByRow.get(card._id) || [];
+    // 🔴 R786（交叉审计 F2）：把「这张卡的成本可不可信」**当场算出来**（逐行看净料成本）。
+    //   为什么要读时也算：写入时记的 cost_untrusted 只覆盖改后新建的卡，**存量卡没有这个字段**
+    //   ⇒ 老板手上已有的零价卡会继续显示 100% 毛利率。assessCardTrust 是既有 fail-closed 资产
+    //   （R547 就写好、一直只有 selftest 在用），这里第一次真正接上生产链路。
+    const trust = assessCardTrust(card, out.lines);
+    out.trustworthy = trust.trustworthy;
+    out.missing = trust.missing;
     // M3.16 套餐：装配三个显示信息（顾客省 / 我少赚 / 成本结构）。
     //   子卡单份成本与挂牌价取**锁定版本**（sub_version）的子卡 doc；子卡已软删 ⇒ 回退明细行快照。
     if (out.card_type === 3) {

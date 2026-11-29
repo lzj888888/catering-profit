@@ -154,7 +154,7 @@ function wouldCreateCycle(outputId, childVirtualIds, edgesFromVirtual) {
   return false;
 }
 
-module.exports = { netUnitCostWan, buildSnapshotLines, calcCostCard, wouldCreateCycle, MAX_DEPTH, judgeCardQuota };
+module.exports = { netUnitCostWan, buildSnapshotLines, calcCostCard, wouldCreateCycle, MAX_DEPTH, judgeCardQuota, pickDependentCards };
 
 // ===================== M3.22（批次 A1）· 成本卡配额判定（纯函数，可独立单测）=====================
 // 🔴 引擎段（netUnitCostWan / buildSnapshotLines / calcCostCard / wouldCreateCycle）一字未改；
@@ -190,4 +190,49 @@ function judgeCardQuota(limits, activeCount, isPaid) {
     hit_free_limit: !paid && used >= freeLimit,
     hit_hard_limit: used >= hardLimit,
   };
+}
+// ===================== R786（交叉审计）· 半成品 → 依赖它的成品卡 =====================
+// 背景：成本卡是快照隔离。改了半成品（改配方 / 同步原料价）之后，引用它的成品卡**不会跟着变**，
+//   改前没有任何提示 ⇒ 老板以为 10 道用红油的菜都更新了，实际全是旧成本。
+// 纪律（与 M3.19「影响面页只展示、绝不一键改卡」同一条）：这里只**报出**名单，绝不自动级联改卡。
+// 三条不变量（少一条就让提示虚增或指错）：
+//   ① 只认**最新版本** —— 旧版本明细行还在库里（只 INSERT 不 UPDATE），算进来会虚增数量；
+//   ② 排除半成品自己 —— 否则红油卡会把自己算成"用到红油"；
+//   ③ 同一张卡只出现一次（去重：一张卡若有两行都引用它）。
+// ⚠️ 本函数在 saveCostCard / syncCostCard 两个包内各有一份**逐字相同**的副本
+//   （云函数不能跨包 require）。一致性由 tools/check_material_price_impact.js 的 ⑭ 组对拍。
+/**
+ * @param {Array<object>} allCards 全店 shop_cost_card 行（含全部历史版本）
+ * @param {Array<object>} allLines 全店 shop_cost_card_line 行
+ * @param {string} virtualMaterialId 被改动的虚拟原料 id（空 ⇒ 返回空数组）
+ * @param {string} selfCardCode 半成品自己的 card_code（要排除）
+ * @returns {Array<{card_code:string, name:string}>}
+ */
+function pickDependentCards(allCards, allLines, virtualMaterialId, selfCardCode) {
+  const out = [];
+  const vid = String(virtualMaterialId || '');
+  if (!vid) return out;
+  // ① card_code → 最新版本号 + 名称
+  const latest = new Map();
+  for (const c of (allCards || [])) {
+    const code = String((c && c.card_code) || '');
+    if (!code) continue;
+    const v = Number(c.version) || 0;
+    const cur = latest.get(code);
+    if (!cur || v > cur.version) latest.set(code, { version: v, name: (c && c.name) || '' });
+  }
+  const seen = new Set();
+  for (const ln of (allLines || [])) {
+    if (String((ln && ln.material_id) || '') !== vid) continue;
+    const code = String((ln && ln.card_code) || '');
+    if (!code) continue;
+    if (code === String(selfCardCode || '')) continue;        // ② 排除自己
+    const L = latest.get(code);
+    if (!L) continue;                                          // 卡已软删/不存在
+    if ((Number(ln.card_version) || 0) !== L.version) continue; // ① 只认最新版本
+    if (seen.has(code)) continue;                               // ③ 去重
+    seen.add(code);
+    out.push({ card_code: code, name: L.name });
+  }
+  return out;
 }

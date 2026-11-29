@@ -360,7 +360,10 @@
        否则老板要么不填（默认值未必对），要么凭感觉填一个 30% 把成本算高。 -->
   <view class="im-tip" wx:if="{{inputMode === 'novice' && !lean}}">{{t.lossExplain}}</view>
   <view class="field" wx:if="{{inputMode === 'pro' || showMore}}">
-    <text class="lbl">{{t.auxAmount}}</text>
+    <!-- 🔴 R786：模式 B 的辅料是**整批**口径（引擎先加总、再 ÷ 出货量）。
+         共用「辅料分摊（元）」时，老板按每份填 1.5 元会被当整批 ⇒ 成本少算 (出货量−1) 倍、毛利虚高。
+         三元表达式写在模板里（不在 js 里存一份 auxLabel）—— 少一份 state 就少一处能漂的地方。 -->
+    <text class="lbl">{{calcMode === 'B' ? t.auxAmountBatch : t.auxAmount}}</text>
     <input class="val-input" type="digit" value="{{auxYuan}}" bindinput="onAux"  adjust-position="{{true}}" cursor-spacing="20" />
   </view>
   <view class="sec-lite">{{t.secPrice}}</view>

@@ -236,6 +236,8 @@
         </view>
         <!-- 🔴 R782：没进四格的菜单独列出（无类目 / 同类菜不足 3 道），不静默吞掉 -->
         <view class="quad-unc" wx:if="{{quadrant.unclassifiedText}}">{{quadrant.unclassifiedText}}</view>
+        <!-- 🔴 R786：成本待补的菜也不进四格 —— 必须点名，否则"少了 N 道"看着像丢数据 -->
+        <view class="quad-unc" wx:if="{{quadrant.noCostText}}">{{quadrant.noCostText}}</view>
         <view class="muted quad-note">{{t.quadNote}}</view>
       </view>
       <view class="card2" wx:else>
