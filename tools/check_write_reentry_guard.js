@@ -51,7 +51,7 @@ const BS = String.fromCharCode(92);
 const TARGETS = [
   { file: 'subpkg/biz/card/index.js', fn: 'onSync', flag: 'syncing', write: 'syncCostCard' },
   { file: 'subpkg/biz/card/index.js', fn: 'onBatchSyncRun', flag: 'syncing', write: 'syncCostCard' },
-  { file: 'subpkg/biz/card/index.js', fn: 'onCopy', flag: 'copying', write: 'saveCostCard' },
+  // 🔴 R788：复制逻辑收成 copyCardCore（onCopy 只委托）⇒ 扫描面跟着搬；\n  //   连点锁 copying 也一并下移到 core（写库的锁必须跟着写库的函数走）。\n  { file: 'subpkg/biz/card/index.js', fn: 'copyCardCore', flag: 'copying', write: 'saveCostCard' },
   { file: 'subpkg/biz/card/version.js', fn: 'doRestore', flag: 'restoring', write: 'saveCostCard' },
   // 🔴 H3（2026-10-27 审计）：新建保存路径漏守 —— 闸门原在 `await confirmDupName` 之后，
   //   连点两次可落两张同名卡（幂等键各取 Date.now()，服务端认成两次不同请求）。

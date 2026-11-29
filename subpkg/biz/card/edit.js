@@ -134,6 +134,10 @@ Page({
       grossMargin: TERMS.card.grossMargin,
       // R786：模式 B 的辅料是整批口径（模板里按 calcMode 二选一）
       auxAmountBatch: TERMS.card.auxAmountBatch,
+      // R788：规格区「复制成独立卡」入口（半份/小份是估算，要准就走这条路）
+      specCopyToCard: TERMS.card.specCopyToCard,
+      specEstimateTag: TERMS.card.specEstimateTag,
+      specCopyHint: TERMS.card.specCopyHint,
       stickyRecalc: TERMS.card.stickyRecalc,
       stickyEmpty: TERMS.card.stickyEmpty,
       needLineForCalc: TERMS.card.needLineForCalc,
@@ -1837,6 +1841,21 @@ Page({
     });
   },
 
+  // 🔴 R788：把当前卡复制成一张独立卡（典型用途：加「小份」）。
+  //   为什么不在规格里乘系数了事：半份/小份的比例是**这家店自己的**，小份的豆腐少放、
+  //   可葱姜蒜、锅底油几乎不跟着减 ⇒ 单一系数原理上就估不准（李老师 2026-11-29 指出）。
+  //   真正准的路只有"各自称重"，所以这里给的是**复制一张新卡让你改用量**这条落地路径。
+  //   ⚠️ 不在这里重写"取卡 + 提交"：复制逻辑已有单一实现在列表页（含套餐子卡行、line_kind 等易漏字段），
+  //      两份实现迟早漂移（R297-⑥ 的教训）。这里只做**交接**：记下 card_code 返回列表，由它执行。
+  copyToSpecCard() {
+    const cc = this.data.card_code;
+    if (!cc) { wx.showToast({ title: TERMS.card.specCopyNeedSave, icon: 'none' }); return; }
+    try {
+      const app = getApp();
+      if (app) { app.globalData = app.globalData || {}; app.globalData.cardCopyFrom = cc; }
+    } catch (e) { /* 交接失败不阻断，退化为只返回 */ }
+    wx.navigateBack();
+  },
   // 保存 → saveCostCard（后端重算落库；编辑 = 带 card_code 另存新版本）
   async onSave() {
     // 🔴 R547（M5）：读不到卡（loadMissing）⇒ **一律不保存**。

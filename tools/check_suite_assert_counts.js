@@ -105,7 +105,7 @@ const CASES = [
   // R150 扩面（round150）：多规格派生层守卫同批纳入 —— 它的 L3 三条腿恒等（全 1 / 压力样本 / 空系数表）、
   //   A-e 半份五项锚点与 C1~C4 反恒真正是「非恒真」的凭据；断言数不受守则「删掉压力样本腿 +
   //   删掉一条影子」就等于把守卫悄悄改小（判据仍全绿而证明力归零），与 round73 立本守卫的根因同族。
-  { key: 'check_spec_derive', rel: 'tools/check_spec_derive.js' },     // 26 条（含 C1~C5 影子）
+  { key: 'check_spec_derive', rel: 'tools/check_spec_derive.js' },     // 32 条（含 C1~C5 影子；R788 加 E 组 6 条：估算文案/准路径/结果标注/复制入口/单一实现/反恒真）
   // R151 扩面（round151）：单位池 / 计量族 / 单价单位守卫同批纳入 —— 它的 L3 单源自洽
   //   （两池逐项同源 / 倍率表全覆盖 / 族表全覆盖）与 C1~C6 反恒真正是「非恒真」的凭据；
   //   断言数不受守则「删掉一条影子 + 调低下界」就等于把守卫悄悄改小（判据仍全绿而证明力归零）。
@@ -340,7 +340,7 @@ const CASES = [
   //   删掉任一段判据仍全绿，只有本守卫能发现（与 round73 同族）。
   { key: 'check_amort_disposal', rel: 'tools/check_amort_disposal.js' }, // 24 条（R744：A 金额 4 + B 时间 4 + C 闭包 2 + D 归档冻结 5 + E 同源 3 + F 自失效 3）
   // R746：元审计发现这 5 个 M3 守卫不在下界保护内 —— 删其反恒真护栏仍全绿（round73 同族）。
-  { key: 'check_m3_card_roundtrip', rel: 'tools/check_m3_card_roundtrip.js' },    // 38 条（往返保真）
+  { key: 'check_m3_card_roundtrip', rel: 'tools/check_m3_card_roundtrip.js' },    // 39 条（往返保真；R788 复制逻辑搬到 copyCardCore，扫描面随迁 +新增 ③-n 只许委托）
   { key: 'check_m3_margin_bands', rel: 'tools/check_m3_margin_bands.js' },        // 15 条（毛利率色阶单源）
   { key: 'check_m3_page_behavior', rel: 'tools/check_m3_page_behavior.js' },      // 29 条（编辑页行为）
   { key: 'check_m3_storage_isolation', rel: 'tools/check_m3_storage_isolation.js' }, // 40 条（本地存储隔离）

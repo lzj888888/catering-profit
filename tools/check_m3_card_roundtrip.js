@@ -193,11 +193,13 @@ const srcGetVer = stripComments(rawGetVer);
 // ============ 抽取 ============
 const verLoad = fnBody(srcVer, /async\s+load\s*\(\s*\)\s*\{/);
 const verRestore = fnBody(srcVer, /async\s+doRestore\s*\([^)]*\)\s*\{/);
-const idxCopy = fnBody(srcIdx, /async\s+onCopy\s*\([^)]*\)\s*\{/);
+// 🔴 R788：复制逻辑从 onCopy 抽成了 copyCardCore（单一实现，两个调用方共用）。
+//   本组断言原来扫 onCopy 体 ⇒ 搬家后会误判「字段丢失」，故扫描面跟着搬到 copyCardCore。
+const idxCopy = fnBody(srcIdx, /async\s+copyCardCore\s*\([^)]*\)\s*\{/);
 
 ok('P1 load() 函数体已抽取', !!verLoad && verLoad.length >= 400, verLoad ? verLoad.length + ' 字符' : '未找到');
 ok('P2 doRestore() 函数体已抽取', !!verRestore && verRestore.length >= 300, verRestore ? verRestore.length + ' 字符' : '未找到');
-ok('P3 onCopy() 函数体已抽取', !!idxCopy && idxCopy.length >= 300, idxCopy ? idxCopy.length + ' 字符' : '未找到');
+ok('P3 copyCardCore() 函数体已抽取（复制逻辑单源）', !!idxCopy && idxCopy.length >= 300, idxCopy ? idxCopy.length + ' 字符' : '未找到');
 if (!verLoad || !verRestore || !idxCopy) {
   no('P4 前置：函数体抽取失败 ⇒ fail-closed', '防止"抽不到 ⇒ 空集 ⇒ 包含关系恒真"的假绿');
   console.log('❌ M3 成本卡往返保真校验：' + pass + ' 通过 / ' + problems.length + ' 失败');
@@ -261,11 +263,11 @@ ok('②-b 行级往返：doRestore 的 l.X ⊆ 出参层 getCardVersions::lineTo
 
 // ============ ③ 复制面 ============
 const missCopy = missing(copyLines, lineOutKeysC);
-ok('③-a 复制面：onCopy 的 l.X ⊆ 出参层 getCostCard::lineToOutput', missCopy.length === 0,
+ok('③-a 复制面：copyCardCore 的 l.X ⊆ 出参层 getCostCard::lineToOutput', missCopy.length === 0,
   missCopy.length ? '出参层没有这些字段：' + listOf(missCopy) : copyLines.size + ' 个字段全部可出参');
-ok('③-b onCopy 体含 sub_card_ref（防"复制丢子卡引用"回流）', /sub_card_ref/.test(idxCopy));
-ok('③-c onCopy 体含 line_type（子卡行判定依据）', /line_type/.test(idxCopy));
-ok('③-d onCopy 体按行分流（line_type === 2 判子卡行）', /line_type\s*===\s*2/.test(idxCopy));
+ok('③-b copyCardCore 体含 sub_card_ref（防"复制丢子卡引用"回流）', /sub_card_ref/.test(idxCopy));
+ok('③-c copyCardCore 体含 line_type（子卡行判定依据）', /line_type/.test(idxCopy));
+ok('③-d copyCardCore 体按行分流（line_type === 2 判子卡行）', /line_type\s*===\s*2/.test(idxCopy));
 ok('③-e doRestore 体含 sub_card_ref', /sub_card_ref/.test(verRestore));
 ok('③-f doRestore 体含 line_type', /line_type/.test(verRestore));
 ok('③-g 出参层两份 service 均给出 sub_card_ref', /sub_card_ref\s*:/.test(srcGetCost) && /sub_card_ref\s*:/.test(srcGetVer));
@@ -273,10 +275,13 @@ ok('③-h 出参层两份 service 均给出 line_type', /line_type\s*:/.test(src
 // ③-i..③-l：**「送出去了吗」** —— 只看 `l.X` 引用集合抓不到「保留判据、删掉提交键」这种变异（实测）。
 const emitCopy = emittedKeys(idxCopy);
 const emitRestore = emittedKeys(verRestore);
-ok('③-i onCopy **提交字面量**含 sub_card_ref（读到了 ≠ 送出去了）', emitCopy.has('sub_card_ref'), 'emitted=' + emitCopy.size + ' 键');
-ok('③-j onCopy **提交字面量**含 card_type（R297-⑥ 修复点，防回流）', emitCopy.has('card_type'));
+ok('③-i copyCardCore **提交字面量**含 sub_card_ref（读到了 ≠ 送出去了）', emitCopy.has('sub_card_ref'), 'emitted=' + emitCopy.size + ' 键');
+ok('③-j copyCardCore **提交字面量**含 card_type（R297-⑥ 修复点，防回流）', emitCopy.has('card_type'));
 ok('③-k doRestore **提交字面量**含 sub_card_ref（读到了 ≠ 送出去了）', emitRestore.has('sub_card_ref'), 'emitted=' + emitRestore.size + ' 键');
 ok('③-l doRestore **提交字面量**含 card_type / specs（R298Y 修复点，防回流）', emitRestore.has('card_type') && emitRestore.has('specs'));
+ok('③-n 🔴 onCopy 只委托 copyCardCore（不许再写第二份复制逻辑）',
+  /copyCardCore\(/.test(fnBody(srcIdx, /async\s+onCopy\s*\([^)]*\)\s*\{/) || ''),
+  'onCopy 体含 copyCardCore 调用');
 ok('③-m 下界 提交字面量键数（防抽取器抽空 ⇒ 以上四条恒真）', emitCopy.size >= 6 && emitRestore.size >= 8, 'copy=' + emitCopy.size + ' restore=' + emitRestore.size);
 
 // ============ ⑤ AI 解释锚点（R387）============

@@ -433,6 +433,41 @@ if (!SD || !ENG) {
   }
 }
 
+// ===== R788：半份/小份是「估算」不是精算 —— 文案与出口必须自证 =====
+// 背景：李老师 2026-11-29「大小份换算不是按几折算的」（小份豆腐少放，但葱姜蒜、锅底油几乎不减）
+//   ⇒ 单一系数原理上估不准。字段照留（省额度、可粗看），但**必须明说是估的**，
+//   并给一条能落地的准路径（复制成独立卡、各自称重）。
+// 判据只盯两件事：① 文案不许再说成"精算"口吻；② 必须有可点的准路径（只提示不给路 = 死指路 R572）。
+(function r788() {
+  const terms = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card;
+  const specHint = String(terms.specHint || '');
+  ok('E-① 🔴 规格说明必须出现「估」字（半份/小份是按比例估的，不是称出来的）',
+    specHint.indexOf('估') >= 0, specHint.slice(0, 40) + '…');
+
+  ok('E-② 规格说明必须给出准路径（复制成独立卡），而不只是"怎么估"',
+    specHint.indexOf('复制') >= 0 && specHint.indexOf('独立卡') >= 0, specHint.slice(-30));
+
+  const WXML = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.wxml'), 'utf8');
+  ok('E-③ 规格结果上必须显式标「估算」（且 per100g 不标 —— 它是真换算）',
+    WXML.indexOf("sp.spec_key !== 'per100g'") >= 0 && WXML.indexOf('t.specEstimateTag') >= 0);
+
+  ok('E-④ 🔴 必须有「复制成独立卡」的可点入口（只提示不给路＝死指路）',
+    WXML.indexOf('bindtap="copyToSpecCard"') >= 0 && WXML.indexOf('t.specCopyToCard') >= 0);
+
+  const EDIT = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+  const LIST = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/index.js'), 'utf8');
+  ok('E-⑤ 复制逻辑只有一份实现：编辑页只交接 card_code，列表页 copyCardCore 被调用',
+    EDIT.indexOf('app.globalData.cardCopyFrom') >= 0
+    && LIST.indexOf('async copyCardCore(cc)') >= 0
+    && LIST.indexOf('this.copyCardCore(from)') >= 0
+    && LIST.indexOf('this.copyCardCore(cc)') >= 0);
+
+  // 反恒真：把说明换回旧的"精算"口吻（不含"估"）时，E-① 必须判不通过
+  const oldTone = '同一道菜挂多个规格：成本按组件类型缩放后单独试算，主成本口径不变';
+  ok('E-⑥ 反恒真：旧文案（不含"估"字）喂给 E-① 的判据必须判不通过',
+    !(oldTone.indexOf('估') >= 0));
+})();
+
 console.log('');
 console.log('===== 多规格派生层守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

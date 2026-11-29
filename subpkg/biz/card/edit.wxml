@@ -455,13 +455,20 @@
       </view>
     </block>
     <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="calcSpecs">{{t.specCalc}}</button>
+    <!-- 🔴 R788：半份/小份是按固定比例**估**的，不是称出来的（小份的豆腐少放，但葱姜蒜和锅底油几乎不减）。
+         李老师 2026-11-29「大小份换算不是按几折算的」⇒ 这里给一条能落地的准路径：
+         复制成独立卡、各自称重；而不是让老板拿估算数去定价。 -->
+    <view class="spec-copy" style="margin-top:12rpx;">
+      <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="copyToSpecCard">{{t.specCopyToCard}}</button>
+      <text class="muted" style="font-size:26rpx;">{{t.specCopyHint}}</text>
+    </view>
     <block wx:for="{{specRows}}" wx:for-item="sp" wx:for-index="si" wx:key="spec_key">
       <view class="spec-res" wx:if="{{sp.enabled && sp.result}}">
         <view class="spec-res-name">{{sp.result.name}}</view>
         <!-- R547（M1）：没填克重 ⇒ 云端 **不给数**（need_portion）。此处显式提示，绝不显示"0 元成本/100% 毛利"。 -->
         <view class="muted" wx:if="{{sp.result.needPortion}}" style="color:#c0392b;">{{t.specNeedPortion}}</view>
         <block wx:else>
-        <view class="muted">{{t.specCostLabel}}：<text style="color:#1e3a5f;">{{t.cur}}{{sp.result.costYuan}}</text></view>
+        <view class="muted">{{t.specCostLabel}}：<text style="color:#1e3a5f;">{{t.cur}}{{sp.result.costYuan}}</text><text wx:if="{{sp.spec_key !== 'per100g'}}" style="color:#8a6d3b;">（{{t.specEstimateTag}}）</text></view>
         <view class="muted" wx:if="{{sp.result.price_fen > 0}}">{{t.specMarginLabel}}：{{sp.result.marginPct}}%</view>
         <view class="muted" wx:if="{{sp.result.suggestYuan}}">{{t.specSuggestLabel}}：{{t.cur}}{{sp.result.suggestYuan}}
           <text class="spec-apply" data-spec="{{sp.spec_key}}" bindtap="useSpecSuggest">（{{t.reverseApply}}）</text>

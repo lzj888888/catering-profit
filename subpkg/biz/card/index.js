@@ -200,6 +200,25 @@ Page({
         this.setData({ selectMode: true, selected: sel });
       }
     } catch (e) { /* 交接失败不影响列表加载 */ }
+    // 🔴 R788：编辑页点「复制成独立卡（更准）」⇒ 把 card_code 交回来，这里执行复制并直接打开新卡。
+    //   为什么不把复制写在编辑页：复制那段有一串易漏字段（套餐子卡行 / line_kind / card_type / specs），
+    //   每漏一个都是静默降级 ⇒ 复制逻辑只允许一份实现（见 copyCardCore 头注）。
+    try {
+      const appC = getApp();
+      const from = appC && appC.globalData && appC.globalData.cardCopyFrom;
+      if (from) {
+        appC.globalData.cardCopyFrom = null;
+        // copying 锁由 copyCardCore 内部管理（这里不再手动置位/复位）
+        this.copyCardCore(from)
+          .then((out) => {
+            if (!out || !out.card_code) return;
+            wx.showToast({ title: TERMS.card.specCopyDone, icon: 'none' });
+            // 直接打开新卡：老板只需改菜名 + 几个用量，不用回列表再找一遍（少一次来回）
+            wx.navigateTo({ url: '/subpkg/biz/card/edit?card_code=' + out.card_code });
+          })
+          .catch((err) => api.toastError(err));
+      }
+    } catch (e) { /* 同上：交接失败只影响这条捷径，不影响列表 */ }
   },
 
   // R731：孤岛态点「回首页」—— 本页是 M3，回「菜品账」hub（tabBar 页，必须 switchTab）
@@ -528,58 +547,74 @@ Page({
       success: async (r) => {
         if (!r.confirm) return;
         if (this.data.copying) return;
-        this.setData({ copying: true });
+        // 🔴 R788：`copying` 锁已下移到 copyCardCore 内部（两个调用方共用同一把锁）；
+        //   这里再置一次会让 core 首行的「已在复制中」直接返回 ⇒ 点了没反应。
         try {
-          const d = await api.call('getCostCard', { card_code: cc });
-          const src = d.list && d.list[0];
-          if (!src) { api.toastError({ msg: TERMS.card.empty }); return; }
-          // 复制明细行（R298Y 修复）—— 三种行各有自己的形态，**必须按 line_type 分流**：
-          //   ① 子卡行（套餐）：line_type=2 + sub_card_ref ⇒ `{ sub_card_ref, qty }`
-          //      🔴 改前**丢了 `sub_card_ref`** ⇒ 子卡行落进「手工行」分支送出 ⇒
-          //      `saveCostCard/validate.js:51` 对 card_type=3 的每一行强制要求 sub_card_ref
-          //      ⇒ 后端报「套餐明细行必须提供 sub_card_ref」⇒ **复制套餐卡 100% 失败**。
-          //   ② 档案行：material_id + qty；③ 手工行：input_type=2 + name + net_unit_cost 快照。
-          // ⚠️ 同族提醒（R297-⑥ 的教训）：这类「出参 → 再提交」的搬运，补一处就要把**同一族的字段**一并补齐，
-          //    否则只是修了其中一半（R297-⑥ 补了 card_type 却漏了整条行级往返）。
-          const lines = (src.lines || []).map((l) => {
-            if (l.line_type === 2 || l.sub_card_ref) {
-              return { sub_card_ref: l.sub_card_ref || '', qty: Number(l.quantity) || 0 };
-            }
-            // round150：`line_kind` 是**规格缩放的唯一依据**（M3.14）—— 复制丢了它，新卡的规格成本按 main 重算。
-            const lineKind = l.line_kind || 'main';
-            const groupName = l.group_name || '';
-            if (l.material_id) return { material_id: l.material_id, qty: l.quantity, line_kind: lineKind, group_name: groupName };
-            return { input_type: 2, name: l.material_name || '', qty: l.quantity, net_unit_cost: l.net_unit_cost, line_kind: lineKind, group_name: groupName };
-          });
-          const card = {
-            // 🔴 R547（M3）：去掉 `(src.name || '') + ''`。这个 `+ ''` 是死拼接 ——
-            //   `src.name` 本来就是字符串（`getCostCard` 出参 `name: doc.name || ''`），
-            //   拼了也是同一个值；若哪天出参变成数字/对象，它会把后者**静默转成字符串**
-            //   再存进 `shop_cost_card.name`（"123" 而不是 123），问题被藏到下一次读库才现形。
-            //   同族纪律：搬运字段时**不加工**，加工只允许发生在明确标注的单源函数里。
-            name: src.name || '',
-            mode: src.calc_mode || 'A',
-            lines,
-            loss_pct: src.loss_rate || 0,
-            aux_fen: src.aux_fen || 0,
-            price_fen: src.price_fen || 0,
-            activity_price_fen: src.price_promo_fen || 0,   // 任务4：复制带活动特价（分，validate 认 activity_price_fen）
-            category: src.category || '',
-            tags: src.tags || '',
-            // 🔴 R297-⑥（审计 M3-B5）：**复制必须带 `card_type`** —— 与版本恢复同族：
-            //   服务端缺省 = 1（单品）⇒ 复制套餐卡会静默降级成单品、永久失去子卡联动。
-            //   出参已带该字段（getCostCard/service.js:15）与规格（:33），照抄即可。
-            card_type: src.card_type === 3 ? 3 : 1,
-            specs: src.specs || [],
-          };
-          if (card.mode === 'B') card.batch_output = src.batch_output || 0;
-          await api.call('saveCostCard', { card, client_request_id: 'ccc_' + Date.now() });
-          wx.showToast({ title: TERMS.ui.copiedDone, icon: 'success' });
-          this.load();
+          const out = await this.copyCardCore(cc);
+          if (out) { wx.showToast({ title: TERMS.ui.copiedDone, icon: 'success' }); this.load(); }
         } catch (err) { api.toastError(err); }
-        finally { this.setData({ copying: false }); }
       },
     });
+  },
+
+  // 🔴 R788：复制一张卡的核心（单一实现）—— onCopy 与「复制成独立卡(小份)」共用。
+  //   为什么不各写一遍：这段里有一串**易漏字段**（套餐子卡行 sub_card_ref、line_kind、card_type、specs…），
+  //   每漏一个都是一次静默降级（R297-⑥ / round150 都栽过）。复制逻辑只允许存在一份。
+  //   @returns {object|null} saveCostCard 的出参（含新卡 card_code）；失败返回 null
+  async copyCardCore(cc) {
+    // 🔴 R788：连点保护下移到 core（改前只在 onCopy 里有）—— 现在有两个调用方（列表页按钮 / 编辑页交接），
+    //   锁留在调用方就会出现「编辑页那条路没有锁」。写库的锁必须跟着写库的函数走。
+    if (this.data && this.data.copying) return null;
+    if (this.setData) this.setData({ copying: true });
+    try {
+      const d = await api.call('getCostCard', { card_code: cc });
+      const src = d.list && d.list[0];
+      if (!src) { api.toastError({ msg: TERMS.card.empty }); return null; }
+      // 复制明细行（R298Y 修复）—— 三种行各有自己的形态，**必须按 line_type 分流**：
+      //   ① 子卡行（套餐）：line_type=2 + sub_card_ref ⇒ `{ sub_card_ref, qty }`
+      //      🔴 改前**丢了 `sub_card_ref`** ⇒ 子卡行落进「手工行」分支送出 ⇒
+      //      `saveCostCard/validate.js:51` 对 card_type=3 的每一行强制要求 sub_card_ref
+      //      ⇒ 后端报「套餐明细行必须提供 sub_card_ref」⇒ **复制套餐卡 100% 失败**。
+      //   ② 档案行：material_id + qty；③ 手工行：input_type=2 + name + net_unit_cost 快照。
+      // ⚠️ 同族提醒（R297-⑥ 的教训）：这类「出参 → 再提交」的搬运，补一处就要把**同一族的字段**一并补齐，
+      //    否则只是修了其中一半（R297-⑥ 补了 card_type 却漏了整条行级往返）。
+      const lines = (src.lines || []).map((l) => {
+        if (l.line_type === 2 || l.sub_card_ref) {
+          return { sub_card_ref: l.sub_card_ref || '', qty: Number(l.quantity) || 0 };
+        }
+        // round150：`line_kind` 是**规格缩放的唯一依据**（M3.14）—— 复制丢了它，新卡的规格成本按 main 重算。
+        const lineKind = l.line_kind || 'main';
+        const groupName = l.group_name || '';
+        if (l.material_id) return { material_id: l.material_id, qty: l.quantity, line_kind: lineKind, group_name: groupName };
+        return { input_type: 2, name: l.material_name || '', qty: l.quantity, net_unit_cost: l.net_unit_cost, line_kind: lineKind, group_name: groupName };
+      });
+      const card = {
+        // 🔴 R547（M3）：去掉 `(src.name || '') + ''`。这个 `+ ''` 是死拼接 ——
+        //   `src.name` 本来就是字符串（`getCostCard` 出参 `name: doc.name || ''`），
+        //   拼了也是同一个值；若哪天出参变成数字/对象，它会把后者**静默转成字符串**
+        //   再存进 `shop_cost_card.name`（"123" 而不是 123），问题被藏到下一次读库才现形。
+        //   同族纪律：搬运字段时**不加工**，加工只允许发生在明确标注的单源函数里。
+        name: src.name || '',
+        mode: src.calc_mode || 'A',
+        lines,
+        loss_pct: src.loss_rate || 0,
+        aux_fen: src.aux_fen || 0,
+        price_fen: src.price_fen || 0,
+        activity_price_fen: src.price_promo_fen || 0,   // 任务4：复制带活动特价（分，validate 认 activity_price_fen）
+        category: src.category || '',
+        tags: src.tags || '',
+        // 🔴 R297-⑥（审计 M3-B5）：**复制必须带 `card_type`** —— 与版本恢复同族：
+        //   服务端缺省 = 1（单品）⇒ 复制套餐卡会静默降级成单品、永久失去子卡联动。
+        //   出参已带该字段（getCostCard/service.js:15）与规格（:33），照抄即可。
+        card_type: src.card_type === 3 ? 3 : 1,
+        specs: src.specs || [],
+      };
+      if (card.mode === 'B') card.batch_output = src.batch_output || 0;
+
+      return await api.call('saveCostCard', { card, client_request_id: 'ccc_' + Date.now() });
+    } finally {
+      if (this.setData) this.setData({ copying: false });
+    }
   },
 
   // 同步单张至原料最新价（生成新版本，旧版本保留）
