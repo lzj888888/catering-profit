@@ -2574,6 +2574,11 @@ const TERMS = {
     //   为什么用 100 份：不依赖销量数据也能给出量级感（老板心里有数"一天卖多少碗"）。
     impactPer100: '售价不变时，每卖 100 份毛利少',
     impactMargin: '毛利率',
+    // 🔴 R790b：界面里原来写着「（7.0pp）」—— pp 是 percentage point 的缩写，老板看不懂。
+    //   改成口语的「高/低 N 个点」，并用「基本没变」兜住 0 附近（避免「差 0.0 个点」这种废话）。
+    impactDeltaHigh: '高 {v} 个点',
+    impactDeltaLow: '低 {v} 个点',
+    impactDeltaSame: '基本没变',
     impactBelowBand: (x) => `已跌破本业态参考带下限（${x}%）`,
     impactDriftDown: (o, n) => `档位 ${o}→${n}`,
     impactDriftLow: '已跌进低毛利',

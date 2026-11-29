@@ -170,6 +170,7 @@ function main() {
   //    范围漏了，下次谁在分包 wxml 写「赚钱」守卫照样绿。⇒ 扫描面补齐 pages + subpkg。
   process.stdout.write('\n===== T4 扫描面 B：pages/ + subpkg/ 的 wxml 可见文案（剥注释）=====\n');
   const wxmlHits = [];
+  const abbrevHits = [];   // R790b：界面工程缩写（pp / pts）
   let wxmlN = 0;
   const walk = function (dir) {
     if (!fs.existsSync(dir)) return;
@@ -183,6 +184,12 @@ function main() {
           for (const k of KEYWORDS) if (line.indexOf(k.w) !== -1) {
             wxmlHits.push({ file: path.relative(ROOT, fp).replace(/\\/g, '/'), line: i + 1, word: k.w, text: line.trim().slice(0, 80) });
           }
+          // 🔴 R790b：界面不许出现工程缩写。李老师 2026-11-29 亲口问「高 7PP 是什么意思」，
+          //   而影响面页当时正写着「（7.0pp）」⇒ pp = percentage point，老板读不懂。
+          //   前后非字母才判（apple / App 里的 pp 不误伤）。
+          if (/(^|[^A-Za-z])pp([^A-Za-z]|$)/.test(line) || /(^|[^A-Za-z])pts([^A-Za-z]|$)/.test(line)) {
+            abbrevHits.push({ file: path.relative(ROOT, fp).replace(/\\/g, '/'), line: i + 1, text: line.trim().slice(0, 80) });
+          }
         });
       }
     }
@@ -191,6 +198,10 @@ function main() {
   check('T4 扫到 wxml 文件（含分包）', wxmlN > 0, wxmlN + ' 个');
   // 🔴 admin-h5 是内部管理后台，**不进小程序审核** ⇒ 显式声明范围外，不静默放过也不误报。
   info('范围外（显式声明）：admin-h5/** 为内部后台，不进小程序审核，故不纳入本守卫扫描面。');
+  // 🔴 R790b：T9 —— 界面禁工程缩写（pp / pts）。文案要用老板嘴里的话：
+  //   「高 7 个点」或并列两个数（32%，参考线 25%），不写 percentage point 的缩写。
+  check('T9 界面零工程缩写（pp / pts）', abbrevHits.length === 0,
+    abbrevHits.length ? abbrevHits.map((h) => h.file + ':' + h.line + ' <<' + h.text + '>>').join(' | ') : '0 命中');
   check('T4b wxml 可见文案零违规', wxmlHits.length === 0,
     wxmlHits.length ? wxmlHits.map((h) => h.file + ':' + h.line + ' <<' + h.word + '>>').join(' | ') : '0 命中');
   // 🔴 T4c：T3 排除 `*.internal` 的**前提是「页面从不渲染 internal」**。前提一破，那条排除就成了漏网

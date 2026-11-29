@@ -93,6 +93,14 @@ Page({
           old_margin: oldM != null ? oldM.toFixed(1) : '—',
           new_margin: newM != null ? newM.toFixed(1) : '—',
           margin_delta: (oldM != null && newM != null) ? (newM - oldM).toFixed(1) : '—',
+          // 🔴 R790b：界面上不再出现「pp」缩写（老板看不懂）。差值改口语，0 附近说「基本没变」。
+          margin_delta_text: (function () {
+            if (oldM == null || newM == null) return '';
+            const dv = newM - oldM;
+            if (Math.abs(dv) < 0.05) return TERMS.card.impactDeltaSame;
+            return (dv > 0 ? TERMS.card.impactDeltaHigh : TERMS.card.impactDeltaLow)
+              .replace('{v}', Math.abs(dv).toFixed(1));
+          })(),
           below_band: !!a.below_band,
           band_floor: a.band_floor_pct != null ? a.band_floor_pct : 0,
           band_hint: a.below_band ? TERMS.card.impactBelowBand(a.band_floor_pct) : '',
