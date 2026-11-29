@@ -852,8 +852,9 @@ console.log('');
 
   ok('U-① saveMaterial 校验层透传 base_unit（缺省空串 = 老数据兼容）',
     SAVE_V.indexOf('base_unit:') >= 0 && SAVE_V.indexOf("'base_unit'") >= 0);
-  ok('U-② saveMaterial 真落库 base_unit（校验过≠落库过）',
-    SAVE_I.indexOf('base_unit: m.base_unit') >= 0);
+  ok('U-② saveMaterial 两个分支都落库 base_unit（编辑 update / 新增 insert）—— 只补一处会「测着绿、新增还是丢」',
+    (SAVE_I.match(/base_unit: m\.base_unit/g) || []).length >= 2,
+    '出现 ' + (SAVE_I.match(/base_unit: m\.base_unit/g) || []).length + ' 次');
   ok('U-③ 原料页提交带 base_unit（老板选的那个单位）',
     MAT_E.indexOf('base_unit: String(this.data.convUnit') >= 0);
   ok('U-④ 原料页回填优先 base_unit，老数据回落 baseWordOf（兼容，不改历史显示）',
@@ -862,6 +863,10 @@ console.log('');
     CARD_E.indexOf('const base = m.base_unit ||') >= 0 && CARD_E.indexOf('isCrossFamily(base, qu)') >= 0);
 }
 
+
+// U-⑥（R793 自测抓出）写侧存了、读侧白名单没跟上 ⇒ 前端永远拿不到 base_unit
+ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同步改读侧）',
+  fs.readFileSync(path.join(ROOT, 'cloudfunctions/getMaterial/service.js'), 'utf8').indexOf('base_unit: doc.base_unit') >= 0);
 
 console.log('===== 单位池 / 计量族 / 单价单位守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

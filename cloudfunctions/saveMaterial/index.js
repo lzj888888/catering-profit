@@ -78,7 +78,7 @@ exports.main = async (event) => {
         name: m.name,
         brand_spec: m.brand_spec,
         purchase_unit: m.purchase_unit,
-      base_unit: m.base_unit || '',   // R792：基准单位（克/个/毫升…），空串=老数据
+        base_unit: m.base_unit || '',   // R792：基准单位（克/个/毫升…），空串=老数据
         purchase_price: m.purchase_price_fen,
         convert_factor: m.convert_factor,
         yield_rate: m.yield_rate,
@@ -104,6 +104,7 @@ exports.main = async (event) => {
       name: m.name,
       brand_spec: m.brand_spec,
       purchase_unit: m.purchase_unit,
+        base_unit: m.base_unit || '',   // R793：新增分支也要落库（自测发现编辑分支补了、新增没补）
       purchase_price: m.purchase_price_fen,
       convert_factor: m.convert_factor,
       yield_rate: m.yield_rate,
