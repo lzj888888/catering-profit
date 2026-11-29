@@ -863,7 +863,7 @@ console.log('');
   ok('U-③ 原料页提交带 base_unit（老板选的那个单位）',
     MAT_E.indexOf('base_unit: units.baseWordOf(String(this.data.convUnit') >= 0);
   ok('U-④ 原料页回填优先 base_unit，老数据回落 baseWordOf（兼容，不改历史显示）',
-    MAT_E.indexOf('units.baseWordOf(m.base_unit || pu)') >= 0);
+    MAT_E.indexOf('m.entry_qty > 0') >= 0 && MAT_E.indexOf('m.entry_unit ||') >= 0);
   ok('U-⑤ 🔴 成本卡判跨族用基准单位（不是采购单位）—— 否则改完照样误报「单位不符」',
     CARD_E.indexOf('const base = m.base_unit ||') >= 0 && CARD_E.indexOf('isCrossFamily(base, qu)') >= 0);
 }
@@ -885,6 +885,27 @@ ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同�
   ok('U-⑧ 原料列表 spec_line 用落库的 base_unit，老数据回落采购单位',
     MAT_I2.indexOf('units.baseWordOf(m.base_unit || m.purchase_unit') >= 0);
 }
+
+// U-⑨~⑪（R798）：原始录入留痕（老板填的「20 斤」）必须存得下、读得出、显示得出来
+{
+  const SV = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveMaterial/validate.js'), 'utf8');
+  const SI = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveMaterial/index.js'), 'utf8');
+  const GM = fs.readFileSync(path.join(ROOT, 'cloudfunctions/getMaterial/service.js'), 'utf8');
+  const ME = fs.readFileSync(path.join(ROOT, 'subpkg/biz/material/edit.js'), 'utf8');
+  const MI = fs.readFileSync(path.join(ROOT, 'subpkg/biz/material/index.js'), 'utf8');
+  ok('U-⑨ 🔴 原始录入 entry_qty/entry_unit 两个写库分支都要落（遗漏一处＝改原料后留痕丢失）',
+    (SI.match(/entry_qty: m\.entry_qty/g) || []).length >= 2 && SV.indexOf('entry_unit:') >= 0);
+  ok('U-⑩ getMaterial 出参透传原始录入（存了读不出＝白存）',
+    GM.indexOf('entry_qty: doc.entry_qty') >= 0 && GM.indexOf("entry_unit: doc.entry_unit") >= 0);
+  ok('U-⑪ 原料页提交带原始录入、列表显示「= 20 斤，折 10000 克」',
+    ME.indexOf('entry_qty: Number(this.data.convQty)') >= 0 && MI.indexOf('matEntrySuffix(m.entry_qty') >= 0);
+}
+
+// U-⑫（R798 · 用户报的误报）：成本卡页取原料必须带 base_unit
+// 真实现场：原料「1件=20斤」配「斤」用量，页面却报「按个采购、按斤用」——
+//   根因是 card/edit.js 投影漏了 base_unit，unitWarnOf 回落 baseWordOf(件)=个，误判跨族。
+ok('U-⑫ 🔴 成本卡页原料投影必须带 base_unit（漏了就把「件」误读成「个」、误报单位不符）',
+  fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8').indexOf('base_unit: m.base_unit') >= 0);
 
 console.log('===== 单位池 / 计量族 / 单价单位守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

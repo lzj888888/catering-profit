@@ -623,6 +623,9 @@ Page({
         is_virtual: m.is_virtual,
         net_unit_cost: m.net_unit_cost,
         purchase_unit: m.purchase_unit || '',
+        // 🔴 R798：漏了 base_unit ⇒ unitWarnOf 回落 baseWordOf(件)=个 ⇒
+        //   「1件=20斤」的原料被误报成「按个采购、按斤用，单位不符」。
+        base_unit: m.base_unit || '',
         purchase_price_fen: m.purchase_price_fen || 0,
         convert_factor: m.convert_factor || 0,
         yield_rate: m.yield_rate || 0,
@@ -1190,8 +1193,12 @@ Page({
     const qu = l.qty_unit || units.BASE_UNIT;
     return units.isCrossFamily(base, qu) ? TERMS.card.unitCrossWarn(base, qu) : '';
   },
-  // 换用量单位：**必须同步换算数值**（1000 克 → 1 千克），否则同一个菜换个单位成本差 1000 倍。
-  //   ⚠️ 这是本页最容易写错的一格，守卫 tools/check_unit_convert.js 专盯「只改标签不改数」。
+  // 🔴 R798（李老师拍板）：换用量单位 = **数字不变，只换单位**。
+  //   为什么改：老板在默认「克」里填了 3，再切到「斤」，他要的是「3 斤」——
+  //   旧逻辑做等量换算（3克→0.006斤），逼他再改成 3，反直觉。
+  //   ⚠️ 代价：如果您原本填的是 1000 克、切到斤，数字仍是 1000（=1000斤，重量变了），
+  //      所以切换后明确提示一句"数量仍是 N，按 N 斤算"，让老板自己核对要不要改数字。
+  //   提交链路不受影响：保存时 qtyBase = toBase(qty, qty_unit) 仍把数值折成克送引擎。
   onQtyUnit(e) {
     const idx = Number(e.currentTarget.dataset.idx);
     const next = this.data.qtyUnits[Number(e.detail.value)] || units.BASE_UNIT;
@@ -1199,11 +1206,11 @@ Page({
     const cur = lines[idx] || {};
     const from = cur.qty_unit || units.BASE_UNIT;
     if (from === next) return;
-    lines[idx] = Object.assign({}, cur, { qty_unit: next, qty: units.convertQtyText(cur.qty, from, next) });
+    const kept = String(cur.qty || '');
+    lines[idx] = Object.assign({}, cur, { qty_unit: next, qty: kept });
     this.editLineStripPreset(idx, lines);
-    // round151：跨族提示是「用量单位 × 原料采购单位」的函数 ⇒ 换完单位必须重算，
-    //   否则提示停在换单位之前的状态（用户看到的是过期提示）。
     this.refreshSpecHints(this.data.lines);
+    if (kept) wx.showToast({ title: TERMS.card.qtyUnitKeptHint(kept, next), icon: 'none', duration: 2500 });
   },
 
   // ===== 明细行 =====

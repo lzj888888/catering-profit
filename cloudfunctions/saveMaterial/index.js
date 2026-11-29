@@ -79,6 +79,8 @@ exports.main = async (event) => {
         brand_spec: m.brand_spec,
         purchase_unit: m.purchase_unit,
         base_unit: m.base_unit || '',   // R792：基准单位（克/个/毫升…），空串=老数据
+        entry_qty: m.entry_qty || 0,     // R798：原始录入数量（如 20）
+        entry_unit: m.entry_unit || '',   // R798：原始录入单位（如 斤）
         purchase_price: m.purchase_price_fen,
         convert_factor: m.convert_factor,
         yield_rate: m.yield_rate,
@@ -105,6 +107,8 @@ exports.main = async (event) => {
       brand_spec: m.brand_spec,
       purchase_unit: m.purchase_unit,
         base_unit: m.base_unit || '',   // R793：新增分支也要落库（自测发现编辑分支补了、新增没补）
+        entry_qty: m.entry_qty || 0,
+        entry_unit: m.entry_unit || '',
       purchase_price: m.purchase_price_fen,
       convert_factor: m.convert_factor,
       yield_rate: m.yield_rate,

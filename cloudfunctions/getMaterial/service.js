@@ -29,6 +29,9 @@ function docToOutput(doc) {
     // 🔴 R793（自测抓出）：写侧已经存了 base_unit，**读侧白名单没跟上** ⇒ 前端拿不到，
     //   于是「改完单位还是变回个」。写侧改了必须同时改读侧——这是 R297-⑥ 同族的老坑。
     base_unit: doc.base_unit || '',
+    // 🔴 R798：原始录入留痕（老板填的 20 斤），列表据此显示「1件=20斤（=10000克）」
+    entry_qty: doc.entry_qty || 0,
+    entry_unit: doc.entry_unit || '',
     purchase_price_fen: doc.purchase_price != null ? doc.purchase_price : 0,
     convert_factor: doc.convert_factor != null ? doc.convert_factor : 1,
     yield_rate: doc.yield_rate != null ? doc.yield_rate : 100,

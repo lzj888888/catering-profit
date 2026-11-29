@@ -162,7 +162,9 @@ Page({
           // 🔴 R792：回填优先用库里存的基准单位（老板当时选的克/个），老数据才回落按采购单位推
           // 🔴 R795：库里的 base_unit 若还是「斤」这类非基准词（老版本存的），先归一成基准词，
           //   否则回填会把 25000 当成 25000 斤去显示。
-          const cw = units.baseWordOf(m.base_unit || pu);
+          // 🔴 R798：老板当时填的「20 斤」优先回填；老数据没留痕才回落成折算后的克数
+          const eu = m.entry_unit || units.baseWordOf(pu);
+          const eq = (m.entry_qty > 0) ? String(m.entry_qty) : String(cf);
           // 🔴 R406：原值快照取**表单即将呈现的值**（而不是库里的裸值）——
           //   库里缺字段时表单会回落成 100/建议换算，若拿裸值做基线，老板什么都没改也会被判成"改了"。
           const yr0 = String(m.yield_rate || 100);
@@ -173,9 +175,9 @@ Page({
             priceYuan: m.purchase_price_fen > 0 ? api.fenToYuan(m.purchase_price_fen, 2) : '',
             origCostKey: costKeyOf(m.purchase_price_fen, cf, yr0),
             convert_factor: cf,
-            convUnit: cw,
-            convQty: cf,
-            convUnitIndex: Math.max(0, units.QTY_UNITS.indexOf(cw)),
+            convUnit: eu,
+            convQty: eq,
+            convUnitIndex: Math.max(0, units.QTY_UNITS.indexOf(eu)),
             priceLabel: TERMS.card.matPriceOf(pu),
             yield_rate: yr0,
             categoryIndex: ci >= 0 ? ci : 5,
@@ -316,6 +318,9 @@ Page({
       // 🔴 R795：base_unit 表示「convert_factor 这个数的单位」，必须是**基准词**（斤→克、个→个）。
       //   存成老板选的那个单位（斤）会和 convert_factor（25000 克）对不上 ⇒ 列表显示「1 件 = 25000 斤」。
       base_unit: units.baseWordOf(String(this.data.convUnit || '').trim()),
+      // 🔴 R798：原始录入留痕（20 斤），供原料库列表显示、供老板复核是否输错
+      entry_qty: Number(this.data.convQty) || 0,
+      entry_unit: String(this.data.convUnit || '').trim(),
       purchase_price_fen: purchasePriceFen,
       convert_factor: cf,
       yield_rate: yr,

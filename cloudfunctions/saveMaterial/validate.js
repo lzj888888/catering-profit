@@ -53,6 +53,10 @@ function validateInput(event) {
       //   单位信息无处可存 ⇒ 回填只能拿 baseWordOf(采购单位) 猜，把「件」硬当成「个」。
       //   缺省空串 = 老数据，回填回落原逻辑（行为不变）。
       base_unit: (typeof m.base_unit === 'string') ? String(m.base_unit).trim() : '',
+      // 🔴 R798：老板原始录入的「20 斤」留痕（convert_factor 只是折算后的 10000 克）。
+      //   没有它，老板回头没法核对「当时到底填的是 20 斤还是 2 斤」。
+      entry_qty: (typeof m.entry_qty === 'number' && isFinite(m.entry_qty) && m.entry_qty > 0) ? m.entry_qty : 0,
+      entry_unit: (typeof m.entry_unit === 'string') ? String(m.entry_unit).trim() : '',
       purchase_price_fen: purchasePriceFen,
       convert_factor: convertFactor,
       yield_rate: yieldRate,

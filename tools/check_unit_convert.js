@@ -52,13 +52,19 @@ function fnBody(src, name) {
 // 判据 L4：换单位是否真的换了数
 // ⚠️ 判「行为」不判「文本」：`convertQtyText(...)` 与「自己乘 factorOf(...)」都算换了数，
 //   否则语义等价的改写会被判红（假红）—— 见 C2b 影子样本。
+// 🔴 R798（李老师拍板改交互）：换用量单位 = **数字不变，只换单位**。
+//   老板在默认「克」里填 3 再切「斤」，要的是 3 斤；旧规则做等量换算成 0.006 斤，反直觉。
+//   防跑偏的关口从"切换那一刻换数"移到"**提交前 toBase 归一**"（由 L5 守），
+//   这里改守：换单位保留数字 + 明确提示"数量仍是 N，按 N 斤算"。
 function judgeUnitSwitch(body) {
   if (!body) return { ok: false, why: '函数体解析不到（fail-closed）' };
   const writesUnit = /qty_unit\s*:/.test(body);
-  const converts = /convertQtyText\s*\(/.test(body) || /factorOf\s*\(/.test(body);
+  const keepsQty = /qty\s*:[^,}]*kept|qty\s*:\s*String\s*\(/.test(body);
+  const hints = /qtyUnitKeptHint/.test(body);
   if (!writesUnit) return { ok: false, why: '函数体里没有 qty_unit 赋值（换单位没落到数据上）' };
-  if (!converts) return { ok: false, why: '函数体里既没有 convertQtyText(...) 也没有 factorOf(...) ⇒ 只换标签不换数，成本会差倍率' };
-  return { ok: true, why: '换标签 + 换数' };
+  if (!keepsQty) return { ok: false, why: 'R798 后要求"数字不变"：函数体里没有保留 qty 的赋值' };
+  if (!hints) return { ok: false, why: '数字不变时必须提示"数量仍是 N、按 N 单位算"，否则老板以为自动换算了' };
+  return { ok: true, why: 'R798 换标签、保留数字、并提示单位口径（归一由 L5 守）' };
 }
 // 判据 L5：提交前是否归一为基准单位
 function judgeBaseNormalize(body) {
@@ -165,8 +171,8 @@ else ok('L3 五个页面文件均未自抄倍率表（L3 扫描面 ' + pageFiles
 
 // ---------- L4/L5 用真源码跑判据 ----------
 const r4 = judgeUnitSwitch(fnBody(CARDJS, 'onQtyUnit'));
-if (r4.ok) ok('L4 onQtyUnit 换单位时确实换数 —— ' + r4.why);
-else bad('L4 onQtyUnit 换单位未换数 —— ' + r4.why);
+if (r4.ok) ok('L4 onQtyUnit 换单位保留数字并提示口径 —— ' + r4.why);
+else bad('L4 onQtyUnit 换单位未保留数字/未提示 —— ' + r4.why);
 
 for (const fn of ['buildCalcLines', 'doSave']) {
   const r5 = judgeBaseNormalize(fnBody(CARDJS, fn));
@@ -198,17 +204,17 @@ else bad('S2 归一调用仅 ' + toBaseHits + ' 处（< 2，判据面被写窄�
 
 // ---------- C1~C2 反恒真（同一条判据喂正负样本） ----------
 const SHADOW_BAD = 'onQtyUnit(e){ const idx=Number(e.currentTarget.dataset.idx); const lines=this.data.lines.slice(); lines[idx]=Object.assign({},lines[idx],{qty_unit:next}); this.setData({lines}); }';
-const SHADOW_GOOD = 'onQtyUnit(e){ const lines=this.data.lines.slice(); lines[idx]=Object.assign({},lines[idx],{qty_unit:next, qty: units.convertQtyText(cur.qty, from, next)}); }';
-const SHADOW_EQ = 'onQtyUnit(e){ const idx=Number(e.currentTarget.dataset.idx); const lines=this.data.lines.slice(); const c=lines[idx]; const b=Number(c.qty)*units.factorOf(c.qty_unit||"克"); lines[idx]=Object.assign({},c,{qty_unit:next, qty:String(b/units.factorOf(next))}); }';
+const SHADOW_GOOD = 'onQtyUnit(e){ const kept=String(cur.qty||""); lines[idx]=Object.assign({},cur,{qty_unit:next, qty:kept}); wx.showToast({title:TERMS.card.qtyUnitKeptHint(kept,next)}); }';
+const SHADOW_EQ = 'onQtyUnit(e){ const kept=String(lines[idx].qty); lines[idx]=Object.assign({},lines[idx],{qty_unit:next,qty:String(kept)}); wx.showToast({title:TERMS.card.qtyUnitKeptHint(kept,next)}); }';
 const c1 = judgeUnitSwitch(SHADOW_BAD);
 const c2 = judgeUnitSwitch(SHADOW_GOOD);
 const c2b = judgeUnitSwitch(SHADOW_EQ);
-if (c1.ok) bad('C1 影子样本「只换标签不换数」被判绿 ⇒ 判据无分辨力（假绿）');
-else ok('C1 影子样本「只换标签不换数」被判红（判据有分辨力）—— ' + c1.why);
-if (!c2.ok) bad('C2 影子样本「换标签 + 换数」被判红 ⇒ 判据过严（假红）—— ' + c2.why);
-else ok('C2 影子样本「换标签 + 换数」被判绿（不假红）');
+if (c1.ok) bad('C1 影子样本「没保留数字/没提示」被判绿 ⇒ 判据无分辨力（假绿）');
+else ok('C1 影子样本「没保留数字/没提示」被判红（判据有分辨力）—— ' + c1.why);
+if (!c2.ok) bad('C2 影子样本「换标签 + 保留数字 + 提示」被判红 ⇒ 判据过严（假红）—— ' + c2.why);
+else ok('C2 影子样本「换标签 + 保留数字 + 提示」被判绿（不假红）');
 if (!c2b.ok) bad('C2b 语义等价改写（自己乘 factorOf，不走 convertQtyText）被判红 ⇒ 判据在判文本而非判行为 —— ' + c2b.why);
-else ok('C2b 语义等价改写（走 factorOf）保持判绿 ⇒ 判据判**行为**不判文本');
+else ok('C2b 语义等价改写（String 包裹保留数字）保持判绿 ⇒ 判据判**行为**不判文本');
 // 解析器自带钉死样本：fnBody 必须能从真实源码里切出 onQtyUnit 的函数体
 const sample = fnBody(CARDJS, 'onQtyUnit');
 if (!sample || sample.length < 40) bad('C3 函数体切分失效（fnBody 拿不到 onQtyUnit 主体）⇒ 上面 L4 会是空跑');
