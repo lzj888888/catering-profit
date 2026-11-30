@@ -57,24 +57,32 @@
   .d-kick{font-size:12px;color:#8FB0D0;letter-spacing:1px;}
   .d-title{font-size:28px;font-weight:700;line-height:1.25;margin-top:10px;}
   .d-lead{font-size:14px;color:#D5E2EF;line-height:1.7;margin-top:10px;}
-  .d-cmp{display:flex;align-items:flex-end;margin-top:18px;padding:14px 12px;background:rgba(255,255,255,.07);border-radius:10px;}
-  .d-c{flex:1;}
-  .d-c.r{text-align:right;}
-  .d-lab{font-size:12px;color:#8FB0D0;}
-  .d-num{font-size:24px;font-weight:700;margin-top:3px;}
-  .d-num.to{color:#F0B36B;}
-  .d-arrow{padding:0 10px 4px;color:#8FB0D0;font-size:16px;}
+  /* R807：钱流漏斗（替代原来两个孤立数字）*/
+  .d-flow{margin-top:18px;padding:13px 12px 11px;background:rgba(255,255,255,.07);border-radius:10px;}
+  .d-fr{display:flex;align-items:center;padding:5px 0;}
+  .d-fl{flex:0 0 62px;font-size:12px;color:#8FB0D0;}
+  .d-fb{flex:1;height:10px;margin:0 8px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;}
+  .d-ff{height:100%;border-radius:5px;background:rgba(255,255,255,.3);}
+  .d-fv{flex:0 0 auto;min-width:58px;text-align:right;font-size:12px;color:#D5E2EF;}
+  .d-fr.out .d-ff{background:rgba(240,179,107,.45);}
+  .d-fr.out .d-fv{color:#C9B79E;}
+  .d-fr.rest{margin-top:4px;padding-top:9px;border-top:1px solid rgba(255,255,255,.14);}
+  .d-fr.rest .d-fl{color:#F0B36B;font-weight:700;}
+  .d-fr.rest .d-ff{background:#F0B36B;}
+  .d-fr.rest .d-fv{color:#F0B36B;font-weight:700;font-size:15px;}
+  .d-ffoot{margin-top:10px;font-size:12px;color:#8FB0D0;line-height:1.6;}
   .d-note{font-size:12px;color:#8FB0D0;line-height:1.6;margin-top:10px;}
 
-  .sec{margin:12px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 14px 14px;}
-  .sec-top{display:flex;align-items:baseline;gap:8px;}
-  .sec-no{font-size:13px;font-weight:700;color:#B99A6B;}
+  /* R807：编号柱分章节（原来 8 张同构白卡）*/
+  .sec{margin:12px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 14px 13px;display:flex;align-items:flex-start;}
+  .sec-no{flex:0 0 36px;font-size:22px;font-weight:700;color:#E3D5BC;line-height:1.15;}
+  .sec-bd{flex:1;min-width:0;}
   .sec-title{font-size:18px;font-weight:700;color:var(--ink);line-height:1.35;}
   .sec-lead{font-size:14px;color:#4A433B;line-height:1.7;margin-top:8px;}
   .sec-pts{margin-top:12px;padding-top:10px;border-top:1px solid #EFEAE1;}
   .pt{display:flex;gap:9px;margin-bottom:9px;font-size:13px;line-height:1.7;color:var(--sub);}
   .pt:last-child{margin-bottom:0;}
-  .dot{width:5px;height:5px;border-radius:50%;background:var(--green);margin-top:8px;flex:none;}
+  .tick{color:var(--green);font-weight:700;flex:none;}
   .money{margin-top:11px;background:var(--amberbg);border-radius:8px;padding:9px 11px;font-size:14px;font-weight:600;color:var(--amber);line-height:1.55;}
 
   .cta{margin:18px 16px 22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 16px 16px;}
@@ -160,45 +168,58 @@
             <div class="d-kick">店算 · 给老板算账</div>
             <div class="d-title">收的钱，不是你的钱</div>
             <div class="d-lead">月流水 8 万，房租、人工、菜钱一扣，剩的可能就几千。</div>
-            <div class="d-cmp">
-              <div class="d-c"><div class="d-lab">一个月营业额</div><div class="d-num">¥80,000</div></div>
-              <div class="d-arrow">→</div>
-              <div class="d-c r"><div class="d-lab">扣完剩下</div><div class="d-num to">¥8,000</div></div>
+            <div class="d-flow">
+              <div class="d-fr in"><span class="d-fl">营业额</span><span class="d-fb"><span class="d-ff" style="width:100%"></span></span><span class="d-fv">8 万</span></div>
+              <div class="d-fr out"><span class="d-fl">食材</span><span class="d-fb"><span class="d-ff" style="width:40%"></span></span><span class="d-fv">−3.2 万</span></div>
+              <div class="d-fr out"><span class="d-fl">房租</span><span class="d-fb"><span class="d-ff" style="width:15%"></span></span><span class="d-fv">−1.2 万</span></div>
+              <div class="d-fr out"><span class="d-fl">人工</span><span class="d-fb"><span class="d-ff" style="width:27.5%"></span></span><span class="d-fv">−2.2 万</span></div>
+              <div class="d-fr out"><span class="d-fl">水电杂费</span><span class="d-fb"><span class="d-ff" style="width:7.5%"></span></span><span class="d-fv">−0.6 万</span></div>
+              <div class="d-fr rest"><span class="d-fl">剩到手里</span><span class="d-fb"><span class="d-ff" style="width:10%"></span></span><span class="d-fv">0.8 万</span></div>
+              <div class="d-ffoot">一条街十家店，九家以为自己赚 8 万，实际剩 8 千。</div>
             </div>
             <div class="d-note">示例店：食材 3.2 万 · 房租 1.2 万 · 人工 2.2 万 · 水电杂费 0.6 万</div>
           </div>
 
           <div class="sec">
-            <div class="sec-top"><span class="sec-no">01</span><span class="sec-title">钱去哪了，一项项摊开</span></div>
-            <div class="sec-lead">营业额、食材、房租、水电、人工、杂费 —— 六项填完，真利润就出来了。</div>
-            <div class="sec-pts">
-              <div class="pt"><span class="dot"></span><span>装修、设备、转让费按月摊开算，不会这个月亏 30 万、下个月又"赚"回来</span></div>
-              <div class="pt"><span class="dot"></span><span>跟上一比：好的绿、差的红，哪一项变胖了一眼看得出</span></div>
-              <div class="pt"><span class="dot"></span><span>没有发票、没有明细也能填，按卡里流水估就够用</span></div>
+            <div class="sec-no">01</div>
+            <div class="sec-bd">
+              <div class="sec-title">钱去哪了，一项项摊开</div>
+              <div class="sec-lead">营业额、食材、房租、水电、人工、杂费 —— 六项填完，真利润就出来了。</div>
+              <div class="sec-pts">
+                <div class="pt"><span class="tick">✓</span><span>装修、设备、转让费按月摊开算，不会这个月亏 30 万、下个月又"赚"回来</span></div>
+                <div class="pt"><span class="tick">✓</span><span>跟上一比：好的绿、差的红，哪一项变胖了一眼看得出</span></div>
+                <div class="pt"><span class="tick">✓</span><span>没有发票、没有明细也能填，按卡里流水估就够用</span></div>
+              </div>
+              <div class="money">一位老板以为自己赚 8 万，其实赚 8 千 —— 还敢再请一个人</div>
             </div>
-            <div class="money">一位老板以为自己赚 8 万，其实赚 8 千 —— 还敢再请一个人</div>
           </div>
 
           <div class="sec">
-            <div class="sec-top"><span class="sec-no">03</span><span class="sec-title">卖得最好的那道菜，可能在赔</span></div>
-            <div class="sec-lead">一道菜从进货价算到一份的毛利，不看感觉。</div>
-            <div class="sec-pts">
-              <div class="pt"><span class="dot"></span><span>原料按「1 件 = 20 斤 = 320 元」录一次，自动折成每斤、每克多少钱</span></div>
-              <div class="pt"><span class="dot"></span><span>成本卡按配方填用量：卖 42、成本 32，一份赚 10 块当场出来</span></div>
-              <div class="pt"><span class="dot"></span><span>大份小份分开算，调料按份跟着走，不会把小份当大份的一半</span></div>
+            <div class="sec-no">03</div>
+            <div class="sec-bd">
+              <div class="sec-title">卖得最好的那道菜，可能在赔</div>
+              <div class="sec-lead">一道菜从进货价算到一份的毛利，不看感觉。</div>
+              <div class="sec-pts">
+                <div class="pt"><span class="tick">✓</span><span>原料按「1 件 = 20 斤 = 320 元」录一次，自动折成每斤、每克多少钱</span></div>
+                <div class="pt"><span class="tick">✓</span><span>成本卡按配方填用量：卖 42、成本 32，一份赚 10 块当场出来</span></div>
+                <div class="pt"><span class="tick">✓</span><span>大份小份分开算，调料按份跟着走，不会把小份当大份的一半</span></div>
+              </div>
+              <div class="money">一份少赚 3 块，一天卖 40 份，一个月就是 3,600</div>
             </div>
-            <div class="money">一份少赚 3 块，一天卖 40 份，一个月就是 3,600</div>
           </div>
 
           <div class="sec">
-            <div class="sec-top"><span class="sec-no">07</span><span class="sec-title">签合同前，先算保本</span></div>
-            <div class="sec-lead">投入、月固定支出分开填，保本线立刻出来。</div>
-            <div class="sec-pts">
-              <div class="pt"><span class="dot"></span><span>保本营业额 ÷ 30 天 = 每天要卖多少，一眼看懂</span></div>
-              <div class="pt"><span class="dot"></span><span>2 万、2.5 万、3 万三个房租摆一起，哪个先亏看得出</span></div>
-              <div class="pt"><span class="dot"></span><span>反过来也能算：想月赚 3 万，营业额要做到多少</span></div>
+            <div class="sec-no">07</div>
+            <div class="sec-bd">
+              <div class="sec-title">签合同前，先算保本</div>
+              <div class="sec-lead">投入、月固定支出分开填，保本线立刻出来。</div>
+              <div class="sec-pts">
+                <div class="pt"><span class="tick">✓</span><span>保本营业额 ÷ 30 天 = 每天要卖多少，一眼看懂</span></div>
+                <div class="pt"><span class="tick">✓</span><span>2 万、2.5 万、3 万三个房租摆一起，哪个先亏看得出</span></div>
+                <div class="pt"><span class="tick">✓</span><span>反过来也能算：想月赚 3 万，营业额要做到多少</span></div>
+              </div>
+              <div class="money">房租 3 万，一天卖不到 1,000，就是给房东打工</div>
             </div>
-            <div class="money">房租 3 万，一天卖不到 1,000，就是给房东打工</div>
           </div>
 
           <div class="cta">

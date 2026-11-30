@@ -1,42 +1,46 @@
-<!-- pages/showcase/index.wxml —— R806：商品详情页式（滚动，非翻页）
+<!-- pages/showcase/index.wxml —— R806/R807：商品详情页式（滚动，非翻页）
      为什么改：R805 的四屏翻页被李老师判为「像PPT念稿、不震撼、说的不是老板想听的」。
-     现在的节奏 = 京东/淘宝详情页：① 首屏一个数字对比把人钉住 → ② 8 屏实证（每屏一个钩子标题
-     + 一句人话 + 3 条具体动作 + 一句落钱）→ ③ 末屏按"你是什么店"给三条路。
+     现在的节奏 = 京东/淘宝详情页：① 首屏把钱一层层扣**画出来**（漏斗，不是两个孤立数字）
+     → ② 8 屏实证（编号柱分章节，每屏一个钩子标题 + 一句人话 + 3 条打勾 + 一句落钱）
+     → ③ 末屏按"你是什么店"给三条路。
      ⚠️ 全页零计算、零请求：数字全是示例店的固定文案，末尾显式标注「示例店」。 -->
 <view class="sc-page">
-  <!-- ① 首屏：数字对比 -->
+  <!-- ① 首屏：钱流漏斗（8 万 → 一层层扣 → 8 千） -->
   <view class="sc-hero">
     <view class="sc-hero-kick">{{t.title}}</view>
     <view class="sc-hero-title">{{hero.title}}</view>
     <view class="sc-hero-lead">{{hero.lead}}</view>
-    <view class="sc-hero-cmp">
-      <view class="sc-hero-c">
-        <view class="sc-hero-lab">{{hero.fromLab}}</view>
-        <view class="sc-hero-num">{{hero.fromNum}}</view>
+
+    <!-- 🔴 这是全页唯一的图形：横条长度 = 该项占营业额的比例（pct 由文案表给）。
+         老板不需要读数字，光看条在缩短，就知道钱在哪一层没的。 -->
+    <view class="sc-flow">
+      <view class="sc-flow-row {{item.kind}}" wx:for="{{hero.flows}}" wx:key="lab">
+        <text class="sc-flow-lab">{{item.lab}}</text>
+        <view class="sc-flow-bar">
+          <view class="sc-flow-fill" style="width: {{item.pct}}%"></view>
+        </view>
+        <text class="sc-flow-val">{{item.val}}</text>
       </view>
-      <view class="sc-hero-arrow">→</view>
-      <view class="sc-hero-c right">
-        <view class="sc-hero-lab">{{hero.toLab}}</view>
-        <view class="sc-hero-num to">{{hero.toNum}}</view>
-      </view>
+      <view class="sc-flow-foot">{{hero.flowFoot}}</view>
     </view>
+
     <view class="sc-hero-note">{{hero.note}}</view>
   </view>
 
-  <!-- ② 8 屏实证 -->
+  <!-- ② 8 屏实证：编号柱分章节（不是 8 张一样的白卡） -->
   <view class="sc-sec" wx:for="{{sections}}" wx:key="key">
-    <view class="sc-sec-top">
-      <text class="sc-sec-no">{{item.no}}</text>
-      <text class="sc-sec-title">{{item.title}}</text>
-    </view>
-    <view class="sc-sec-lead">{{item.lead}}</view>
-    <view class="sc-sec-points">
-      <view class="sc-sec-point" wx:for="{{item.points}}" wx:for-item="p" wx:key="*this">
-        <text class="sc-sec-dot"></text>
-        <text class="sc-sec-pt">{{p}}</text>
+    <view class="sc-sec-no">{{item.no}}</view>
+    <view class="sc-sec-bd">
+      <view class="sc-sec-title">{{item.title}}</view>
+      <view class="sc-sec-lead">{{item.lead}}</view>
+      <view class="sc-sec-points">
+        <view class="sc-sec-point" wx:for="{{item.points}}" wx:for-item="p" wx:key="*this">
+          <text class="sc-sec-tick">✓</text>
+          <text class="sc-sec-pt">{{p}}</text>
+        </view>
       </view>
+      <view class="sc-sec-money">{{item.money}}</view>
     </view>
-    <view class="sc-sec-money">{{item.money}}</view>
   </view>
 
   <!-- ③ 末屏：按"你是什么店"给三条路 -->

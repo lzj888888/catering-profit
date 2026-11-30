@@ -36,29 +36,57 @@
   line-height: 1.65;
   color: #D5E2EF;
 }
-.sc-hero-cmp {
-  display: flex;
-  align-items: flex-end;
-  margin-top: 40rpx;
-  padding: 28rpx 24rpx;
+/* 钱流漏斗：横条长度 = 该项占营业额的比例（pct 由文案表给，不是像素值 ⇒ 换机型不错位）。
+   R807 换掉原来的「8万 → 8千」两个孤立数字：老板读两个数只是「哦」，
+   看条一层层缩短才会「我这店也是这样」——这才是详情页首屏该有的冲击。 */
+.sc-flow {
+  margin-top: 36rpx;
+  padding: 26rpx 24rpx 22rpx;
   background: rgba(255, 255, 255, 0.07);
   border-radius: 16rpx;
 }
-.sc-hero-c { flex: 1 1 0; min-width: 0; }
-.sc-hero-c.right { text-align: right; }
-.sc-hero-lab { font-size: 28rpx; color: #8FB0D0; }
-.sc-hero-num {
-  margin-top: 8rpx;
-  font-size: 48rpx;
-  font-weight: 600;
-  color: #FFFFFF;
-  letter-spacing: 0.5rpx;
+.sc-flow-row { display: flex; align-items: center; padding: 10rpx 0; }
+.sc-flow-lab {
+  flex: 0 0 110rpx;
+  font-size: 28rpx;
+  color: #8FB0D0;
 }
-.sc-hero-num.to { color: #F0B36B; }
-.sc-hero-arrow {
+.sc-flow-bar {
+  flex: 1 1 auto;
+  height: 20rpx;
+  margin: 0 16rpx;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 10rpx;
+  overflow: hidden;
+}
+.sc-flow-fill {
+  height: 100%;
+  border-radius: 10rpx;
+  background: rgba(255, 255, 255, 0.30);
+}
+.sc-flow-val {
   flex: 0 0 auto;
-  padding: 0 20rpx 10rpx;
-  font-size: 34rpx;
+  min-width: 120rpx;
+  text-align: right;
+  font-size: 28rpx;
+  color: #D5E2EF;
+}
+/* 被扣掉的那几项：暖色条，和「留下」形成对比 */
+.sc-flow-row.out .sc-flow-fill { background: rgba(240, 179, 107, 0.45); }
+.sc-flow-row.out .sc-flow-val { color: #C9B79E; }
+/* 结余：全页唯一实心亮条 + 加粗 ⇒ 眼睛最后落在这行 */
+.sc-flow-row.rest {
+  margin-top: 8rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.14);
+}
+.sc-flow-row.rest .sc-flow-lab { color: #F0B36B; font-weight: 600; }
+.sc-flow-row.rest .sc-flow-fill { background: #F0B36B; }
+.sc-flow-row.rest .sc-flow-val { color: #F0B36B; font-weight: 600; font-size: 34rpx; }
+.sc-flow-foot {
+  margin-top: 20rpx;
+  font-size: 28rpx;
+  line-height: 1.6;
   color: #8FB0D0;
 }
 .sc-hero-note {
@@ -69,24 +97,30 @@
 }
 
 /* ---------- ② 8 屏实证 ---------- */
+/* 8 屏改成「左侧大号编号柱 + 右侧内容」：原来是 8 张完全同构的白卡、全是文字，
+   读起来像文档不像商品页 ⇒ 用编号柱把每一屏切成独立章节，滑动时有翻页感。
+   🔴 编号用浅金 #E3D5BC（装饰，不做信息），不与涨跌红绿撞车。 */
 .sc-sec {
+  display: flex;
+  align-items: flex-start;
   margin: 24rpx 32rpx 0;
-  padding: 36rpx 32rpx 30rpx;
+  padding: 34rpx 30rpx 30rpx;
   background: #FFFDF8;
   border: 1rpx solid #E8E2D8;
   border-radius: 20rpx;
 }
-.sc-sec-top { display: flex; align-items: baseline; }
 .sc-sec-no {
   flex: 0 0 auto;
-  font-size: 28rpx;
+  width: 72rpx;
+  margin-right: 18rpx;
+  font-size: 44rpx;
+  line-height: 1.15;
   font-weight: 600;
-  color: #B99A6B;
-  margin-right: 16rpx;
+  color: #E3D5BC;
   letter-spacing: 1rpx;
 }
+.sc-sec-bd { flex: 1; min-width: 0; }
 .sc-sec-title {
-  flex: 1;
   font-size: 38rpx;
   line-height: 1.35;
   font-weight: 600;
@@ -105,14 +139,14 @@
 }
 .sc-sec-point { display: flex; align-items: flex-start; margin-bottom: 18rpx; }
 .sc-sec-point:last-child { margin-bottom: 0; }
-.sc-sec-dot {
+/* 要点用 ✓ 而不是小圆点：这 3 条讲的是「你已经能做到什么」，打勾比圆点像清单 */
+.sc-sec-tick {
   flex: none;
-  width: 10rpx;
-  height: 10rpx;
-  margin-top: 16rpx;
-  margin-right: 18rpx;
-  border-radius: 50%;
-  background: #1D9E75;
+  margin-right: 14rpx;
+  font-size: 28rpx;
+  line-height: 1.7;
+  font-weight: 600;
+  color: #1D9E75;
 }
 .sc-sec-pt {
   flex: 1;
