@@ -27,21 +27,31 @@
     <view class="sc-hero-note">{{hero.note}}</view>
   </view>
 
-  <!-- ② 8 屏实证：编号柱分章节（不是 8 张一样的白卡） -->
-  <view class="sc-sec" wx:for="{{sections}}" wx:key="key">
-    <view class="sc-sec-no">{{item.no}}</view>
-    <view class="sc-sec-bd">
-      <view class="sc-sec-title">{{item.title}}</view>
-      <view class="sc-sec-lead">{{item.lead}}</view>
-      <view class="sc-sec-points">
-        <view class="sc-sec-point" wx:for="{{item.points}}" wx:for-item="p" wx:key="*this">
-          <text class="sc-sec-tick">✓</text>
-          <text class="sc-sec-pt">{{p}}</text>
-        </view>
-      </view>
-      <view class="sc-sec-money">{{item.money}}</view>
+  <!-- ② 8 屏实证：编号柱分章节（不是 8 张一样的白卡）
+       R809：按模块分 4 组，组头小字只在每组第一条有值（group 为空则不渲染）。
+       🔴 为什么要分组（李老师 2026-11-30 拍板）：8 屏平铺时，老板翻到第 5 屏就忘了
+          这条属于哪个模块；加了组头，"每个模块突出的亮点"这句话在页面上**看得见**，
+          并且 4 行小字是唯一新增的视觉负担（正文一字未加长）。 -->
+  <block wx:for="{{sections}}" wx:key="key">
+    <view class="sc-grp" wx:if="{{item.group}}">
+      <text class="sc-grp-name">{{item.group}}</text>
+      <text class="sc-grp-note">{{item.groupNote}}</text>
     </view>
-  </view>
+    <view class="sc-sec">
+      <view class="sc-sec-no">{{item.no}}</view>
+      <view class="sc-sec-bd">
+        <view class="sc-sec-title">{{item.title}}</view>
+        <view class="sc-sec-lead">{{item.lead}}</view>
+        <view class="sc-sec-points">
+          <view class="sc-sec-point" wx:for="{{item.points}}" wx:for-item="p" wx:key="*this">
+            <text class="sc-sec-tick">✓</text>
+            <text class="sc-sec-pt">{{p}}</text>
+          </view>
+        </view>
+        <view class="sc-sec-money">{{item.money}}</view>
+      </view>
+    </view>
+  </block>
 
   <!-- ③ 末屏：按"你是什么店"给三条路 -->
   <view class="sc-cta">

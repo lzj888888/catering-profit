@@ -129,6 +129,97 @@ try {
   no('K11', '双副本比对失败：' + e.message);
 }
 
+// ---------- S 组：8 屏结构、计数与事实边界（R809）----------
+// 为什么这三样必须机器盯 —— 它们全是**静默失真**，不报错、不白屏、点不出来：
+//   ① 标题写死「8 项本事」：加一屏 / 撤一屏，数字就和实际条数对不上，用户看到的是错数字。
+//   ② 标题长度上限 14 字：一旦有人写回长句，手机上一行放不下会折行，8 屏的节奏全乱。
+//   ③ 两条事实边界：
+//      · 「自动」—— 成本卡存的是快照，改原料价**不会**自动改卡（R809 正是查出原文写「自动重算」，
+//        而代码 matImpactAsk 原话是「成本卡不会自己跟着变」）。
+//      · 「外卖」—— 外卖订单核算页尚未注册（app.json 无 waimai/takeout/waimai 任何页面），
+//        「导入平台销量」依赖美团/京东销量表（待办阶段②）⇒ 宣传它 = 功能与描述不符，提审驳回项。
+//        🔴 等外卖订单核算真上线，**必须同步删掉这条禁令**并加回第 9 屏，不要只改文案不改守卫。
+// 🔴 禁的是**具体断言**，不是「自动」这个词 —— R809 第一版判据就错在这：
+//   最初整词禁「自动」，结果把两句真话也判红了：
+//     「两本账自动对一遍」（耗用核查确实会自动对账）、
+//     「录一次，自动折成每斤每克」（单位换算确实自动折算）。
+//   真相是：**折算会、对账会、改成本卡不会**。所以只禁「自动 + 改卡」这一类组合。
+const BAN = ['自动重算', '自动改卡', '自动跟着变', '自动同步', '自动更新', '一键改全店'];
+
+function auditSections(list, tstr) {
+  const errs = [];
+  const arr = Array.isArray(list) ? list : [];
+  const m = /(\d+)\s*项/.exec(String(tstr || ''));
+  if (!m) errs.push('NOTITLE');
+  else if (Number(m[1]) !== arr.length) errs.push('COUNT:' + m[1] + '≠' + arr.length);
+  arr.forEach((x, i) => {
+    if (Array.from(String(x.title || '')).length > 14) errs.push('LONG:' + (i + 1));
+    const txt = [x.title, x.lead, (x.points || []).join('')].join('|');
+    BAN.forEach((w) => { if (txt.indexOf(w) >= 0) errs.push('BAN:' + w + '@' + (i + 1)); });
+    if (txt.indexOf('外卖') >= 0) errs.push('OFFLINE:' + (i + 1));
+  });
+  return errs;
+}
+
+const sections = TERMS && TERMS.card && TERMS.card.showcaseSections;
+const titleStr = (TERMS && TERMS.card && TERMS.card.showcaseTitle) || '';
+
+if (!Array.isArray(sections) || sections.length === 0) {
+  no('S1', 'showcaseSections 缺失 ⇒ 8 屏全部不渲染');
+} else {
+  if (sections.length === 8) ok('S1', '条数 8（结构未漂移）');
+  else no('S1', '条数 ' + sections.length + ' ≠ 8 ⇒ 结构被改，需人工复核并把 showcaseTitle 的数字一起改');
+
+  const sErrs = auditSections(sections, titleStr);
+  if (!sErrs.some((e) => e.indexOf('COUNT') >= 0 || e === 'NOTITLE')) {
+    ok('S2', '标题「' + titleStr + '」的项数 = 实际 ' + sections.length + ' 条');
+  } else {
+    no('S2', '标题项数与实际条数不符：' + sErrs.filter((e) => e.indexOf('COUNT') >= 0 || e === 'NOTITLE').join(' '));
+  }
+
+  // S3 字段完整 + 编号连续
+  const miss = [];
+  ['key', 'no', 'group', 'groupNote', 'title', 'lead', 'points', 'money'].forEach((f) => {
+    sections.forEach((x, i) => { if (!(f in x)) miss.push('第' + (i + 1) + '条缺 ' + f); });
+  });
+  sections.forEach((x, i) => {
+    if (!Array.isArray(x.points) || x.points.length !== 3) miss.push('第' + (i + 1) + '条 points 应 3 条');
+    if (x.no !== String(i + 1).padStart(2, '0')) miss.push('第' + (i + 1) + '条编号应为 ' + String(i + 1).padStart(2, '0'));
+  });
+  if (!miss.length) ok('S3', '8 条字段齐全、points 各 3 条、编号 01→08 连续');
+  else no('S3', miss.slice(0, 4).join('；') + (miss.length > 4 ? ' …共 ' + miss.length + ' 处' : ''));
+
+  // S4 分组头
+  const gNames = sections.filter((x) => x.group).map((x) => x.group);
+  const dup = gNames.filter((n, i) => gNames.indexOf(n) !== i);
+  if (gNames.length === 4 && !dup.length) ok('S4', '4 个分组头且组名唯一：' + gNames.join(' / '));
+  else no('S4', '分组头应 4 个且组名唯一，实际 ' + gNames.length + ' 个：' + gNames.join('/') + (dup.length ? '（重复：' + dup.join('/') + '）' : ''));
+
+  if (!sErrs.some((e) => e.indexOf('LONG') >= 0)) ok('S5', '8 条标题均 ≤14 字（手机上不折行）');
+  else no('S5', '标题超长（会折行、节奏乱）：' + sErrs.filter((e) => e.indexOf('LONG') >= 0).join(' '));
+
+  const banHit = sErrs.filter((e) => e.indexOf('BAN') >= 0);
+  if (!banHit.length) ok('S6', '未出现「自动重算/自动改卡」类虚标（成本卡是快照，不会自己改 —— R809 纠错项）');
+  else no('S6', '出现虚标词：' + banHit.join(' '));
+
+  const offHit = sErrs.filter((e) => e.indexOf('OFFLINE') >= 0);
+  if (!offHit.length) ok('S7', '未出现「外卖」（订单核算未上线，写了就是与功能不符）');
+  else no('S7', '出现未上线功能「外卖」：' + offHit.join(' ') + ' ⇒ 提审驳回风险');
+}
+
+// S8/S9：分组头真的被渲染出来（数据有 group 但 wxml 不画 = 白改）
+if (wxml) {
+  const grpIf = /class="sc-grp"[^>]*wx:if="\{\{item\.group\}\}"/.test(wxml);
+  const grpName = /class="sc-grp-name">\{\{item\.group\}\}/.test(wxml);
+  if (grpIf && grpName) ok('S8', 'wxml 用 item.group 控制组头渲染且真的输出组名');
+  else no('S8', 'wxml 未渲染分组头（group 字段白写，页面看不出模块分组）');
+}
+if (wxss) {
+  const hasRule = /\.sc-grp-name\s*\{[^}]*font-size/.test(wxss);
+  if (hasRule) ok('S9', '.sc-grp-name 有字号规则（组头不是裸文本）');
+  else no('S9', '.sc-grp-name 缺样式 ⇒ 组头会跟正文同字号，看不出是章节');
+}
+
 // ---------- FV 反恒真：判据必须能判红假数据 ----------
 (function () {
   const good = hero && Array.isArray(hero.flows) ? hero.flows : null;
@@ -151,6 +242,35 @@ try {
   v3[2].val = '12000 元';
   if (auditFlows(v3).some((e) => e.indexOf('万') >= 0)) ok('FV3', '单位换成「元」会被判红（防单位漂移后静默放行）');
   else no('FV3', '单位换成「元」竟通过 ⇒ 解析假设与文案脱钩');
+})();
+
+// ---------- SV 反恒真：S 组四条判据必须各有牙 ----------
+(function () {
+  if (!Array.isArray(sections) || !sections.length) { no('SV0', '无基准数据，S 组反恒真样本无法构造'); return; }
+
+  const clone = () => sections.map((x) => Object.assign({}, x));
+
+  // V1：标题写回 28 字长句 ⇒ S5 必须报 LONG
+  const v1 = clone();
+  v1[0].title = '盘点倒轧不用天天记流水而且月底盘一次就够真的不用记账哦';
+  if (auditSections(v1, titleStr).some((e) => e.indexOf('LONG') >= 0)) ok('SV1', '标题写回长句会被判红（长度判据有牙）');
+  else no('SV1', '长句竟通过 ⇒ S5 恒真');
+
+  // V2：标题计数写 9 ⇒ S2 必须报 COUNT
+  if (auditSections(sections, '9 项本事').some((e) => e.indexOf('COUNT') >= 0)) ok('SV2', '标题计数写错会被判红（数字失真拦得住）');
+  else no('SV2', '计数写错竟通过 ⇒ S2 恒真，用户会看到错数字');
+
+  // V3：塞回「自动重算」⇒ S6 必须报 BAN
+  const v3 = clone();
+  v3[4].lead = '改一个进价，用到它的菜自动重算';
+  if (auditSections(v3, titleStr).some((e) => e.indexOf('BAN') >= 0)) ok('SV3', '写回「自动重算」会被判红（事实边界守得住）');
+  else no('SV3', '「自动」竟通过 ⇒ S6 恒真，R809 的纠错会被静默改回去');
+
+  // V4：塞回「外卖」⇒ S7 必须报 OFFLINE
+  const v4 = clone();
+  v4[5].title = '外卖单多不代表赚';
+  if (auditSections(v4, titleStr).some((e) => e.indexOf('OFFLINE') >= 0)) ok('SV4', '写回未上线的「外卖」会被判红（提审风险守得住）');
+  else no('SV4', '「外卖」竟通过 ⇒ S7 恒真');
 })();
 
 console.log('\n===== 漏斗守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');

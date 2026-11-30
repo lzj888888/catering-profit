@@ -100,6 +100,37 @@
 /* 8 屏改成「左侧大号编号柱 + 右侧内容」：原来是 8 张完全同构的白卡、全是文字，
    读起来像文档不像商品页 ⇒ 用编号柱把每一屏切成独立章节，滑动时有翻页感。
    🔴 编号用浅金 #E3D5BC（装饰，不做信息），不与涨跌红绿撞车。 */
+/* R809 · 模块分组头（4 行小字：月度利润 / 菜品成本 / 开店沙盘 / 经营诊断）
+ * 作用：8 屏平铺时老板翻到第 5 屏就忘了这条属于哪个模块；组头把"每个模块的亮点"
+ *   在页面上画出来，并且给滑动一个"翻到下一章"的落点。
+ * 🔴 克制：不加底色、不加卡片、不加图标 —— 只一条分隔线 + 两个字阶，
+ *   否则就变成第 9 张卡，正好撞上李老师「全是字太乱」的原始投诉。
+ * 🔴 字号：组名 30rpx / 说明 28rpx，均 ≥28rpx（AD-G1）。
+ * 🔴 第一个组头前面留 48rpx（脱离 hero 深色区需要呼吸），组间留 48rpx。 */
+.sc-grp {
+  display: flex;
+  align-items: baseline;
+  margin: 48rpx 40rpx 0;
+  padding-bottom: 12rpx;
+  border-bottom: 1rpx solid #E8E2D8;
+}
+.sc-grp-name {
+  flex: 0 0 auto;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1E3A5F;
+  letter-spacing: 1rpx;
+}
+.sc-grp-note {
+  flex: 1;
+  min-width: 0;
+  margin-left: 16rpx;
+  font-size: 28rpx;
+  color: #8C8175;
+}
+/* 🔴 不用 `.sc-grp + .sc-sec`（WXSS 对相邻兄弟选择器支持不保证，真机可能失效）；
+ *   间距全部由组头自身 margin 控制：组头 48rpx 上、12rpx 下（分隔线），卡片再 24rpx。 */
+
 .sc-sec {
   display: flex;
   align-items: flex-start;

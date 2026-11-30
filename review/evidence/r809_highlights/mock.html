@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R809 功能亮点页 · 最终形态</title>
+<style>
+  :root{
+    --bg:#EDE7DC; --card:#FFFDF8; --line:#E8E2D8;
+    --ink:#1E3A5F; --gold:#B99A6B; --gold-l:#E3D5BC;
+    --grey:#6B6157; --green:#1D9E75; --navy:#16324F;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:26px 14px 56px;line-height:1.6;}
+  .wrap{max-width:1000px;margin:0 auto;}
+  h1{font-size:22px;letter-spacing:.4px;}
+  .sub{color:var(--grey);font-size:13px;margin-top:5px;}
+  .cols{display:flex;gap:22px;align-items:flex-start;margin-top:20px;flex-wrap:wrap;}
+  .phone{flex:0 0 375px;max-width:100%;background:var(--card);
+    border-radius:26px;box-shadow:0 8px 28px rgba(30,58,95,.12);overflow:hidden;}
+  .nav{background:var(--navy);color:#fff;text-align:center;font-size:15px;
+    padding:11px 0;letter-spacing:2px;}
+  .screen{height:640px;overflow-y:auto;background:#F4EFE6;}
+  .screen::-webkit-scrollbar{width:5px;}
+  .screen::-webkit-scrollbar-thumb{background:#D9CFC0;border-radius:3px;}
+
+  .hero{background:linear-gradient(160deg,#1B3A5C,#12283F);color:#fff;padding:20px 18px 22px;}
+  .hero-k{font-size:12px;color:#8FB0D0;letter-spacing:1px;}
+  .hero-t{font-size:21px;font-weight:700;margin-top:6px;}
+  .hero-l{font-size:12.5px;color:#C7D8E8;margin-top:7px;line-height:1.6;}
+  .mini-flow{margin-top:14px;background:rgba(255,255,255,.07);border-radius:9px;padding:10px 10px 8px;}
+  .mf{display:flex;align-items:center;padding:3.5px 0;}
+  .mf-l{flex:0 0 52px;font-size:11px;color:#8FB0D0;}
+  .mf-b{flex:1;height:8px;margin:0 7px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden;}
+  .mf-f{height:100%;border-radius:4px;background:rgba(255,255,255,.3);}
+  .mf-v{flex:0 0 auto;min-width:48px;text-align:right;font-size:11px;color:#D5E2EF;}
+  .mf.rest .mf-l{color:#F0B36B;font-weight:700;}
+  .mf.rest .mf-f{background:#F0B36B;}
+  .mf.rest .mf-v{color:#F0B36B;font-weight:700;}
+
+  /* 组头 */
+  .grp{display:flex;align-items:baseline;margin:22px 20px 0;
+    padding-bottom:6px;border-bottom:1px solid var(--line);}
+  .grp-n{font-size:15px;font-weight:700;letter-spacing:.5px;}
+  .grp-note{flex:1;margin-left:8px;font-size:12px;color:#8C8175;}
+
+  .sec{display:flex;align-items:flex-start;margin:8px 16px 0;
+    background:var(--card);border:1px solid var(--line);border-radius:11px;
+    padding:14px 13px 12px;}
+  .sec-no{flex:0 0 36px;font-size:22px;font-weight:700;color:var(--gold-l);line-height:1.15;}
+  .sec-bd{flex:1;min-width:0;}
+  .sec-t{font-size:16px;font-weight:700;line-height:1.35;}
+  .sec-lead{font-size:12.5px;color:var(--grey);margin-top:5px;line-height:1.55;}
+  .pts{margin-top:8px;}
+  .pt{display:flex;font-size:12.5px;color:#4A433B;margin-top:5px;line-height:1.5;}
+  .tick{flex:none;color:var(--green);font-weight:700;margin-right:5px;}
+  .money{margin-top:10px;padding:7px 9px;background:#FBF6EC;border-radius:7px;
+    font-size:12px;color:#8A6A31;line-height:1.5;}
+
+  .cta{margin:22px 16px 26px;background:var(--navy);border-radius:13px;padding:16px 14px;}
+  .cta-t{color:#fff;font-size:16px;font-weight:700;}
+  .cta-s{color:#A9C2D8;font-size:12px;margin-top:4px;}
+  .cta-b{margin-top:11px;background:rgba(255,255,255,.1);border-radius:8px;padding:9px 11px;}
+  .cta-lab{color:#fff;font-size:13px;font-weight:600;}
+  .cta-d{color:#9FB6CA;font-size:11.5px;margin-top:2px;}
+
+  /* 右侧说明 */
+  .notes{flex:1;min-width:300px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:14px;}
+  .card h3{font-size:15px;margin-bottom:9px;}
+  .balls{display:flex;gap:11px;align-items:flex-end;flex-wrap:wrap;}
+  .bb{text-align:center;}
+  .ball{width:62px;height:62px;border-radius:50%;background:var(--card);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:11.5px;color:var(--gold);}
+  .ball.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600;}
+  .bl{margin-top:6px;font-size:11px;color:var(--grey);}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  td{padding:7px 4px;border-bottom:1px dashed var(--line);vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  .old{color:#A79C8C;text-decoration:line-through;text-decoration-color:#D9CFC0;}
+  .newc{font-weight:600;}
+  .ok{color:var(--green);font-weight:600;}
+  .no2{color:#C0392B;font-weight:600;}
+  .tip{font-size:12px;color:var(--grey);margin-top:8px;line-height:1.6;}
+  .foot{margin-top:18px;font-size:12px;color:#9A9287;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>「有啥本事」页 · 最终形态（已落地，待出码）</h1>
+  <div class="sub">R809 · 8 屏已按模块分 4 组 · 外卖屏已撤 · 两处虚标已纠 · 全量 346 套件在跑</div>
+
+  <div class="cols">
+    <!-- 手机预览 -->
+    <div class="phone">
+      <div class="nav">有啥本事</div>
+      <div class="screen">
+
+        <div class="hero">
+          <div class="hero-k">店算 · 给老板算账</div>
+          <div class="hero-t">收的钱，不是你的钱</div>
+          <div class="hero-l">月流水 8 万，房租、人工、菜钱一扣，剩的可能就几千。往下看，钱是在哪一层没的。</div>
+          <div class="mini-flow">
+            <div class="mf"><span class="mf-l">营业额</span><span class="mf-b"><span class="mf-f" style="width:100%"></span></span><span class="mf-v">8 万</span></div>
+            <div class="mf"><span class="mf-l">食材</span><span class="mf-b"><span class="mf-f" style="width:40%"></span></span><span class="mf-v">−3.2 万</span></div>
+            <div class="mf"><span class="mf-l">房租</span><span class="mf-b"><span class="mf-f" style="width:15%"></span></span><span class="mf-v">−1.2 万</span></div>
+            <div class="mf"><span class="mf-l">人工</span><span class="mf-b"><span class="mf-f" style="width:27.5%"></span></span><span class="mf-v">−2.2 万</span></div>
+            <div class="mf"><span class="mf-l">水电杂费</span><span class="mf-b"><span class="mf-f" style="width:7.5%"></span></span><span class="mf-v">−0.6 万</span></div>
+            <div class="mf rest"><span class="mf-l">剩到手里</span><span class="mf-b"><span class="mf-f" style="width:10%"></span></span><span class="mf-v">0.8 万</span></div>
+          </div>
+        </div>
+
+        <!-- 月度利润 -->
+        <div class="grp"><span class="grp-n">月度利润</span><span class="grp-note">这个月到底赚多少</span></div>
+
+        <div class="sec">
+          <div class="sec-no">01</div>
+          <div class="sec-bd">
+            <div class="sec-t">盘点倒轧，不用天天记流水</div>
+            <div class="sec-lead">月初剩多少 + 本月买了多少 − 月末还剩多少 = 这个月真吃掉多少。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>月底盘一次就够，不用每天记一笔流水账</span></div>
+              <div class="pt"><span class="tick">✓</span><span>装修、设备、转让费按月摊开算，不会这个月亏 30 万、下个月又"赚"回来</span></div>
+              <div class="pt"><span class="tick">✓</span><span>没发票、没明细也能填，按卡里流水估个数就行</span></div>
+            </div>
+            <div class="money">一位老板以为自己赚 8 万，其实赚 8 千 —— 还敢再请一个人</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-no">02</div>
+          <div class="sec-bd">
+            <div class="sec-t">三分钟填完，不用懂会计</div>
+            <div class="sec-lead">不看利润表，不记借贷，会填数字就会用。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>只填 6 个数：营业额、食材、房租、水电、人工、杂费</span></div>
+              <div class="pt"><span class="tick">✓</span><span>下个月复制上月，只改变动的那几项</span></div>
+              <div class="pt"><span class="tick">✓</span><span>缺项也能算，缺哪一项会直接告诉你，结论能信几分也写明白</span></div>
+            </div>
+            <div class="money">兼职会计一个月 800 起，这儿三分钟，还随时能改</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-no">03</div>
+          <div class="sec-bd">
+            <div class="sec-t">用的量对不上，它先来问你</div>
+            <div class="sec-lead">库存三栏倒轧出来的用量，和成本卡配方该用的量，差太多就提醒。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>两本账自动对一遍：实际用掉多少 vs 按配方该用多少</span></div>
+              <div class="pt"><span class="tick">✓</span><span>差得多会提示「本月账可能被动过，建议核对」，不会装没看见</span></div>
+              <div class="pt"><span class="tick">✓</span><span>差得多的原因也一条条列：配方改了、出成率填错、盘点不准 —— 不冤枉人</span></div>
+            </div>
+            <div class="money">食材一般占营业额三四成，差 5 个点就是几千块</div>
+          </div>
+        </div>
+
+        <!-- 菜品成本 -->
+        <div class="grp"><span class="grp-n">菜品成本</span><span class="grp-note">每道菜赚几块</span></div>
+
+        <div class="sec">
+          <div class="sec-no">04</div>
+          <div class="sec-bd">
+            <div class="sec-t">成本能倒查回进价</div>
+            <div class="sec-lead">一份卖 42，配方用多少、每斤该多少钱进，一层层查得回去。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>原料按「1 件 = 20 斤 = 320 元」录一次，自动折成每斤、每克多少钱</span></div>
+              <div class="pt"><span class="tick">✓</span><span>成本卡填用量：卖 42、成本 32，一份赚 10 块当场出来</span></div>
+              <div class="pt"><span class="tick">✓</span><span>一斤肉出七两，按能用上的那部分算钱（出成率）</span></div>
+            </div>
+            <div class="money">一份少赚 3 块，一天卖 40 份，一个月就是 3,600</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-no">05</div>
+          <div class="sec-bd">
+            <div class="sec-t">改一个进价，列出受影响的菜</div>
+            <div class="sec-lead">不替你改卡，但会告诉你哪些菜还是旧价、少赚多少。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>牛肉从 28 涨到 36，一份用 3 两，成本当场多 2.4 元</span></div>
+              <div class="pt"><span class="tick">✓</span><span>影响清单按毛利跌幅排序，红黄绿标出来</span></div>
+              <div class="pt"><span class="tick">✓</span><span>成本卡存的是当时的价格，不会自己跟着变 —— 点进去更新才生效</span></div>
+            </div>
+            <div class="money">一份少赚 2.4 块，一天 40 份，一个月少赚近 2,900</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-no">06</div>
+          <div class="sec-bd">
+            <div class="sec-t">上活动前先算一遍账</div>
+            <div class="sec-lead">让利多少、能多卖几单，算完再决定上不上。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>填让利方式和预估多卖的桌数，增量利润直接出</span></div>
+              <div class="pt"><span class="tick">✓</span><span>低毛利菜被拉进活动，会提示"这单是赔的"</span></div>
+              <div class="pt"><span class="tick">✓</span><span>套餐毛利单算，不把套餐当单品算错</span></div>
+            </div>
+            <div class="money">毛利率 45% 的店做满 100 减 20，等于让掉 20 个点，只剩 25%</div>
+          </div>
+        </div>
+
+        <!-- 开店沙盘 -->
+        <div class="grp"><span class="grp-n">开店沙盘</span><span class="grp-note">签合同前先算保本</span></div>
+
+        <div class="sec">
+          <div class="sec-no">07</div>
+          <div class="sec-bd">
+            <div class="sec-t">一间铺两间铺，保本线分开算</div>
+            <div class="sec-lead">房租不同、投入不同，并排比哪个先亏；也能反算想赚多少要做多少。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>保本营业额 ÷ 30 天 = 每天要卖多少，一眼看懂</span></div>
+              <div class="pt"><span class="tick">✓</span><span>2 万、2.5 万、3 万三个房租摆一起，哪个先亏看得出</span></div>
+              <div class="pt"><span class="tick">✓</span><span>反过来也能算：想月赚 3 万，营业额要做到多少</span></div>
+            </div>
+            <div class="money">房租 3 万，一天卖不到 1,000，就是给房东打工</div>
+          </div>
+        </div>
+
+        <!-- 经营诊断 -->
+        <div class="grp"><span class="grp-n">经营诊断</span><span class="grp-note">先动哪一件</span></div>
+
+        <div class="sec">
+          <div class="sec-no">08</div>
+          <div class="sec-bd">
+            <div class="sec-t">不说降本，只说先动哪一件</div>
+            <div class="sec-lead">把最该动的几件事排好队：哪不对、为什么、先动哪个。</div>
+            <div class="pts">
+              <div class="pt"><span class="tick">✓</span><span>每条建议都把判定依据写明，不信可以自己核</span></div>
+              <div class="pt"><span class="tick">✓</span><span>指向具体动作：哪道菜提价、哪项成本去谈、哪个活动别做</span></div>
+              <div class="pt"><span class="tick">✓</span><span>数据没填全也能出结论，并告诉你缺哪一项</span></div>
+            </div>
+            <div class="money">别人给你一堆表，这儿给你三句话</div>
+          </div>
+        </div>
+
+        <div class="cta">
+          <div class="cta-t">现在就算一笔清楚账</div>
+          <div class="cta-s">看你现在是哪一种，点进去直接开始</div>
+          <div class="cta-b"><div class="cta-lab">我已经开店了</div><div class="cta-d">先算这个月到底赚了多少</div></div>
+          <div class="cta-b"><div class="cta-lab">菜单厚，怀疑有菜在赔</div><div class="cta-d">建一张成本卡，看一份赚多少</div></div>
+          <div class="cta-b"><div class="cta-lab">还没开 / 想开第二家</div><div class="cta-d">先算保本线，再决定签不签</div></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 右侧说明 -->
+    <div class="notes">
+      <div class="card">
+        <h3>入口词换成「有啥本事」</h3>
+        <div class="balls">
+          <div class="bb"><div class="ball on">有啥本事</div><div class="bl">已用</div></div>
+          <div class="bb"><div class="ball">怎么用</div><div class="bl">不动</div></div>
+          <div class="bb"><div class="ball">设置</div><div class="bl">不动</div></div>
+        </div>
+        <div class="tip">导航栏标题同步改成「有啥本事」，不再是「店算能为你做什么」。</div>
+      </div>
+
+      <div class="card">
+        <h3>8 条：改前 → 改后</h3>
+        <table>
+          <tr><td class="old">钱去哪了，一项项摊开</td><td class="newc">盘点倒轧，不用天天记流水</td></tr>
+          <tr><td class="old">三分钟填完，不用懂会计</td><td class="newc">三分钟填完，不用懂会计 <span class="ok">不动</span></td></tr>
+          <tr><td class="old">卖得最好的那道菜，可能在赔</td><td class="newc">用的量对不上，它先来问你</td></tr>
+          <tr><td class="old">（原被第 3 屏占位）</td><td class="newc">成本能倒查回进价</td></tr>
+          <tr><td class="old">改一个进价，用到它的菜自动重算</td><td class="newc">改一个进价，列出受影响的菜</td></tr>
+          <tr><td class="old">满 100 减 20，到底赚不赚</td><td class="newc">上活动前先算一遍账</td></tr>
+          <tr><td class="old">签合同前，先算保本</td><td class="newc">一间铺两间铺，保本线分开算</td></tr>
+          <tr><td class="old">不只算数，还告诉你先动哪</td><td class="newc">不说降本，只说先动哪一件</td></tr>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>纠正的三处</h3>
+        <table>
+          <tr><td class="no2">自动重算</td><td>→「列出受影响的菜」。代码原话：成本卡里还是旧价，不会自己跟着变</td></tr>
+          <tr><td class="no2">外卖整屏</td><td>→ <span class="ok">已撤</span>。外卖订单核算页没注册，宣传它=与功能不符（审核驳回项）</td></tr>
+          <tr><td class="no2">反算单量</td><td>→ 反算的是<span class="ok">营业额</span>。豆包这条写错了，没照抄</td></tr>
+        </table>
+        <div class="tip">等外卖订单核算真上线，再加回第 9 屏 —— 守卫里有条禁令盯着，不能只改文案。</div>
+      </div>
+
+      <div class="card">
+        <h3>豆包第二轮：采纳 3 条、驳回 2 条</h3>
+        <table>
+          <tr><td class="ok">采纳</td><td>「先<b>来</b>问你」· 「先算一遍<b>账</b>」· 「<b>只</b>说先动哪一件」</td></tr>
+          <tr><td class="no2">驳回</td><td>「<b>盘库</b>倒轧」—— 老板说盘点，盘库是仓储词；「列影响菜」—— 它自己承认最弱</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">8 条由 346 套件里的 showcase-flow 守着：条数 / 标题里的项数 / 长度 / 禁词 / 分组渲染，各有反恒真样本</div>
+</div>
+</body>
+</html>
