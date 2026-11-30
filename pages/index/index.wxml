@@ -100,39 +100,32 @@
   </view>
 
   <!-- ============================================================
-       R234/J3 · 首页常驻折叠引导条（第一次用？看这里）
-       · 放在三张模块卡**之后**：老板打开 App 先看到「能做什么」，再看到「怎么用」；
-         反过来会挡住三个入口（红队：首屏本来就紧，hero 200 + 3×模块卡 ≈ 608rpx）。
-       · **默认收起** ⇒ 收起时只占一行 88rpx，展开才铺开四步。
-       · 复用 exp.guideBody（与「我的 → 使用指引」同一份文案）⇒ 零新文案、不会两处漂移。
-       · 🔴 不是替代 mine 页的弹窗：弹窗关掉就不再出现，这条是**随时能看的回程路**。
+       R808 · 首页收口：一大块文字 → 一行三个圆
+       李老师 2026-11-30：「这整个页面全是字全太乱了」「三个小圆圈，把字放下面」
+       「点进去分别是各是各，然后能带返回」「底部菜品账算账对账……这个就不要了吧」。
+       原来模块卡下面堆了四块：合并入口卡（主标题+副标题+大按钮+第一次用折叠）
+       + 底部一行长解释（tipMore）+ 一个灰「设置」按钮 ⇒ 首屏像文档。
+       现在只剩三个圆，各自点进独立页（左上角自带返回）：
+         · 能做什么 → pages/showcase（商品详情页）
+         · 怎么用   → pages/help（四步 + 底栏三个分别是什么）
+         · 设置     → 店铺设置
+       🔴 圆是**刻意的形状变化**：上面三张模块卡都是方的，这里再放方卡 = 又一层文字块。
+       🔴 原来那行「底部菜品账算菜、算单、对账都在这里」已删 ——
+          用一行字解释底栏按钮，等于承认底栏不直观；内容搬进「怎么用」页第 3 段。
        ============================================================ -->
-  <!-- ============================================================
-       R806 · 合并入口（原「看看它能做什么」卡 + 「第一次用？看这里」折叠条 → **一块**）
-       李老师 2026-11-30：「页面有点懒」「这两个应该坐到一起」，要点：
-         · 主标题打**结果**（这个月赚了多少），不是功能名；副标题给人话 + 一个具体数字
-         · 主按钮进商品详情页（看看它能做什么）
-         · 4 步指引**降级成按钮下面一行小字** —— 老板要先看到结果承诺，再看操作步骤
-       布局：深色 hero 之后的第一块"白卡"，与三张模块卡视觉上分开（模块卡是"去哪"，
-             这一块是"凭什么信 / 能拿到什么"）。
-       ============================================================ -->
-  <view class="entry ovh">
-    <view class="entry-title">{{t.showcaseEntryTitle}}</view>
-    <view class="entry-sub">{{t.showcaseEntrySub}}</view>
-    <view class="entry-cta" bindtap="goShowcase" hover-class="none">
-      <text class="entry-cta-t">{{t.showcaseEntryCta}}</text>
-      <text class="entry-cta-go">›</text>
+  <view class="quick">
+    <view class="quick-item" bindtap="goShowcase" hover-class="none">
+      <view class="quick-ball"><view class="i i-eye"></view></view>
+      <view class="quick-lab">{{t.quickShow}}</view>
     </view>
-    <view class="entry-guide" bindtap="onToggleGuide" hover-class="none">
-      <text class="entry-guide-t">{{guideOpen ? t.guideFoldHide : t.guideFoldShow}}</text>
-      <text class="entry-guide-arrow">{{guideOpen ? '▾' : '▸'}}</text>
+    <view class="quick-item" bindtap="goHelp" hover-class="none">
+      <view class="quick-ball"><view class="i i-step"></view></view>
+      <view class="quick-lab">{{t.quickHelp}}</view>
     </view>
-    <view class="entry-guide-body" wx:if="{{guideOpen}}">{{t.guideBody}}</view>
+    <view class="quick-item" bindtap="goSettings" hover-class="none">
+      <view class="quick-ball"><view class="i i-gear"></view></view>
+      <view class="quick-lab">{{t.quickSet}}</view>
+    </view>
   </view>
-
-  <!-- R199：底部 tabBar 上线后，「我的」入口已由 tabBar 承担 ⇒ 此处不重复。
-     「设置」保留 —— 店铺设置没有 tabBar 替代入口，删了就少一条路。 -->
-  <view class="idx-tip">{{t.tipMore}}</view>
-  <button class="btn ghost" bindtap="goSettings">{{t.settings}}</button>
 </view>
 <view wx:else class="container"><view class="muted">{{t.loading}}</view></view>

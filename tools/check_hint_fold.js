@@ -407,124 +407,16 @@ const v5bNC = (stripWxmlComments(V5B_SAMPLE).match(/class="hint(?![-\w])/g) || [
 if (v5bRaw === 1 && v5bNC === 1) ok('V-5b', '无注释样本剥前剥后一致（不误伤）');
 else no('V-5b', `无注释样本被误伤：剥前 ${v5bRaw} / 剥后 ${v5bNC}（均应为 1）`);
 
-// ===================== E 组：R234/J3 首页常驻折叠引导条 =====================
-// 为什么并入本套件而不另开一个：**判据同族**（都是「折叠真的接上了吗」），
-//   且首页这条引导与月录入页共用同一份文案源（exp.guideBody）⇒ 放一起才能守「同源不漂」。
-//   另开套件要动六处同步面（SUITES/头注/演进链/CASES/重启键×2），收益不抵成本。
-section('E 组 · R234/J3 首页折叠引导条');
-
-const idxWxml = read('pages/index/index.wxml');
-const idxJs = read('pages/index/index.js');
-const idxWxss = read('pages/index/index.wxss');
-const mineJs = read('pages/mine/index.js');
-
-if (!idxWxml || !idxJs || !idxWxss) {
-  no('E0', '首页三件套缺失，无法判 J3');
-} else {
-  // E1：wxml 有折叠头 + body，且 body 受 guideOpen 控制（判**行为**：条件真的绑在那个变量上）
-  // 🔴 R806：入口合并后类名从 `guide-fold*` 改成 `entry-guide*` —— 四步从「独立折叠条」
-  //   降级成「合并入口卡里的一行小字」（李老师：第一次用和看看它能做什么要坐到一起）。
-  //   守的意图**一个字没改**：头行能点、正文真折叠、文案随同一变量切换、不套双层卡。
-  const hasHead = /class="entry-guide"[^>]*bindtap="onToggleGuide"/.test(idxWxml);
-  const bodyCond = /class="entry-guide-body"\s+wx:if="\{\{guideOpen\}\}"/.test(idxWxml);
-  if (hasHead) ok('E1', '引导条头行在场且绑 onToggleGuide');
-  else no('E1', '首页引导条头行缺失或未绑 handler ⇒ 点了没反应');
-  if (bodyCond) ok('E2', 'body 受 `wx:if="{{guideOpen}}"` 控制（真折叠，非摆设）');
-  else no('E2', 'body 未受 guideOpen 控制 ⇒ 折了但永远展开（同 V-3 失败形态）');
-
-  // E3：head 内 guide 文案与箭头**都**跟同一变量走（两处自洽）
-  const headSeg = /<view class="entry-guide"[\s\S]*?<\/view>/.exec(idxWxml);
-  const headHtml = headSeg ? headSeg[0] : '';
-  const g1 = /guideOpen\s*\?\s*t\.guideFoldHide\s*:\s*t\.guideFoldShow/.test(headHtml);
-  const g2 = /guideOpen\s*\?\s*'▾'\s*:\s*'▸'/.test(headHtml);
-  if (g1) ok('E3', '收起/展开引导语随 guideOpen 切换（收起=「第一次用？4 步填完」）');
-  else no('E3', '引导语文案未随 guideOpen 切换');
-  if (g2) ok('E4', '箭头字形随 guideOpen 切换（▸/▾）');
-  else no('E4', '箭头字形未随 guideOpen 切换');
-
-  // E5：js 侧**三处术语登记**齐全（源→t:{}→wxml）。漏 t:{} ⇒ 渲染成空白且零报错（R124 同族）
-  const tMap = /guideFoldShow:\s*TERMS\.exp\.guideFoldShow/.test(idxJs);
-  const tMap2 = /guideFoldHide:\s*TERMS\.exp\.guideFoldHide/.test(idxJs);
-  const tMap3 = /guideBody:\s*TERMS\.exp\.guideBody/.test(idxJs);
-  if (tMap && tMap2 && tMap3) ok('E5', '首页 t:{} 三键映射齐全（guideFoldShow/Hide/guideBody）');
-  else no('E5', `t:{} 映射缺项：show=${tMap} hide=${tMap2} body=${tMap3} ⇒ 页面会静默空白`);
-
-  // E6：默认收起（guideOpen: false）。改成 true ⇒ 首屏被引导占满 = 白做的反面
-  if (/guideOpen:\s*false/.test(idxJs)) ok('E6', 'guideOpen 默认 false（默认收起，不占首屏）');
-  else no('E6', 'guideOpen 默认不是 false ⇒ 首屏被引导占满');
-
-  // E7：handler 真取反（不是空函数 / 不是只 setData 常量）
-  if (/onToggleGuide\s*\(\s*\)\s*\{[\s\S]*?!this\.data\.guideOpen/.test(idxJs)) {
-    ok('E7', 'onToggleGuide 真取反（不是恒 true/false 的死开关）');
-  } else {
-    no('E7', 'onToggleGuide 未取反 ⇒ 开关失效');
-  }
-
-  // E8：🔴 **不套外层白卡**（首版错误形态，实测会形成双层圆角）
-  //   R806 后再收一层：`.entry-guide` 本身现在是**白卡 `.entry` 内部的一行**，
-  //   它自己再带 background 就变成「卡里套块」⇒ 判据改成 `.entry-guide` 规则块内不得出现 background。
-  //   （`.entry` 是合并入口卡本体，有背景是对的；被守的是**里层**不许自带底色。）
-  const gf = cssBlock(idxWxss, 'entry-guide');
-  if (gf !== null && !/background\s*:/.test(gf)) ok('E8', '.entry-guide 无自身背景（卡内只是一行字 ⇒ 不与 body 形成双层圆角）');
-  else no('E8', '.entry-guide 被套了背景色 ⇒ 展开时 body 浅色块嵌在白卡里（双层圆角，首版实测缺陷）');
-
-  // E9：红线 —— 引导语/正文 ≥28rpx、触控行 ≥88rpx
-  const gGuide = cssBlock(idxWxss, 'entry-guide-t') || '';
-  const gBody = cssBlock(idxWxss, 'entry-guide-body') || '';
-  const gHead = cssBlock(idxWxss, 'entry-guide') || '';
-  const fsOf = (s) => { const m = /font-size\s*:\s*(\d+)rpx/.exec(s); return m ? Number(m[1]) : 0; };
-  const fsGuide = fsOf(gGuide), fsBody = fsOf(gBody);
-  const mh = /min-height\s*:\s*(\d+)rpx/.exec(gHead);
-  const mhVal = mh ? Number(mh[1]) : 0;
-  if (fsGuide >= 28 && fsBody >= 28) ok('E9', `字号达标（引导 ${fsGuide}rpx / 正文 ${fsBody}rpx ≥ 28）`);
-  else no('E9', `字号低于 28rpx 红线（引导 ${fsGuide} / 正文 ${fsBody}）`);
-  if (mhVal >= 88) ok('E10', `触控行高 ${mhVal}rpx ≥ 88（AD-G2 红线）`);
-  else no('E10', `触控行高 ${mhVal}rpx < 88 ⇒ 违反本仓 AD-G2`);
-
-  // E11：🔴 文案**同源** —— 首页复用 exp.guideBody，不得自己另写一份四步
-  //   （两份文案会漂：改了 mine 页那处、首页这处不知道）
-  const usesSharedBody = /guideBody:\s*TERMS\.exp\.guideBody/.test(idxJs);
-  if (usesSharedBody) ok('E11', '四步正文复用 exp.guideBody 单源（不与 mine 页各写一份）');
-  else no('E11', '首页未复用 exp.guideBody ⇒ 两处四步文案会漂');
-
-  // E12：mine 页的弹窗**未被删除**（两种形态并存，不是替代）
-  if (mineJs && /wx\.showModal\(\{[\s\S]*TERMS\.exp\.guideBody/.test(mineJs)) {
-    ok('E12', 'mine 页「使用指引」弹窗仍在（与首页常驻条并存，非替代）');
-  } else {
-    no('E12', 'mine 页弹窗被删 ⇒ 丢了「我的」入口那条路');
-  }
-
-  // E13~E15：自失效护栏（首页面）
-  if ((idxWxml || '').length > 800) ok('E13', `index.wxml 非退化（${(idxWxml || '').length} 字节）`);
-  else no('E13', 'index.wxml 过短，扫描面可疑');
-  // 关键锚点：三张模块卡必须仍在（防「为了塞引导把模块卡删了」）
-  // 🔴 R679：类名从 `mod ovh` 变成 `mod main ovh` / `mod sm ovh`（一大两小），
-  //   判据从"精确匹配类名字面"改成"匹配 mod 开头的任意 class 组合"。
-  //   **守的东西没变**：仍然是「首页必须有三张模块卡 + 引导条排在它们之后」。
-  //   只改字面不改意图 —— 否则每次调布局都要改守卫，那是判据在挑字面（T-⑥ 踩过）。
-  const MOD_RE = /class="mod\b[^"]*\bovh/g;
-  const mods = (idxWxml.match(MOD_RE) || []).length;
-  if (mods === 3) ok('E14', '首页三张模块卡仍在（引导条未挤掉主入口）');
-  else no('E14', `模块卡数 ${mods} ≠ 3 ⇒ 主入口被改动`);
-  // 引导条必须在模块卡**之后**（先看到能做什么、再看到怎么用）
-  let iMod3 = -1;
-  MOD_RE.lastIndex = 0;
-  let mm;
-  while ((mm = MOD_RE.exec(idxWxml)) !== null) iMod3 = mm.index;
-  const iGuide = idxWxml.indexOf('class="entry-guide"');
-  if (iMod3 >= 0 && iGuide > iMod3) ok('E15', '引导条位于三张模块卡之后（未遮挡主入口）');
-  else no('E15', '引导条位置在模块卡之前/未找到 ⇒ 会挡住主入口');
-}
-
-// E-V 负样本互证：首页判据也不是恒绿
-const BAD_IDX = '<view class="entry">' +
-  '<view class="entry-guide" bindtap="onToggleGuide"><text>{{guideOpen ? \'a\' : \'b\'}}</text></view>' +
-  '<view class="entry-guide-body">{{t.guideBody}}</view></view>';
-if (!/class="entry-guide-body"\s+wx:if="\{\{guideOpen\}\}"/.test(BAD_IDX)) {
-  ok('E-V1', '负样本（body 无 wx:if）会被 E2 判红 ⇒ 首页判据非恒绿');
-} else {
-  no('E-V1', '负样本竟通过 E2 ⇒ 判据失真');
-}
+// ===================== E 组：[R808 已废除] R234/J3 首页折叠引导条 =====================
+// 🔴 R808（2026-11-30）**整组删除**，不是注释掉、不是跳过。
+//   李老师当天判「这整个页面全是字全太乱了」，首页的合并入口卡（主标题+副标题+大按钮
+//   + 第一次用折叠）连同底部那行「菜品账算菜算单对账都在这里」一并撤掉，
+//   改成一行三个圆（能做什么 / 怎么用 / 设置），四步搬进独立页 pages/help（带返回）。
+//   ⇒ 被守的对象**已不存在**。留着那 16 条断言 = 守着一个不该存在的元素，
+//     谁按新设计改首页，守卫反而拦正确改动（R803 同款教训：空壳函数也是死代码，会被孤儿守卫抓）。
+//   ⇒ 首页入口的新判据另立套件 tools/check_home_entries.js
+//     （判三圆齐全 + 三个 handler 都接上 + 圆形/触控/字号 + **防折叠条与长解释回流**）。
+//   本套件主体（A~D 月录入页折叠、F 组多页面句级折叠）**一行未动**。
 
 // ===================== F 组：R234/J4 多页面通用（M2 选址页等）=====================
 // 为什么写成**数据驱动**而不是复制一份 A~D 组：本仓已有 4 个页面要用同一套句级折叠，

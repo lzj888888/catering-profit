@@ -5,15 +5,43 @@
 
 /* index page styles inherit from app.wxss（.money / .ovh 走全局单源，本页不自造第二份） */
 
-/* R199：底部 tabBar 上线后，首页收掉「我的」按钮后下半屏偏空
- *    ⇒ 加一行弱引导，说明底部三个 tab 各自管什么。
- *    颜色走 .muted 那一档（#666 / 28rpx，恰好达「新增字号 ≥28rpx」红线），不引入新色值。 */
-.idx-tip {
-  color: #6B6157;
+/* ============================================================
+ * R808 · 首页三个圆入口（能做什么 / 怎么用 / 设置）
+ * 为什么是圆：上面三张模块卡都是**方卡**，这里再放方卡就是第四块文字区；
+ *   圆在方形网格里只表示一件事——「这是另一类东西」（通用工具/导航），不是内容区。
+ * 为什么不写解释文字：原来那行「底部菜品账算菜算单对账都在这里」是在用字解释底栏，
+ *   等于承认底栏不直观；内容已搬进「怎么用」页第 3 段，此处只留三个词。
+ * 🔴 触控：单圆直径 108rpx、整格宽 ≥ 1/3 屏，远超 AD-G2 的 88rpx 红线。
+ * 🔴 字号 28rpx（AD-G1 红线）。
+ * ============================================================ */
+.quick {
+  display: flex;
+  margin: 28rpx 0 4rpx;
+}
+.quick-item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8rpx 0 12rpx;
+}
+.quick-ball {
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 50%;
+  background: #FFFDF8;
+  border: 1rpx solid #E8E2D8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* `.i` 是 72rpx 固定几何（边框/偏移都按 72 算），缩进圆里只缩放不重算 —— 同 .mod.sm 手法 */
+.quick-ball .i { transform: scale(0.66); }
+.quick-lab {
+  margin-top: 14rpx;
   font-size: 28rpx;
-  line-height: 1.6;
-  padding: 8rpx 4rpx 4rpx;
-  margin-bottom: 12rpx;
+  color: #4A433B;
 }
 
 /* ============================================================
@@ -123,64 +151,6 @@
 .mod-m { font-size: 28rpx; color: #5E6C7A; margin-top: 5rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mod-go { flex: 0 0 auto; font-size: 36rpx; color: #776C5E; margin-left: 12rpx; }
 
-/* ============================================================
- * R806 · 合并入口卡（原「看看它能做什么」+「第一次用？看这里」两块合一）
- * 为什么这样排（李老师 2026-11-30 反馈「页面有点懒」「两个入口应该坐到一起」）：
- *   ① **先结果、后功能、最后才是操作步骤** —— 老板停下来的理由是"这个月赚了多少"，
- *      不是"我们有几个模块"，更不是"4 步怎么做"。
- *   ② 主按钮是**实心深蓝**（全页唯一实心按钮），点睛之笔；4 步是**灰小字**，点了才展开。
- *   ③ 收起态整卡约 330rpx，比原来"卡 + 折叠条"两块（约 400rpx）更省，且不再有两条分隔线打架。
- *   ④ 🔴 字号一律 ≥28rpx（AD-G1）；主按钮 min-height 88rpx 保触控红线。
- * ============================================================ */
-.entry {
-  margin: 24rpx 0 8rpx;
-  padding: 32rpx 32rpx 20rpx;
-  background: #FFFDF8;
-  border: 1rpx solid #E8E2D8;
-  border-radius: 18rpx;
-}
-.entry-title {
-  font-size: 38rpx;
-  font-weight: 600;
-  line-height: 1.35;
-  color: #1E3A5F;
-  letter-spacing: 0.5rpx;
-}
-.entry-sub {
-  margin-top: 12rpx;
-  font-size: 28rpx;
-  line-height: 1.6;
-  color: #6B6157;
-}
-.entry-cta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 88rpx;
-  margin-top: 24rpx;
-  padding: 0 28rpx;
-  background: #1E3A5F;
-  border-radius: 12rpx;
-}
-.entry-cta-t { font-size: 30rpx; font-weight: 500; color: #FFFDF8; }
-.entry-cta-go { font-size: 36rpx; color: #FFFDF8; margin-left: 12rpx; }
-.entry-guide {
-  display: flex;
-  align-items: center;
-  min-height: 88rpx;
-  padding: 0 4rpx;
-}
-.entry-guide-t { font-size: 28rpx; color: #8C8175; }
-.entry-guide-arrow { font-size: 28rpx; color: #8C8175; margin-left: 8rpx; }
-.entry-guide-body {
-  font-size: 28rpx;
-  color: #776C5E;
-  line-height: 1.6;
-  padding: 16rpx 24rpx;
-  background: #FBF6EC;
-  border-radius: 12rpx;
-  margin-bottom: 12rpx;
-}
 
 /* 形状图标（CSS 画，**不引入 PNG** ⇒ 不加包体、不改 pages 清单；
  *  三个形状各自可辨：账本=三条横线 / 房子=三角屋顶+屋身 / 炒锅=半圆锅体+手柄） */
@@ -212,6 +182,36 @@
 .i-pan::after {
   left: 46rpx; top: 28rpx; width: 12rpx; height: 4rpx;
   background: #7A4E12; border-radius: 2rpx;
+}
+
+/* R808：三圆里的三个图标（同一套 72rpx 几何语言：线条 3~4rpx、色 #7A4E12）
+ *   眼睛 = 能做什么（「看看」）/ 四格 = 怎么用（四步）/ 滑杆 = 设置
+ *   🔴 三者必须**形态差异足够**：都属横条系会让三个圆看起来一样（≡ / 滑杆 已刻意拉开）。 */
+/* 眼睛：椭圆轮廓 + 瞳孔 */
+.i-eye::before {
+  left: 8rpx; top: 22rpx; width: 52rpx; height: 26rpx;
+  border: 4rpx solid #7A4E12; border-radius: 50%;
+}
+.i-eye::after {
+  left: 30rpx; top: 31rpx; width: 14rpx; height: 14rpx;
+  background: #7A4E12; border-radius: 50%;
+}
+/* 四格：四步（2×2） */
+.i-step::before {
+  left: 14rpx; top: 14rpx; width: 18rpx; height: 18rpx;
+  background: #7A4E12; border-radius: 4rpx;
+  box-shadow: 26rpx 0 0 #7A4E12, 0 26rpx 0 #7A4E12, 26rpx 26rpx 0 #7A4E12;
+}
+/* 滑杆：三条轨道 + 三个旋钮（设置） */
+.i-gear::before {
+  left: 12rpx; top: 24rpx; width: 48rpx; height: 3rpx;
+  background: #7A4E12;
+  box-shadow: 0 12rpx 0 #7A4E12, 0 24rpx 0 #7A4E12;
+}
+.i-gear::after {
+  left: 22rpx; top: 20rpx; width: 11rpx; height: 11rpx;
+  background: #7A4E12; border-radius: 50%;
+  box-shadow: 24rpx 12rpx 0 #7A4E12, -14rpx 24rpx 0 #7A4E12;
 }
 
 /* ============================================================

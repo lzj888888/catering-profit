@@ -1,0 +1,36 @@
+<!-- pages/help/index.wxml —— R808：怎么用（独立页，带返回）
+     为什么是独立页而不是首页折叠条 / 弹窗：
+       李老师 2026-11-30「这整个全是字全太乱了」「你肯定有一个第一次用看这里这四步
+       这个单独弄一个小圆按钮放那……点进去分别是各是各，然后能带返回」。
+       折叠条 = 首页又多一块字；showModal = 弹窗关掉就找不回、也不能返回。
+       独立页两头都解决：首页只剩三个圆，这里想写多少写多少，左上角自带返回。
+     🔴 术语必须用**底栏上真实存在的字**（核算 / 菜品账 / 我的）。
+        旧 guideBody 写的是「月度盈利核算」「菜品成本毛利核算」——老板在底栏找不到这几个字，
+        等于照着一张对不上的地图找路。本页是唯一权威版，首页三圆只做入口不重复文案。 -->
+<view class="hp-page">
+  <!-- 头 -->
+  <view class="hp-hero">
+    <view class="hp-title">{{t.title}}</view>
+    <view class="hp-lead">{{t.lead}}</view>
+  </view>
+
+  <!-- 四步 -->
+  <view class="hp-step" wx:for="{{steps}}" wx:key="no">
+    <view class="hp-step-no">{{item.no}}</view>
+    <view class="hp-step-bd">
+      <view class="hp-step-t">{{item.title}}</view>
+      <view class="hp-step-m">{{item.desc}}</view>
+    </view>
+  </view>
+
+  <!-- 底栏三个分别是什么（吸收原首页底部那句长解释） -->
+  <view class="hp-sec-title">{{t.tabTitle}}</view>
+  <view class="hp-tab" wx:for="{{tabs}}" wx:key="key">
+    <view class="hp-tab-k">{{item.name}}</view>
+    <view class="hp-tab-v">{{item.desc}}</view>
+  </view>
+
+  <!-- 底部：从第一步开始 -->
+  <button class="hp-go" bindtap="onStart" hover-class="none">{{t.start}}</button>
+  <view class="hp-foot">{{t.foot}}</view>
+</view>

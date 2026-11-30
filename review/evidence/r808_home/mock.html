@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>R808 · 首页收口：一大块文字 → 一行三个圆</title>
+<style>
+  :root{
+    --ink:#1E3A5F; --paper:#F6F3EC; --card:#FFFDF8; --line:#E8E2D8;
+    --sub:#6B6157; --mute:#8C8175; --gold:#7A4E12;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:#EDEAE3;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#2C2C2A;}
+  .wrap{max-width:1000px;margin:0 auto;padding:34px 22px 56px;}
+  h1{font-size:21px;margin:0 0 6px;color:var(--ink);}
+  .note{font-size:14px;color:#6B6157;line-height:1.75;margin:0 0 26px;}
+  .row{display:flex;gap:34px;flex-wrap:wrap;align-items:flex-start;}
+  .phone{width:352px;background:var(--paper);border-radius:26px;overflow:hidden;border:1px solid #DCD6CB;box-shadow:0 12px 28px rgba(30,58,95,.12);}
+  .ph-bar{height:32px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;color:#333;border-bottom:1px solid #EFEAE1;}
+  .body{padding:14px 14px 6px;min-height:560px;}
+  .cap{font-size:13px;color:#6B6157;text-align:center;margin-top:10px;font-weight:600;}
+  .cap.bad{color:#A33;}
+
+  /* hero */
+  .hero{background:var(--ink);border-radius:12px;padding:12px 14px 14px;color:#fff;margin-bottom:12px;}
+  .hero .top{display:flex;justify-content:space-between;align-items:flex-start;}
+  .hero .nm{font-size:14px;font-weight:600;}
+  .hero .mo{font-size:11px;color:#8FB0D0;margin-top:2px;}
+  .hero .sw{font-size:11px;color:#8FB0D0;}
+  .hero .lab{font-size:11px;color:#8FB0D0;margin-top:12px;}
+  .hero .num{font-size:28px;font-weight:700;margin-top:1px;}
+  .hero .cta{margin-top:10px;display:inline-block;border:1px solid rgba(255,255,255,.45);border-radius:14px;padding:3px 12px;font-size:11px;}
+
+  /* 模块卡 */
+  .mod{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px 14px;display:flex;align-items:center;gap:11px;margin-bottom:9px;}
+  .ico{width:32px;height:32px;border-radius:9px;background:#EFE2C8;flex:none;}
+  .mod .t{font-size:14px;font-weight:600;color:var(--ink);}
+  .mod .m{font-size:11px;color:#5E6C7A;margin-top:2px;}
+  .mod .go{margin-left:auto;color:#776C5E;font-size:15px;}
+  .mod-row{display:flex;gap:9px;}
+  .mod-row .mod{flex:1;display:block;margin-bottom:0;min-height:86px;}
+  .mod-row .mod .ico{width:28px;height:28px;margin-bottom:8px;}
+
+  /* ===== 改前：那一大块文字 ===== */
+  .entry{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 6px;}
+  .entry .et{font-size:17px;font-weight:700;color:var(--ink);line-height:1.35;}
+  .entry .es{font-size:12px;color:var(--sub);line-height:1.6;margin-top:5px;}
+  .entry .ecta{margin-top:11px;background:var(--ink);border-radius:7px;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#FFFDF8;font-size:13px;}
+  .entry .eg{height:34px;display:flex;align-items:center;font-size:11px;color:var(--mute);}
+  .tip{font-size:11px;color:#6B6157;line-height:1.6;padding:4px 0 8px;}
+  .ghost{height:38px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ink);background:#fff;}
+  .blk{background:#FBF2F2;border:1px dashed #E0B4B4;border-radius:8px;padding:6px 8px;margin:6px 0 4px;font-size:10px;color:#A33;line-height:1.5;}
+
+  /* ===== 改后：三个圆 ===== */
+  .quick{display:flex;margin-top:18px;}
+  .qi{flex:1;display:flex;flex-direction:column;align-items:center;padding:4px 0 8px;}
+  .ball{width:52px;height:52px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;position:relative;}
+  .ql{font-size:12px;color:#4A433B;margin-top:8px;}
+
+  /* 三个 CSS 图标（与小程序里同一套几何，按 72rpx->38px 等比缩） */
+  .i{width:38px;height:38px;position:relative;}
+  .i::before,.i::after{content:"";position:absolute;}
+  .i-eye::before{left:4px;top:12px;width:28px;height:14px;border:2px solid var(--gold);border-radius:50%;}
+  .i-eye::after{left:16px;top:17px;width:7px;height:7px;background:var(--gold);border-radius:50%;}
+  .i-step::before{left:7px;top:7px;width:10px;height:10px;background:var(--gold);border-radius:2px;box-shadow:14px 0 0 var(--gold),0 14px 0 var(--gold),14px 14px 0 var(--gold);}
+  .i-gear::before{left:6px;top:13px;width:26px;height:2px;background:var(--gold);box-shadow:0 6px 0 var(--gold),0 12px 0 var(--gold);}
+  .i-gear::after{left:12px;top:11px;width:6px;height:6px;background:var(--gold);border-radius:50%;box-shadow:13px 6px 0 var(--gold),-8px 12px 0 var(--gold);}
+
+  table{width:100%;border-collapse:collapse;margin-top:34px;font-size:13px;}
+  th,td{border:1px solid #DFD9CD;padding:9px 11px;text-align:left;vertical-align:top;line-height:1.65;}
+  th{background:#F3EEE4;color:var(--ink);font-weight:600;}
+  td.old{color:#8A6B6B;}
+  td.new{color:#2C5E46;}
+  h2{font-size:16px;color:var(--ink);margin:34px 0 4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>R808 · 首页收口：一大块文字 → 一行三个圆</h1>
+  <p class="note">
+    左边是现在的首页（模块卡下面还压着一整块：主标题 + 副标题 + 大按钮 + “第一次用”一行 + 底部一句长解释 + 一个灰按钮）。<br>
+    右边是改完的：同样的 hero、同样的三张模块卡，下面只多三个圆。<b>红框里那些字全部消失。</b>
+  </p>
+
+  <div class="row">
+    <!-- 改前 -->
+    <div>
+      <div class="phone">
+        <div class="ph-bar">店算</div>
+        <div class="body">
+          <div class="hero">
+            <div class="top"><div><div class="nm">李记小馆</div><div class="mo">2026 年 11 月</div></div><div class="sw">切换店铺 ›</div></div>
+            <div class="lab">本月利润</div>
+            <div class="num">¥8,230.00</div>
+            <div class="cta">查看明细 ›</div>
+          </div>
+
+          <div class="mod"><div class="ico"></div><div><div class="t">月度盈利核算</div><div class="m">每月到底能剩多少，一算就清楚</div></div><div class="go">›</div></div>
+          <div class="mod-row">
+            <div class="mod"><div class="ico"></div><div class="t">经营盈亏沙盘</div><div class="m">已有店算保本</div></div>
+            <div class="mod"><div class="ico"></div><div class="t">菜品成本毛利核算</div><div class="m">一道菜成本多少</div></div>
+          </div>
+
+          <div class="blk">↓ 以下这一整块，是李老师说“全是字”的部分</div>
+          <div class="entry">
+            <div class="et">这个月到底赚了多少</div>
+            <div class="es">收了 8 万，扣完房租人工菜钱，手里剩多少</div>
+            <div class="ecta"><span>看看它能做什么</span><span>›</span></div>
+            <div class="eg">第一次用？4 步填完 ▸</div>
+          </div>
+          <div class="tip">底部「菜品账」算菜、算单、对账都在这里，「我的」看订单与客服。</div>
+          <div class="ghost">设置</div>
+        </div>
+      </div>
+      <div class="cap bad">改前：模块卡下面还有 5 层字</div>
+    </div>
+
+    <!-- 改后 -->
+    <div>
+      <div class="phone">
+        <div class="ph-bar">店算</div>
+        <div class="body">
+          <div class="hero">
+            <div class="top"><div><div class="nm">李记小馆</div><div class="mo">2026 年 11 月</div></div><div class="sw">切换店铺 ›</div></div>
+            <div class="lab">本月利润</div>
+            <div class="num">¥8,230.00</div>
+            <div class="cta">查看明细 ›</div>
+          </div>
+
+          <div class="mod"><div class="ico"></div><div><div class="t">月度盈利核算</div><div class="m">每月到底能剩多少，一算就清楚</div></div><div class="go">›</div></div>
+          <div class="mod-row">
+            <div class="mod"><div class="ico"></div><div class="t">经营盈亏沙盘</div><div class="m">已有店算保本</div></div>
+            <div class="mod"><div class="ico"></div><div class="t">菜品成本毛利核算</div><div class="m">一道菜成本多少</div></div>
+          </div>
+
+          <div class="quick">
+            <div class="qi"><div class="ball"><div class="i i-eye"></div></div><div class="ql">能做什么</div></div>
+            <div class="qi"><div class="ball"><div class="i i-step"></div></div><div class="ql">怎么用</div></div>
+            <div class="qi"><div class="ball"><div class="i i-gear"></div></div><div class="ql">设置</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">改后：只剩三个圆，点进去各自有返回</div>
+    </div>
+  </div>
+
+  <h2>三个圆点进去分别是什么</h2>
+  <table>
+    <tr><th style="width:16%">圆</th><th style="width:22%">点进去</th><th>里面有什么</th></tr>
+    <tr><td>眼睛 · <b>能做什么</b></td><td>商品详情页</td><td>首屏钱流漏斗（8 万 → 一层层扣 → 8 千）+ 8 屏实证 + 末屏按“你是什么店”给三条路</td></tr>
+    <tr><td>四格 · <b>怎么用</b></td><td><b>新页「怎么用」</b></td><td>四步上手（建店铺 → 录一个月 → 算菜品 → 开店先试算）+ 底栏三个分别是什么（核算 / 菜品账 / 我的）。<b>原来首页那行长解释搬到了这里</b></td></tr>
+    <tr><td>滑杆 · <b>设置</b></td><td>店铺设置</td><td>店名、开业时间、一次性投入等</td></tr>
+  </table>
+
+  <h2>为什么要删掉那行长解释</h2>
+  <p class="note" style="margin-top:6px">
+    原文：「底部「菜品账」算菜、算单、对账都在这里，「我的」看订单与客服。」<br>
+    这行字的潜台词是“我的底栏不好懂，所以给你解释一下”。可底栏上本来就写着「菜品账」「我的」四个字。<br>
+    <b>删掉，把它放进「怎么用」页第 3 段</b> —— 想找答案的人点进去能看到完整版，不想看的人首页就不会被它占一行。
+  </p>
+</div>
+</body>
+</html>

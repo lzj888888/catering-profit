@@ -4,6 +4,7 @@
     "pages/m3/hub",
     "pages/m3/dishreview/index",
     "pages/showcase/index",
+    "pages/help/index",
     "pages/mine/index"
   ],
   "window": {
