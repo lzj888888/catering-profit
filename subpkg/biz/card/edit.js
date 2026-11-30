@@ -152,8 +152,6 @@ Page({
       calcModeB: TERMS.card.calcModeB,
       batchOutput: TERMS.card.batchOutput,
       batchHint: TERMS.card.batchHint,
-      lossRate: TERMS.card.lossRate,
-      lossExplain2: TERMS.card.lossExplain2,
       auxAmount: TERMS.card.auxAmount,
       price: TERMS.card.price,
       material: TERMS.card.material,
@@ -161,7 +159,6 @@ Page({
       addLine: TERMS.card.addLine,
       // R693：两个概念的人话解释（新手模式才显示）
       yieldExplain: TERMS.card.yieldExplain,
-      lossExplain: TERMS.card.lossExplain,
       pasteTitle: TERMS.card.pasteTitle,
       pasteHint: TERMS.card.pasteHint,
       pastePlaceholder: TERMS.card.pastePlaceholder,
@@ -478,7 +475,7 @@ Page({
       name: p.name,
       priceYuan: p.priceYuan,
       category: p.category || '',
-      lossRate: p.lossRate,
+      // R802：第三层损耗率已从导入草稿里移除（新卡恒 0）
     });
     // 有预填行才覆盖；没有就保留 load() 给的那一行空行
     if (p.lines && p.lines.length) this.commitLines(p.lines);
@@ -1091,7 +1088,6 @@ Page({
     this.setData({ comboLines: rest.length ? rest : [ensureRid({ sub_card_ref: '', sub_card_name: '', qty: '1' })] });
   },
 
-  onLoss(e) { this.setData({ lossRate: e.detail.value }); this.scheduleLive(); },
   onAux(e) { this.setData({ auxYuan: e.detail.value }); this.checkAmounts(); this.scheduleLive(); },
   onPrice(e) {
     const patch = { priceYuan: e.detail.value, stickyMargin: this.marginTextOf(this.data.previewCostFen, e.detail.value) };
@@ -1339,7 +1335,7 @@ Page({
       lines,
       mode,
       batch_output: mode === 'B' ? Number(this.data.batchOutput) : 0,
-      loss_pct: Number(this.data.lossRate) || 0,
+      loss_pct: this.data.isEdit ? (Number(this.data.lossRate) || 0) : 0,   // R802：输入口已删；新卡恒0，编辑老卡保留库里原值（不因改别的字段而改成本）,
       auxYuan: Number(this.data.auxYuan) || 0,
       target_margin_pct: Number(this.data.targetMargin) || 0,
     };
@@ -1598,7 +1594,7 @@ Page({
         lines: linesInput,
         mode,
         batch_output: mode === 'B' ? Number(this.data.batchOutput) : 0,
-        loss_pct: Number(this.data.lossRate) || 0,
+        loss_pct: this.data.isEdit ? (Number(this.data.lossRate) || 0) : 0,   // R802：输入口已删；新卡恒0，编辑老卡保留库里原值（不因改别的字段而改成本）,
         auxYuan: Number(this.data.auxYuan) || 0,
         target_margin_pct: Number(this.data.targetMargin) || 0,
       });
@@ -1652,7 +1648,6 @@ Page({
     //   （提交时 `Number(x) || 0`）：填成「1.5%」/「6 0」/全角 ⇒ 静默读成 0 ⇒
     //   损耗率归零（成本偏低）、目标毛利率归零（建议价归零却照常显示）、出货量归零。
     //   不改引擎口径、不改提交写法，只在**体检**这一处把"读不成"暴露出来。
-    chk(this.data.lossRate);
     chk(this.data.targetMargin);
     // 出货量：只在模式 B 用（模式 A 提交时强制 0）；但模式 B 下**没填比填错更常见**，
     //   而引擎对 ≤0 是 `out = 1` 兜底（calcBom/service.js:129）⇒ 整批成本被当成**一份**，
@@ -1839,7 +1834,7 @@ Page({
         lines: linesInput,
         mode,
         batch_output: mode === 'B' ? Number(this.data.batchOutput) : 0,
-        loss_pct: Number(this.data.lossRate) || 0,
+        loss_pct: this.data.isEdit ? (Number(this.data.lossRate) || 0) : 0,   // R802：输入口已删；新卡恒0，编辑老卡保留库里原值（不因改别的字段而改成本）,
         auxYuan: Number(this.data.auxYuan) || 0,
         target_margin_pct: Number(this.data.targetMargin) || 0,
         spec_keys: rows.map((r) => r.spec_key),
@@ -1952,7 +1947,7 @@ Page({
             lines: linesInput,
             mode: this.data.calcMode,
             batch_output: this.data.calcMode === 'B' ? Number(this.data.batchOutput) : 0,
-            loss_pct: Number(this.data.lossRate) || 0,
+            loss_pct: this.data.isEdit ? (Number(this.data.lossRate) || 0) : 0,   // R802：输入口已删；新卡恒0，编辑老卡保留库里原值（不因改别的字段而改成本）,
             auxYuan: Number(this.data.auxYuan) || 0,
             target_margin_pct: 0,
           });
@@ -2030,7 +2025,7 @@ Page({
       name: this.data.name.trim(),
       mode: this.data.calcMode,
       lines,
-      loss_pct: Number(this.data.lossRate) || 0,
+      loss_pct: this.data.isEdit ? (Number(this.data.lossRate) || 0) : 0,   // R802：输入口已删；新卡恒0，编辑老卡保留库里原值（不因改别的字段而改成本）,
       auxYuan: Number(this.data.auxYuan) || 0,
       priceYuan: Number(this.data.priceYuan) || 0,
       category: this.data.category,

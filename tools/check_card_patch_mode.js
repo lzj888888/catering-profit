@@ -267,8 +267,8 @@ let A = null;
   ok('E-① 补价模式（精简态）保存真的发出了 saveCostCard', !!card,
     card ? 'name=' + card.name : '未发出 / toast=' + toastMsgs.slice(-2).join('|'));
   if (card) {
-    ok('E-② 🔴 被收起的「损耗率」仍在载荷里（隐藏 ≠ 清空）',
-      Number(card.loss_pct) === 7.5, 'loss_pct=' + card.loss_pct);
+    ok('E-② 🔴 R802：第三层损耗率已删除输入口 ⇒ 补价模式新卡 loss_pct 恒 0',
+      Number(card.loss_pct) === 0, 'loss_pct=' + card.loss_pct);
     ok('E-③ 🔴 被收起的「分类」仍在载荷里',
       String(card.category || '') === '烧菜·招牌', 'category=' + card.category);
     ok('E-④ 菜名/售价/原料行没被精简态弄丢',

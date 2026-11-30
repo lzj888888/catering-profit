@@ -100,7 +100,7 @@ ok('C-⑧ 🔴 buildCalcLines 的默认行为没变（不传参时仍然会提�
 sec('D 接线（改料就走这条路）');
 ok('D-① commitLines 末尾挂 scheduleLive（所有行编辑都经它）',
   /scheduleLive\(\)/.test(COMMIT));
-ok('D-② 损耗率变更挂 scheduleLive', /onLoss\(e\)\s*\{[^\n]*scheduleLive/.test(SRC));
+ok('D-② R802：第三层损耗率输入口已删，onLoss 不再存在（无需实时重算）', SRC.indexOf('onLoss(') < 0);
 ok('D-③ 辅料金额变更挂 scheduleLive', /onAux\(e\)\s*\{[^\n]*scheduleLive/.test(SRC));
 ok('D-④ 套餐卡暂不走这条链路（子卡聚合另算，避免半成品）',
   /cardType === '3'\)\s*return/.test(SCHED));

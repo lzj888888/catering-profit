@@ -356,16 +356,12 @@
   </view>
 
   <!-- 成本参数 -->
-  <!-- 🔴 R708：补价模式隐藏损耗率 —— 横幅承诺「只补单价，其余已填好」，这里多一个格子就破了承诺；
-       草稿的损耗率已按品类预填（buildDraftCard 里 `loss_rate`），要改走「展开完整设置」。 -->
-  <view class="field" wx:if="{{!lean}}">
-    <text class="lbl">{{t.lossRate}}</text>
-    <input class="val-input" type="digit" value="{{lossRate}}" bindinput="onLoss"  adjust-position="{{true}}" cursor-spacing="20" />
-  </view>
-  <!-- R693（易填性·填得对）：损耗率同样只有标签、没有解释。新手模式给一句参考值，
-       否则老板要么不填（默认值未必对），要么凭感觉填一个 30% 把成本算高。 -->
-  <view class="im-tip" wx:if="{{inputMode === 'novice' && !lean}}">{{t.lossExplain}}</view>
-  <view class="im-tip" wx:if="{{inputMode === 'pro' && !lean}}">{{t.lossExplain2}}</view>
+  <!-- 🔴 R802：第三层「制作损耗率」输入口**彻底删除**。
+       理由（李老师 2026-11-30 拍板）：① 一道菜 8 样料，切配损耗各不同（土豆25%/鸡12.5%/大葱5%），
+       单卡一个百分比没有来源；② 用量按「领料量」填时，这层的正确值恒为 0（剁掉的成本已在领出的料里），
+       填了就是重复扣；③ 老板根本称不出「下锅量」，这条路实操走不通。
+       云端字段与引擎**保留**（老卡库里存着 3%，删字段会让历史卡成本当场变），只是前端不再收集/展示，
+       提交一律 0。 -->
   <view class="field" wx:if="{{inputMode === 'pro' || showMore}}">
     <!-- 🔴 R786：模式 B 的辅料是**整批**口径（引擎先加总、再 ÷ 出货量）。
          共用「辅料分摊（元）」时，老板按每份填 1.5 元会被当整批 ⇒ 成本少算 (出货量−1) 倍、毛利虚高。

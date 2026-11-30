@@ -87,20 +87,25 @@ const T = require(path.join(__dirname, '../miniprogram/i18n/terms.js')).TERMS;
 const yx = T.card.yieldExplain || '';
 const lx = T.card.lossExplain || '';
 check('E-① 出成率有解释（这是这张表单里唯一没被解释过的字段）', yx.length > 0, yx);
-check('E-② 损耗率有解释', lx.length > 0, lx);
-// 与 check_hint_fold 的分界线一致：<18 字才允许平铺
-check('E-③ 两条都 <= 18 字（>=18 就得折进折叠块）',
-  yx.length <= 18 && lx.length <= 18, yx.length + '/' + lx.length);
+// 🔴 R802：第三层损耗率已从界面删除，不再要求解释文案（留着只是死数据）
+check('E-② R802：third 层文案未接进页面映射（界面彻底不显示损耗率）',
+  (function () {
+    const CJ = fs.readFileSync(path.join(__dirname, '../subpkg/biz/card/edit.js'), 'utf8');
+    return CJ.indexOf('lossExplain: TERMS.card.lossExplain') < 0
+      && CJ.indexOf('lossRate: TERMS.card.lossRate') < 0;
+  })());
+// 与 check_hint_fold 的分界线一致：<18 字才允许平铺（只对仍在用的出成率解释）
+check('E-③ 出成率解释 <= 18 字', yx.length <= 18, yx.length + ' 字');
 check('E-④ 出成率的解释用"斤/两"（老板的计量单位，不是"净料率"这种术语）',
   yx.indexOf('斤') >= 0, yx);
 const editWxml = fs.readFileSync(path.join(__dirname, '../subpkg/biz/card/edit.wxml'), 'utf8');
 check('E-⑤ 出成率解释真的接到页面上（wxml 引用 t.yieldExplain）',
   editWxml.indexOf('t.yieldExplain') > 0);
-check('E-⑥ 损耗率解释也接上了（wxml 引用 t.lossExplain）',
-  editWxml.indexOf('t.lossExplain') > 0);
-check('E-⑦ 两处都只在新手模式显示（老手不该被占地方）',
-  /novice[^}]*\}\}">\{\{t\.yieldExplain/.test(editWxml)
-  && /novice[^}]*\}\}">\{\{t\.lossExplain/.test(editWxml));
+// 🔴 R802：第三层损耗率已彻底删除输入口，不再要求它"接上页面"
+check('E-⑥ R802：第三层损耗率输入口与解释已从页面彻底移除',
+  editWxml.indexOf('t.lossExplain') < 0 && editWxml.indexOf('bindinput="onLoss"') < 0);
+check('E-⑦ 出成率解释仍只在新手模式显示（老手不该被占地方）',
+  /novice[^}]*\}\}">\{\{t\.yieldExplain/.test(editWxml));
 
 console.log('\n===== D · 变异自证 =====');
 check('D-① 若漏了 /qty（直接拿金额当价）会得到 1234.00 而不是 28.70 ⇒ A-① 有分辨力',
@@ -113,8 +118,8 @@ check('D-② 若 qty=0 时硬算，会得到 Infinity ⇒ B-① 有分辨力',
   const TJ = fs.readFileSync(path.join(__dirname, '../miniprogram/i18n/terms.js'), 'utf8');
   const CJ = fs.readFileSync(path.join(__dirname, '../subpkg/biz/card/edit.js'), 'utf8');
   const CW = fs.readFileSync(path.join(__dirname, '../subpkg/biz/card/edit.wxml'), 'utf8');
-  check('R801-① 三层称呼区分（原料「削洗后能用」/ 卡「做菜时损耗」）',
-    TJ.indexOf("lossRate: '做菜时损耗") >= 0 && TJ.indexOf("matYield: '削洗后能用") >= 0);
+  check('R801-①/R802 称呼改口语且第三层已删（原料「加工后能用」/ 卡不再显示损耗率）',
+    TJ.indexOf("matYield: '加工后能用") >= 0 && CJ.indexOf('lossRate: TERMS.card.lossRate') < 0);
   check('R801-② 快照旧价有可见标记（存了价差却不说破＝白做）',
     CJ.indexOf('price_stale_tag') >= 0 && CW.indexOf('lines[index].price_stale_tag') >= 0
     && TJ.indexOf('matPriceStaleTag') >= 0);
