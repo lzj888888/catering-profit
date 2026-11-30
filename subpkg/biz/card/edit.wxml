@@ -183,6 +183,8 @@
       <view class="muted spec-hint" wx:if="{{lines[index].spec_formula}}">{{lines[index].spec_formula}}</view>
       <view class="muted spec-hint" wx:elif="{{!lines[index].price_main && lines[index].spec_hint}}">{{lines[index].spec_hint}}</view>
       <view class="muted spec-hint" wx:elif="{{index === 0}}">{{t.matSpecHintEmpty}}</view>
+      <!-- 🔴 R801：原料涨价后本卡仍是快照旧价 —— 直接说破，免得老板以为成本已跟着变 -->
+      <view class="warn-hint" wx:if="{{lines[index].price_stale_tag}}">{{lines[index].price_stale_tag}}</view>
       <!-- round151：跨计量族提示（只提示、不拦截）。参考产品在同样情形下静默算出 ¥6,000,000 无告警 -->
       <view class="warn-hint" wx:if="{{lines[index].unit_warn}}">{{lines[index].unit_warn}}</view>
       <!-- round153：用量 + 单位**同一排** —— 数字与单位是同一个量的两半，拆两行会视觉断句。 -->

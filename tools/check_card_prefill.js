@@ -108,5 +108,19 @@ check('D-① 若漏了 /qty（直接拿金额当价）会得到 1234.00 而不�
 check('D-② 若 qty=0 时硬算，会得到 Infinity ⇒ B-① 有分辨力',
   !Number.isFinite(123400 / 100 / 0));
 
+// R801：称呼口语化 + 快照旧价可见（李老师拍板）
+{
+  const TJ = fs.readFileSync(path.join(__dirname, '../miniprogram/i18n/terms.js'), 'utf8');
+  const CJ = fs.readFileSync(path.join(__dirname, '../subpkg/biz/card/edit.js'), 'utf8');
+  const CW = fs.readFileSync(path.join(__dirname, '../subpkg/biz/card/edit.wxml'), 'utf8');
+  check('R801-① 三层称呼区分（原料「削洗后能用」/ 卡「做菜时损耗」）',
+    TJ.indexOf("lossRate: '做菜时损耗") >= 0 && TJ.indexOf("matYield: '削洗后能用") >= 0);
+  check('R801-② 快照旧价有可见标记（存了价差却不说破＝白做）',
+    CJ.indexOf('price_stale_tag') >= 0 && CW.indexOf('lines[index].price_stale_tag') >= 0
+    && TJ.indexOf('matPriceStaleTag') >= 0);
+  check('R801-③ 同价/浮点毛刺不标记（防每行都挂红字刷屏）',
+    CJ.indexOf('Math.abs(nowWan - snap) / snap < 0.01') >= 0);
+}
+
 console.log(`\n==== 建卡预填守卫结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

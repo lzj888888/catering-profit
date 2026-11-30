@@ -1161,7 +1161,7 @@ Page({
     const src = lines || this.data.lines;
     const mats = this.data.materials || [];
     const out = src.map((l) => {
-      if (l.input_type === 2) return Object.assign({}, l, { spec_hint: '', unit_warn: '' });
+      if (l.input_type === 2) return Object.assign({}, l, { spec_hint: '', unit_warn: '', price_stale_tag: '' });
       const m = l.material_id ? mats.find((x) => x.id === l.material_id) : null;
       // 🔴 R640：进货价主显（老板的语言）+ 换算公式副显（机器的语言）。
       //   真机实测：整句以「⇒ 净料 0.0783 元/克」收尾，老板只看见克价 ⇒ 涨价也看不出。
@@ -1176,6 +1176,20 @@ Page({
           ? TERMS.card.matSpecFormulaOf(f, yr2, ((Number(m.net_unit_cost) || 0) / 10000).toFixed(4))
           : '',
         unit_warn: m ? this.unitWarnOf(m, l) : '',
+        // 🔴 R801：快照隔离的可见性补丁 —— 老板随时看得到「这张卡还是旧价」，
+        //   不必只在改价那一刻弹一次窗。只做对比展示，不改任何成本、不自动同步。
+        price_stale_tag: (function () {
+          const snap = Number(l.net_unit_cost) || 0;
+          const nowWan = Number(m && m.net_unit_cost) || 0;
+          if (!snap || !nowWan || snap === nowWan) return '';
+          // 差 1% 以内当浮点毛刺，不打扰
+          if (Math.abs(nowWan - snap) / snap < 0.01) return '';
+          return TERMS.card.matPriceStaleTag(
+            (m && m.name) || l.material_name || '',
+            (nowWan / 10000).toFixed(4),
+            (snap / 10000).toFixed(4)
+          );
+        })(),
       });
     });
     this.setData({ lines: out });
