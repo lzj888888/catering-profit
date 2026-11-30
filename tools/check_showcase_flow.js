@@ -229,6 +229,27 @@ if (wxss) {
   else no('S9', '.sc-grp-name 缺样式 ⇒ 组头会跟正文同字号，看不出是章节');
 }
 
+// S10（R814）：文案里「只填 N 个数：A、B、C…」的 N 必须等于它自己列举的项数。
+//   🔴 为什么值得单独守：R812 审 8 条时发现，凭「感觉」写的数字最难被抓 —— 清单改了忘改数字，
+//      门禁全绿，而页面上写的是「只填 6 个数」后面列了 7 项。这类漂移只有机器数得出来。
+//   实证（R814）：初始态"营业额、食材、房租、水电、人工、杂费" 恰好 6 项，与「6 个数」自洽；
+//      首月 ensureRecurring 会铺 房租/物业费/宽带/水费/电费/燃气/工资绩效 共 7 行（+堂食+食材=9 框），
+//      故「6」数的是科目不是输入框 —— 这条自洽性正是它站得住的原因。
+function auditCountClaim(sec) {
+  const lead = [sec && sec.title, sec && sec.lead, ((sec && sec.points) || []).join('。')].join('。');
+  const m = /只填\s*(\d+)\s*个数\s*[：:]\s*([^。；;]*)/.exec(String(lead || ''));
+  if (!m) return { err: 'NOCLAIM' };
+  const items = m[2].split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
+  return { n: Number(m[1]), items: items.length, err: items.length === Number(m[1]) ? '' : 'DRIFT' };
+}
+(function () {
+  if (!Array.isArray(sections) || !sections[1]) { no('S10', '取不到第2条，数量自校验无法进行'); return; }
+  const r = auditCountClaim(sections[1]);
+  if (r.err === 'NOCLAIM') no('S10', '第2条缺「只填 N 个数：…」的列举 ⇒ 数量说法无法自校验');
+  else if (r.err) no('S10', '第2条写「' + r.n + ' 个数」却列了 ' + r.items + ' 项 ⇒ 数字与清单已漂移');
+  else ok('S10', '第2条「只填 ' + r.n + ' 个数」与列举 ' + r.items + ' 项一致');
+}());
+
 // ---------- FV 反恒真：判据必须能判红假数据 ----------
 (function () {
   const good = hero && Array.isArray(hero.flows) ? hero.flows : null;
@@ -286,6 +307,12 @@ if (wxss) {
   v5[4].points[1] = '影响清单按毛利跌幅排序，红黄绿标出来';
   if (auditSections(v5, titleStr).some((e) => e.indexOf('BAN') >= 0)) ok('SV5', '写回已证伪的「红黄绿清单」会被判红（R812 证伪表有牙）');
   else no('SV5', '「红黄绿」竟通过 ⇒ R812 的证伪会被静默改回去');
+
+  // V6（R814）：把「6 个数」改成「5 个数」而清单不动 ⇒ S10 必须报 DRIFT
+  const v6 = clone();
+  v6[1].points = v6[1].points.map((p) => String(p).replace(/只填\s*6\s*个数/, '只填 5 个数'));
+  if (auditCountClaim(v6[1]).err === 'DRIFT') ok('SV6', '数字与清单不一致会被判红（改清单忘改数字拦得住）');
+  else no('SV6', 'N 与项数不符竟通过 ⇒ S10 恒真');
 })();
 
 console.log('\n===== 漏斗守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
