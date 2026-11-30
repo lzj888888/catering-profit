@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>R806 · 首页合并入口 + 详情页 可视对照</title>
+<style>
+  :root{
+    --ink:#1E3A5F; --paper:#F6F3EC; --card:#FFFDF8; --line:#E8E2D8;
+    --sub:#6B6157; --mute:#8C8175; --amber:#854F0B; --amberbg:#FAEEDA; --green:#1D9E75;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:#EDEAE3;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#2C2C2A;}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 24px 60px;}
+  h1{font-size:22px;margin:0 0 6px;color:var(--ink);}
+  .top-note{font-size:14px;color:#6B6157;margin:0 0 28px;line-height:1.7;}
+  .row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;}
+  .phone{width:360px;background:var(--paper);border-radius:28px;overflow:hidden;box-shadow:0 12px 30px rgba(30,58,95,.13);border:1px solid #DCD6CB;}
+  .ph-bar{height:34px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;color:#333;border-bottom:1px solid #EFEAE1;}
+  .scroll{max-height:760px;overflow:auto;}
+  .cap{font-size:13px;color:#6B6157;text-align:center;margin-top:10px;}
+
+  /* 首页 hero（缩略） */
+  .hero{background:var(--ink);padding:18px 18px 20px;color:#fff;}
+  .hero .name{font-size:15px;font-weight:600;}
+  .hero .mon{font-size:12px;color:#8FB0D0;margin-top:2px;}
+  .hero .lab{font-size:12px;color:#8FB0D0;margin-top:16px;}
+  .hero .num{font-size:30px;font-weight:700;margin-top:2px;}
+  .hero .cols{display:flex;margin-top:16px;}
+  .hero .col{flex:1;text-align:center;}
+  .hero .col+.col{border-left:1px solid rgba(255,255,255,.16);}
+  .hero .cl{font-size:12px;color:#8FB0D0;}
+  .hero .cn{font-size:14px;font-weight:600;margin-top:2px;}
+
+  /* 模块卡 */
+  .mods{padding:12px 14px 0;}
+  .mod{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+  .mod .ico{width:34px;height:34px;border-radius:9px;background:#EFE2C8;flex:none;}
+  .mod .t{font-size:15px;font-weight:600;color:var(--ink);}
+  .mod .m{font-size:12px;color:#5E6C7A;margin-top:2px;}
+  .mod-row{display:flex;gap:10px;}
+  .mod-row .mod{flex:1;display:block;}
+
+  /* ★ 合并入口卡 */
+  .entry{margin:12px 14px 8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px 6px;}
+  .entry-title{font-size:19px;font-weight:700;color:var(--ink);line-height:1.35;}
+  .entry-sub{font-size:14px;color:var(--sub);line-height:1.6;margin-top:6px;}
+  .entry-cta{margin-top:14px;background:var(--ink);border-radius:8px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;}
+  .entry-cta .t{color:#FFFDF8;font-size:15px;font-weight:500;}
+  .entry-cta .go{color:#FFFDF8;font-size:18px;}
+  .entry-guide{height:40px;display:flex;align-items:center;}
+  .entry-guide .t{font-size:13px;color:var(--mute);}
+  .entry-guide .a{font-size:13px;color:var(--mute);margin-left:4px;}
+  .entry-body{background:#FBF6EC;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7;color:#776C5E;margin-bottom:10px;white-space:pre-line;}
+
+  /* 详情页 */
+  .d-hero{background:var(--ink);padding:26px 20px 24px;color:#fff;}
+  .d-kick{font-size:12px;color:#8FB0D0;letter-spacing:1px;}
+  .d-title{font-size:28px;font-weight:700;line-height:1.25;margin-top:10px;}
+  .d-lead{font-size:14px;color:#D5E2EF;line-height:1.7;margin-top:10px;}
+  .d-cmp{display:flex;align-items:flex-end;margin-top:18px;padding:14px 12px;background:rgba(255,255,255,.07);border-radius:10px;}
+  .d-c{flex:1;}
+  .d-c.r{text-align:right;}
+  .d-lab{font-size:12px;color:#8FB0D0;}
+  .d-num{font-size:24px;font-weight:700;margin-top:3px;}
+  .d-num.to{color:#F0B36B;}
+  .d-arrow{padding:0 10px 4px;color:#8FB0D0;font-size:16px;}
+  .d-note{font-size:12px;color:#8FB0D0;line-height:1.6;margin-top:10px;}
+
+  .sec{margin:12px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 14px 14px;}
+  .sec-top{display:flex;align-items:baseline;gap:8px;}
+  .sec-no{font-size:13px;font-weight:700;color:#B99A6B;}
+  .sec-title{font-size:18px;font-weight:700;color:var(--ink);line-height:1.35;}
+  .sec-lead{font-size:14px;color:#4A433B;line-height:1.7;margin-top:8px;}
+  .sec-pts{margin-top:12px;padding-top:10px;border-top:1px solid #EFEAE1;}
+  .pt{display:flex;gap:9px;margin-bottom:9px;font-size:13px;line-height:1.7;color:var(--sub);}
+  .pt:last-child{margin-bottom:0;}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--green);margin-top:8px;flex:none;}
+  .money{margin-top:11px;background:var(--amberbg);border-radius:8px;padding:9px 11px;font-size:14px;font-weight:600;color:var(--amber);line-height:1.55;}
+
+  .cta{margin:18px 16px 22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 16px 16px;}
+  .cta-t{font-size:20px;font-weight:700;color:var(--ink);}
+  .cta-s{font-size:13px;color:var(--sub);margin-top:6px;}
+  .cta-btn{display:flex;align-items:center;justify-content:space-between;margin-top:12px;background:#FBF6EC;border:1px solid var(--line);border-radius:10px;padding:12px;}
+  .cta-lab{font-size:15px;font-weight:600;color:var(--ink);}
+  .cta-desc{font-size:13px;color:var(--sub);margin-top:3px;}
+  .cta-go{color:#B99A6B;font-size:17px;}
+  .cta-foot{margin-top:14px;padding-top:10px;border-top:1px solid #EFEAE1;font-size:12px;color:var(--mute);line-height:1.6;}
+
+  .diff{max-width:1180px;margin:36px auto 0;background:#FFFDF8;border:1px solid var(--line);border-radius:14px;padding:22px 24px;}
+  .diff h2{font-size:16px;color:var(--ink);margin:0 0 12px;}
+  .diff table{width:100%;border-collapse:collapse;font-size:13px;}
+  .diff th,.diff td{border-bottom:1px solid #EFEAE1;padding:9px 8px;text-align:left;vertical-align:top;line-height:1.65;}
+  .diff th{color:#6B6157;font-weight:600;background:#FBF6EC;}
+  .old{color:#9A8F82;}
+  .new{color:#1E3A5F;font-weight:500;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>R806 · 「第一次用」和「看看它能做什么」合并 + 详情页改成商品详情页式</h1>
+  <p class="top-note">
+    左边是改完的首页（两块合一：主标题打结果 → 一个实心按钮 → 按钮下一行小字「第一次用？4 步填完」），
+    右边是点进去之后的详情页（首屏数字对比 + 8 屏实证 + 末屏三条路）。数字全部是示例店，页脚已标注。
+  </p>
+
+  <div class="row">
+    <!-- ============ 首页 ============ -->
+    <div>
+      <div class="phone">
+        <div class="ph-bar">店算 · 核算</div>
+        <div class="scroll">
+          <div class="hero">
+            <div class="name">老李面馆</div>
+            <div class="mon">2026 年 11 月</div>
+            <div class="lab">本月利润</div>
+            <div class="num">¥21,480.00</div>
+            <div class="cols">
+              <div class="col"><div class="cl">营收</div><div class="cn">¥86,200</div></div>
+              <div class="col"><div class="cl">成本</div><div class="cn">¥64,720</div></div>
+              <div class="col"><div class="cl">毛利率</div><div class="cn">24.9%</div></div>
+            </div>
+          </div>
+
+          <div class="mods">
+            <div class="mod">
+              <div class="ico"></div>
+              <div>
+                <div class="t">月度盈利核算</div>
+                <div class="m">这个月赚了多少，一项项算给你</div>
+              </div>
+            </div>
+            <div class="mod-row">
+              <div class="mod"><div class="ico"></div><div class="t">经营盈亏沙盘</div><div class="m">开店前先算保本</div></div>
+              <div class="mod"><div class="ico"></div><div class="t">菜品成本毛利</div><div class="m">每道菜赚多少</div></div>
+            </div>
+          </div>
+
+          <!-- ★ 合并入口 -->
+          <div class="entry">
+            <div class="entry-title">这个月到底赚了多少</div>
+            <div class="entry-sub">收了 8 万，扣完房租人工菜钱，手里剩多少</div>
+            <div class="entry-cta"><span class="t">看看它能做什么</span><span class="go">›</span></div>
+            <div class="entry-guide"><span class="t">第一次用？4 步填完</span><span class="a">▸</span></div>
+          </div>
+
+          <div style="text-align:center;font-size:12px;color:#8C8175;padding:6px 14px 20px;line-height:1.7;">
+            更多设置与说明<br>店铺设置
+          </div>
+        </div>
+      </div>
+      <div class="cap">① 首页：两个入口 → 一块</div>
+    </div>
+
+    <!-- ============ 详情页 ============ -->
+    <div>
+      <div class="phone">
+        <div class="ph-bar">店算能为你做什么</div>
+        <div class="scroll">
+          <div class="d-hero">
+            <div class="d-kick">店算 · 给老板算账</div>
+            <div class="d-title">收的钱，不是你的钱</div>
+            <div class="d-lead">月流水 8 万，房租、人工、菜钱一扣，剩的可能就几千。</div>
+            <div class="d-cmp">
+              <div class="d-c"><div class="d-lab">一个月营业额</div><div class="d-num">¥80,000</div></div>
+              <div class="d-arrow">→</div>
+              <div class="d-c r"><div class="d-lab">扣完剩下</div><div class="d-num to">¥8,000</div></div>
+            </div>
+            <div class="d-note">示例店：食材 3.2 万 · 房租 1.2 万 · 人工 2.2 万 · 水电杂费 0.6 万</div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-top"><span class="sec-no">01</span><span class="sec-title">钱去哪了，一项项摊开</span></div>
+            <div class="sec-lead">营业额、食材、房租、水电、人工、杂费 —— 六项填完，真利润就出来了。</div>
+            <div class="sec-pts">
+              <div class="pt"><span class="dot"></span><span>装修、设备、转让费按月摊开算，不会这个月亏 30 万、下个月又"赚"回来</span></div>
+              <div class="pt"><span class="dot"></span><span>跟上一比：好的绿、差的红，哪一项变胖了一眼看得出</span></div>
+              <div class="pt"><span class="dot"></span><span>没有发票、没有明细也能填，按卡里流水估就够用</span></div>
+            </div>
+            <div class="money">一位老板以为自己赚 8 万，其实赚 8 千 —— 还敢再请一个人</div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-top"><span class="sec-no">03</span><span class="sec-title">卖得最好的那道菜，可能在赔</span></div>
+            <div class="sec-lead">一道菜从进货价算到一份的毛利，不看感觉。</div>
+            <div class="sec-pts">
+              <div class="pt"><span class="dot"></span><span>原料按「1 件 = 20 斤 = 320 元」录一次，自动折成每斤、每克多少钱</span></div>
+              <div class="pt"><span class="dot"></span><span>成本卡按配方填用量：卖 42、成本 32，一份赚 10 块当场出来</span></div>
+              <div class="pt"><span class="dot"></span><span>大份小份分开算，调料按份跟着走，不会把小份当大份的一半</span></div>
+            </div>
+            <div class="money">一份少赚 3 块，一天卖 40 份，一个月就是 3,600</div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-top"><span class="sec-no">07</span><span class="sec-title">签合同前，先算保本</span></div>
+            <div class="sec-lead">投入、月固定支出分开填，保本线立刻出来。</div>
+            <div class="sec-pts">
+              <div class="pt"><span class="dot"></span><span>保本营业额 ÷ 30 天 = 每天要卖多少，一眼看懂</span></div>
+              <div class="pt"><span class="dot"></span><span>2 万、2.5 万、3 万三个房租摆一起，哪个先亏看得出</span></div>
+              <div class="pt"><span class="dot"></span><span>反过来也能算：想月赚 3 万，营业额要做到多少</span></div>
+            </div>
+            <div class="money">房租 3 万，一天卖不到 1,000，就是给房东打工</div>
+          </div>
+
+          <div class="cta">
+            <div class="cta-t">现在就算一笔清楚账</div>
+            <div class="cta-s">看你现在是哪一种，点进去直接开始</div>
+            <div class="cta-btn"><div><div class="cta-lab">我已经开店了</div><div class="cta-desc">先算这个月到底赚了多少</div></div><span class="cta-go">›</span></div>
+            <div class="cta-btn"><div><div class="cta-lab">菜单厚，怀疑有菜在赔</div><div class="cta-desc">建一张成本卡，看一份赚多少</div></div><span class="cta-go">›</span></div>
+            <div class="cta-btn"><div><div class="cta-lab">还没开 / 想开第二家</div><div class="cta-desc">先算保本线，再决定签不签</div></div><span class="cta-go">›</span></div>
+            <div class="cta-foot">以上数字均为示例店，你店里一律按你自己录的数算。</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">② 详情页：滑着看，每屏落一句钱（此处省略 02/04/05/06/08 屏）</div>
+    </div>
+  </div>
+
+  <div class="diff">
+    <h2>关键文案改动（旧 → 新）</h2>
+    <table>
+      <tr><th style="width:22%">位置</th><th style="width:39%">旧</th><th style="width:39%">新</th></tr>
+      <tr><td>首页入口</td><td class="old">看看它能做什么 / 月度利润·菜品成本·开店沙盘·深度诊断（功能清单）</td><td class="new">这个月到底赚了多少 / 收了 8 万，扣完房租人工菜钱，手里剩多少 → 按钮「看看它能做什么」</td></tr>
+      <tr><td>第一次用</td><td class="old">独立折叠条「第一次用？看这里（4 步）」，和上面那块并排两个入口</td><td class="new">降级成按钮下面一行小字「第一次用？4 步填完 ▸」，点开还是原来四步</td></tr>
+      <tr><td>详情页形态</td><td class="old">四屏翻页（上一屏/下一屏 + 圆点），每屏一句标题 + 三行要点</td><td class="new">整页滚动：首屏数字对比 → 8 屏实证 → 末屏三条路</td></tr>
+      <tr><td>月度利润</td><td class="old">不是流水，是扣完房租、人工、食材后的真利润</td><td class="new">一个老板以为自己赚 8 万，其实赚 8 千 —— 还敢再请一个人</td></tr>
+      <tr><td>菜品成本</td><td class="old">从进货价一路算到每个规格的毛利　／　复制成新卡，改料改价不碰原卡</td><td class="new">一份少赚 3 块，一天卖 40 份，一个月就是 3,600　／　大份小份分开算，不会把小份当大份的一半</td></tr>
+      <tr><td>开店沙盘</td><td class="old">不同投入、不同城市，保本要卖多少</td><td class="new">房租 3 万，一天卖不到 1,000，就是给房东打工</td></tr>
+      <tr><td>深度诊断</td><td class="old">结论三件套：哪不对、为什么、怎么动（"判定口径"）</td><td class="new">别人给你一堆表，这儿给你三句话（每条建议都写明按什么算的）</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

@@ -107,18 +107,27 @@
        · 复用 exp.guideBody（与「我的 → 使用指引」同一份文案）⇒ 零新文案、不会两处漂移。
        · 🔴 不是替代 mine 页的弹窗：弹窗关掉就不再出现，这条是**随时能看的回程路**。
        ============================================================ -->
-  <!-- R805：产品亮点入口 —— 老板进来不知道这三个模块能帮他干什么，这里集中展示 -->
-  <view class="showcase-entry" bindtap="goShowcase" hover-class="none">
-    <view class="showcase-entry-t">{{t.showcaseEntry}}</view>
-    <view class="showcase-entry-m">月度利润 · 菜品成本 · 开店沙盘 · 深度诊断</view>
-    <view class="showcase-entry-go">›</view>
-  </view>
-  <view class="guide-fold">
-    <view class="guide-fold-head" bindtap="onToggleGuide">
-      <text class="guide-fold-guide">{{guideOpen ? t.guideFoldHide : t.guideFoldShow}}</text>
-      <text class="guide-fold-arrow">{{guideOpen ? '▾' : '▸'}}</text>
+  <!-- ============================================================
+       R806 · 合并入口（原「看看它能做什么」卡 + 「第一次用？看这里」折叠条 → **一块**）
+       李老师 2026-11-30：「页面有点懒」「这两个应该坐到一起」，要点：
+         · 主标题打**结果**（这个月赚了多少），不是功能名；副标题给人话 + 一个具体数字
+         · 主按钮进商品详情页（看看它能做什么）
+         · 4 步指引**降级成按钮下面一行小字** —— 老板要先看到结果承诺，再看操作步骤
+       布局：深色 hero 之后的第一块"白卡"，与三张模块卡视觉上分开（模块卡是"去哪"，
+             这一块是"凭什么信 / 能拿到什么"）。
+       ============================================================ -->
+  <view class="entry ovh">
+    <view class="entry-title">{{t.showcaseEntryTitle}}</view>
+    <view class="entry-sub">{{t.showcaseEntrySub}}</view>
+    <view class="entry-cta" bindtap="goShowcase" hover-class="none">
+      <text class="entry-cta-t">{{t.showcaseEntryCta}}</text>
+      <text class="entry-cta-go">›</text>
     </view>
-    <view class="guide-fold-body" wx:if="{{guideOpen}}">{{t.guideBody}}</view>
+    <view class="entry-guide" bindtap="onToggleGuide" hover-class="none">
+      <text class="entry-guide-t">{{guideOpen ? t.guideFoldHide : t.guideFoldShow}}</text>
+      <text class="entry-guide-arrow">{{guideOpen ? '▾' : '▸'}}</text>
+    </view>
+    <view class="entry-guide-body" wx:if="{{guideOpen}}">{{t.guideBody}}</view>
   </view>
 
   <!-- R199：底部 tabBar 上线后，「我的」入口已由 tabBar 承担 ⇒ 此处不重复。

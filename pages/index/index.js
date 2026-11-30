@@ -13,8 +13,10 @@ const profitLabel = require('../../utils/profitLabel.js');
 Page({
   data: {
     t: {
-      // R805：产品亮点入口
-      showcaseEntry: TERMS.card.showcaseEntry,
+      // R806：合并入口（原「看看它能做什么」+「第一次用」两块合一）
+      showcaseEntryTitle: TERMS.card.showcaseEntryTitle,
+      showcaseEntrySub: TERMS.card.showcaseEntrySub,
+      showcaseEntryCta: TERMS.card.showcaseEntryCta,
       m1: TERMS.modules.m1.display,
       m1Sub: TERMS.modules.m1.subtitle,
       m2: TERMS.modules.m2.display,

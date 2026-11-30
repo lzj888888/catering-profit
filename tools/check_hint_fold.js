@@ -422,19 +422,22 @@ if (!idxWxml || !idxJs || !idxWxss) {
   no('E0', '首页三件套缺失，无法判 J3');
 } else {
   // E1：wxml 有折叠头 + body，且 body 受 guideOpen 控制（判**行为**：条件真的绑在那个变量上）
-  const hasHead = /class="guide-fold-head"[^>]*bindtap="onToggleGuide"/.test(idxWxml);
-  const bodyCond = /class="guide-fold-body"\s+wx:if="\{\{guideOpen\}\}"/.test(idxWxml);
+  // 🔴 R806：入口合并后类名从 `guide-fold*` 改成 `entry-guide*` —— 四步从「独立折叠条」
+  //   降级成「合并入口卡里的一行小字」（李老师：第一次用和看看它能做什么要坐到一起）。
+  //   守的意图**一个字没改**：头行能点、正文真折叠、文案随同一变量切换、不套双层卡。
+  const hasHead = /class="entry-guide"[^>]*bindtap="onToggleGuide"/.test(idxWxml);
+  const bodyCond = /class="entry-guide-body"\s+wx:if="\{\{guideOpen\}\}"/.test(idxWxml);
   if (hasHead) ok('E1', '引导条头行在场且绑 onToggleGuide');
   else no('E1', '首页引导条头行缺失或未绑 handler ⇒ 点了没反应');
   if (bodyCond) ok('E2', 'body 受 `wx:if="{{guideOpen}}"` 控制（真折叠，非摆设）');
   else no('E2', 'body 未受 guideOpen 控制 ⇒ 折了但永远展开（同 V-3 失败形态）');
 
   // E3：head 内 guide 文案与箭头**都**跟同一变量走（两处自洽）
-  const headSeg = /<view class="guide-fold-head"[\s\S]*?<\/view>/.exec(idxWxml);
+  const headSeg = /<view class="entry-guide"[\s\S]*?<\/view>/.exec(idxWxml);
   const headHtml = headSeg ? headSeg[0] : '';
   const g1 = /guideOpen\s*\?\s*t\.guideFoldHide\s*:\s*t\.guideFoldShow/.test(headHtml);
   const g2 = /guideOpen\s*\?\s*'▾'\s*:\s*'▸'/.test(headHtml);
-  if (g1) ok('E3', '收起/展开引导语随 guideOpen 切换（收起=「第一次用？看这里」）');
+  if (g1) ok('E3', '收起/展开引导语随 guideOpen 切换（收起=「第一次用？4 步填完」）');
   else no('E3', '引导语文案未随 guideOpen 切换');
   if (g2) ok('E4', '箭头字形随 guideOpen 切换（▸/▾）');
   else no('E4', '箭头字形未随 guideOpen 切换');
@@ -458,15 +461,17 @@ if (!idxWxml || !idxJs || !idxWxss) {
   }
 
   // E8：🔴 **不套外层白卡**（首版错误形态，实测会形成双层圆角）
-  //   判据：.guide-fold 规则块内不得出现 background —— 与月录入页 .hint-fold 同构
-  const gf = cssBlock(idxWxss, 'guide-fold');
-  if (gf !== null && !/background\s*:/.test(gf)) ok('E8', '.guide-fold 无背景（不套外层卡 ⇒ 不与 body 形成双层圆角）');
-  else no('E8', '.guide-fold 被套了背景色 ⇒ 展开时 body 浅蓝块嵌在白卡里（双层圆角，首版实测缺陷）');
+  //   R806 后再收一层：`.entry-guide` 本身现在是**白卡 `.entry` 内部的一行**，
+  //   它自己再带 background 就变成「卡里套块」⇒ 判据改成 `.entry-guide` 规则块内不得出现 background。
+  //   （`.entry` 是合并入口卡本体，有背景是对的；被守的是**里层**不许自带底色。）
+  const gf = cssBlock(idxWxss, 'entry-guide');
+  if (gf !== null && !/background\s*:/.test(gf)) ok('E8', '.entry-guide 无自身背景（卡内只是一行字 ⇒ 不与 body 形成双层圆角）');
+  else no('E8', '.entry-guide 被套了背景色 ⇒ 展开时 body 浅色块嵌在白卡里（双层圆角，首版实测缺陷）');
 
   // E9：红线 —— 引导语/正文 ≥28rpx、触控行 ≥88rpx
-  const gGuide = cssBlock(idxWxss, 'guide-fold-guide') || '';
-  const gBody = cssBlock(idxWxss, 'guide-fold-body') || '';
-  const gHead = cssBlock(idxWxss, 'guide-fold-head') || '';
+  const gGuide = cssBlock(idxWxss, 'entry-guide-t') || '';
+  const gBody = cssBlock(idxWxss, 'entry-guide-body') || '';
+  const gHead = cssBlock(idxWxss, 'entry-guide') || '';
   const fsOf = (s) => { const m = /font-size\s*:\s*(\d+)rpx/.exec(s); return m ? Number(m[1]) : 0; };
   const fsGuide = fsOf(gGuide), fsBody = fsOf(gBody);
   const mh = /min-height\s*:\s*(\d+)rpx/.exec(gHead);
@@ -506,16 +511,16 @@ if (!idxWxml || !idxJs || !idxWxss) {
   MOD_RE.lastIndex = 0;
   let mm;
   while ((mm = MOD_RE.exec(idxWxml)) !== null) iMod3 = mm.index;
-  const iGuide = idxWxml.indexOf('class="guide-fold"');
+  const iGuide = idxWxml.indexOf('class="entry-guide"');
   if (iMod3 >= 0 && iGuide > iMod3) ok('E15', '引导条位于三张模块卡之后（未遮挡主入口）');
   else no('E15', '引导条位置在模块卡之前/未找到 ⇒ 会挡住主入口');
 }
 
 // E-V 负样本互证：首页判据也不是恒绿
-const BAD_IDX = '<view class="guide-fold">' +
-  '<view class="guide-fold-head" bindtap="onToggleGuide"><text>{{guideOpen ? \'a\' : \'b\'}}</text></view>' +
-  '<view class="guide-fold-body">{{t.guideBody}}</view></view>';
-if (!/class="guide-fold-body"\s+wx:if="\{\{guideOpen\}\}"/.test(BAD_IDX)) {
+const BAD_IDX = '<view class="entry">' +
+  '<view class="entry-guide" bindtap="onToggleGuide"><text>{{guideOpen ? \'a\' : \'b\'}}</text></view>' +
+  '<view class="entry-guide-body">{{t.guideBody}}</view></view>';
+if (!/class="entry-guide-body"\s+wx:if="\{\{guideOpen\}\}"/.test(BAD_IDX)) {
   ok('E-V1', '负样本（body 无 wx:if）会被 E2 判红 ⇒ 首页判据非恒绿');
 } else {
   no('E-V1', '负样本竟通过 E2 ⇒ 判据失真');
