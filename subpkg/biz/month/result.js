@@ -163,6 +163,8 @@ Page({
       flowMaterial: TERMS.resultPage.flowMaterial,
       flowExpense: TERMS.resultPage.flowExpense,
       flowAmort: TERMS.resultPage.flowAmort,
+      // R815：「一次算清」这一项只在有投入的月份出现（缺项不编 0，也不摆空行）
+      flowLump: TERMS.resultPage.flowLump,
       flowLand: TERMS.resultPage.flowLand,
       flowPer100: TERMS.resultPage.flowPer100,
       flowHint: TERMS.resultPage.flowHint,
@@ -462,6 +464,12 @@ Page({
           materialCost: fen(res.material_cost_fen),
           realConsume: fen(res.real_consume_fen),
           effectiveAmortize: fen(res.effective_amortize_fen),
+          // 🔴 R815：「一次算清」的投入**不在 res 里**，它在 getLedger 出参的顶层
+          //   （`cloudfunctions/getLedger/index.js:369 effective_lump_sum_fen`），
+          //   所以这里必须从 d 取，不能从 res 取 —— 从 res 取恒为 undefined ⇒ 页面永远不显示这一项，
+          //   而利润里已经扣了它 ⇒ 五行等式差出正好一笔投入额（本轮的 bug 就是这么藏住的）。
+          effectiveLumpSum: fen(d.effective_lump_sum_fen),
+          showLump: (Number(d.effective_lump_sum_fen) || 0) > 0,
           refProfit: fen(res.operation_ref_profit_fen),
           trueProfit: fen(res.total_factor_real_profit_fen),
           // 🔴 R488：标题按"盘没盘点 + 摊销开没开"选，副标题说清算的是哪种账；

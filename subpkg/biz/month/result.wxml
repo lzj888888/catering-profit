@@ -80,6 +80,17 @@
           <text class="muted">{{t.flowAmort}}</text>
           <text class="val">{{t.cur}}{{r.effectiveAmortize}}</text>
         </view>
+        <!-- 🔴 R815：「一次算清」的投入是利润公式里**独立的一项**（saveLedger 里
+             totalFactorRealProfitFen = 收入 − 费用 − 食材 − 摊销 − 一次性投入）。
+             老版五行漏了它 ⇒ 老板照着减，结果比利润卡上的数多出正好一笔投入额。
+             只在有时才渲染：没投入的月份这一行不出现，等式照样平（缺项不编 0）。 -->
+        <block wx:if="{{r.showLump}}">
+          <text class="muted">−</text>
+          <view style="display:flex;flex-direction:column;align-items:center;min-width:110rpx;">
+            <text class="muted">{{t.flowLump}}</text>
+            <text class="val">{{t.cur}}{{r.effectiveLumpSum}}</text>
+          </view>
+        </block>
         <text class="muted">=</text>
         <view style="display:flex;flex-direction:column;align-items:center;min-width:110rpx;">
           <text class="muted">{{t.flowLand}}</text>
