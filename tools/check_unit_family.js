@@ -311,11 +311,16 @@ function judgeConfShort(src) {
 // ===== round155 判据（原料档案「整包采购」录入：换算系数右侧 = 值 + 单位） =====
 // F17 右侧单位切换必须**保住物理量**（20000 克 → 20 公斤）：
 //   老板改的是"这个包装用哪个单位说"，不是"包装变重了"。若不换算 ⇒ 同一件货的成本差倍率。
+// 🔴 R799（李老师拍板，与成本卡用量同一条规则）：换算栏切单位 = **数字不变、只换单位**。
+//   改前是"保住物理量"（20 克切公斤 → 0.02），老板要的是"20 公斤"，顺序反了就出错、也看不出折算成多少克。
+//   这条判据改守：保留数字 + 按新单位重算克数 + 把克数说给老板听。
 function judgeConvUnitKeepsQty(body) {
   if (!body) return { ok: false, why: '取不到 onConvUnit 函数体（fail-closed）' };
-  if (!/convertQtyText\s*\(/.test(body)) return { ok: false, why: 'onConvUnit 没走 units.convertQtyText ⇒ 换单位会静默改掉物理量' };
-  if (!/convert_factor\s*:/.test(body)) return { ok: false, why: 'onConvUnit 没同步 convert_factor（引擎拿到的还是旧系数）' };
-  return { ok: true, why: '换右侧单位时保住物理量并回写 convert_factor' };
+  if (!/convQty\s*:\s*kept/.test(body)) return { ok: false, why: 'onConvUnit 没保留数字（kept）⇒ 老板输 20 会被换成 0.02' };
+  if (!/units\.toBase\s*\(/.test(body)) return { ok: false, why: 'onConvUnit 没按新单位重算克数（convert_factor 会停在旧值）' };
+  if (!/convert_factor\s*:/.test(body)) return { ok: false, why: 'onConvUnit 没写 convert_factor（引擎拿到的还是旧系数）' };
+  if (!/convUnitKeptHint/.test(body)) return { ok: false, why: '切单位后没把折算克数说出来（老板正困惑的就是这个数）' };
+  return { ok: true, why: '切单位保留数字 + 重算克数 + 提示克数（R799 口径）' };
 }
 // F18 右侧「值」改动必须折算回 convert_factor（引擎口径恒为「1 采购单位 = ? 克」）
 function judgeConvQtyNormalize(body) {
@@ -591,7 +596,7 @@ if (rQs.ok) ok('L4 ' + rQs.why); else bad('L4 ' + rQs.why);
 const rHg = judgeCardNoHardcodedGram(CARDWXML, CARDJS);
 if (rHg.ok) ok('L4 ' + rHg.why); else bad('L4 ' + rHg.why);
 
-// ㉑ 右侧单位切换保住物理量（反恒真见 C24/C28）
+// ㉑ 右侧单位切换保留数字并重算克数（R799；反恒真见 C24/C28）
 const rUk = judgeConvUnitKeepsQty(fnBody(MATEJS, 'onConvUnit'));
 if (rUk.ok) ok('L4 ' + rUk.why); else bad('L4 ' + rUk.why);
 

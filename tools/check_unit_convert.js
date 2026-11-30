@@ -221,5 +221,20 @@ if (!sample || sample.length < 40) bad('C3 函数体切分失效（fnBody 拿不
 else ok('C3 函数体切分器自检通过（onQtyUnit 主体 ' + sample.length + ' 字符）');
 
 console.log('');
+// ---------- L8（R799）：原料换算栏切单位 = 数字不变、只换单位、并把克数说出来 ----------
+// 现场：老板输 20 想表达「20 公斤」，单位还停在默认「克」，一切到公斤就被等量换算成 0.02。
+//   与成本卡用量（L4）同一条规则，两侧不一致本身就是缺陷。
+{
+  const body8 = fnBody(MATE, 'onConvUnit');
+  const keepsQty8 = !!body8 && /convQty\s*:\s*kept/.test(body8);
+  const saysGrams = !!body8 && /convUnitKeptHint/.test(body8);
+  const recalcs = !!body8 && /toBase\s*\(/.test(body8);
+  if (!body8) bad('L8 解析不到 material/edit.js::onConvUnit（fail-closed）');
+  else if (!keepsQty8) bad('L8 换算栏切单位没保留数字 —— 老板输 20 会被换成 0.02');
+  else if (!recalcs) bad('L8 切单位后没重算克数（convert_factor 会停在旧值）');
+  else if (!saysGrams) bad('L8 切单位后没说清折算成多少克 —— 老板正困惑的就是这个数');
+  else ok('L8 换算栏切单位：保留数字 + 重算克数 + 提示克数（' + body8.length + ' 字符）');
+}
+
 console.log('===== 单位换算守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

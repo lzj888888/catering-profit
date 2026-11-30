@@ -216,15 +216,21 @@ Page({
     this.setData({ convQty: q, convertTouched: true, convert_factor: String(units.toBase(q, this.data.convUnit)) },
       () => this.refreshUnitHint());
   },
-  // round155：右侧**单位**改动 ⇒ **保住物理量**（20000 克 → 20 公斤）：换的是说法、不是数。
-  //   ⚠️ 与卡片页 onQtyUnit 同一条纪律；对照 onManualPriceUnit「只换标签不反算」——
-  //   这里是"同一个包装重量的两种表达"，反算才对；单价那里是"老板敲的数"，反算会篡改它。
+  // 🔴 R799（李老师真机反馈，与 R798 成本卡用量同一条规则）：切换算单位 = **数字不变、只换单位**。
+  //   现象（改前）：默认「克」，老板输 20 想表达「20 公斤」，切到公斤后被等量换算成 0.02 ——
+  //   他要的是 20 公斤，得先把单位调好再输数字，顺序反了就出错，且看不出到底折算成了多少克。
+  //   现在：数字保持 20，按新单位重算克数（20 公斤 = 20000 克），并弹一句把这个克数说出来。
+  //   ⚠️ 代价：若原本填的是 2000 克、切到公斤，会变成 2000 公斤 = 2000000 克（差 1000 倍）。
+  //      所以提示必须把折算后的克数亮出来（＝让老板当场发现不对），这是刻意的可见信号。
   onConvUnit(e) {
     const i = Number(e.detail.value);
     const u = this.data.convUnits[i] || this.data.convUnit;
-    const q = units.convertQtyText(this.data.convQty, this.data.convUnit, u);
-    this.setData({ convUnit: u, convUnitIndex: i, convQty: q, convertTouched: true,
-      convert_factor: String(units.toBase(q, u)) }, () => this.refreshUnitHint());
+    if (u === this.data.convUnit) return;
+    const kept = String(this.data.convQty || '');
+    const cf = kept ? String(units.toBase(kept, u)) : String(this.data.convert_factor || '');
+    this.setData({ convUnit: u, convUnitIndex: i, convQty: kept, convertTouched: true,
+      convert_factor: cf }, () => this.refreshUnitHint());
+    if (kept) wx.showToast({ title: TERMS.card.convUnitKeptHint(kept, u, cf), icon: 'none', duration: 3000 });
   },
 
   // 采购单位 chips（round149）：点一下填入 + **自动带出建议换算系数**（斤→500 / 千克→1000 / 克→1）。
