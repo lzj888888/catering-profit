@@ -125,11 +125,108 @@ ok('④-b 🔴 页面定位费用项走**术语单源**，且四个外卖术语�
   /reconcileRoles/.test(pageSrc) && /TERMS\.semantic\.expenseMktSubsidy/.test(pageSrc)
   && literalHits.length === 0,
   literalHits.length ? '字面量命中：' + literalHits.join(' / ') : TERM_VALUES.length + ' 个术语值均未硬编码');
-ok('④-c 缺项提示在场：平台扣费显示"未填"而不是 0.00，且有 warn 行',
-  /platformFeeText: st\.platformFeeKnown/.test(pageSrc) && /settleMissingFee/.test(pageSrc)
+ok('④-c 缺项提示在场：平台扣费显示"未填"而不是 0.00，且有 warn 行'
+  + '（R810 起判据改为「已知就显示、缺就说明」—— 原判据把 platformFeeKnown 当显隐开关，'
+  + '  导致「只录了补贴」的店明明扣了钱却写"未填"，营收−到手对不上）',
+  /platformFeeText: deductKnown/.test(pageSrc) && /settleMissingFee/.test(pageSrc)
   && /settle\.showMissingFee/.test(wxmlSrc));
 ok('④-d 口径说明在场（"估算，不是平台结算单"）—— 不得让老板把估算当成实际到账',
   /settleNote/.test(pageSrc) && /settle\.note|settleNote/.test(wxmlSrc));
+
+// ===== ⑥ R810（队列 #107）：「平台扣费」拆成两行 —— 真跑页面，不比字面 =====
+// 🔴 为什么必须真跑：分栏的风险不是"两行有没有渲染"（静态扫描就能查），而是**拆完账还平不平**。
+//   实测发现的老问题：`platformFeeFen` 只含佣金/配送费/配送补贴，**不含商家补贴**
+//   ⇒ 老页面「营收 − 平台扣费」根本算不到「到手」（12500 − 1850 = 10650 ≠ 到手 10450，差的就是那 200 补贴）。
+//   老板拿三个数一对就发现"你这账不平"——这才是 #107 真正要修的。
+//   ⇒ 判据钉死两条不变量：① 两行之和 = 合计  ② 营收 − 合计 = 到手。
+//   这两条平不了，分栏只是把一个不平变成三个不平。
+const Module2 = require('module');
+const WX_STUB = {
+  getStorageSync: () => '', setStorageSync: () => {}, removeStorageSync: () => {},
+  getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: 667, safeArea: { bottom: 667 } }),
+  showToast: () => {}, showModal: () => {}, hideLoading: () => {}, showLoading: () => {},
+  navigateTo: () => {}, switchTab: () => {}, reLaunch: () => {}, redirectTo: () => {},
+  setNavigationBarTitle: () => {}, nextTick: (f) => f && f(), vibrateShort: () => {},
+  stopPullDownRefresh: () => {}, getCurrentPages: () => [{ route: 'subpkg/biz/month/result' }],
+  createSelectorQuery: () => ({ select: () => ({ boundingClientRect: () => ({ exec: (cb) => cb && cb([]) }) }) }),
+};
+global.getApp = global.getApp || (() => ({ globalData: { shop_id: 's1' } }));
+global.wx = WX_STUB;
+
+// 可加载**变异后的源码**（内存编译，不落盘）—— 反恒真要用；也算「页面真跑」的唯一入口
+function runSettle(src, inc, exp) {
+  let cfg = null;
+  global.Page = (x) => { cfg = x; };
+  const abs = path.join(ROOT, 'subpkg/biz/month/result.js');
+  const M = new Module2(abs, module);
+  M.filename = abs;
+  M.paths = Module2._nodeModulePaths(path.dirname(abs));
+  try { M._compile(src, abs); } catch (e) { return null; }
+  if (!cfg || typeof cfg.buildSettle !== 'function') return null;
+  const p = Object.assign({}, cfg);
+  p.data = JSON.parse(JSON.stringify(cfg.data || {}));
+  p.data.t = Object.assign({}, p.data.t, { cur: '¥', settleUnfilled: '未填' });
+  p.setData = function (patch) { for (const k in patch) this.data[k] = patch[k]; };
+  return p.buildSettle(inc, exp);
+}
+const yuanOf = (s) => { const n = Number(String(s == null ? '' : s).replace(/[^\d.-]/g, '')); return isFinite(n) ? n : NaN; };
+
+const INC_FIX = [{ name: '美团外卖', category: 'takeaway', amount_fen: 1250000, sub_items: [{ qty: 250 }] }];
+const EXP_FULL = [
+  { name: ROLES.commission, amount_fen: 150000 },
+  { name: ROLES.deliveryFee, amount_fen: 30000 },
+  { name: ROLES.deliverySubsidy, amount_fen: 5000 },
+  { name: TERMS_M.semantic.expenseMktSubsidy, amount_fen: 20000 },
+];
+const EXP_NO_SUB = [
+  { name: ROLES.commission, amount_fen: 150000 },
+  { name: ROLES.deliveryFee, amount_fen: 30000 },
+];
+const EXP_SUB_ONLY = [{ name: TERMS_M.semantic.expenseMktSubsidy, amount_fen: 20000 }];
+const EXP_NEG_SUB = EXP_FULL.slice(0, 3).concat([{ name: TERMS_M.semantic.expenseMktSubsidy, amount_fen: -20000 }]);
+
+const s1 = runSettle(pageSrc, INC_FIX, EXP_FULL);
+ok('⑥-a 真跑：三笔都有 ⇒ 拆开显示，两行金额正确（平台 1500+300+50=1850 + 补贴 200）',
+  !!s1 && s1.showSplit === true && s1.commissionOnlyText === '¥1850.00' && s1.subsidyOnlyText === '¥200.00',
+  s1 ? `平台=${s1.commissionOnlyText} 补贴=${s1.subsidyOnlyText} 合计=${s1.platformFeeText}` : '未跑');
+
+ok('⑥-b 🔴 不变量①：两行之和 = 合计（拆开后两行相加必须等于上面那行，否则老板一加就对不上）',
+  !!s1 && yuanOf(s1.commissionOnlyText) + yuanOf(s1.subsidyOnlyText) === yuanOf(s1.platformFeeText),
+  s1 ? `${yuanOf(s1.commissionOnlyText)} + ${yuanOf(s1.subsidyOnlyText)} vs ${yuanOf(s1.platformFeeText)}` : '未跑');
+
+ok('⑥-c 🔴 不变量②：营收 − 合计 = 到手（这是老页面就有的不平账：平台扣费漏了补贴，差一个补贴额）',
+  !!s1 && Math.round((yuanOf(s1.income) - yuanOf(s1.platformFeeText)) * 100) === Math.round(yuanOf(s1.net) * 100),
+  s1 ? `${s1.income} − ${s1.platformFeeText} = ${s1.net}` : '未跑');
+
+const s2 = runSettle(pageSrc, INC_FIX, EXP_NO_SUB);
+ok('⑥-d 🔴 不拆：补贴为 0 ⇒ showSplit=false（否则渲染出「合计 1800 / 平台 1800 / 补贴 0」的废话行）'
+  + '，且此时不变量②仍成立',
+  !!s2 && s2.showSplit === false && yuanOf(s2.income) - yuanOf(s2.platformFeeText) === yuanOf(s2.net),
+  s2 ? `showSplit=${s2.showSplit} ${s2.income}−${s2.platformFeeText}=${s2.net}` : '未跑');
+
+const s3 = runSettle(pageSrc, INC_FIX, EXP_NEG_SUB);
+ok('⑥-e 符号无关：补贴按账单抄成负数 ⇒ 仍显示为正、仍能拆（与 expectedReceivable 的 Math.abs 同口径，'
+  + '否则会渲染出"我贴的补贴 −200"这种负号叠负号）',
+  !!s3 && s3.showSplit === true && s3.subsidyOnlyText === '¥200.00');
+
+const s4 = runSettle(pageSrc, INC_FIX, EXP_SUB_ONLY);
+ok('⑥-f 只录了补贴、没录佣金 ⇒ 金额照样露出来（不写"未填"，否则营收−到手差了 200 却说是未填）+ 仍提示去补录',
+  !!s4 && s4.platformFeeText === '¥200.00' && s4.showMissingFee === true,
+  s4 ? `合计=${s4.platformFeeText} 提示=${s4.showMissingFee}` : '未跑');
+
+ok('⑥-g 页面真的把两行渲染出来（字段算对了却不渲染 = 白算）',
+  /settle\.showSplit/.test(wxmlSrc) && /settle\.commissionOnlyText/.test(wxmlSrc)
+  && /settle\.subsidyOnlyText/.test(wxmlSrc));
+ok('⑥-h 三个新标签走术语单源（页面零中文字面量，守 check_page_terms 判据③）',
+  /t\.settlePlatformTotal/.test(wxmlSrc) && /t\.settleCommission/.test(wxmlSrc) && /t\.settleSubsidy/.test(wxmlSrc));
+
+// 🔴 反恒真：把合计行改回「只算平台费」（正是 R810 修掉的那个旧 bug）⇒ ⑥-c 必须当场转红
+const MUT_DEDUCT = pageSrc.replace('const deductFen = platOnlyFen + subsFen;', 'const deductFen = platOnlyFen;');
+ok('⑥-i 🔴 反恒真：合计行改回「只算平台费」（变异 M-R810）⇒ 不变量②必须判不通过',
+  MUT_DEDUCT !== pageSrc && (() => {
+    const m = runSettle(MUT_DEDUCT, INC_FIX, EXP_FULL);
+    return !!m && Math.round((yuanOf(m.income) - yuanOf(m.platformFeeText)) * 100) !== Math.round(yuanOf(m.net) * 100);
+  })(), MUT_DEDUCT === pageSrc ? '变异没打上（锚点变了）' : '');
 
 // ===== 反恒真 =====
 ok('⑤-a 反恒真：把「内联公式的旧 reconcile」喂给 ①-a 的判据 ⇒ 必须判不通过',

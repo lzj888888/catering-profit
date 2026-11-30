@@ -253,7 +253,14 @@
   <view class="card2" wx:if="{{settle.has}}">
     <view class="muted">{{t.settleTitle}}</view>
     <view class="cell"><text class="lbl">{{t.settleIncome}}</text><text class="val">{{t.cur}}{{settle.income}}</text></view>
-    <view class="cell"><text class="lbl">{{t.settlePlatformFee}}</text><text class="val">{{settle.platformFeeText}}</text></view>
+    <!-- 🔴 R810（队列 #107）：拆开时标签从「平台扣费」换成「一共扣掉」，下面跟两行明细。
+         为什么不做成两个独立卡片：这张卡本来就在讲一件事（钱怎么变少的），拆成卡片会把
+         「营收 → 扣掉 → 到手」这个读起来一口气的链条打断。缩进 + 竖线足以表达"这两行是它的组成"。 -->
+    <view class="cell"><text class="lbl">{{settle.showSplit ? t.settlePlatformTotal : t.settlePlatformFee}}</text><text class="val">{{settle.platformFeeText}}</text></view>
+    <block wx:if="{{settle.showSplit}}">
+      <view class="cell settle-sub"><text class="lbl">{{t.settleCommission}}</text><text class="val">{{settle.commissionOnlyText}}</text></view>
+      <view class="cell settle-sub"><text class="lbl">{{t.settleSubsidy}}</text><text class="val">{{settle.subsidyOnlyText}}</text></view>
+    </block>
     <view class="cell"><text class="lbl">{{t.settleNet}}</text><text class="val">{{t.cur}}{{settle.net}}</text></view>
     <view class="cell" wx:if="{{settle.netRate !== null}}"><text class="lbl">{{t.settleNetRate}}</text><text class="val">{{settle.netRate}}%</text></view>
     <view class="cell" wx:if="{{settle.showPerOrder}}"><text class="lbl">{{t.settlePerOrder}}</text><text class="val">{{t.cur}}{{settle.perOrder}}</text></view>

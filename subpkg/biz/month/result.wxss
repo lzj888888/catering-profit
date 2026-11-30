@@ -129,3 +129,18 @@
  * 放在保本卡标题正下方 —— 它解释的就是标题里那个"比上月多赚 X 元"，贴着说不脱节。
  * 字号 28rpx 是门禁下限（G1），不能为了"看着不像正文"写成 22。 */
 .mom-why { font-size: 28rpx; color: #57504A; line-height: 1.5; padding: 4rpx 0 12rpx; }
+
+/* 🔴 R810（队列 #107）：外卖到手账的「扣掉的钱」两行明细（平台佣金+配送 / 自己贴的补贴）。
+ * 靠什么表达层级：左侧 2rpx 竖线 + 20rpx 缩进 + 字号压到 28rpx（门禁 G1 下限，不能再小）。
+ * 为什么不用颜色区分两份钱：颜色会被读成"标红那一项有问题"，而 32% 的补贴率到底高不高
+ *   我们没有行业基准 → 染色等于凭空定标准（团队两轮评审都建议加红黄绿，我方否掉，理由同此）。
+ * padding 上下压到 14rpx：两行小字如果和主行同高，卡会显得比原来长一截。 */
+.cell.settle-sub {
+  padding: 14rpx 0;
+  margin-left: 16rpx;
+  padding-left: 20rpx;
+  border-left: 2rpx solid #E4DCCB;
+  font-size: 28rpx;
+}
+.cell.settle-sub .lbl { color: #6B6157; }
+.cell.settle-sub .val { color: #4A433B; font-weight: 500; }
