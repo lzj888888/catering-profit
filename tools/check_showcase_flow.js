@@ -144,7 +144,16 @@ try {
 //     「两本账自动对一遍」（耗用核查确实会自动对账）、
 //     「录一次，自动折成每斤每克」（单位换算确实自动折算）。
 //   真相是：**折算会、对账会、改成本卡不会**。所以只禁「自动 + 改卡」这一类组合。
-const BAN = ['自动重算', '自动改卡', '自动跟着变', '自动同步', '自动更新', '一键改全店'];
+const BAN = ['自动重算', '自动改卡', '自动跟着变', '自动同步', '自动更新', '一键改全店',
+  // 🔴 R812：逐条取证后**已证伪**的表述。写回任何一条 = 页面在说没有的功能。
+  //   每条都有 grep 证据，见 review/AUDIT_2026-12-01_R811_八条亮点兑现核对.md
+  '倒查回进价',     // 成本卡只有净料单价快照 net_unit_cost，无采购单/批次追溯
+  '列出受影响的菜', // matImpactAsk(n) 是弹窗问句，全仓无清单页、无排序、无红黄绿
+  '红黄绿',         // 零实现；且无行业基准，染色等于编标准（R810 同一否决理由）
+  '一间铺两间铺',   // matrix 维度是 业态×城市×面积（方案并排），不是多店经营
+  '它先来问你',     // consumeVariance 只被 M3→对账页消费，M1 录入/结果零引用
+  '只说先动哪一件', // interpretation.js 真判了，但只在「复制诊断包·引擎判断」段带出，页面不显示
+];
 
 function auditSections(list, tstr) {
   const errs = [];
@@ -199,8 +208,8 @@ if (!Array.isArray(sections) || sections.length === 0) {
   else no('S5', '标题超长（会折行、节奏乱）：' + sErrs.filter((e) => e.indexOf('LONG') >= 0).join(' '));
 
   const banHit = sErrs.filter((e) => e.indexOf('BAN') >= 0);
-  if (!banHit.length) ok('S6', '未出现「自动重算/自动改卡」类虚标（成本卡是快照，不会自己改 —— R809 纠错项）');
-  else no('S6', '出现虚标词：' + banHit.join(' '));
+  if (!banHit.length) ok('S6', '未出现虚标与已证伪表述（不自动改卡 / 无红黄绿清单 / 非多店 / 不主动问 / 不自排序）');
+  else no('S6', '出现虚标或已证伪表述：' + banHit.join(' ') + ' ⇒ 页面在说没有的功能');
 
   const offHit = sErrs.filter((e) => e.indexOf('OFFLINE') >= 0);
   if (!offHit.length) ok('S7', '未出现「外卖」（订单核算未上线，写了就是与功能不符）');
@@ -271,6 +280,12 @@ if (wxss) {
   v4[5].title = '外卖单多不代表赚';
   if (auditSections(v4, titleStr).some((e) => e.indexOf('OFFLINE') >= 0)) ok('SV4', '写回未上线的「外卖」会被判红（提审风险守得住）');
   else no('SV4', '「外卖」竟通过 ⇒ S7 恒真');
+
+  // V5（R812）：塞回已证伪的「红黄绿清单」⇒ S6 必须报 BAN
+  const v5 = clone();
+  v5[4].points[1] = '影响清单按毛利跌幅排序，红黄绿标出来';
+  if (auditSections(v5, titleStr).some((e) => e.indexOf('BAN') >= 0)) ok('SV5', '写回已证伪的「红黄绿清单」会被判红（R812 证伪表有牙）');
+  else no('SV5', '「红黄绿」竟通过 ⇒ R812 的证伪会被静默改回去');
 })();
 
 console.log('\n===== 漏斗守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
