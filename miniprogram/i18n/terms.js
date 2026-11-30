@@ -3880,6 +3880,21 @@ const TERMS = {
     bandRed: '本月亏损，建议从食材成本或售价上找空间',
     bandYellow: '本月有利润，但毛利率偏低，食材还有压缩空间',
     bandGreen: '本月经营健康，落袋利润为正数',
+
+    // ===== R813（队列 #163）：引擎判断上屏 =====
+    // 为什么要有这组：顶部原来只有一句通用建议
+    //   「本月亏损，建议从食材成本或售价上找空间」——
+    //   而「毛利为正、亏在房租人工」的店，这句话正好指反方向。
+    //   现在改成「引擎判出什么就说什么」，判不出才退回不带方向的一句。
+    // 锁死：本组句子只能说「往哪一头动」，不说「能省多少」（系统不算省钱额）。
+    cur: '¥',
+    bandVerdictLossPricing: '本月亏损：毛利已经不是正数，先查定价和配方',
+    bandVerdictLossFixed: '本月亏损：毛利是正的，钱被房租、人工这类固定开销吃掉',
+    bandVerdictLossUnknown: '本月亏损：先看下面哪一项把钱吃掉了',
+    bandVerdictBelowBe: function (gap) { return '本月没到保本线，还差 ' + gap + ' 营业额'; },
+    bandVerdictBelowBeVol: function (gap) { return '本月没到保本线，还差 ' + gap + '；每单都在赚，缺的是客流'; },
+    bandVerdictBelowBePrice: function (gap) { return '本月没到保本线，还差 ' + gap + '；毛利不为正，先动定价'; },
+    bandVerdictThinMargin: function (pct) { return '离保本线只剩 ' + pct + '%：营业额再降这么多就打平'; },
   },
 
   // ===== 十八、核算方式（录入页就地二选一 · 2026-09-20 从店铺设置页迁入）=====

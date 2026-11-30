@@ -162,6 +162,35 @@ function normalizeDishes(v) {
 }
 
 /**
+ * 账本 + 保本线 + 异常 → `interpretation.buildInterpretation()` 的入参 facts。
+ *
+ * 🔴 R813：抽成单源。上一版这段字面量只活在 `buildDiagnosisPack` 里，结果页要把判断送上屏时
+ *   只能**再抄一份字段映射** —— 两份映射迟早分叉（典型事故：一处读 `gross_profit_fen`、
+ *   一处读 `grossProfitFen`，归因静默失效且门禁全绿，同 R298Y「读到了 ≠ 送出去了」一族）。
+ *
+ * ⚠️ 这里只做「取哪个字段」，**不做任何计算**：缺字段就原样缺（undefined），
+ *   由 `interpretation` 自行 fail-closed 不判。
+ *
+ * @param {object} input `{ hasLedger, ledger, breakeven, anomalies }`（后三项均为引擎原样出参）
+ * @returns {object} facts
+ */
+function buildFacts(input) {
+  const i = input || {};
+  const ledger = i.ledger || {};
+  return {
+    hasLedger: i.hasLedger !== false && !!ledger.account_id,
+    profitFen: ledger.total_factor_real_profit_fen,
+    revenueFen: ledger.income_total_fen,
+    profitDiffFen: ledger.profit_diff_fen,
+    // R571：归因与缺口定性用（interpretation ②b/③b）——缺失时规则层自行 fail-closed 不判
+    grossProfitFen: ledger.gross_profit_fen,
+    grossMarginPct: ledger.gross_margin_pct,
+    breakeven: i.breakeven || {},
+    anomalies: i.anomalies || {},
+  };
+}
+
+/**
  * 装配诊断包。
  *
  * @param {object} input
@@ -196,17 +225,7 @@ function buildDiagnosisPack(input) {
   //   写成固定原因，AI 与老板都能分清「本期没有」与「这个口径不进月账」。
   unavailable.push({ section: 'groupon', reason: 'groupon_not_in_m1' });
 
-  const facts = {
-    hasLedger: i.hasLedger !== false && !!ledger.account_id,
-    profitFen: ledger.total_factor_real_profit_fen,
-    revenueFen: ledger.income_total_fen,
-    profitDiffFen: ledger.profit_diff_fen,
-    // R571：归因与缺口定性用（interpretation ②b/③b）——缺失时规则层自行 fail-closed 不判
-    grossProfitFen: ledger.gross_profit_fen,
-    grossMarginPct: ledger.gross_margin_pct,
-    breakeven: be,
-    anomalies: anom,
-  };
+  const facts = buildFacts({ hasLedger: i.hasLedger, ledger: ledger, breakeven: be, anomalies: anom });
 
   const mf = pickMoney(ledger);
   return {
@@ -440,4 +459,4 @@ function packToText(pack) {
   return L.join('\n');
 }
 
-module.exports = { PACK_VERSION, QUESTION_CODES, QUESTION_TEXT, MONEY_FIELDS, buildDiagnosisPack, packToText };
+module.exports = { PACK_VERSION, QUESTION_CODES, QUESTION_TEXT, MONEY_FIELDS, buildFacts, buildDiagnosisPack, packToText };

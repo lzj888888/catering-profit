@@ -40,6 +40,9 @@ const { settleSummary } = require('../../../utils/takeaway.js');
 const shareCard = require('../../../utils/shareCard.js');
 // 🔴 R464（PLAN_AI P0-①）：AI 诊断包 —— 纯函数装配，不调模型、不联网（见 utils/diagnosisPack.js 头注）
 const pack = require('../../../utils/diagnosisPack.js');
+// 🔴 R813：L0 判断（机器码）与它的措辞。两者分离 ⇒ 守卫能用真出参测「会不会指错方向」。
+const interp = require('../../../utils/interpretation.js');
+const verdictView = require('../../../utils/verdictView.js');
 // 🔴 R466：truncated 的单源判据（不许在页面里自己读 `d.truncated`）——
 //   本页不渲染截断横幅，但**必须消费**：诊断包会把「明细被截断」写进文本（可见降级）。
 const dh = require('../../../utils/dataHealth.js');
@@ -308,6 +311,7 @@ Page({
       const per100Text = (ratio < 0 ? '−' : '') + Math.abs(ratio);
       // 暖化：顶部「一句话结论 + 红黄绿带」（装饰性，仅判后端真利润正负 + 毛利率，不碰引擎）
       //   红=亏损；黄=赚钱但毛利率<30%偏薄；绿=赚钱且毛利率达标。阈值 30 仅作白话提示，非业务红线。
+      // 🔴 R813：这一句的**措辞**不再由本页决定 —— 见下方 `buildVerdict` 覆盖逻辑。
       const gmPct = res.gross_margin_pct != null ? res.gross_margin_pct : 0;
       let bandClass = 'green', bandText = this.data.t.bandGreen;
       if (trueFen <= 0) { bandClass = 'red'; bandText = this.data.t.bandRed; }
@@ -350,6 +354,14 @@ Page({
         }
       } catch (e) { prevProfitFen = null; prevLedger = null; }
       const be = this.buildBreakeven(d, res, prevProfitFen, inds, prevLedger);
+      // 🔴 R813（队列 #163）：把**引擎已判好的结论**送上屏。
+      //   为什么放在这里：`buildBreakeven` 刚把 `this._beRaw` 落好（保本线是判断的必需入参），
+      //   而下面的 setData 还没发生 ⇒ 顶部那句「一句话结论」可以**一次成型**，不会先显示旧句再跳变。
+      //   为什么不新增界面块：R808 刚把首页收成三个圆，结果页再塞一块就又乱了 ——
+      //   而顶部那句本来就该说这件事，只是过去说的是通用建议。
+      //   异常清单（`_anomRaw`）此刻还没取回来，**故意传空**：本句只讲利润与保本线，
+      //   异常项在下面那张卡里单独列，不在这一句里混说。
+      const bandVerdict = this.buildVerdict(res);
       // 🔴 R395（队列 #11）：分享卡片取数 —— 只留**原始分**。分享时不再从展示串反解：
       //   展示串经过 `fenToYuan(2)` ⇒「9,160.00」，反解回分必然带格式误差，也会在分享路径上再算一遍业务。
       // ⚠️ 这里**不放** `hasLedger`：它的单源是下面 setData 里那句（R298 定的 `d.account_id` 判据），
@@ -469,7 +481,10 @@ Page({
         },
         loading: false,
         showPer100: incomeFen > 0,
-        bandClass, bandText,
+        // R813：引擎有话说就用引擎的（`text` 为空表示引擎不判 ⇒ 保留上面按正负/毛利率给的原句）。
+        //   level 只换颜色，不参与判断：红色亏损、黄色「有利润但离保本线很薄」。
+        bandClass: bandVerdict.text ? (bandVerdict.level || bandClass) : bandClass,
+        bandText: bandVerdict.text || bandText,
         inds, scope,
         bizIdx: sv.bizIdx, cityIdx: sv.cityIdx, bizText: sv.bizText, cityText: sv.cityText,
       });
@@ -513,6 +528,42 @@ Page({
    * @param {Array} expItems getLedger 出参 `expense_items`
    * @returns {object} 给 wxml 的展示对象（`has:false` ⇒ 不渲染）
    */
+  /**
+   * 🔴 R813（队列 #163）：顶部「本月经营结论」那句话 —— 交给引擎判，本页只取话。
+   *
+   * 为什么必须改（这不是"加功能"，是**修一句会指反方向的话**）：
+   *   改之前，顶部只有三种固定说法（`bandRed` / `bandYellow` / `bandGreen`），亏损时说
+   *   「建议从食材成本或售价上找空间」。但 `interpretation.js` 的 PROFIT_ATTRIBUTION 明确把亏损分成两路：
+   *     毛利 ≤ 0 ⇒ 定价/配方；毛利 > 0 而净利 < 0 ⇒ 房租/人工这类固定开销。
+   *   后者（毛利是正的、钱被房租吃掉）照原话说"从食材成本或售价上找空间"，**指的正好是反方向** ——
+   *   老板照做会去砍本来就在赚钱的菜品成本，房租纹丝不动。同 R809「把有条件写成无条件」是同一族病：
+   *   说的是通用建议，不是这家店的判断。
+   *
+   * 分工（本仓一贯）：
+   *   · 判断 ⇒ `utils/interpretation.js`（12 条确定性规则，不调模型）
+   *   · 措辞 ⇒ `utils/verdictView.js`（按 code 选句，不判断、不算钱）
+   *   · 本函数只做「装 facts + 调一次」——**不在这里写第二个 if**，否则页面又成了一套口径。
+   *
+   * @param {object} res `getLedger` 的 ok 出参（分）
+   * @returns {{text:string, level:string}} text 空 ⇒ 调用方保留原句
+   */
+  buildVerdict(res) {
+    try {
+      // facts 的字段映射与诊断包**同一份**（`pack.buildFacts`）——
+      //   抄一份到这里就会两处分叉，正是 R813 这次要灭的坑。
+      const facts = pack.buildFacts({
+        hasLedger: true,
+        ledger: res || {},
+        breakeven: this._beRaw || {},
+        anomalies: {},   // 见调用点注释：本句不混说异常项
+      });
+      return verdictView.pick(interp.buildInterpretation(facts));
+    } catch (e) {
+      // 判断层异常不许拖垮结果页：退回原句（`text:''`），页面照常显示数字。
+      return { text: '', level: '' };
+    }
+  },
+
   // 🔴 R311：体检结论（**只解释、不重算利润**）
   //   食材成本**不在 expense_items 里**（calcMonthlyProfit/service.js:22-27 明写其属费用非食材成本），
   //   而它是最**大**的变动成本 ⇒ 必须显式传，否则保本线会大幅偏低（最危险的方向）。
