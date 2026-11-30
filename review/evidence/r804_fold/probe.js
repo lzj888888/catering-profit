@@ -1,0 +1,16 @@
+const path = require('path');
+const fs = require('fs');
+const ROOT = path.resolve(__dirname, '../../..');
+let pass = 0, fail = 0;
+const ok = (n, c) => { if (c) { pass++; console.log('  ✅ ' + n); } else { fail++; console.log('  ❌ ' + n); } };
+const J = fs.readFileSync(path.join(ROOT, 'pages/m3/dishreview/index.js'), 'utf8');
+const W = fs.readFileSync(path.join(ROOT, 'pages/m3/dishreview/index.wxml'), 'utf8');
+ok('① 默认露 2 条', J.indexOf('actions: decActions.slice(0, 2)') >= 0);
+ok('② 其余进 restActions', J.indexOf('restActions: decActions.slice(2)') >= 0);
+ok('③ 折叠态进 setData', J.indexOf('decRestOpen: false,') >= 0);
+ok('④ wxml 折叠行 + 块都在', W.indexOf('toggleDecRest') >= 0 && W.indexOf('{{decRestOpen}}') >= 0);
+ok('⑤ 折叠态不挂在 decision 里', W.indexOf('{{decision.decRestOpen') < 0);
+ok('⑥ 开关文案走术语单源', J.indexOf('expand: TERMS.diagResult.expand') >= 0 && W.indexOf("'▾'") < 0);
+ok('⑦ 复盘页补了常驻免责', W.indexOf('{{t.disclaimer}}') >= 0 && J.indexOf('disclaimer: TERMS.diagResult.disclaimer') >= 0);
+console.log('\n===== R804 探针：' + pass + ' 通过 / ' + fail + ' 失败 =====');
+process.exit(fail === 0 ? 0 : 1);

@@ -254,3 +254,9 @@
 .hero-col + .hero-col { border-left: 1rpx solid rgba(255, 255, 255, 0.16); }
 .hero-col-lab { font-size: 28rpx; color: #8FB0D0; }
 .hero-col-num { font-size: 32rpx; color: #FFFFFF; font-weight: 600; margin-top: 4rpx; }
+
+/* R805：产品亮点入口（放在模块卡之后、引导条之前） */
+.showcase-entry { position: relative; margin: 24rpx 0 8rpx; padding: 26rpx 32rpx; background: #FFFDF8; border: 1rpx solid #E8E2D8; border-radius: 18rpx; }
+.showcase-entry-t { font-size: 30rpx; font-weight: 500; color: #1E3A5F; }
+.showcase-entry-m { margin-top: 10rpx; padding-right: 48rpx; font-size: 28rpx; line-height: 1.6; color: #6B6157; }
+.showcase-entry-go { position: absolute; right: 32rpx; top: 50%; transform: translateY(-50%); font-size: 40rpx; color: #1E3A5F; }

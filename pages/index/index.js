@@ -13,6 +13,8 @@ const profitLabel = require('../../utils/profitLabel.js');
 Page({
   data: {
     t: {
+      // R805：产品亮点入口
+      showcaseEntry: TERMS.card.showcaseEntry,
       m1: TERMS.modules.m1.display,
       m1Sub: TERMS.modules.m1.subtitle,
       m2: TERMS.modules.m2.display,
@@ -177,6 +179,9 @@ Page({
   onToggleGuide() {
     this.setData({ guideOpen: !this.data.guideOpen });
   },
+  // R805：产品亮点四屏入口
+  goShowcase() { wx.navigateTo({ url: '/pages/showcase/index' }); },
+
 
   // R193：全局开了 enablePullDownRefresh，但本页**没实现** ⇒ 下拉转圈、松手没反应（假刷新）。
   onPullDownRefresh() {

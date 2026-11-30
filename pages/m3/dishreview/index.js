@@ -59,6 +59,11 @@ function ensureRid(r) {
 Page({
   data: {
     t: {
+      // R804：折叠开关文案走术语单源（改前硬编码 ▾▸，两处漂移）
+      expand: TERMS.diagResult.expand,
+      collapse: TERMS.diagResult.collapse,
+      // R804：常驻免责（与诊断页同款，复盘页原先没有）
+      disclaimer: TERMS.diagResult.disclaimer,
       reviewTitle: TERMS.card.reviewTitle,
       // R689（M3 优化 A）：四象限的标题与说明（格子内的标题/提示已在 buildQuadrant 里取好）
       quadTitle: TERMS.card.quadTitle,
@@ -775,7 +780,10 @@ Page({
         qty: decRaw.medianQty == null ? '—' : decRaw.medianQty,
         margin: decRaw.medianMarginPct == null ? '—' : decRaw.medianMarginPct,
       }),
-      actions: decActions,
+      // 🔴 R804：与诊断页同构 —— 默认露 2 条，其余折叠（重算时复位收起）
+      actions: decActions.slice(0, 2),
+      restActions: decActions.slice(2),
+      restText: decActions.length > 2 ? TT.decRestText(decActions.length - 2) : '',
     };
 
     // ===== R255：「已关联菜品」列表（**解除入口**）=====
@@ -960,6 +968,8 @@ Page({
       cardCodes,
       mappings,
       decision,
+      // R804：每次重算都复位折叠态（避免上次展开让首屏又变长）
+      decRestOpen: false,
       empty: dineIn.length === 0 && unmatched.length === 0 && !takeaway,
       // R260：批量模式开着时，刷新后重新算建议（已挂上的菜会消失，剩下的重算）
       batchCount: this.data.batchMode ? this.countBatchSel(unmatched) : 0,
@@ -1399,6 +1409,8 @@ Page({
 
   // 阈值变化 → 重标红（仅提示，不影响任何计算口径）
   // ===== R281 O2：首屏重构 —— 折叠区开关 =====
+  // R804：该动哪道菜 —— 折叠其余建议
+  toggleDecRest() { this.setData({ decRestOpen: !this.data.decRestOpen }); },
   toggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
 

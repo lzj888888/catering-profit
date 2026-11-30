@@ -306,7 +306,6 @@ function buildDraftCard(line, catKey) {
     name: line.name || '',
     category: cat ? cat.label : (line.category || ''),
     priceYuan: Number(line.priceYuan) || 0,
-    lossRate: cat ? String(cat.loss_rate) : '',
     lines,
     is_draft: true,
     _catKey: catKey || null,
@@ -410,7 +409,6 @@ function prefillOf(draft) {
     category: d.category || '',
     catLabel: d.category || '',
     catKey: d._catKey || null,
-    lossRate: d.lossRate == null ? '' : String(d.lossRate),
     lines,
   };
 }

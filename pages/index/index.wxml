@@ -107,6 +107,12 @@
        · 复用 exp.guideBody（与「我的 → 使用指引」同一份文案）⇒ 零新文案、不会两处漂移。
        · 🔴 不是替代 mine 页的弹窗：弹窗关掉就不再出现，这条是**随时能看的回程路**。
        ============================================================ -->
+  <!-- R805：产品亮点入口 —— 老板进来不知道这三个模块能帮他干什么，这里集中展示 -->
+  <view class="showcase-entry" bindtap="goShowcase" hover-class="none">
+    <view class="showcase-entry-t">{{t.showcaseEntry}}</view>
+    <view class="showcase-entry-m">月度利润 · 菜品成本 · 开店沙盘 · 深度诊断</view>
+    <view class="showcase-entry-go">›</view>
+  </view>
   <view class="guide-fold">
     <view class="guide-fold-head" bindtap="onToggleGuide">
       <text class="guide-fold-guide">{{guideOpen ? t.guideFoldHide : t.guideFoldShow}}</text>

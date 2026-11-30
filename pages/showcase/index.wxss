@@ -1,0 +1,27 @@
+/* pages/showcase/index.wxss —— R805：四屏亮点，浅底色 + 大留白 + 细线，与全站设计语言一致 */
+.sc-page { min-height: 100vh; background: #F6F3EC; display: flex; flex-direction: column; padding: 48rpx 36rpx calc(36rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
+
+.sc-top { display: flex; align-items: baseline; justify-content: space-between; }
+.sc-kicker { font-size: 28rpx; color: #6B6157; letter-spacing: 2rpx; }
+.sc-count { font-size: 28rpx; color: #A39A8F; }
+
+.sc-stage { flex: 1; display: flex; align-items: center; }
+.sc-slide { width: 100%; background: #FFFDF8; border: 1rpx solid #E8E2D8; border-radius: 24rpx; padding: 56rpx 44rpx; box-sizing: border-box; }
+
+.sc-tag { font-size: 28rpx; color: #854F0B; background: #FAEEDA; padding: 8rpx 18rpx; border-radius: 999rpx; }
+.sc-title { margin-top: 40rpx; font-size: 46rpx; line-height: 1.35; font-weight: 500; color: #1E3A5F; }
+.sc-lead { margin-top: 22rpx; font-size: 28rpx; line-height: 1.65; color: #6B6157; }
+
+.sc-points { margin-top: 48rpx; border-top: 1rpx solid #EFEAE1; padding-top: 32rpx; }
+.sc-point { display: flex; align-items: flex-start; margin-bottom: 28rpx; }
+.sc-dot { width: 10rpx; height: 10rpx; margin-top: 16rpx; margin-right: 20rpx; border-radius: 50%; background: #1D9E75; flex: none; }
+.sc-point-text { font-size: 28rpx; line-height: 1.6; color: #2C2C2A; flex: 1; }
+
+.sc-foot { padding-top: 32rpx; }
+.sc-nav { display: flex; align-items: center; justify-content: space-between; }
+.sc-btn { font-size: 28rpx; color: #1E3A5F; background: #FFFDF8; border: 1rpx solid #D8D0C4; border-radius: 12rpx; padding: 16rpx 32rpx; margin: 0; line-height: 1.4; }
+.sc-btn.dim { color: #B4B2A9; border-color: #E8E2D8; }
+.sc-btn.solid { background: #1E3A5F; color: #FFFDF8; border-color: #1E3A5F; }
+.sc-pips { display: flex; align-items: center; }
+.sc-pip { width: 12rpx; height: 12rpx; border-radius: 50%; background: #D8D0C4; margin: 0 8rpx; }
+.sc-pip.on { background: #1E3A5F; width: 28rpx; border-radius: 6rpx; }

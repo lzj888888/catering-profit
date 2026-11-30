@@ -3,6 +3,7 @@
     "pages/index/index",
     "pages/m3/hub",
     "pages/m3/dishreview/index",
+    "pages/showcase/index",
     "pages/mine/index"
   ],
   "window": {

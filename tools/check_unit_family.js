@@ -923,8 +923,10 @@ ok('U-⑫ 🔴 成本卡页原料投影必须带 base_unit（漏了就把「件�
     /convertFactor[\s\S]{0,200}yieldRate|yieldRate[\s\S]{0,200}convertFactor/.test(SUP));
   ok('W-② 成本卡层按制作损耗率放大（净料→成品），是另一阶段',
     /1\s*-\s*lossPct\s*\/\s*100/.test(CARD));
-  ok('W-③ 界面把两层的区别讲清楚（防老板误读成"扣了两遍"）',
-    !!T.lossExplain2 && String(T.lossExplain2).indexOf('出成率') >= 0);
+  // 🔴 R803：第三层界面已删除（R802），W-③ 从"讲清两层区别"改为"确认界面不再有第三层"
+  ok('W-③ 界面已无第三层损耗率文案与输入口（老板不再困惑）',
+    !T.lossExplain2 && !T.lossRate
+    && fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.wxml'), 'utf8').indexOf('bindinput="onLoss"') < 0);
 }
 
 console.log('===== 单位池 / 计量族 / 单价单位守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');

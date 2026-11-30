@@ -66,7 +66,8 @@ ok('无匹配 → null', matchCategory('神秘料理') === null);
 (() => {
   const c = buildDraftCard({ name: '宫保鸡丁', category: '热炒荤菜', priceYuan: 32 }, 'hot_meat');
   const p = prefillOf(c);
-  ok('预填：菜名/售价/分类/损耗 四键齐全', p.name === '宫保鸡丁' && p.priceYuan === '32' && p.category === '热炒荤菜' && p.lossRate === '2');
+  // 🔴 R803：第三层损耗率已删除（R802），预填不再带 lossRate
+  ok('预填：菜名/售价/分类三键齐全，且不再带 lossRate', p.name === '宫保鸡丁' && p.priceYuan === '32' && p.category === '热炒荤菜' && p.lossRate === undefined);
   ok('预填：catKey 透传（编辑页据它回显品类 picker）', p.catKey === 'hot_meat');
   ok('预填：每行都有 qty_unit 与 price_unit（缺则 picker 落回「克」）', p.lines.every((l) => l.qty_unit && l.price_unit));
   ok('预填：示例主料价仍为空（不许替老板编价）', p.lines.filter((l) => l.material_name !== '调料(含油盐酱醋)').every((l) => l.unit_price_yuan === ''));

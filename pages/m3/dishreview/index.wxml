@@ -142,7 +142,7 @@
     <view class="card2" wx:if="{{empty && splitCards.length}}">
       <view class="cell drill-head" bindtap="onSplitOpen">
         <text class="lbl">{{t.splitTitle}}</text>
-        <text class="val">{{splitOpen ? '▾' : '▸'}}</text>
+        <text class="val">{{splitOpen ? t.collapse : t.expand}}</text>
       </view>
       <block wx:if="{{splitOpen}}">
         <view class="muted">{{t.splitIntro}}</view>
@@ -195,6 +195,18 @@
             <text class="dec-name">{{item.name}}</text>
             <text class="dec-text">{{item.text}}</text>
           </view>
+          <!-- 🔴 R804：其余建议折叠（同诊断页「最该动的3件」） -->
+          <view class="ind-rest" wx:if="{{decision.restText}}" bindtap="toggleDecRest">
+            <text class="muted">{{decision.restText}}</text>
+            <text class="ind-rest-btn">{{decRestOpen ? t.collapse : t.expand}}</text>
+          </view>
+          <block wx:if="{{decRestOpen}}">
+            <view class="dec-row" wx:for="{{decision.restActions}}" wx:key="name">
+              <text class="dec-kind dec-{{item.kind}}">{{item.kindText}}</text>
+              <text class="dec-name">{{item.name}}</text>
+              <text class="dec-text">{{item.text}}</text>
+            </view>
+          </block>
           <view class="dec-free" wx:if="{{decision.free}}">{{decision.freeNote}}</view>
         </block>
       </view>
@@ -491,4 +503,6 @@
     <!-- ▲ 关闭「数据设置」折叠区 -->
     </block>
   </block>
+  <!-- R804：常驻免责（与诊断页同款） -->
+  <view class="dg-disclaimer">{{t.disclaimer}}</view>
 </view>

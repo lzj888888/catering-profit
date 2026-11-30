@@ -117,3 +117,6 @@
 .bf-note { flex: 1; }
 .bf-save { margin: 0; flex-shrink: 0; }
 .bf-warn { color: #9A5B00; padding: 8rpx 4rpx 0; }
+
+/* R804：常驻免责（与诊断页同款；原先复盘页缺） */
+.dg-disclaimer { margin: 24rpx 28rpx 40rpx; font-size: 28rpx; line-height: 1.6; color: #888780; }

@@ -1,0 +1,33 @@
+<!-- pages/showcase/index.wxml —— R805：产品亮点四屏（像 PPT，但用原生 view 实现，不引第三方轮播） -->
+<view class="sc-page">
+  <view class="sc-top">
+    <text class="sc-kicker">{{t.title}}</text>
+    <text class="sc-count">{{cur + 1}} / {{slides.length}}</text>
+  </view>
+
+  <!-- 一次只显示一屏：wx:if 切，不用 swiper（ swiper 在真机上滑动手势容易和页面返回冲突） -->
+  <view class="sc-stage">
+    <view class="sc-slide">
+      <text class="sc-tag">{{slides[cur].tag}}</text>
+      <view class="sc-title">{{slides[cur].title}}</view>
+      <view class="sc-lead">{{slides[cur].lead}}</view>
+      <view class="sc-points">
+        <view class="sc-point" wx:for="{{slides[cur].points}}" wx:key="*this">
+          <text class="sc-dot"></text>
+          <text class="sc-point-text">{{item}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="sc-foot">
+    <view class="sc-nav">
+      <button class="sc-btn {{cur === 0 ? 'dim' : ''}}" bindtap="onPrev" disabled="{{cur === 0}}">{{t.prev}}</button>
+      <view class="sc-pips">
+        <text class="sc-pip {{idx === cur ? 'on' : ''}}" wx:for="{{slides}}" wx:for-item="s" wx:for-index="idx" wx:key="key"></text>
+      </view>
+      <button class="sc-btn {{cur === slides.length - 1 ? 'dim' : ''}}" wx:if="{{cur < slides.length - 1}}" bindtap="onNext">{{t.next}}</button>
+      <button class="sc-btn solid" wx:else bindtap="onStart">{{t.start}}</button>
+    </view>
+  </view>
+</view>
