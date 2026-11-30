@@ -153,6 +153,7 @@ Page({
       batchOutput: TERMS.card.batchOutput,
       batchHint: TERMS.card.batchHint,
       lossRate: TERMS.card.lossRate,
+      lossExplain2: TERMS.card.lossExplain2,
       auxAmount: TERMS.card.auxAmount,
       price: TERMS.card.price,
       material: TERMS.card.material,

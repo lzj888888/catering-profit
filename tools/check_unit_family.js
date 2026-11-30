@@ -912,5 +912,20 @@ ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同�
 ok('U-⑫ 🔴 成本卡页原料投影必须带 base_unit（漏了就把「件」误读成「个」、误报单位不符）',
   fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8').indexOf('base_unit: m.base_unit') >= 0);
 
+// W 组（R800）：出成率（原料层）与制作损耗率（成本卡层）是**两个阶段**，不是重复扣
+//   实测：青菜 ¥5/斤、出成 80% ⇒ 净料 0.0125元/克；100克=125分；再扣 2% 制作损耗 ⇒ 128分。
+//   若误把两层当一回事（比如卡层也填 80%），成本会被放大 5 倍。
+{
+  const SUP = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveMaterial/service.js'), 'utf8');
+  const CARD = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveCostCard/service.js'), 'utf8');
+  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card;
+  ok('W-① 原料层净料成本按出成率折算（毛料→净料），只算一次',
+    /convertFactor[\s\S]{0,200}yieldRate|yieldRate[\s\S]{0,200}convertFactor/.test(SUP));
+  ok('W-② 成本卡层按制作损耗率放大（净料→成品），是另一阶段',
+    /1\s*-\s*lossPct\s*\/\s*100/.test(CARD));
+  ok('W-③ 界面把两层的区别讲清楚（防老板误读成"扣了两遍"）',
+    !!T.lossExplain2 && String(T.lossExplain2).indexOf('出成率') >= 0);
+}
+
 console.log('===== 单位池 / 计量族 / 单价单位守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);
