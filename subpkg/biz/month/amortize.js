@@ -291,9 +291,28 @@ Page({
   },
 
   // ===== 跳独立编辑页（round107：表单不再用底部弹层）=====
+  // 🔴 R842：结账后这里原来只弹一句「已归档且超过宽限期，仅可查看」就完了 ——
+  //   **而且那句话是假的**：资产台账根本没有宽限期（本页从不判 inGrace），
+  //   结账第 1 天点也是这句，等于告诉老板「你错过了一个本来就不存在的窗口」。
+  //   现在改成**给出口**：要补/改资产，就在当面取消结账（标准会计做法是「反结账」，
+  //   而不是「结了账还偷偷补」）。改完再结一次账即可，数据一行不丢。
   go(url) {
     if (this.data.isArchive) {
-      wx.showModal({ title: TERMS.inputPage.archiveReadonly, content: TERMS.inputPage.confirmLocked, showCancel: false });
+      wx.showModal({
+        title: TERMS.inputPage.archiveReadonly,
+        content: TERMS.inputPage.confirmLocked,
+        confirmText: TERMS.nav.unarchive,
+        cancelText: TERMS.buttons.gotIt,
+        confirmColor: '#1e3a5f',
+        success: async (r) => {
+          if (!r.confirm) return;
+          try {
+            await api.call('archiveMonth', { month: this.data.month, archive: false });
+            wx.showToast({ title: TERMS.ui.unarchivedDone, icon: 'success' });
+            this.load();                    // 刷新 isArchive ⇒ 本页恢复可编辑
+          } catch (e) { api.toastError(e); }
+        },
+      });
       return;
     }
     wx.navigateTo({ url });

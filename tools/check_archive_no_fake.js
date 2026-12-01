@@ -117,6 +117,21 @@ ck('B-④ 断言数下界 ≥ 10（防删段后恒绿）', R.length + 1 >= 10, `
 }());
 
 // ─────────────────────────────────────────────
+// D 段（R842）：结账后的锁提示必须给出口，不能只说"仅可查看"
+//   事故原状：资产台账页结账后弹「已归档且超过宽限期，仅可查看」，而资产**根本没有宽限期**
+//   （该页从不判 inGrace）⇒ 用一句假话堵住一个真需求，老板无路可走。
+//   正解是「反结账」：要改就当面取消结账，改完再结一次（数据一行不丢）。
+(function () {
+  const AM = read('subpkg/biz/month/amortize.js');
+  const hasExit = /archiveMonth/.test(AM) && /archive:\s*false/.test(AM);
+  ck('D-① 资产台账页的结账锁提示给出「取消结账」出口', hasExit);
+  // 反恒真：把出口抹掉，判据必须转红
+  const noExit = AM.replace(/archive:\s*false/g, 'archive: true');
+  ck('D-② 抹掉出口后判红（判据有牙）', noExit !== AM && !(/archive:\s*false/.test(noExit)),
+    `变异命中=${noExit !== AM}`);
+}());
+
+// ─────────────────────────────────────────────
 const fail = R.filter((r) => !r.pass);
 for (const r of R) {
   console.log(`  ${r.pass ? '✅' : '❌'} ${r.name}   « ${r.detail} »`);

@@ -331,7 +331,7 @@ const TERMS = {
     savedDone: '已保存',
     deletedDone: '已删除',
     copiedDone: '已复制',
-    archivedDone: '已归档',
+    archivedDone: '已结账',
     switchedDone: '已切换',
     scrappedDone: '已报废',
     cancel: '取消',
@@ -371,15 +371,20 @@ const TERMS = {
     //     按"盘没盘点 / 开没开摊销"生成）；本键留作兜底，不再单独上屏。
     caliberRefHint: '经营参考利润：日常卖货赚的钱，不含装修/设备等一次性投入',
     caliberTrueHint: '本月利润：按库存倒轧算（期初 + 采购 − 期末），已扣摊销',
-    pendingArchive: '待归档',
-    archivedLock: '归档月只读',
-    graceArchive: '归档后 7 天内可补录（需确认）',
+    pendingArchive: '待结账',
+    archivedLock: '这个月已结账，只读',
+    graceArchive: '结账后 7 天内，收入和费用还能补录（需确认）',
+    // 🔴 R842：老板不理解「归档」——因为它是个**只加限制、不加功能**的按钮：
+    //   不结账，所有功能照常能用（能录能看能导出），唯一差别是数字会变
+    //   （以后补录费用、改资产台账，这个月跟着变）。这个价值老板看不见，
+    //   而代价「不能改」立刻看得见 ⇒ 不解释就必然被当成碍事的功能。
+    archiveValueHint: '这个月还没结账：数字还会变（以后补录费用、改资产台账，这个月会跟着变）。核对完点「结账」，这个月的数就定下来了。',
     // R611 真机反馈：三个归档按钮一个没删，是条件渲染；但界面不解释，老板以为功能丢了。
     // 只加说明，不改 canArchive / canArchivePrev / isArchive 任何判据。
-    archiveHintNoPrev: '上月还没记账，所以这里只显示「结账并归档」。等上月也有账了，才会多出「归档上月」。',
-    archiveHintLocked: '本月已归档，改账请先点下面的「取消归档」。',
-    confirmArchive: '确认结账并归档该月？归档后默认只读（7 天内仍可补录）。',
-    confirmArchivePrev: '确认把上月（{m}）归档？归档后上月默认只读（7 天内仍可补录）。',
+    archiveHintNoPrev: '上月还没记账，所以这里只显示「结账」。等上月也有账了，才会多出「结账上月」。',
+    archiveHintLocked: '这个月已结账。要改收入费用，点下面的「取消结账」；要改资产台账，也得先取消结账。',
+    confirmArchive: '确认把这个月结账？结账后这个月的数字就定下来了，以后补录资料也不会改动它。结账后 7 天内，收入和费用还能补录；资产台账要改得先取消结账。',
+    confirmArchivePrev: '确认把上月（{m}）结账？结账后上月的数字就定下来了。结账后 7 天内，收入和费用还能补录；资产台账要改得先取消结账。',
     // 🔴 R839：归档前发现「台账改过、本月账没重存」时的阻塞提示。
     //   归档后 getLedger 改读落库值，而落库值是上次存账时的 —— 不重存就归档，
     //   封进去的数和老板刚看到的数不是同一个（真跑复现跳 1 万）。
@@ -387,8 +392,8 @@ const TERMS = {
     archiveNeedResave: '这个月的账存过之后，你又在资产台账里改过东西（{n} 笔会影响本月）。现在归档会把上次保存时的旧数封进去，跟你页面上看到的对不上。请回「录入收入与费用」把本月账重新保存一次，再回来归档。',
     // 🔴 R516：取消归档（云函数 archiveMonth 一直支持 archive:false，但前端从未给入口 ⇒
     //   归档点错月只能改库；且 ARCHIVED_LOCKED 文案写着「先取消归档再改」却无按钮可点，属断链）。
-    confirmUnarchive: '确认取消归档「{m}」？取消后该月恢复可编辑，随时可再归档。',
-    unarchivedDone: '已取消归档',
+    confirmUnarchive: '确认取消「{m}」的结账？取消后这个月恢复可编辑，改完可以再结账一次。',
+    unarchivedDone: '已取消结账',
     currencySymbol: '¥',
     loadFailed: '加载失败',
     opFailed: '操作失败',
@@ -431,10 +436,10 @@ const TERMS = {
     addCard: '+ 新增菜品',
     viewVersion: '版本历史',
     syncPrice: '同步至原料最新价',
-    archiveNow: '结账并归档',
-    archivePrev: '归档上月',
+    archiveNow: '结账',
+    archivePrev: '结账上月',
     // 🔴 R516：归档点错月后的自救入口（4 字，满足弹窗/按钮长度红线）
-    unarchive: '取消归档',
+    unarchive: '取消结账',
     // 🔴 R376（M1 清空某月）：破坏性操作 —— 按钮文案必须自解释，确认弹窗必须写清"能找回"。
     clearMonth: '清空本月数据',
     // ⚠️ confirmText 上限 4 字（tools/check_modal_button_len.js 红线）⇒ 弹窗按钮另起短文案
@@ -3874,7 +3879,7 @@ const TERMS = {
     // 摊销金额单独一行（不塞进副标题：副标题只讲算法，金额讲"扣了多少"，两件事分开说不打架）
     amortLine: (y) => '其中摊销 ¥' + y + ' 已扣',
     amortNone: '本月没有摊销',
-    archiveLocked: '归档月只读，无法修改',
+    archiveLocked: '这个月已结账，无法修改',
     // ===== round115：行业指标对照（李老师 2026-09-24「让客户找到方向」的第一步）=====
     // ⚠️ 指标名 / 评级表 / 业态与城市清单**全部复用 M2 的术语**（单一来源，不另抄一份）：
     //    TERMS.m2.indNames / indLevels / indLevelsGain / indBand / indMine / bizLabel / bizTypes / cityLabel / cityTiers
@@ -4208,11 +4213,11 @@ const TERMS = {
   // ===== 二十、M1 录入页（收入/费用/消耗）=====
   inputPage: {
     title: '月度录入',
-    archiveReadonly: '归档月只读',
-    graceNote: '归档后 7 天内可补录（需二次确认）',
-    saveArchiveOverride: '保存（归档补录）',
-    confirmGraceSave: '该月已归档，仍在 7 天宽限期内。确认按补录保存？',
-    confirmLocked: '该月已归档且超过宽限期，仅可查看。',
+    archiveReadonly: '这个月已结账，只读',
+    graceNote: '结账后 7 天内，收入和费用还能补录（需二次确认）',
+    saveArchiveOverride: '保存（结账后补录）',
+    confirmGraceSave: '这个月已结账，但还在 7 天内。确认按补录保存？保存后会重算这个月的数，结账状态不变。',
+    confirmLocked: '这个月已结账，不能直接改。收入和费用在结账后 7 天内可以补录；资产台账要先取消结账才能改。',
   },
 
   // ===== 二十、M2 结果红警与结论 =====
@@ -4818,7 +4823,7 @@ const ERROR_MESSAGES = {
   'ERR.INVALID_PARAM': '填写有误，请检查后重试',
   'ERR.RESOURCE_NOT_FOUND': '数据不存在或已被删除',
   'ERR.SOFT_DELETED': '该数据已删除',
-  'ERR.ARCHIVED_LOCKED': '这个月已归档，先取消归档再改',
+  'ERR.ARCHIVED_LOCKED': '这个月已结账，先取消结账再改',
   'ERR.SNAPSHOT_IMMUTABLE': '历史快照不可修改',
   // 🔴 R746：原「已达免费上限，开通后解锁」是死指路 + 提审红线（免费期 paywall 明禁「开通/升级/解锁」，
   //   featureFlags:47-48 出现「去开通」即整包驳回）。改中性表述，与 pay.freeLimitGeneric 同源。
