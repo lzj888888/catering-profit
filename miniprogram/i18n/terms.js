@@ -234,6 +234,11 @@ const TERMS = {
     navTitle: 'AI 辅助分析',
     title: 'AI 辅助分析授权',
     lead: '开启后，餐饮智算会把汇总后的经营数据交给 AI，帮你看问题、给建议。',
+    // 🔴 R837：这个能力**还没接线** —— diagnosisPack 是本地拼字符串、零网络零模型调用，
+    //   aiGate 只有 k-匿名门槛与派生副本，没有任何业务函数真去调模型。
+    //   而「我的」页入口 + 本页三项能力描述会让老板以为「开了就有 AI 帮我分析」。
+    //   ⇒ 接线之前必须在页面上如实说明，否则就是 R827/R828 同族的「承诺了做不到」。
+    pendingHint: '这个能力还没开放。下面这三项分析现在都在你手机本地算完，不需要授权，也不会上传任何数据。',
     stNone: '还没开启',
     stOk: '已开启',
     stStale: '条款已更新，需要重新确认',
@@ -4708,7 +4713,7 @@ const TERMS = {
     serviceNotOpen: '客服暂未开通，可先在「意见反馈」里留言',
     guideOk: '知道了',
     disclaimerLabel: '免责声明',
-    aiConsentLabel: 'AI 辅助分析',
+    aiConsentLabel: 'AI 辅助分析（即将开放）',
     // G4/G8：热更新 + 断网提示（app.js 全局）
     updateTitle: '发现新版本',
     updateBody: '有新版本可用，是否立即更新？',

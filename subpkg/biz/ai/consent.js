@@ -17,6 +17,8 @@ Page({
       navTitle: T.navTitle,
       title: T.title,
       lead: T.lead,
+      // 🔴 R837：如实说明「能力未开放」—— 见 terms.aiConsent.pendingHint 的注释
+      pendingHint: T.pendingHint,
       stNone: T.stNone,
       stOk: T.stOk,
       stStale: T.stStale,

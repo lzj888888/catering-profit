@@ -8,6 +8,9 @@
       <text class="sb-badge {{granted ? 'ok' : (stale ? 'warn' : 'na')}}">{{granted ? t.stOk : (stale ? t.stStale : t.stNone)}}</text>
     </view>
     <view class="lead">{{t.lead}}</view>
+    <!-- 🔴 R837：能力未接线 ⇒ 必须如实说，否则「开了就有 AI」是空承诺。
+         样式复用 .lead，不新增主题色（check_theme_color 会拦硬编码颜色）。 -->
+    <view class="lead">{{t.pendingHint}}</view>
   </view>
 
   <view class="sb-card">
