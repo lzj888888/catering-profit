@@ -2488,6 +2488,9 @@ const TERMS = {
     comboInsightMerchantLose: '我少赚了',
     comboInsightLoseWarn: '这个套餐在拉低你的毛利',
     comboInsightCostShare: '成本结构',
+    // R822：套餐真实成本含辅料/损耗时，各子菜占比加不满 100% —— 把差额单独列出来，
+    //   否则老板照着加一遍对不上，会以为系统算错（静默骗人比报错更伤）。
+    comboOtherCost: '辅料和损耗',
     // P1 · 套餐本身毛利（售价 − 套餐成本）
     comboSelfMarginTitle: '套餐本身毛利',
     comboSelfMarginHint: '售价 − 套餐成本',

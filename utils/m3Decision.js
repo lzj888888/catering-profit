@@ -192,6 +192,16 @@ function buildTakeawayWaterfall(cash) {
   ].map((x) => Object.assign(x, { pct: sharePct(x.fen, payment) }));
   const receiptFen = num(c.receipt_fen) || 0;
   const profitFen = num(c.profit_fen);
+  // 🔴 R826：瀑布是一条**总宽 100%** 的条 —— 每段宽度 = 该项占比，最后一段 = 到手率。
+  //   若老板把到手额填错、或明细重复录，各项加起来会是 111%，条会画超宽、图例自相矛盾。
+  //   R716 只挡了「实测实收」这一种不自洽，没挡一般性的明细错位 ⇒ 这里补一道守恒闸门：
+  //   差额超过 1 分就拒绝出图（fail-closed），宁可不画，也不画一张老板一眼看出不对的图。
+  //   ⚠️ 不抛错、不阻断到手率等其他展示：调用方拿到 ok:false 时只是不渲染瀑布。
+  const takenFen = items.reduce((s, x) => s + x.fen, 0) + receiptFen;
+  if (Math.abs(takenFen - payment) > 1) {
+    return { ok: false, paymentFen: payment, receiptRatePct: null, items: [],
+      breakEvenDropPct: null, profitFen: profitFen, reason: 'NOT_CLOSING' };
+  }
   return {
     ok: true,
     paymentFen: payment,

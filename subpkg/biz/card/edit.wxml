@@ -329,6 +329,9 @@
         <block wx:for="{{comboInsight.cost_share}}" wx:key="name">
           <view class="muted" style="padding-left:24rpx;">{{item.name}} {{item.share_pct}}%</view>
         </block>
+        <!-- 🔴 R822：有辅料/损耗时，上面几行加不满 100% —— 把差额单独摆出来，
+             否则老板照着加一遍对不上，会怀疑整个成本结构算错。 -->
+        <view class="muted" wx:if="{{comboInsight.other_share_pct > 0}}" style="padding-left:24rpx;">{{t.comboOtherCost}} {{comboInsight.other_share_pct}}%</view>
         <!-- P1 · 套餐本身毛利（售价 − 套餐成本）：与「顾客省/我少赚」并列，让老板一眼看到这套餐自己赚多少 -->
         <view class="muted" wx:if="{{comboSelfMargin}}" style="color:#1a7d55;font-weight:600;">{{t.comboSelfMarginTitle}}：{{t.cur}}{{comboSelfMargin.profit}}（{{t.comboSelfMarginHint}} · {{comboSelfMargin.rate}}）</view>
       </block>

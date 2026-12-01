@@ -129,6 +129,21 @@ ok('B-⑩ 外卖瀑布：各项占比 + 到手率 = 100%（一位小数不失真
 ok('B-⑪ 临界点 = 到手利润 ÷ 顾客实付 = 13%',
   wf.breakEvenDropPct === 13, String(wf.breakEvenDropPct));
 
+// 🔴 R826：瀑布是一条总宽 100% 的条，不自洽数据必须拒绝出图（否则画成 111% 自相矛盾）。
+(function () {
+  const base = { payment_fen: Y(100), commission_fen: Y(6), delivery_fee_fen: Y(5),
+    delivery_subsidy_fen: Y(2), subsidy_merchant_fen: Y(8), promo_fen: Y(3), receipt_fen: Y(76), profit_fen: Y(13) };
+  ok('B-⑯ R826 自洽数据照常出图',
+    D.buildTakeawayWaterfall(base).ok === true);
+  const bad = D.buildTakeawayWaterfall(Object.assign({}, base, { receipt_fen: Y(85) }));
+  ok('B-⑰ 🔴 R826 到手额填错（各项合计 109%）⇒ 拒绝出图（NOT_CLOSING）',
+    bad.ok === false && bad.reason === 'NOT_CLOSING' && bad.receiptRatePct === null,
+    'ok=' + bad.ok + ' reason=' + bad.reason);
+  // 反恒真：证明 B-⑩ 的自洽样本与 B-⑰ 的错样本确实不同（判据不是恒真）
+  ok('B-⑱ R826 反恒真：同一函数对自洽/不自洽给出不同结论',
+    D.buildTakeawayWaterfall(base).ok !== bad.ok);
+}());
+
 const combos = D.buildComboDecision([
   { name: 'B 套餐', merchantLoseFen: Y(-3) }, { name: 'A 套餐', merchantLoseFen: Y(6) },
 ]);

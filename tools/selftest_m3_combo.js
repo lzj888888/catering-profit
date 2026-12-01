@@ -92,6 +92,42 @@ check('A-c 已软删 ⇒ SUB_CARD_VERSION_INVALID', softDelVerdict.ok === false 
 const okVerdict = judgeComboRef({ sub_card_ref: 'cc_gongbao' }, { card_code: 'cc_gongbao', card_type: 1, version: 1, is_deleted: false });
 check('A-c 正常单品引用 ⇒ 通过', okVerdict.ok === true, JSON.stringify(okVerdict));
 
+// ===== R822：成本结构占比必须加到 100%（含辅料/损耗差额行）=====
+// 背景：comboInsight 的 share_pct 分母是**套餐真实成本**（含辅料/损耗），
+//   分子是各子菜明细 ⇒ 有辅料时三项加起来只有 75~87%，老板照着加一遍对不上。
+//   修法不是改分母（那会与定价用的总成本脱节），而是把差额单独列出来。
+(function () {
+  const subs = [
+    { name: '毛肚', unit_cost_fen: 1800, price_fen: 3800, quantity: 1 },
+    { name: '鸭肠', unit_cost_fen: 1200, price_fen: 2800, quantity: 1 },
+    { name: '锅底', unit_cost_fen: 900, price_fen: 1800, quantity: 1 },
+  ];
+  const detail = subs.reduce((s, x) => s + x.unit_cost_fen * x.quantity, 0); // 3900 分
+  function sumOf(real) {
+    const r = comboInsight(subs, 6800, real);
+    const sum = r.costShare.reduce((s, x) => s + x.share_pct, 0) + (r.otherSharePct || 0);
+    return { r, sum };
+  }
+  const noAux = sumOf(detail);
+  check('R822-① 无辅料/损耗 ⇒ 差额行不出现（不摆 0% 的废话行），占比 100%',
+    noAux.r.otherCostFen === 0 && noAux.r.otherSharePct === 0 && Math.abs(noAux.sum - 100) <= 0.02,
+    '差额=' + noAux.r.otherCostFen + ' 占比和=' + noAux.sum.toFixed(2));
+
+  [4500, 5200].forEach((real) => {
+    const x = sumOf(real);
+    check('R822 有辅料/损耗（真实 ' + real + ' 分）⇒ 差额 ' + (real - detail) + ' 分、占比加回 100%',
+      x.r.otherCostFen === real - detail && x.r.otherSharePct > 0 && Math.abs(x.sum - 100) <= 0.02,
+      '差额=' + x.r.otherCostFen + ' 差额占比=' + x.r.otherSharePct + '% 总和=' + x.sum.toFixed(2));
+  });
+
+  // 反恒真：把差额行从返回里摘掉，有辅料的场景必须加不满 100%（否则这条断言是空的）
+  const broken = comboInsight(subs, 6800, 5200);
+  const brokenSum = broken.costShare.reduce((s, x) => s + x.share_pct, 0);
+  check('R822-④ 反恒真：摘掉差额行后占比只有 ' + brokenSum.toFixed(2) + '%（证明差额行不是装饰）',
+    Math.abs(brokenSum - 100) > 0.02,
+    '明细占比和=' + brokenSum.toFixed(2));
+}());
+
 console.log('\n' + '='.repeat(60));
 console.log(`===== M3.16 套餐自测结果：${pass} 通过 / ${fail} 失败 =====`);
 process.exit(fail === 0 ? 0 : 1);

@@ -91,7 +91,18 @@ function comboInsight(subCards, comboPriceFen, comboCostFen) {
     share_pct: costFen > 0 ? Math.round((x.unit_cost_fen * x.quantity / costFen) * 10000) / 100 : 0,
   }));
 
-  return { customerSaveFen, merchantLoseFen, costShare };
+  // 🔴 R822：套餐有辅料/损耗时，真实成本 > 各子菜明细之和 ⇒ 上面占比加起来只有 75~87%，
+  //   少的那块凭空消失。老板照着「成本结构」加一遍对不上，会以为系统算错。
+  //   ⇒ 把差额作为独立一项摆出来（名字/占比走页面文案），占比总和回到 100%，且与总成本自洽。
+  //   >1 分才算（四舍五入噪声不配占一行）。
+  const otherCostFen = Math.max(0, costFen - detailCostFen);
+  // 用 subtract-then-round：直接 100 - Σ 会留下 13.329999999999998% 这种浮点尾数，
+  // 页面会原样显示给老板（多一位小数就够让人以为算错了）。
+  const otherSharePct = costFen > 0 && otherCostFen > 1
+    ? Math.round(Math.max(0, 100 - costShare.reduce((s, x) => s + x.share_pct, 0)) * 100) / 100
+    : 0;
+
+  return { customerSaveFen, merchantLoseFen, costShare, otherCostFen, otherSharePct };
 }
 
 /**

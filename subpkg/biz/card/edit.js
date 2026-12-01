@@ -254,6 +254,8 @@ Page({
       comboInsightMerchantLose: TERMS.card.comboInsightMerchantLose,
       comboInsightLoseWarn: TERMS.card.comboInsightLoseWarn,
       comboInsightCostShare: TERMS.card.comboInsightCostShare,
+      // R822：真实成本 > 子菜明细之和时的差额行（辅料/损耗）
+      comboOtherCost: TERMS.card.comboOtherCost,
       // P1 · 套餐本身毛利（售价 − 套餐成本）
       comboSelfMarginTitle: TERMS.card.comboSelfMarginTitle,
       comboSelfMarginHint: TERMS.card.comboSelfMarginHint,
@@ -682,6 +684,8 @@ Page({
               merchant_lose_yuan: api.fenToYuan(Math.abs(c.combo.merchantLoseFen), 2),
               merchant_lose_neg: c.combo.merchantLoseFen < 0,
               cost_share: (c.combo.costShare || []).map((s) => ({ name: s.name, share_pct: s.share_pct })),
+              // R822：差额行只在真有辅料/损耗时出现（>1 分），没有就不摆空行
+              other_share_pct: Number(c.combo.otherSharePct) > 0 ? c.combo.otherSharePct : 0,
             } : null;
             // P1 · 套餐本身毛利（售价 − 套餐成本）：编辑回填时成本来自 c.total_cost_fen，售价来自 price_fen
             init.comboSelfMargin = this.comboSelfMarginOf(c.total_cost_fen || 0, init.priceYuan);

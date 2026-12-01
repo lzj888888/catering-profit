@@ -220,6 +220,12 @@ const A15_EXEMPT = [
   /^cloudfunctions\/saveAsset\//,
   /^cloudfunctions\/calcSandbox\//,                    // round110：M2 契约 v2（service/validate/selftest）
   /^cloudfunctions\/common\/indicatorRef\.js$/,        // round110：新增指标参考库单源
+  // by=WorkBuddy / date=2026-12-02 / reason=R822 授权（李老师「接着操作，一点一点深挖查缺补漏」）：
+  //   套餐成本结构占比在「真实成本含辅料/损耗」时只加到 75~87%，老板照着加一遍对不上 ⇒
+  //   在 comboDerive 单源加差额行（otherCostFen/otherSharePct），并由 sync_common 派生成 cx_ 副本。
+  //   ⚠️ 精确到这两个文件，不放宽成 cloudfunctions/ 全豁免（否则本守卫作废）。
+  /^cloudfunctions\/common\/comboDerive\.js$/,
+  /^cloudfunctions\/[^/]+\/cx_comboDerive\.js$/,
   // by=WorkBuddy / date=2026-11-09 / reason=R641 授权：频控落库（真修「内存 Map 在
   //   serverless 下多实例不共享 = 等于没有频控」）。改动面必然很大，逐条列明、不放宽成全豁免：
   //   ① common/rateLimit.js 重写（makeDbRateLimiter + SCOPE_LIMITS + fail open）

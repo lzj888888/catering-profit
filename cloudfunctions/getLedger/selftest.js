@@ -36,7 +36,12 @@ check('🏆 S1 经营参考利润 = 9,160（916000 分）', r1.operationRefProfi
 // 🔴 R740：摊销一律计入 ⇒ 9,160 − 4,683.33 = 4,476.67；两口径差异也随之变成一整笔摊销
 check('S1 全要素真实利润 = 4,476.67（R740：开关关也扣摊销，库存关无倒轧）', r1.totalFactorRealProfitFen === 447667, `=${r1.totalFactorRealProfitFen}`);
 check('S1 差异 = 4,683.33（= 摊销一笔，参考利润本来就不含它）', r1.profitDiffFen === 468333, `=${r1.profitDiffFen}`);
-check('S1 自洽校验位 diffCheck = true', r1.diffCheck === true);
+// 🔴 R825：`diffCheck` 是**代数恒真**的落库字段（opRef − realP === diff 三项同一条公式移项），
+//   无论数据对错都 true，且落库后不重算 ⇒ 原来那条「diffCheck === true」等于没测。
+//   字段保留（接口兼容），判据换成独立重算：拿三个金额字段本身验关系。
+check('S1 自洽（独立重算：经营参考 − 全要素真实 === 差异；不靠恒真的 diffCheck 字段）',
+  r1.operationRefProfitFen - r1.totalFactorRealProfitFen === r1.profitDiffFen,
+  `${r1.operationRefProfitFen} − ${r1.totalFactorRealProfitFen} = ${r1.profitDiffFen}`);
 
 const r2 = calcMonthlyProfit({ incomeItems: INCOME_ITEMS, expenseItems: EXPENSE_ITEMS, directConsumeFen: DIRECT_CONSUME_FEN, amortizeFen: AMORTIZE_FEN, amortizeSwitchOn: true, inventorySwitchOn: true, inventory: { openingFen: 5000 * YUAN, purchaseFen: 25000 * YUAN, closingFen: 7000 * YUAN } });
 check('S2 真实消耗 = 23,000（倒轧 5000+25000−7000）', r2.realConsumeFen === 2300000, `=${r2.realConsumeFen}`);

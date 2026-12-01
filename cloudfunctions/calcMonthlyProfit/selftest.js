@@ -141,8 +141,9 @@ function run() {
   const diffBad = [];
   for (const s of ['S1', 'S2', '2-R']) {
     const r = map[s];
-    const ok = r.diffCheck === true &&
-      r.operationRefProfitFen - r.totalFactorRealProfitFen === r.profitDiffFen;
+    // 🔴 R825：去掉恒真的 `r.diffCheck === true` 前半段 —— diffCheck 三项是同一公式移项，
+    //   永远 true；只留独立重算那条才是真判据（字段本身保留，接口兼容）。
+    const ok = r.operationRefProfitFen - r.totalFactorRealProfitFen === r.profitDiffFen;
     if (!ok) diffBad.push(s);
   }
   if (diffBad.length) { allPass = false; failedCount++; }

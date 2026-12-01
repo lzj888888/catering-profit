@@ -132,8 +132,11 @@ ck('A-⑦ switchUsed 恒记 true（"这个月扣了摊销"，不再回显已退�
   OFF.switchUsed.amortizeSwitchOn === true && ON.switchUsed.amortizeSwitchOn === true,
   JSON.stringify([OFF.switchUsed, ON.switchUsed]));
 
-ck('A-⑧ 双侧两口径自洽（diffCheck 均真）',
-  OFF.diffCheck === true && ON.diffCheck === true, `off=${OFF.diffCheck} on=${ON.diffCheck}`);
+// 🔴 R825：diffCheck 恒真（三项同一公式移项），改独立重算 —— 拿三个金额字段验关系。
+ck('A-⑧ 双侧两口径自洽（独立重算：经营参考 − 全要素真实 === 差异；不靠恒真的 diffCheck）',
+  OFF.operationRefProfitFen - OFF.totalFactorRealProfitFen === OFF.profitDiffFen
+  && ON.operationRefProfitFen - ON.totalFactorRealProfitFen === ON.profitDiffFen,
+  `off=${OFF.operationRefProfitFen - OFF.totalFactorRealProfitFen}/${OFF.profitDiffFen} on=${ON.operationRefProfitFen - ON.totalFactorRealProfitFen}/${ON.profitDiffFen}`);
 
 ck('A-⑨ 两口径差额两侧**相同**（反恒真改向：若不同说明开关又偷偷参与了计算）',
   OFF.profitDiffFen === ON.profitDiffFen,

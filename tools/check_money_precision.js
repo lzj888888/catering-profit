@@ -160,6 +160,9 @@ const REGISTRY = {
   },
   'cloudfunctions/common/comboDerive.js': {
     'PAREN|) * 100|#1': ['scaled_int', 'fenToWan()：整数分 ×100 → 万分之元（1 分 = 100 万分），精确'],
+    // R822：otherSharePct = round((100 − Σ占比) × 100) / 100 —— 分子分母同为百分数，
+    //   这里是「保留 2 位小数」的比例取整，不是元→分换算（与 #1 的 scaled_int 不同类）。
+    'PAREN|) * 100|#2': ['ratio', 'otherSharePct()：辅料/损耗差额占比保留 2 位小数（防 13.329999…% 原样上屏）'],
   },
   'cloudfunctions/common/indicatorRef.js': {
     'PAREN|) * 100|#1': ['ratio', '细项占收入比：分 ÷ 分 → 百分数'],
