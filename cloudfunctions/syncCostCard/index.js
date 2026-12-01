@@ -91,8 +91,12 @@ exports.main = async (event) => {
       for (const ln of lines) {
         if (ln.input_type === 2 || !ln.material_id) continue;
         if (materialsById.has(String(ln.material_id))) continue;
-        const mat = await da.get('shop_material', String(ln.material_id));
-        if (mat) materialsById.set(String(ln.material_id), mat);
+        // 🔴 R833：da.get 不注入 shop_id ⇒ 别店原料不得进自家成本快照（静默跳过，
+        //   与原有"取不到就跳过"一致，不新增报错路径）。
+        const got = await da.get('shop_material', String(ln.material_id));
+        if (got && String(got.shop_id || '') === String(shopId || '')) {
+          materialsById.set(String(ln.material_id), got);
+        }
       }
 
       // 用同一份 rebuildSnapshotLines 按最新价重建（引擎只调用不修改）

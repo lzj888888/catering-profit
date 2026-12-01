@@ -172,7 +172,10 @@ exports.main = async (event) => {
     for (const ln of card.lines) {
       if (ln.input_type === 2) continue;               // 手工行无 material_id，不查档案
       if (materialsById.has(String(ln.material_id))) continue;
-      const mat = await da.get('shop_material', String(ln.material_id));
+      // 🔴 R833：da.get 不注入 shop_id ⇒ 必须自己校验取到的原料属于本店，
+      //   否则可在自己卡里引用别店 material_id，把别店原料价读进自家成本快照。
+      const got = await da.get('shop_material', String(ln.material_id));
+      const mat = got && String(got.shop_id || '') === String(shopId || '') ? got : null;
       if (!mat) { missing = ln.material_id; break; }
       materialsById.set(String(ln.material_id), mat);
     }

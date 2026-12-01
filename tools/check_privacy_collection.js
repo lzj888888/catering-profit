@@ -351,5 +351,21 @@ if (mRet && mKeep && mNote) {
     badNote.indexOf(ret + ' 天内彻底删除') < 0);
 }
 
+// ===== R834：备份不得虚标「加密 / 仅灾备角色可访问」（代码是明文上传、无权限配置）=====
+(function () {
+  const policy = fs.readFileSync(path.join(ROOT, 'specs/dev-specs/上线材料_隐私政策_v1.md'), 'utf8');
+  const backup = fs.readFileSync(path.join(ROOT, 'cloudfunctions/dbBackup/index.js'), 'utf8');
+  // 只判「对外承诺段」，不判订正注释（注释里会引用旧文案作说明）
+  const claim = policy.split('🔴 R834 订正')[0];
+  check('R834 隐私政策不承诺「加密备份」（dbBackup 是明文 Buffer.from(utf8)）',
+    !/加密且仅灾备角色/.test(claim)
+    && /私有存储空间/.test(claim)
+    && /Buffer\.from\(payload, 'utf8'\)/.test(backup),
+    '政策描述=私有存储；代码=明文上传');
+  check('R834 反恒真：旧虚标会被判红',
+    /加密且仅灾备角色/.test('备份保留最近 2 期，加密且仅灾备角色可访问。')
+    && !/加密且仅灾备角色/.test(claim));
+}());
+
 console.log(`\n===== 隐私收集项清单口径守卫结果：${pass} 通过 / ${fails.length} 失败 =====`);
 process.exit(fails.length === 0 ? 0 : 1);

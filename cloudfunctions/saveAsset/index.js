@@ -14,6 +14,13 @@ const { nowUtc } = common.utilTime;
 const { validateInput } = require('./validate');
 const S = require('./service');            // R256：归档锁的**选择**下沉为纯函数（可行为面断言）
 
+// 🔴 R833：da.get 按业务 id 取、不注入 shop_id，云函数又是管理员权限。
+//   旧版只验传入 shopId 归属本人，未验取到的资产是否同店 ⇒ 可跨店改/删摊销资产。
+//   与 saveMaterial 同款修法；不符一律当"不存在"，不泄漏资源存在性。
+function owned(exist, shopId) {
+  return exist && String(exist.shop_id || '') === String(shopId || '') ? exist : null;
+}
+
 // round107：一次性投入（mode='lump'）是挂在**某一个月**上的 ⇒ 那个月归档后不许再增删改。
 //   与 saveLedger 用**同一把锁**（只读 + ARCHIVED_LOCKED），否则会出现「账锁了、但钱从台账被挪走」的缝。
 //   ⚠️ 只对 mode='lump' 生效：摊销资产跨月管理，其归档约束是**既有缺口**，本轮不扩大改动面。
@@ -88,7 +95,7 @@ exports.main = async (event) => {
   let out;
   if (v.remove) {
     // ===== round107 删除：软删（不可复活）=====
-    const exist = await da.get('shop_amortize', v.asset.asset_id);
+    const exist = owned(await da.get('shop_amortize', v.asset.asset_id), shopId);
     if (!exist) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `资产 ${v.asset.asset_id} 不存在或已软删`);
     if ((exist.mode || 'amort') === 'lump') {
       const locked = await archiveLocked(da, shopId, exist.start_month);
@@ -103,7 +110,7 @@ exports.main = async (event) => {
     out = { shop_id: shopId, asset_id: v.asset.asset_id, deleted: true, client_request_id: clientRequestId || '' };
   } else if (a.asset_id) {
     // ===== 编辑：目标必须存在且未软删 =====
-    const exist = await da.get('shop_amortize', a.asset_id);
+    const exist = owned(await da.get('shop_amortize', a.asset_id), shopId);
     if (!exist) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `资产 ${a.asset_id} 不存在或已软删`);
     // 🔴 R256：编辑同样要过归档锁（此前只有删除过了）。语义 = 改动它覆盖到的每一个月的账 ⇒
     //   两侧起摊月取**更早**的那个（改起摊月向前 / 向后都会动到已算过的月）。锁必须早于写库。

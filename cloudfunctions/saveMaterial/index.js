@@ -20,6 +20,14 @@ const { nowUtc } = common.utilTime;
 const { netUnitCostWan } = require('./service');
 const { validateInput } = require('./validate');
 
+// 🔴 R833：da.get 只按业务 id 取，不注入 shop_id；云函数又是管理员权限（绕过前端安全规则）。
+//   旧版仅验「传进来的 shopId 是本人的」，没验「取到的原料也属于这家店」⇒
+//   传本人 shop_id + 他店 material.id 即可改/删他店原料。
+//   统一在取到后校验归属；不符一律当"不存在"，不泄漏资源是否存在。
+function owned(exist, shopId) {
+  return exist && String(exist.shop_id || '') === String(shopId || '') ? exist : null;
+}
+
 exports.main = async (event) => {
   const ctx = cloud.getWXContext();
 
@@ -50,7 +58,7 @@ exports.main = async (event) => {
 
   // ===== 4.5. M3.2（批次 P0）软删分支：虚拟原料不可删；普通原料软删（is_deleted=true）=====
   if (m._delete) {
-    const exist = await da.get('shop_material', m.id);
+    const exist = owned(await da.get('shop_material', m.id), shopId);
     if (!exist) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `原料 ${m.id} 不存在或已软删`);
     if (exist.is_virtual) return fail(ERROR_CODES.INVALID_PARAM, '虚拟原料不可手动删除');
     await da.softDelete('shop_material', exist._id || m.id, userId);
@@ -64,7 +72,7 @@ exports.main = async (event) => {
   let out;
   if (m.id) {
     // ===== 编辑既有原料 =====
-    const exist = await da.get('shop_material', m.id);
+    const exist = owned(await da.get('shop_material', m.id), shopId);
     if (!exist) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `原料 ${m.id} 不存在或已软删`);
     if (exist.is_virtual && !m.is_virtual) {
       // 虚拟半成品不可手动改回普通原料（M3：虚拟原料不可手动编辑基本资料）—— 保留 is_virtual
