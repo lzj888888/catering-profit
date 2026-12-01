@@ -74,8 +74,12 @@ Page({
 
   onShow() {
     this.setData({ curMonth: ui.nowMonth() });
-    this.bootstrap();
-    this.loadRefProfit();
+    // 🔴 R835：这里必须**串行**。api.call 从 app.globalData.shop_id 注入 shop_id，
+    //   冷启动时该值还是空的 ⇒ getLedger 被 validate 判 INVALID_PARAM ⇒ 每次冷启动
+    //   首页都会先闪一帧「暂时没取到本月数据」，下拉刷新才正常（R820 加的第四态兜住了文案，
+    //   但兜的是症状：账本明明在，只是店还没取回来）。
+    //   bootstrap 内部已 catch，不会 reject ⇒ then 一定执行，不会把账本请求饿死。
+    this.bootstrap().then(() => this.loadRefProfit());
   },
 
   async bootstrap() {
@@ -179,7 +183,8 @@ Page({
 
 
   // R193：全局开了 enablePullDownRefresh，但本页**没实现** ⇒ 下拉转圈、松手没反应（假刷新）。
+  // 🔴 R835：与 onShow 同理必须串行（下拉刷新时 shop_id 可能刚被清空/换店）⇒ 先取店再取账。
   onPullDownRefresh() {
-    Promise.all([this.bootstrap(), this.loadRefProfit()]).then(() => wx.stopPullDownRefresh());
+    this.bootstrap().then(() => this.loadRefProfit()).then(() => wx.stopPullDownRefresh());
   },
 });

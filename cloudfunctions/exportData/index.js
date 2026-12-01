@@ -176,6 +176,20 @@ function _amortizeTotalForMonth(assets, month) {
     .reduce((s, a) => s + _amountForMonth(a, month), 0);
 }
 
+// 🔴 R835：一次性投入必须与摊销**对称** —— 未归档月按台账现算，归档月读落库冻结值。
+//   缺陷原状：全函数只有 amort 做了归档分支（下面 isArchiveRow ? row.amortize_fen : 现算），
+//   而 lump 无条件读 row.lump_sum_fen ⇒ 老板「先存账、后登记一次性投入」时：
+//     · 页面（getLedger，R744 已按台账现算）本月真实利润已扣这笔 36 万
+//     · 导出件仍读旧快照（0）⇒ 导出利润 +127,000、页面利润 −233,000，**同一月差一整笔投入**
+//     · 更难看：同一份导出件里，表3 的「摊销来源」明细列着这笔 36 万，
+//       而表1「减：一次性投入（本月）」印 0 ⇒ 老板拿计算器核这张表，表内自己就不平。
+//   口径与 getLedger 的 ledgerLumpFromRows 逐字同构：mode==='lump' 且起算月 === 本月，金额取 total_value。
+function _lumpForMonth(assets, month) {
+  return (assets || [])
+    .filter((a) => a.mode === 'lump' && a.start_month === month)
+    .reduce((s, a) => s + (Number(a.total_value) || 0), 0);   // ⚠️ 不能用 nz：它是 buildMonthlySheets 内的局部 const
+}
+
 // R266：月度报表四张表的**纯构造**（零 IO ⇒ 探针可直测「表上加减是否对得上账」）。
 //   main 只负责读库并调用它；所有算式与文案都在这一处，避免「表里写的」与「引擎算的」分叉。
 function buildMonthlySheets(c) {
@@ -219,8 +233,9 @@ function buildMonthlySheets(c) {
     //   归档 = 封账，那个月的数字连同「算它用的台账」一起冻结；归档后改台账不许倒灌旧账。
     const isArchiveRow = !!row.is_archive;
     const amort = isArchiveRow ? nz(row.amortize_fen) : amortLedger;
-    const lump = nz(row.lump_sum_fen);
-    const opRef = nz(row.operation_ref_profit_fen);
+    // 🔴 R835：lump 与 amort 对称走归档分支（原实现无条件读快照 ⇒ 与页面差一整笔投入，见 _lumpForMonth 注释）。
+    const lump = isArchiveRow ? nz(row.lump_sum_fen) : _lumpForMonth(assetsForCaliber, month);
+    const opRefStored = nz(row.operation_ref_profit_fen);
     // ⚠️ `realP` / `diffFen` 依赖「消耗差异」，必须等 gapFen 算出来再定 —— 见下方 R737 段。
     const gross = row.gross_profit_fen != null ? nz(row.gross_profit_fen) : incTotal - real;
     const gmPct = row.gross_margin_pct != null ? nz(row.gross_margin_pct)
@@ -234,6 +249,13 @@ function buildMonthlySheets(c) {
     const refSrc = row.ref_material_source === 'reverse' ? 'reverse' : 'direct';
     const refMat = refSrc === 'reverse' ? real : direct;
     const gapFen = real - refMat;
+    // 🔴 R835：opRef（经营参考利润）里**含一次性投入** ⇒ 未归档月必须跟着 lump 一起重算。
+    //   原注释「opRef 不含摊销 ⇒ 落库值可靠，直接用它当锚点」只对**摊销**成立：
+    //   R744 已让页面按台账现算 lump，但落库 opRef 仍是「当时那笔 lump」算出来的旧值。
+    //   老板先存账、后登记 800 元一次性投入 ⇒ 表1「减：一次性投入」印 800，
+    //   而「＝经营参考利润」只少了 0 ⇒ 表内自己就不平（守卫 E12/C2 就是照这条抓的）。
+    //   归档月仍读冻结值（封账不改历史），与 amort/lump 的判据严格同源。
+    const opRef = isArchiveRow ? opRefStored : Math.round(incTotal - expTotal - refMat - lump);
     // 🔴 R740：未归档月摊销从台账重算 ⇒ 落库的「真实利润」「两口径差额」是旧口径值
     //   （可能按 amortize_fen=0 落的）⇒ 表内立刻不平：
     //     「＝经营参考利润 − 消耗差异 − 当月摊销」算一遍，跟「＝全要素真实利润」那行差一整笔摊销。

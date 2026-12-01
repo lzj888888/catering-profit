@@ -235,7 +235,12 @@ exports.main = async (event) => {
     for (const ln of existingLines) {
       if (!ln.material_id || materialsById.has(String(ln.material_id))) continue;
       const mat = await da.get('shop_material', String(ln.material_id));
-      if (!mat) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `原料 ${ln.material_id} 不存在或已软删，无法同步`);
+      // 🔴 R835：这是**正式写路径**（dry_run 那条在 :96 早有比对，这条漏了）。
+      //   da.get 不注入 shop_id ⇒ 别店原料会被当成本店原料读进快照，既污染成本又泄露他店价格。
+      //   跨店一律按「不存在」处理（与上面同语义），不回显"存在但不是你的"，避免探测。
+      if (!mat || String(mat.shop_id || '') !== String(shopId || '')) {
+        return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `原料 ${ln.material_id} 不存在或已软删，无法同步`);
+      }
       materialsById.set(String(ln.material_id), mat);
     }
   }

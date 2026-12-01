@@ -381,7 +381,14 @@
     incRow.length > 0 && fenOf(incRow[1]) === 4000000, JSON.stringify(incRow.slice(0, 2)));
   // 利润表金额行（第 2 列）逐点回算。⚠️ 剔除「毛利率(%)」行 —— 它是百分数不是金额，
   //   由 B6 单独验（混进金额序列会让期望值语义含糊）
-  const EXP_PROFIT_FEN = [4000000, 1200000, 2200000, 0, 600000, 300000, 333333, -33333, 1500000, 633333];
+  // 🔴 R835：一次性投入那三位从 [0, 600000, -33333] 改为 [80000, 520000, -113333]。
+  //   原因不是"迁就新代码"，而是旧期望本身是错的：本 fixture 的台账里有一笔 800 元「一次算清」
+  //   且计入本月，落库快照却是 0（老板先存账、后登记投入）。旧实现无条件读快照 ⇒ 表1 扣 0，
+  //   但表3 明细列着这 800 ⇒ 同一份导出件内部自相矛盾。R835 让 lump 与 opRef 在未归档月按台账重算后：
+  //     经营参考 = 40000 − 12000 − 22000 − 800 = 5200 元 = 520000 分
+  //     真实利润 = 520000 − 300000（消耗差异） − 333333（摊销） = −113333 分
+  //   delivery 守卫 E12/E13 已独立验证这条恒等式，两处互为交叉证据。
+  const EXP_PROFIT_FEN = [4000000, 1200000, 2200000, 80000, 520000, 300000, 333333, -113333, 1500000, 633333];
   const gotProfitFen = ran ? pRows.slice(1)
     .filter((r) => String(r[0]).indexOf('毛利率') < 0)
     .map((r) => r[1]).filter((v) => typeof v === 'number').map((v) => fenOf(v)) : [];
@@ -392,8 +399,9 @@
   const c3 = ran ? reconcileMoney([4000000, 2500000, 1500000, 4000000, 1200000, 1200000], gotDetailFen) : ['未产出'];
   check('C3 明细表金额逐点回算（大类 + 细项 + 合计）', ran && c3.length === 0, c3.join('; ') || gotDetailFen.join(','));
   // 摊销来源第 7 列（月均参考）：装修 12000000/36 → 333333 分；小工具 80000/1 → 80000 分；两条合计行
+  // 🔴 R835：末位「本月一次性投入（本月计入）」期望从 0 改为 80000 —— 与 C2 同源（旧期望把落库的 0 当权威）。
   const gotAssetFen = ran ? aRows.slice(1).map((r) => r[6]).filter((v) => typeof v === 'number').map((v) => fenOf(v)) : [];
-  const c4 = ran ? reconcileMoney([333333, 80000, 333333, 0], gotAssetFen) : ['未产出'];
+  const c4 = ran ? reconcileMoney([333333, 80000, 333333, 80000], gotAssetFen) : ['未产出'];
   check('C4 摊销来源「月均参考 / 本月摊销合计 / 一次性投入」逐点回算', ran && c4.length === 0, c4.join('; ') || gotAssetFen.join(','));
   const fenList = [0, 1, 99, 100, 12345, 333333, 4000000, 100000000];
   const c5 = ran ? reconcileMoney(fenList, fenList.map((f) => fenOf(E.yuan(f)))) : ['未产出'];

@@ -346,6 +346,21 @@ function ledger(o) {
   await new Promise((r) => setTimeout(r, 5));
   check('F-④ 下拉刷新调两者并 stopPullDownRefresh（不能转圈没反应）', seen.stopped === true);
 
+  // 🔴 R835：F-③/F-④ 只验了「调了没有」，没验**顺序**。原来 onShow 是
+  //   `this.bootstrap(); this.loadRefProfit();` 两句并发 ⇒ api.call 读到空的 globalData.shop_id
+  //   ⇒ getLedger 被 validate 判 INVALID_PARAM ⇒ 每次冷启动首页都闪一次「暂时没取到本月数据」。
+  //   判据：必须出现 `bootstrap().then(() => this.loadRefProfit())` 串行形态，
+  //   且全文件不得再出现 `Promise.all([this.bootstrap(), this.loadRefProfit()])` 并发形态。
+  (function () {
+    const src = fs.readFileSync(path.join(ROOT, 'pages/index/index.js'), 'utf8');
+    const serial = /bootstrap\(\)\s*\.then\(\s*\(\s*\)\s*=>\s*this\.loadRefProfit\(\)\s*\)/.test(src);
+    const parallel = /Promise\.all\(\s*\[\s*this\.bootstrap\(\),\s*this\.loadRefProfit\(\)\s*\]\s*\)/.test(src);
+    const bareBoth = /this\.bootstrap\(\);\s*\n\s*this\.loadRefProfit\(\);/.test(src);
+    check('F-⑤ 🔴 必须先取店再取账（串行）—— 冷启动 shop_id 为空会让账本请求必失败',
+      serial && !parallel && !bareBoth,
+      'serial=' + serial + ' parallel=' + parallel + ' bareBoth=' + bareBoth);
+  }());
+
   // =====================================================
   // M · 变异回灌
   // =====================================================
