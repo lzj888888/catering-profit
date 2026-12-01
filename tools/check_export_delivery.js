@@ -115,6 +115,19 @@
   const guardLine = /if \(!content\) return fail\(ERROR_CODES\.SYSTEM_ERROR/.test(fnCode);
   check('A6 xlsx 依赖缺失 ⇒ 响亮失败（禁止静默回退 CSV）', guardLine);
 
+  // A7~A9（R818）：空账月份必须 fail-closed，不许生成「全 0 真 Excel」。
+  //   🔴 这是「看起来在导出、实际在骗人」的一类：文件是真的 xlsx、店名月份都对，
+  //      只有数字全是 0 —— A1~A6 全绿也拦不住（它们只管格式，不管内容有没有意义）。
+  const emptyGuard = /if \(!r \|\| !r\.data \|\| !r\.data\.length\) \{[\s\S]{0,200}?return fail\(ERROR_CODES\.RESOURCE_NOT_FOUND/.test(fnCode);
+  check('A7 R818 空账月份 ⇒ fail(RESOURCE_NOT_FOUND)，不再喂空对象出零报表', emptyGuard);
+  check('A8 R818 提示文案直说「这个月还没录账」（不是「导出失败」这类无用话）',
+    /这个月还没录账/.test(fnCode));
+  check('A9 R818 不再用 `|| {}` 兜底空账行',
+    !/r && r\.data && r\.data\[0\] \|\| \{\}/.test(fnCode));
+
+  // D 组自检里追加一条变异：把 fail-closed 改回 `|| {}` ⇒ A7/A9 必须判红
+  // （写在 D 组，因为那里专门证明「判据有分辨力」）
+
   // ================= B 前端投递单源 =================
   console.log('\n===== B · 前端投递单源（落盘 + 打开 + 转发兜底）=====');
   let OPENABLE = {};
@@ -326,6 +339,17 @@
   const pos = ['xlsx', 'pdf', 'doc'].every((f) => OPENABLE[f] === f);
   check('D1 OPENABLE 有分辨力：csv/json/txt 判否 · xlsx/pdf/doc 判是', neg && pos);
   check('D2 判据非退化：本守卫断言数 ≥ 20（实测 24 的保守下沿）', pass + failN >= 20, '累计 ' + (pass + failN) + ' 条');
+
+  // D3（R818）变异证伪：把 fail-closed 整段改回旧版 `|| {}`，A7/A9 必须判红。
+  //   ⚠️ 只删 fail 那一行不够（会让 row 未定义但源码形态仍像「守着」）⇒ 整段替换。
+  const emptyMut = fnCode.replace(
+    /if \(!r \|\| !r\.data \|\| !r\.data\.length\) \{[\s\S]{0,240}?\}\n/,
+    'const row = r && r.data && r.data[0] || {};\n'
+  );
+  const mutStillGuarded = /if \(!r \|\| !r\.data \|\| !r\.data\.length\) \{[\s\S]{0,200}?return fail\(ERROR_CODES\.RESOURCE_NOT_FOUND/.test(emptyMut);
+  check('D3 R818 变异「恢复空账 || {} 兜底」被判红（A7 有牙，不是恒真）',
+    emptyMut !== fnCode && !mutStillGuarded,
+    '变异后仍守着=' + mutStillGuarded);
 
   console.log('\n===== R265 导出投递守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   if (failN) bad.forEach((b) => console.log('   ❌ ' + b));

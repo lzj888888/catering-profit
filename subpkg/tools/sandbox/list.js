@@ -41,7 +41,7 @@ Page({
       exportExcel: P.exportExcel,
       exportImgHint: P.exportImgHint,
       exportExcelHint: P.exportExcelHint,
-      exportImgSaved: P.exportImgSaved,
+      // R817：exportImgSaved「已保存」是死文案（页面零引用、系统也从不存相册），随按钮改「看图」一并删掉
       exportCopied: P.exportCopied,
       loading: TERMS.ui.loading,
     },
@@ -197,17 +197,28 @@ Page({
     return { header, rows };
   },
 
-  // 图片（PNG）· 免费：本地 canvas → 保存相册；🔴 不进权益校验、不调云函数
+  // 图片（PNG）· 免费：本地 canvas → 预览大图（用户长按可存相册）；🔴 不进权益校验、不调云函数
+  // 🔴 R817：画布高度不再写死 300。对比表恒 5 行、旧行高 = floor(720/5) = 144 ⇒
+  //   第 3~5 行落在 y=344/488/632，全在 300 高画布之外。老板点「看图」只看到 2 行，
+  //   还以为另外 3 道方案没算出来。这里按实际行数动态撑高画布，保证每一行都画得进去。
   onExportImg() {
     if (!this.data.compareRows.length) { api.toastError({ msg: P.notSelected }); return; }
     const { rows } = this.buildCompareTable();
-    // 画布不足即降级提示（不阻断）；小屏用两行式文本
     // 🔴 R297 第四轮（审计 B1）：正常路径下 `this._ctx` 已由 `onReady` 预热 ⇒ 首次点击即出图；
     //   这里保留惰性兜底只为防御（例如 canvas 节点异常）。
     const ctx = this._ctx || this.initCanvas();
     if (!ctx) { api.toastError({ msg: P.exportImgHint }); return; }
     try {
-      const lineH = Math.max(44, Math.floor(this._cw / rows.length));
+      // 固定行高 56px（16px 字 + 上下留白），不再用「画布宽 ÷ 行数」——
+      // 后者行数少时行高反而暴涨（1 行 = 720px），是错的。
+      const lineH = 56;
+      const titleH = 56;      // 标题占 y=28，正文第一行从 y=56 起
+      const bottomPad = 24;   // 最后一行下方留白
+      const needH = titleH + rows.length * lineH + bottomPad;
+      if (needH > this._ch) {
+        this._canvas.height = needH;
+        this._ch = needH;
+      }
       ctx.clearRect(0, 0, this._cw, this._ch);
       ctx.fillStyle = '#1e3a5f';
       ctx.font = '16px sans-serif';

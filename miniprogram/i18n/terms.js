@@ -395,6 +395,10 @@ const TERMS = {
     heroFirstUse: '本月未录入',
     heroNoData: '还没有本月数据',
     heroNoDataHint: '填上租金、人工、原料，自动算出本月利润',
+    // R820：取数失败**不是**「没有本月数据」。老版 catch 直接 profitKnown:true，
+    //   网络抖一下，有账的老板看到「还没有本月数据」⇒ 第一反应是数据丢了。
+    heroLoadError: '暂时没取到本月数据',
+    heroLoadErrorHint: '下拉页面重试，账还在，不会丢',
     heroCtaEnter: '录入本月经营数据',
     heroCtaDetail: '查看明细',
     heroSwitch: '店铺管理',
@@ -4451,11 +4455,12 @@ const TERMS = {
     unitMonth: '个月',
     back: '返回测算',
     // M2v1.3（对比表导出）：图片免费 · Excel 付费（复用 export 能力键）
-    exportImg: '存图片',
+    // R817：按钮改为「看图」—— 实际行为是 wx.previewImage 预览大图，用户长按可存相册。
+    //   原名「存图片」承诺了系统主动存相册（全仓零 saveImageToPhotosAlbum），是虚标。
+    exportImg: '看图',
     exportExcel: '导出Excel',
-    exportImgHint: '免费 · 本地生成不可编辑',
+    exportImgHint: '免费 · 长按大图可保存到相册',
     exportExcelHint: 'Excel 需开通导出能力',
-    exportImgSaved: '已保存',
     exportCopied: '已生成，内容已复制可粘贴到 Excel',
   },
 

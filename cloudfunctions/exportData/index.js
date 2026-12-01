@@ -453,7 +453,14 @@ exports.main = async (event) => {
   let sheets = null;            // R266：多工作表（仅 m1_report；其余 scope 走单表）
   if (scope === 'm1_report') {
     const r = await da.list('shop_monthly_account', { shop_id: shopId, month });
-    const row = r && r.data && r.data[0] || {};
+    // 🔴 R818：查不到账 **fail-closed**。旧版 `|| {}` 把空对象喂给 buildMonthlySheets，
+    //   生成一份盖着自家店名、月份正确、但营收/费用/利润全 0 的「真 Excel」并返回 ok ——
+    //   老板选错月份时会以为「系统把我这月的账清空了」，比直接报错危险得多。
+    //   前端 doExport 的 catch 已统一走 api.toastError，这条中文会原样显示给他。
+    if (!r || !r.data || !r.data.length) {
+      return fail(ERROR_CODES.RESOURCE_NOT_FOUND, '这个月还没录账，先去核算页填一遍再导出');
+    }
+    const row = r.data[0];
     const aRes = await da.list('shop_amortize', { shop_id: shopId });
     sheets = buildMonthlySheets({
       shopName: shopName, month: month, stamp: stamp,

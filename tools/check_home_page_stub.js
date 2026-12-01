@@ -172,9 +172,12 @@ function ledger(o) {
   p = fresh(cfg);
   let aErr = null;
   try { await p.loadRefProfit(); } catch (e) { aErr = e; }
-  check('A-⑥ 权益接口抛错 ⇒ 不崩、走空态（本请求只服务装饰性总结，不许拖垮首页）',
-    aErr === null && p.data.hasProfit === false && p.data.profitKnown === true,
-    aErr ? (aErr.message || String(aErr)) : 'hasProfit=' + p.data.hasProfit);
+  // 🔴 R820 修正：旧断言要求 profitKnown===true（=「还没有本月数据」），这正是 bug 本身——
+  //   权益接口抛错也是「暂时取不到」，不是「老板没录账」。改成走 loadError 第四态。
+  check('A-⑥ 权益接口抛错 ⇒ 不崩、走「暂时没取到」（不是「没录账」，不许拖垮首页）',
+    aErr === null && p.data.hasProfit === false
+    && p.data.profitKnown === false && p.data.loadError === true,
+    aErr ? (aErr.message || String(aErr)) : 'hasProfit=' + p.data.hasProfit + ' loadError=' + p.data.loadError);
 
   // =====================================================
   // B · 三态：未确定 ≠ 无数据
@@ -201,12 +204,36 @@ function ledger(o) {
   p = fresh(cfg);
   let bErr = null;
   try { await p.loadRefProfit(); } catch (e) { bErr = e; }
-  check('B-③ 🔴 账本读失败 ⇒ 静默空态，**不弹 toast**（首页已有一个店铺失败提示，再加就是噪音）',
-    bErr === null && p.data.hasProfit === false && !seen.toast,
-    bErr ? (bErr.message || String(bErr)) : 'toast=' + JSON.stringify(seen.toast));
+  // 🔴 R820：账本读失败不能判「没有本月数据」——那是给有账的老板最恐慌的一句话。
+  //   仍不弹 toast（首页已有一个店铺失败提示，再加就是噪音），改由第四态在 hero 里明说。
+  check('B-③ 🔴 账本读失败 ⇒ 「暂时没取到」第四态，不说「没录账」、不弹 toast',
+    bErr === null && p.data.hasProfit === false
+    && p.data.profitKnown === false && p.data.loadError === true && !seen.toast,
+    bErr ? (bErr.message || String(bErr))
+      : 'profitKnown=' + p.data.profitKnown + ' loadError=' + p.data.loadError + ' toast=' + JSON.stringify(seen.toast));
+
+  reset();
+  ledgerResp = ledger();
+  p = fresh(cfg);
+  p.data.loadError = true;               // 模拟上一次取数失败
+  await p.loadRefProfit();               // 下拉重试成功
+  check('B-③b R820 重试成功后 loadError 必须清掉（否则数字和「暂时没取到」同时挂着）',
+    p.data.hasProfit === true && p.data.loadError === false,
+    'hasProfit=' + p.data.hasProfit + ' loadError=' + p.data.loadError);
 
   check('B-④ data 初值 profitKnown=false（「未确定」不能先闪一帧空态）',
     cfg.data.profitKnown === false && cfg.data.hasProfit === false);
+
+  // R820：wxml 必须在 profitKnown 之前接住 loadError；顺序反了就仍显示「还没有本月数据」。
+  const wxml = fs.readFileSync(path.join(ROOT, 'pages/index/index.wxml'), 'utf8');
+  const iErr = wxml.indexOf('wx:elif="{{loadError}}"');
+  const iKnown = wxml.indexOf('wx:elif="{{profitKnown}}"');
+  check('B-⑤ 🔴 wxml 的 loadError 分支排在 profitKnown 之前（顺序反了仍是「没录账」）',
+    iErr > 0 && iKnown > 0 && iErr < iKnown, 'loadError@' + iErr + ' profitKnown@' + iKnown);
+  check('B-⑥ R820 文案只说「暂时没取到」并给出路，不出现「还没有本月数据」在该分支',
+    TERMS.ui.heroLoadError === '暂时没取到本月数据'
+    && /重试/.test(TERMS.ui.heroLoadErrorHint)
+    && wxml.slice(iErr, iErr + 400).indexOf('heroLoadError') > 0);
 
   // =====================================================
   // C · hero 三列
@@ -380,6 +407,16 @@ function ledger(o) {
       reset();
       const mp = fresh(mc); mp.goCard();
       return { degraded: (seen.navigateTo || []).some((u) => u.indexOf('/pages/m3/hub') >= 0), detail: 'navigateTo=' + JSON.stringify(seen.navigateTo) };
+    });
+
+  // M-5（R820）：把 catch 改回旧版「profitKnown:true」⇒ B-③ 必须判红
+  await mut('M-5 R820 catch 改回「还没有本月数据」',
+    "this.setData({ hasProfit: false, profitKnown: false, loadError: true });",
+    "this.setData({ hasProfit: false, profitKnown: true });", 'B-③ 取数失败不得说没录账', async (mc) => {
+      reset(); ledgerThrows = true;
+      const mp = fresh(mc); await mp.loadRefProfit();
+      return { degraded: mp.data.profitKnown === true && mp.data.loadError !== true,
+        detail: 'profitKnown=' + mp.data.profitKnown + ' loadError=' + mp.data.loadError };
     });
 
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');

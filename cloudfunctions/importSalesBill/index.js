@@ -517,8 +517,14 @@ async function pruneStaleGroup(db, shopId, platform, bizDate, writtenIds, now) {
     stale = ((oldRes && oldRes.data) || [])
       .filter((d) => d && d._id && !done.has(d._id));
   } catch (e) {
-    // 取不到旧数据就不清理：新数据仍会正确覆盖，不该因"读旧数据失败"阻断导入
-    return { pruned: 0, failed: 0 };
+    // 🔴 R819：读旧数据失败**必须让老板知道**，不能静默当成「清理了 0 行」。
+    //   旧版返回 failed:0 ⇒ 前端 `pruneFailed > 0` 的警示不弹 ⇒ 同平台同天重导时旧行没清，
+    //   销量翻倍，而老板看到的是「导入完成」——复盘排名、毛利全按双倍算，还会据此砍菜。
+    //   这里返回 failed:1 作「清理状态未知」哨兵（不是真的只失败 1 行）：
+    //   ① 前端既有文案「有旧记录没清理干净…再导入一次」对读失败同样成立；
+    //   ② 不新增字段、不动前端，改动面最小。
+    //   新数据仍照常入库，不因读失败阻断导入（这是对的，只是必须出声）。
+    return { pruned: 0, failed: 1 };
   }
   let pruned = 0, failed = 0;
   for (const row of stale) {

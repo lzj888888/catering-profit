@@ -34,6 +34,9 @@ Page({
       heroRefLabel: TERMS.ui.heroRefLabel,
       heroNoData: TERMS.ui.heroNoData,
       heroNoDataHint: TERMS.ui.heroNoDataHint,
+      // R820：取数失败第四态（逐键登记，否则 page-terms 判 WXML 取到空串）
+      heroLoadError: TERMS.ui.heroLoadError,
+      heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
       heroCtaEnter: TERMS.ui.heroCtaEnter,
       heroCtaDetail: TERMS.ui.heroCtaDetail,
       // R679：hero 三列 + 模块卡状态
@@ -57,6 +60,9 @@ Page({
     heroCost: '',
     heroGm: '',
     hasProfit: false,
+    // 🔴 R820 第四态：取数**失败** ≠ 「没有本月数据」。网络抖动时进入这一态，
+    //   只说「暂时没取到」，绝不下「没录账」的结论（那是老板最恐慌的一句话）。
+    loadError: false,
     // 🔴 三态标志：**未确定 ≠ 无数据**。为 false 时既不显示数字、也不显示「还没有本月数据」，
     //    否则老用户每次进首页都会先闪一帧空态文案再跳成数字（观感像抖屏）。
     profitKnown: false,
@@ -139,12 +145,17 @@ Page({
           heroIncome: incomeFen > 0 ? this.wanText(incomeFen) : '',
           heroCost: costFen > 0 ? this.wanText(costFen) : '',
           heroGm: Number.isFinite(gm) && res.incomeTotalFen > 0 ? Math.round(gm) + '%' : '',
+          // R820：重试成功后必须清掉错误态，否则数字和「暂时没取到」会同时挂着
+          loadError: false,
         });
       } else {
         this.setData({ hasProfit: false, profitKnown: true });
       }
     } catch (e) {
-      this.setData({ hasProfit: false, profitKnown: true });
+      // 🔴 R820：取数失败时**不能**说「还没有本月数据」—— 有账的老板遇一次网络抖动，
+      //   首页就明确告诉他数据没了，这是最容易触发恐慌性联系客服的一句话。
+      //   profitKnown 保持 false（不判定有无），改走第四态 loadError，文案只说「暂时没取到」。
+      this.setData({ hasProfit: false, profitKnown: false, loadError: true });
     }
   },
 

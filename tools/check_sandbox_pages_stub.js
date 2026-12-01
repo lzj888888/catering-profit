@@ -104,7 +104,14 @@ function makeRequire(baseDir) {
   };
 }
 
-const ctxStub = { clearRect() {}, fillText() {}, scale() {}, fillStyle: '', font: '' };
+// R817：记录每次 fillText 的 y，用于真跑验证「对比表每一行都画在画布内」——
+// 旧版画布高 300、行高 144，5 行里后 3 行的 y=344/488/632 全在画布外，
+// 但验收只看「有没有调 previewImage」，完全看不到图被裁掉。
+const ctxStub = {
+  clearRect() {},
+  fillText(text, x, y) { (seen.draws = seen.draws || []).push({ text: String(text), x, y }); },
+  scale() {}, fillStyle: '', font: ''
+};
 const canvasStub = { width: 0, height: 0, getContext: () => ctxStub };
 global.Page = (c) => { cfg = c; };
 global.getApp = () => ({ globalData: { shop_id: 'shop_test' } });
@@ -427,6 +434,37 @@ const lstCfg = () => loadCfg(PAGE_LST);
     !!l._ctx && !!seen.preview && !seen.toastError,
     '_ctx=' + !!l._ctx + ' preview=' + !!seen.preview + ' toastError=' + (seen.toastError || 0));
 
+  // ---------- R817 新增：对比表「看图」必须画全 + 文案不虚标 ----------
+  // 🔴 必须单独跑一次 5 行场景：上面 G-⑤ 只有 1 行，复用它会恒判「画布 300 够用」。
+  // 这正是反恒真的反面教材 —— 判据选错样本，改对了代码也判红。
+  (function () {
+    reset(); canvasStub.height = 300;   // 模拟 onReady 预热时的旧高度
+    const l5 = fresh(lstCfg());
+    l5.onReady();
+    l5.setData({
+      compareRows: ['保本月营收', '目标月营收', '回本月数', '毛利率', '房租占比']
+        .map((n) => ({ name: n, vals: ['1', '2'] })),
+      compareCols: [{ name: 'A' }, { name: 'B' }]
+    });
+    l5.onExportImg();
+    const H = canvasStub.height;
+    const draws = seen.draws || [];
+    // 正文行 = 除标题外的 fillText；每行画名字 + 数值两笔 ⇒ 5 行应 10 笔
+    const body = draws.filter((d) => d.text !== P.navTitle);
+    const maxY = body.reduce((m, d) => Math.max(m, d.y), 0);
+    check('G-⑥ 🔴 5 行对比表全部画在画布内（旧版后 3 行 y=344/488/632 被 300 高画布裁掉）',
+      body.length === 10 && maxY < H,
+      '画布高=' + H + ' 正文笔数=' + body.length + ' 最大y=' + maxY);
+    check('G-⑦ R817 画布按行数动态撑高（≥ 56 + 行数×56 + 24），不是写死 300',
+      H >= 56 + 5 * 56 + 24 && H > 300, '实际高=' + H);
+    // 「死文案已删」判 t 映射行（`exportImgSaved: P.exportImgSaved,`），
+    // 不能搜全文 —— R817 的修复注释里本来就会提到这个名字。
+    check('G-⑧ 按钮文案「看图」+ 长按提示，且死文案 exportImgSaved 已从 t 映射移除',
+      P.exportImg === '看图' && /长按/.test(P.exportImgHint)
+      && !/exportImgSaved\s*:/.test(SRC_L),
+      '按钮=' + P.exportImg + ' 提示=' + P.exportImgHint);
+  }());
+
   // =====================================================
   // M · 变异回灌：每条真跑、exit=1、点名断言
   // =====================================================
@@ -492,6 +530,26 @@ const lstCfg = () => loadCfg(PAGE_LST);
       const v = q.data.list.find((x) => x.sandbox_id === 's2').targetYuan;
       return { degraded: Number(v) === 100000,
         detail: 'F-① 跨页对拍失守：list=' + v + ' 而 compare=15000（R297-④ 原 bug）' };
+    });
+
+  // M-5（R817）：把「固定行高 56」改回旧公式 Math.floor(720/5)=144 ⇒
+  //   最大 y 变成 56+4*144=632 > 300 ⇒ 后几行又被裁掉，G-⑥ 必须判红。
+  //   ⚠️ 变异点必须选根因（行高公式），不能选「撑高」——只撤撑高而行高还是 56，
+  //      5 行最大 y=280 依然在 300 内，判据不会红（这就是第一次变异假绿的原因）。
+  await mut(PAGE_LST, 'M-5 R817 恢复旧版（固定行高 + 写死 300 高）⇒ 后 3 行又被裁掉',
+    '      const lineH = 56;\n      const titleH = 56;      // 标题占 y=28，正文第一行从 y=56 起\n      const bottomPad = 24;   // 最后一行下方留白\n      const needH = titleH + rows.length * lineH + bottomPad;\n      if (needH > this._ch) {\n        this._canvas.height = needH;\n        this._ch = needH;\n      }',
+    '      const lineH = Math.max(44, Math.floor(this._cw / rows.length));\n      // R817 变异：撤掉动态撑高，恢复旧版写死 300',
+    () => { reset(); canvasStub.height = 300; },
+    async (mc) => {
+      const q = fresh(mc); q.onReady();
+      q.setData({ compareRows: ['保本月营收', '目标月营收', '回本月数', '毛利率', '房租占比']
+        .map((n) => ({ name: n, vals: ['1', '2'] })),
+        compareCols: [{ name: 'A' }, { name: 'B' }] });
+      q.onExportImg();
+      const body = (seen.draws || []).filter((d) => d.text !== P.navTitle);
+      const maxY = body.reduce((m, d) => Math.max(m, d.y), 0);
+      return { degraded: maxY >= canvasStub.height,
+        detail: '画布高=' + canvasStub.height + ' 最大y=' + maxY + ' ⇒ 后几行画在画布外' };
     });
 
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');

@@ -35,6 +35,12 @@
              并删掉已无引用的 `.hero-unit` 样式（留着它就是给后人一个"这里该有元字"的假线索）。 -->
         <view class="hero-num money">{{t.cur}}{{refProfit}}</view>
       </view>
+      <view class="hero-figure" wx:elif="{{loadError}}">
+        <!-- 🔴 R820：取数失败 ≠ 没录账。只说「暂时没取到」，并给明确的重试动作，
+             绝不能沿用「还没有本月数据」——有账的老板看到这句会以为账丢了。 -->
+        <view class="hero-lab">{{t.heroLoadError}}</view>
+        <view class="hero-hint">{{t.heroLoadErrorHint}}</view>
+      </view>
       <view class="hero-figure" wx:elif="{{profitKnown}}">
         <view class="hero-lab">{{t.heroNoData}}</view>
         <view class="hero-hint">{{t.heroNoDataHint}}</view>

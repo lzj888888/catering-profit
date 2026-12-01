@@ -16,6 +16,7 @@
 //   （尺寸/拥挤/换行只有真机能看，我读不了图，见 R570 的 123rpx 教训）。
 
 const path = require('path');
+const fs = require('fs');   // R819：读云函数源码，验「读失败 ⇒ failed 非 0」这一环
 const ROOT = path.resolve(__dirname, '..');
 const D = require(path.join(ROOT, 'cloudfunctions/importSalesBill/dsi1.js'));
 
@@ -156,6 +157,31 @@ page.setData = function (o) { Object.assign(this.data, o); };
   check('C-⑥ 🔴 后端报清理失败 ⇒ 页面必须显示告警（金额可能偏高，不能静默）',
     !!page.data.importPruneWarnText && /偏高/.test(page.data.importPruneWarnText),
     page.data.importPruneWarnText);
+
+  // C-⑦（R819）：补上源头那一环。C-⑥ 只测「前端收到 failed=1 会告警」，
+  //   但旧版读旧数据失败时返回 failed:0 ⇒ C-⑥ 永远不会被触发 ⇒ 静默重导、销量翻倍。
+  (function () {
+    const p = path.join(ROOT, 'cloudfunctions/importSalesBill/index.js');
+    const src = fs.readFileSync(p, 'utf8');
+    // 🔴 注释很长（R819 把「为什么必须出声」写进去了）⇒ 不能限制 catch 到 return 的字符数。
+    //   先切出 pruneStaleGroup 函数体，再在函数体内找 return。
+    function failedOf(text) {
+      const i = text.indexOf('async function pruneStaleGroup');
+      if (i < 0) return null;
+      const seg = /return \{ pruned: 0, failed: (\d+) \};/.exec(text.slice(i, i + 3000));
+      return seg ? Number(seg[1]) : null;
+    }
+    const f0 = failedOf(src);
+    check('C-⑦ 🔴 R819 读旧数据失败 ⇒ failed 非 0（旧版为 0，前端告警永不触发）',
+      f0 !== null && f0 > 0,
+      f0 === null ? '未找到 pruneStaleGroup 的读失败返回' : '读失败返回 failed=' + f0);
+    // 变异：把 failed:1 改回 failed:0 ⇒ C-⑦ 必须判红
+    const mut = src.replace('return { pruned: 0, failed: 1 };', 'return { pruned: 0, failed: 0 };');
+    const fm = failedOf(mut);
+    check('C-⑧ R819 变异「恢复 failed:0」被判红（C-⑦ 有牙）',
+      mut !== src && fm === 0,
+      fm === null ? '变异锚点漂移' : '变异后 failed=' + fm);
+  }());
 
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');
   process.exit(failN ? 1 : 0);
