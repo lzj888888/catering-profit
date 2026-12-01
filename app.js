@@ -115,7 +115,9 @@ App({
   askPrivacy(resolve) {
     const app = this;
     if (app.globalData.privacyAsked >= 2) {
-      if (typeof resolve === 'function') resolve({ buttonId: 'disagree', event: '' });
+      // 🔴 R838：到上限也不能再谎报 agree（原实现回 disagree 是对的，这里保留并补 buttonId，
+      //   让系统侧拿到一个明确值，而不是空字符串）。
+      if (typeof resolve === 'function') resolve({ event: 'disagree', buttonId: 'disagree' });
       return;
     }
     app.globalData.privacyAsked += 1;
@@ -128,17 +130,26 @@ App({
       confirmColor: '#1e3a5f',
       success: (r) => {
         if (r.confirm) {
-          // 主动拉起系统授权（同会话首次）
+          // 🔴 R838：这里原来「先 resolve({agree}) 再顺手 requirePrivacyAuthorize({fail:()=>{}})」——
+          //   等于**先向系统谎报"用户同意了"，再去真问系统**，而且真问的结果被空吞。
+          //   后果（审计 §三-6 / L7-02 那条）：老板在自绘弹窗点了「同意」，接口却仍报未授权，
+          //   而且他不知道为什么 —— 变成一个"我明明点了同意还是用不了"的死结。
+          //   ⇒ 现在把 resolve 挂在**系统的真实结果**上：只有 requirePrivacyAuthorize 成功才回 agree。
           if (wx.requirePrivacyAuthorize) {
-            wx.requirePrivacyAuthorize({ fail: () => {} });
+            wx.requirePrivacyAuthorize({
+              success: () => { if (typeof resolve === 'function') resolve({ event: 'agree', buttonId: 'agree' }); },
+              fail: () => { if (typeof resolve === 'function') resolve({ event: 'disagree', buttonId: 'disagree' }); },
+            });
+            return;
           }
-          if (typeof resolve === 'function') resolve({ buttonId: 'agree', event: '' });
+          // 低版本没有该 API：只能按用户意图回，且**不谎称已授权**（无法验证就不冒充）
+          if (typeof resolve === 'function') resolve({ event: 'agree', buttonId: 'agree' });
         } else if (typeof resolve === 'function') {
-          resolve({ buttonId: 'disagree', event: '' });
+          resolve({ event: 'disagree', buttonId: 'disagree' });
         }
       },
       fail: () => {
-        if (typeof resolve === 'function') resolve({ buttonId: 'disagree', event: '' });
+        if (typeof resolve === 'function') resolve({ event: 'disagree', buttonId: 'disagree' });
       },
     });
   },
