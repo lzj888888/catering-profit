@@ -116,9 +116,37 @@ for (const n of sample) {
 check('G4 抽检副本的 assertShopOwner 已是 error 形状', copyBad.length === 0,
   copyBad.length ? '仍旧形状：' + copyBad.join(' / ') : sample.length + ' 个同形');
 
-console.log('\n===== G5 越权拦截本体还在（关键锚点在场）=====');
-check('G5 单源含 FORBIDDEN 分支', /error\s*:\s*ERROR_CODES\.FORBIDDEN/.test(src));
-check('G5 单源仍比对 shop.user_id 与传入 userId', /shop\.user_id\s*!==\s*userId/.test(src));
+console.log('\n===== G5 越权拦截本体还在（关键锚点在场 + 未被短路）=====');
+// 🔴 R835：原判据只有「文本在场」两条 ⇒ 把 `if (shop.user_id !== userId)` 改成
+//   `if (false && shop.user_id !== userId)` 后，文本一个没少，两道判据照样全绿，
+//   而实际效果是**全站云函数任意跨租户读写**（62 份 cx_auth.js 一起改即可）。
+//   这是「守卫只看字符串在不在、不看语义还活不活」的典型假绿，与 R835-1 同族。
+//   ⇒ 抽出判据函数，把「被短路」也算作不合格，并用下面的 G7 变异段自证它有牙。
+// SHORT_CIRCUIT：`false && …user_id` / `0 && …` / `null && …` 等形态。
+//   覆盖 `if (false && shop.user_id !== userId)` 这一种「文本还在、语义已废」的改法。
+const SHORT_CIRCUIT = /(?:false|0|null|undefined)\s*&&[^\n]{0,100}(?:shop\.user_id|user_id)/;
+function ownerGuardIntact(s) {
+  if (!/error\s*:\s*ERROR_CODES\.FORBIDDEN/.test(s)) return false;      // ① 拦截分支在
+  if (!/shop\.user_id\s*!==\s*userId/.test(s)) return false;            // ② 比较在
+  if (SHORT_CIRCUIT.test(s)) return false;                             // ③ 但被短路了 ⇒ 等于不在
+  return true;
+}
+check('G5-① 单源含 FORBIDDEN 分支且归属比较未被短路', ownerGuardIntact(src));
+check('G5-② 单源仍比对 shop.user_id 与传入 userId', /shop\.user_id\s*!==\s*userId/.test(src));
+
+console.log('\n===== G7 反短路：把归属比较改成恒假必须判红 =====');
+(function () {
+  var real = src;
+  var mutFalse = real.replace('if (shop.user_id !== userId)', 'if (false && shop.user_id !== userId)');
+  var mutZero = real.replace('if (shop.user_id !== userId)', 'if (0 && shop.user_id !== userId)');
+  check('G7-① 真源码判为「拦截有效」', ownerGuardIntact(real) === true);
+  check('G7-② 改成 false && 后判红（文本仍在，但语义已废）',
+    mutFalse !== real && ownerGuardIntact(mutFalse) === false,
+    '变异命中=' + (mutFalse !== real));
+  check('G7-③ 改成 0 && 后同样判红（不只认 false 一个词）',
+    mutZero !== real && ownerGuardIntact(mutZero) === false,
+    '变异命中=' + (mutZero !== real));
+}());
 
 console.log('\n===== G6 调用点判据与返回形状一致 =====');
 const callers = [];

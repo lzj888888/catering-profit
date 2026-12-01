@@ -67,7 +67,11 @@ const REJECT_RE = /if\s*\([^)]*OPENID[^)]*\)[\s\S]{0,120}?\breturn\b/;
 // 每条必须写 why（≥12 字）说明「为什么结构上不可能/不需要用户鉴权」；
 // mustSelfGuard: true 表示它**能拿到用户上下文**、因此必须自带来源校验（否则就是洞）。
 const PUBLIC_FNS = [
-  { fn: 'adminInit', why: 'admin 后台初始化（建首个超管）—— 运维在控制台执行，一次性幂等', mustSelfGuard: false },
+  // 🔴 R835：mustSelfGuard 从 false 改 true —— 原登记理由「运维在控制台执行」只解释了
+  //   **谁会调它**，没回答**谁能调它**。它是全仓 7 个系统函数里唯一没做 OPENID 自守的，
+  //   而它能建出 super 管理员；第二道 envGate 又是「env id 含 prod 才拒」的黑名单，
+  //   真实生产 env id 不含 prod ⇒ 那道门在生产上形同不存在。
+  { fn: 'adminInit', why: 'admin 后台初始化（建首个超管）—— 运维在控制台执行；🔴 有 OPENID 即拒（R835 补自守）', mustSelfGuard: true },
   { fn: 'adminLogin', why: 'admin 后台登录入口 —— 登录动作本身不可能要求已有 token', mustSelfGuard: false },
   { fn: 'initDb', why: '一次性建库（仅 dev 部署 + 自带 env 门禁）—— 管理员手动运行一次', mustSelfGuard: false },
   { fn: 'dbHealthCheck', why: '每日健康巡检（定时触发）—— 读全租户 audit_log，故必须自守来源：有 OPENID 即拒', mustSelfGuard: true },

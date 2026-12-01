@@ -24,6 +24,19 @@ function envGate(envRaw) {
 }
 
 exports.main = async (event) => {
+  // ===== 0. OPENID 自守（R835）=====
+  // 🔴 原来这里没有这一道，这是全仓 7 个系统函数里**唯一**漏自守的一个
+  //   （purgeDeletedData / dbHealthCheck / smokeTest / ensureCollections / payExpireNotify / verifyTangshi 都有）。
+  //   为什么它必须守：本函数能建出 super 管理员。而第二道 envGate 用的是「env id 含 prod 就拒」的**黑名单**，
+  //   真实生产环境 id 形如 `cloud1-9gxxxxx` **不含 prod** ⇒ 那道门在生产上等于不存在。
+  //   ⇒ 实际防线只剩「setup token 别泄露」一条。加这一道后：小程序端用户无论拿到什么 token 都进不来，
+  //      因为控制台/云函数本地调试没有 OPENID，只有真实小程序调用才有。
+  //   ⚠️ 用 FORBIDDEN 而非 ADMIN_AUTH_FAILED：前者语义是"来源不对"，后者会让日志看起来像 token 错。
+  const ctx0 = cloud.getWXContext() || {};
+  if (ctx0.OPENID) {
+    return fail(ERROR_CODES.FORBIDDEN, 'adminInit 仅允许控制台执行（小程序端不可达）');
+  }
+
   // ===== 1. setup token 比对（预共享，线下交付；未配置环境变量 → 拒绝）=====
   if (!ADMIN_SETUP_TOKEN) return fail(ERROR_CODES.ADMIN_AUTH_FAILED, '未配置 ADMIN_SETUP_TOKEN');
   const v = (event && event.input) || event || {};
