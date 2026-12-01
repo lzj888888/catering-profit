@@ -64,10 +64,17 @@
     </view>
   </view>
 
+  <!-- 🔴 R835：取数失败 ≠ 没记账。失败时给「暂时没取到 + 账还在」，
+       绝不能让老板在错误态里读到「本月还没有账本，先去录入」（他会以为账丢了）。 -->
+  <view class="card2" wx:if="{{loadError}}">
+    <view class="muted">{{t.heroLoadError}}</view>
+    <view class="muted" style="margin-top:8rpx;">{{t.heroLoadErrorHint}}</view>
+  </view>
+
   <!-- 🔴 R372：无账本月份的空态。结果卡 `wx:if="{{result}}"` 一隐藏，整页只剩几个按钮，
        老板分不清"这月没记账"还是"加载失败"。这里给一句中性说明 + 去录入入口。
        ⚠️ 文案复用 result 页的 resultEmpty（中性表述，接口异常时也不说谎）。 -->
-  <view class="card2" wx:if="{{!result}}">
+  <view class="card2" wx:if="{{!result && !loadError}}">
     <view class="muted">{{t.resultEmpty}}</view>
     <!-- 🔴 R472：无账本时**这里就是唯一入口** ⇒ 用主按钮样式，别再在下面重复一排 -->
     <button class="btn primary" style="margin-top:16rpx;" bindtap="goInput">{{t.resultEmptyGoInput}}</button>

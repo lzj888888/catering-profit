@@ -57,9 +57,15 @@ const MARGIN_OPTIONS = [
 
 Page({
   data: {
+    // 🔴 R835：取数失败 ≠「一道菜都没有」。原 catch 只 toast、all 保持 [] ⇒ 渲染「还没有菜品核算」，
+    //   有 80 道卡的老板会以为全没了（首页 R820 修过同一族病，本页没修）。
+    loadError: false,
     // R731：孤岛页标记（页面栈深度 = 1 时为 true ⇒ 渲染「回首页」条，见 onShow）
     island: false,
     t: {
+      // R835：错误态文案（复用首页第四态，语义同为「暂时没取到 + 数据还在」）
+      heroLoadError: TERMS.ui.heroLoadError,
+      heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
       costDriftUp: TERMS.card.costDriftUp,
       costDriftDown: TERMS.card.costDriftDown,
       // R731：孤岛条文案（判据在 utils/islandBack.js）
@@ -317,11 +323,13 @@ Page({
         loseCount: loseN,
         loseWarn: loseN > 0 ? TERMS.card.loseWarn(loseN) : '',
         unpricedCount: unpricedN,
+        loadError: false,   // R835：加载成功即清错误态（下拉重试要能恢复）
       });
       this.applyFilter();
     } catch (e) {
       // 🔴 R395：分享取数跟着清 —— 否则「列表都没加载出来，分享还在报 N 道菜」
-      this.setData({ loading: false, shareFacts: null, loseCount: 0, loseWarn: '', unpricedCount: 0, unpricedWarn: '' });
+      // 🔴 R835：除了清，还要置 loadError —— 否则空列表会被渲染成「还没有菜品核算」。
+      this.setData({ loading: false, shareFacts: null, loseCount: 0, loseWarn: '', unpricedCount: 0, unpricedWarn: '', loadError: true });
       api.toastError(e);
     }
   },

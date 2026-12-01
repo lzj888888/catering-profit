@@ -18,8 +18,13 @@ const app = getApp();
 
 Page({
   data: {
+    // 🔴 R835：取数失败 ≠「这月没记账」。原实现 catch 只弹 2 秒 toast、result 保持 null
+    //   ⇒ 渲染「本月还没有账本」空态，老板会以为账丢了。首页 R820 修过同一族病，本页没修。
+    loadError: false,
     t: {
       m1: TERMS.modules.m1.navTitle,
+      heroLoadError: TERMS.ui.heroLoadError,
+      heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
       freeHint: TERMS.freeHint,
       loading: TERMS.ui.loading,
       month: TERMS.ui.month,
@@ -142,6 +147,8 @@ Page({
   async loadMonth(month) {
     try {
       const d = await api.call('getLedger', { month });
+      // R835：上一次失败过就清掉错误态（下拉重试成功要能恢复）
+      if (this.data.loadError) this.setData({ loadError: false });
       // 统一用服务端读回的开关（getLedger 返回的 switches 为权威）
       const sw = d.switches || app.globalData.switches;
       // ⚠️ 计算下沉：金额一律由后端返回分整数，此处仅格式化展示（分→元），不做任何业务计算
@@ -199,7 +206,12 @@ Page({
         canArchivePrev = !pd.is_archive && !!pd.account_id;
       } catch (e) { canArchivePrev = false; }
       this.setData({ canArchive, prevMonth: prevM, canArchivePrev });
-    } catch (e) { api.toastError(e); }
+    } catch (e) {
+      // 🔴 R835：失败**必须**与「没账本」区分开。原来只 toast 一下，页面仍是空态卡
+      //   ⇒ 老板看到「本月还没有账本，先去录入收入与费用吧」，第一反应是「我的账没了」。
+      this.setData({ loadError: true, result: null });
+      api.toastError(e);
+    }
   },
 
   onMonthChange(e) {
