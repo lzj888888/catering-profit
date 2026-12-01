@@ -217,5 +217,44 @@ console.log('\n===== K 组件类型收起（不再每行摊 5 个）=====');
     && JS2.indexOf('l.unit_warn') >= 0);
 }
 
+// ===== R827：活动价提示不得承诺「计算第二条毛利率」（全仓只存不算）=====
+//   activity_price_fen 的路径只有：输入 → validate → 落库 → 回填，零计算点。
+//   沙盘页的 promoGaLabel「活动期毛利率」是**另一套独立输入**，不读这个字段。
+//   旧文案「用于计算第二条毛利率」属 R812 同族的虚标，改回必须判红。
+(function () {
+  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card;
+  const hint = String(T.activityPriceHint || '');
+  ok('R827 活动价提示不承诺「计算第二条毛利率」（字段全仓只存不算）',
+    !/计算第二条毛利率/.test(hint) && /历史版本/.test(hint),
+    hint.slice(0, 60));
+  // 反恒真：把旧虚标写回去，判据必须红
+  ok('R827 反恒真：旧虚标文案会被判红',
+    /计算第二条毛利率/.test('活动期间的挂牌价，用于计算第二条毛利率')
+    && !/计算第二条毛利率/.test(hint));
+  // 「算毛利请去活动测算」必须真有入口，否则又是一个指向不存在功能的承诺
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const hub = fs.readFileSync(path.join(ROOT, 'pages/m3/hub.js'), 'utf8');
+  const registered = JSON.stringify(app).indexOf('promo/index') >= 0;
+  ok('R827 文案指向的「活动测算」入口真实存在（app.json 注册 + M3 hub 有 goPromo）',
+    registered && /goPromo\(/.test(hub) && /\/subpkg\/tools\/promo\/index/.test(hub));
+}());
+
+// ===== R828：用量单位提示必须与 R798 的行为一致（换单位 = 数字不变，只换单位）=====
+//   旧文案「自动换算数量、成本不变」是 R798 之前的行为，正好说反。
+(function () {
+  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card;
+  const hint = String(T.qtyUnitHint || '');
+  ok('R828 用量单位提示不承诺「自动换算数量」（R798 已改为数字不变）',
+    !/自动换算数量/.test(hint) && /数字不变/.test(hint), hint.slice(0, 60));
+  // 代码侧必须真的是「数字不变」：onQtyUnit 保留原 qty 字符串，不做 convertQtyText
+  const j = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+  const seg = j.slice(j.indexOf('onQtyUnit('), j.indexOf('onQtyUnit(') + 700);
+  ok('R828 🔴 代码侧确实是「数字不变」（qty: kept，未调 convertQtyText）',
+    /qty:\s*kept/.test(seg) && !/convertQtyText\(/.test(seg),
+    '文案↔行为必须同向，否则又是一句说反的承诺');
+  ok('R828 反恒真：旧虚标会被判红',
+    /自动换算数量/.test('换单位会自动换算数量，成本不变') && !/自动换算数量/.test(hint));
+}());
+
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);
