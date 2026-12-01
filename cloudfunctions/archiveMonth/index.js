@@ -56,7 +56,45 @@ exports.main = async (event) => {
       : '该月还没有任何账目记录，无需取消归档');
   }
 
-  // ===== 4. 翻转归档标记（只 UPDATE 归档标记字段）=====
+  // ===== 4. 归档前一致性闸门（R839）=====
+  // 🔴 为什么需要：归档 = 封账，之后 getLedger 改读**落库值**（amortize_fen / lump_sum_fen），
+  //   而未归档月它是**按台账现算**的。于是「先存账、后登记资产」这个顺序会出问题 ——
+  //   老板看到的数（现算）和封进去的数（落库的旧值）不是同一个：
+  //     真跑复现：台账 36 万摊 36 期，先存账再登记资产 ⇒ 未归档 117,000，归档后变 127,000（跳 1 万）。
+  //   老板会说「我一归档系统就改我的账」，比数字绝对值错更难解释。
+  // 🔴 为什么用「台账 updated_at 比账 updated_at 新」而不是重算金额：
+  //   重算要复制一套摊销引擎（第六份副本），而判「有没有人被改过」只需比时间戳 —— 零计算、零口径分裂。
+  //   为免误报，先筛出**真正影响本月**的台账行（纯月份字符串比较，同样不需要算钱）：
+  //     · 一次算清（lump）只有起算月就是本月才计入；
+  //     · 分期摊销要「已起摊 且 未终止」；
+  //     · 早于本月终止的、还没起摊的，改了也不影响本月 ⇒ 不拦。
+  // 🔴 为什么用 ok({need_resave}) 而不是 fail(某码)：
+  //   `utils/api.js` 会拿 `msgOf(code)` **整条覆盖**后端自定义 msg（见该文件 :58 的注释），
+  //   fail 出去的话老板只会看到「填写有误，请检查后重试」，等于没说。走 ok + 明确字段，前端才好说话。
+  if (v.archive) {
+    const amRes = await da.list('shop_amortize', { shop_id: shopId });
+    const amRows = (amRes && amRes.data) || [];
+    const acctUpdated = Number(acct.updated_at) || 0;
+    const affectsMonth = (a) => {
+      if (!a || a.is_deleted) return false;
+      const sm = String(a.start_month || '');
+      if (a.mode === 'lump') return sm === v.month;
+      if (!sm || sm > v.month) return false;
+      const tm = String(a.terminate_month || '');
+      if (tm && tm < v.month) return false;
+      return true;
+    };
+    const stale = amRows.filter((a) => affectsMonth(a) && (Number(a.updated_at) || 0) > acctUpdated);
+    if (stale.length > 0) {
+      return ok({
+        shop_id: shopId, month: v.month,
+        archived: false, need_resave: true, stale_count: stale.length,
+        client_request_id: v.input.client_request_id || '',
+      });
+    }
+  }
+
+  // ===== 5. 翻转归档标记（只 UPDATE 归档标记字段）=====
   const docId = acct._id || acct.id;
   await db.collection('shop_monthly_account').doc(docId).update({
     data: { is_archive: v.archive, archived_at: v.archive ? now : (acct.archived_at || 0), updated_at: now },

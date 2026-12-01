@@ -240,7 +240,17 @@ Page({
       success: async (r) => {
         if (!r.confirm) return;
         try {
-          await api.call('archiveMonth', { month: this.data.curMonth, archive: true });
+          const res = await api.call('archiveMonth', { month: this.data.curMonth, archive: true });
+          // 🔴 R839：台账改过但本月账没重存 ⇒ 云函数拒绝归档，让老板先重存（否则封进去的是旧数）
+          if (res && res.need_resave) {
+            wx.showModal({
+              title: TERMS.ui.archiveNeedResaveTitle,
+              content: String(TERMS.ui.archiveNeedResave || '').replace('{n}', res.stale_count || ''),
+              showCancel: false,
+              confirmColor: '#1e3a5f',
+            });
+            return;
+          }
           wx.showToast({ title: TERMS.ui.archivedDone, icon: 'success' });
           this.loadMonth(this.data.curMonth);
         } catch (e) { api.toastError(e); }
@@ -289,7 +299,17 @@ Page({
       success: async (r) => {
         if (!r.confirm) return;
         try {
-          await api.call('archiveMonth', { month: m, archive: true });
+          const res = await api.call('archiveMonth', { month: m, archive: true });
+          // 🔴 R839：同 onArchive —— 台账改动未重存时不许归档（否则封的是旧数）
+          if (res && res.need_resave) {
+            wx.showModal({
+              title: TERMS.ui.archiveNeedResaveTitle,
+              content: String(TERMS.ui.archiveNeedResave || '').replace('{n}', res.stale_count || ''),
+              showCancel: false,
+              confirmColor: '#1e3a5f',
+            });
+            return;
+          }
           wx.showToast({ title: TERMS.ui.archivedDone, icon: 'success' });
           this.loadMonth(this.data.curMonth);
         } catch (e) { api.toastError(e); }

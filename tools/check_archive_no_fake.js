@@ -96,6 +96,27 @@ ck('B-③ 变异后 A-③ 会转红（缺账分支不再是 fail-closed）',
 ck('B-④ 断言数下界 ≥ 10（防删段后恒绿）', R.length + 1 >= 10, `当前累计 ${R.length + 1} 条`);
 
 // ─────────────────────────────────────────────
+// C 段（R839）：归档不许「封一个跟页面不一样的数」
+//   归档后 getLedger 改读落库值，未归档月却按台账现算 ⇒ 先存账、后登记资产时，
+//   封进去的是上次保存的旧数（真跑复现：117,000 → 127,000，跳 1 万）。
+//   修法是归档前比「台账改过没有」，有则拒绝并让老板重存（ok({need_resave})，
+//   因为 api.call 会用 msgOf(code) 覆盖后端自定义 msg，fail 出去老板只会看到「填写有误」）。
+(function () {
+  // ⚠️ 必须匹配 `need_resave: true` 而不是裸 `need_resave` —— 源码注释里也提到这个词，
+  //   裸匹配会让「删掉闸门」的变异照样命中（本段第一版就这么假绿过一次）。
+  const hasGate = /need_resave:\s*true/.test(SRC);
+  ck('C-① 归档前有一致性闸门（返回 need_resave 让前端提示重存）', hasGate);
+  const iGate = SRC.indexOf('need_resave');
+  const iFlip = SRC.indexOf("collection('shop_monthly_account').doc(docId).update");
+  ck('C-② 闸门在「翻转归档标记」之前（否则先封后查，等于没拦）',
+    iGate > 0 && iFlip > 0 && iGate < iFlip, `gate@${iGate} flip@${iFlip}`);
+  // 反恒真：把闸门整段删掉，C-① 必须判红
+  const noGate = SRC.replace('need_resave: true', 'NEED_RESAVE_REMOVED');
+  ck('C-③ 删掉闸门后 C-① 判红（判据有牙）', noGate !== SRC && !/need_resave:\s*true/.test(noGate),
+    `变异命中=${noGate !== SRC}`);
+}());
+
+// ─────────────────────────────────────────────
 const fail = R.filter((r) => !r.pass);
 for (const r of R) {
   console.log(`  ${r.pass ? '✅' : '❌'} ${r.name}   « ${r.detail} »`);
