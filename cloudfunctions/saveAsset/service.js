@@ -58,4 +58,28 @@ function decideArchiveLock(existMode, existStart, nextMode, nextStart) {
   return { lumpMonths, amortStart };
 }
 
-module.exports = { decideArchiveLock, isLump, normMonth, LUMP };
+module.exports = { decideArchiveLock, findLockedMonth, isLump, normMonth, LUMP };
+
+/**
+ * R842：摊销资产的区间锁判据（纯函数，可测）。
+ *   「这笔资产从 startMonth 起逐月摊销 ⇒ 只要有一个**已结账**月份落在它的摊销期内，
+ *     删它/改它就会改写那个已封账月份的数字」。
+ *   判据：已结账月 month >= startMonth（YYYY-MM 字典序 ≡ 时间序）。
+ *
+ * 🔴 返回**最早**的命中月，不是随便一个：
+ *   原来用 `rows.find(...)` ⇒ 命中哪个月取决于库返回顺序（不稳定），
+ *   而这句话是要说给老板听的（「先取消 X 月的结账」），说错月份等于没说。
+ * @param {Array<{month:string,is_archive:boolean}>} rows 该店全部月度账
+ * @param {string} startMonth 起摊月
+ * @returns {string} 最早命中的已结账月；'' = 不锁
+ */
+function findLockedMonth(rows, startMonth) {
+  const s = normMonth(startMonth);
+  if (!s) return '';
+  const hits = (rows || [])
+    .filter((r) => r && r.is_archive && String(r.month || '') >= s)
+    .map((r) => String(r.month));
+  if (!hits.length) return '';
+  hits.sort();
+  return hits[0];
+}

@@ -4823,7 +4823,7 @@ const ERROR_MESSAGES = {
   'ERR.INVALID_PARAM': '填写有误，请检查后重试',
   'ERR.RESOURCE_NOT_FOUND': '数据不存在或已被删除',
   'ERR.SOFT_DELETED': '该数据已删除',
-  'ERR.ARCHIVED_LOCKED': '这个月已结账，先取消结账再改',
+  'ERR.ARCHIVED_LOCKED': '这个月已结账，不能直接改。收入费用在结账后 7 天内可以补录；资产台账要改，得先取消它覆盖到的那些已结账月份（月度页可逐个取消），或者改用「提前报废」保留痕迹。',
   'ERR.SNAPSHOT_IMMUTABLE': '历史快照不可修改',
   // 🔴 R746：原「已达免费上限，开通后解锁」是死指路 + 提审红线（免费期 paywall 明禁「开通/升级/解锁」，
   //   featureFlags:47-48 出现「去开通」即整包驳回）。改中性表述，与 pay.freeLimitGeneric 同源。

@@ -48,11 +48,14 @@ async function amortArchiveLocked(da, shopId, startMonth, actionWord) {
   if (!startMonth) return null;
   const res = await da.list('shop_monthly_account', { shop_id: shopId });
   const rows = (res && res.data) || [];
-  const hit = rows.find((r) => r.is_archive && String(r.month || '') >= String(startMonth));
-  if (!hit) return null;
+  // R842：命中月由纯函数算（取**最早**那个），原来 rows.find 取谁看库返回顺序 ——
+  //   而这句话是要说给老板听的（「先取消 X 月的结账」），说错月份等于没说。
+  const hitMonth = S.findLockedMonth(rows, startMonth);
+  if (!hitMonth) return null;
   const verb = actionWord || '删掉它';
   return fail(ERROR_CODES.ARCHIVED_LOCKED,
-    `该资产从 ${startMonth} 起逐月摊销，而 ${hit.month} 已归档为只读；${verb}会让已封账月份的数字变化，请改用「提前报废」保留痕迹`);
+    `该资产从 ${startMonth} 起逐月摊销，而 ${hitMonth}（及之后可能的月份）已结账；${verb}会改写那个已封账月份的数字。`
+    + '要改它，先把这些月一个个取消结账，或用「提前报废」保留痕迹');
 }
 
 // R256：把「纯函数算出的锁计划」真正打在写库之前（编辑 / 新增共用，删除路径保持原样不动）。

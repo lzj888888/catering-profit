@@ -80,12 +80,16 @@ check('A-⑦ 新增：锁早于本分支的 da.insert()（锚点落在新增分�
   iAddLock >= 0 && iAddWrite > iAddLock,
   `lock@${iAddLock} < write@${iAddWrite}`);
 
-// 区间锁语义：必须是「已归档月 >= start」的比较，不能退化成只看 start_month 的等值
+// 区间锁语义：必须是「已归档月 >= start」的比较，不能退化成只看 start_month 的等值。
+// 🔴 R842：判据位置**跟着实现走** —— 这段比较已抽进 service.js 的 findLockedMonth（纯函数，可测），
+//   index.js 只负责调用。所以扫描面从 idx 改为 svc，否则「实现搬了家」会被误判成「判据失效」。
 check('A-⑧ 区间锁用 >= 比较（不是等值 ⇒ 不会退化成只看 start_month）',
-  /r\.is_archive\s*&&\s*String\(r\.month \|\| ''\)\s*>=\s*String\(startMonth\)/.test(idx),
-  String(/r\.is_archive\s*&&\s*String\(r\.month \|\| ''\)\s*>=\s*String\(startMonth\)/.test(idx)));
-check('A-⑨ 归档行判定是严格等值 is_archive（软删过滤口径一致）', /r\.is_archive\s*&&/.test(idx),
-  String(/r\.is_archive\s*&&/.test(idx)));
+  /r\.is_archive\s*&&\s*String\(r\.month \|\| ''\)\s*>=\s*s/.test(svc),
+  String(/r\.is_archive\s*&&\s*String\(r\.month \|\| ''\)\s*>=\s*s/.test(svc)));
+check('A-⑨ 归档行判定是严格等值 is_archive（软删过滤口径一致）', /r\.is_archive\s*&&/.test(svc),
+  String(/r\.is_archive\s*&&/.test(svc)));
+check('A-⑩ index.js 真的调用该纯函数（不是留一份死实现）',
+  /S\.findLockedMonth\(/.test(idx), String(/S\.findLockedMonth\(/.test(idx)));
 
 console.log('\n===== B 行为面：真调生产纯函数 decideArchiveLock =====');
 const p1 = SVC2.decideArchiveLock('amort', '2026-03', 'amort', '2026-08');
@@ -120,6 +124,36 @@ check('C-① 影子：R256 之前的旧编辑形态（无锁）⇒ 解析器必�
   hasEditLock(OLD_SRC) === false, String(hasEditLock(OLD_SRC)));
 check('C-② 影子：当前真实源码 ⇒ 解析器判"已上锁"（正负互证）', hasEditLock(idx) === true, String(hasEditLock(idx)));
 // 影子②：「只取新起摊月」的假实现 ⇒ B-① 那条判据必须失效（证明样本有分辨力）
+// ===== D 段（R842）：区间锁「命中哪个月」是纯函数，且必须取**最早**那个 =====
+//   为什么单独立这段：原来用 rows.find(...) 取命中的第一个 ⇒ 命哪个月取决于库返回顺序。
+//   而这条信息是要说给老板听的（「先把 X 月的结账取消」），说错月份等于没说。
+//   现在 `findLockedMonth` 取最早命中月，本段用真调钉死。
+const mk = (...a) => a.map(([m, ar]) => ({ month: m, is_archive: ar }));
+const FL = [
+  ['D-① 全未结账 ⇒ 不锁', mk(['2026-09', false], ['2026-10', false]), '2026-09', ''],
+  ['D-② 仅起摊月结账 ⇒ 锁起摊月', mk(['2026-09', true]), '2026-09', '2026-09'],
+  ['D-③ 结账月都早于起摊月 ⇒ 不锁', mk(['2026-08', true], ['2026-07', true]), '2026-09', ''],
+  ['D-④ 起摊月之后的月结账 ⇒ 锁那个月', mk(['2026-11', true], ['2026-09', false]), '2026-09', '2026-11'],
+  ['D-⑤ 多月结账且库返回乱序 ⇒ 取最早（不是第一个）',
+    mk(['2026-12', true], ['2026-10', true], ['2026-11', true]), '2026-09', '2026-10'],
+  ['D-⑥ 跨年边界 ⇒ 锁次年 1 月', mk(['2027-01', true]), '2026-12', '2027-01'],
+];
+for (const [name, rows, st, want] of FL) {
+  const got = SVC2.findLockedMonth(rows, st);
+  check(name, got === want, `期望「${want}」实得「${got}」`);
+}
+// 反恒真：把「取最早」退化成「取第一个」，D-⑤ 必须转红
+(function () {
+  const naive = (rows, st) => {
+    const hit = (rows || []).find((r) => r && r.is_archive && String(r.month || '') >= String(st));
+    return hit ? String(hit.month) : '';
+  };
+  const rows = mk(['2026-12', true], ['2026-10', true], ['2026-11', true]);
+  check('D-⑦ 退化实现（取第一个）在乱序样本上给出 2026-12 ≠ 期望 2026-10（样本有分辨力）',
+    naive(rows, '2026-09') !== SVC2.findLockedMonth(rows, '2026-09'),
+    `退化=${naive(rows, '2026-09')} 真=${SVC2.findLockedMonth(rows, '2026-09')}`);
+}());
+
 const fakeOnlyNew = (oldStart, newStart) => newStart;
 check('C-③ 影子：只取新起摊月的假实现在 3→8 样本上给出 2026-08 ≠ 期望 2026-03（样本有分辨力）',
   fakeOnlyNew('2026-03', '2026-08') !== p1.amortStart,
