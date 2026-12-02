@@ -75,11 +75,25 @@
     return { ok: issues.length === 0, why: issues.join('；'), envId: r.envId, st, errCount: r.errCount };
   }
 
-  /** 生成一份"改了 ACTIVE_ENV"的临时副本，用于正负样本自证 */
-  function makeVariant(activeEnv) {
+  /**
+   * 生成一份改了 ACTIVE_ENV 的临时副本，用于正负样本自证。
+   *
+   * 🔴 R856：原实现只改 ACTIVE_ENV，遇到「源码已经是目标值」就抛错 —— 而「上线后
+   *   ACTIVE_ENV 本来就是 prod」正是必经状态 ⇒ 一上线，这个守卫会在自证段直接崩
+   *   （不是判红、是抛异常），门禁看起来像坏了。
+   *   N1 负样本真正要验的是「目标环境 ID 还是占位符时会回落」，这个条件应该由
+   *   把 ENV_MAP.<env> 改成占位符来造，而不是靠改 ACTIVE_ENV 造。
+   *   ⇒ 负样本同时改两处：ACTIVE_ENV=目标值 + 目标环境 ID=占位符。
+   *   这样无论当前配置是 dev 还是 prod，都能造出合法负样本。
+   */
+  function makeVariant(activeEnv, placeholderEnv) {
     const src = fs.readFileSync(path.join(ROOT, ENV_REL), 'utf8');
-    const out = src.replace(/ACTIVE_ENV:\s*'[^']*'/, "ACTIVE_ENV: '" + activeEnv + "'");
-    if (out === src) throw new Error('未能改写 ACTIVE_ENV（源码形态已变，守卫需同步）');
+    let out = src.replace(/ACTIVE_ENV:\s*'[^']*'/, "ACTIVE_ENV: '" + activeEnv + "'");
+    if (placeholderEnv) {
+      const re = new RegExp("(" + placeholderEnv + ":\\s*)'[^']*'");
+      out = out.replace(re, "$1'catering-prod-xxxxxxxx'");
+    }
+    if (out === src) throw new Error('未能改写 ACTIVE_ENV / ENV_MAP（源码形态已变，守卫需同步）');
     const tmp = path.join(os.tmpdir(), 'env_ready_variant_' + activeEnv + '_' + Date.now() + '.js');
     fs.writeFileSync(tmp, out, 'utf8');
     return tmp;
@@ -98,10 +112,18 @@
     /dev\s*:/.test(mapKeys) && /prod\s*:/.test(mapKeys),
     '解析出 ' + (mapKeys.match(/\b(dev|prod)\s*:/g) || []).join(' , '));
 
+  // 🔴 R856：守「这个守卫自己在 prod 态也不能崩」。
+  //   原 makeVariant 只改 ACTIVE_ENV ⇒ 上线后（ACTIVE_ENV 本来就是 prod）replace 无变化 ⇒ 抛错。
+  //   现要求它接受 placeholderEnv 参数（负样本靠"把目标环境 ID 改成占位符"来造）。
+  const selfSrc = fs.readFileSync(__filename, 'utf8');
+  check('S3 makeVariant 接受 placeholderEnv（否则切 prod 后自证段会崩，不是判红是抛异常）',
+    /function makeVariant\(activeEnv,\s*placeholderEnv\)/.test(selfSrc),
+    /placeholderEnv/.test(selfSrc) ? '已支持' : '仍是单参版本');
+
   // ---------- N · 规则自证（正负样本互证，防恒绿/恒红）----------
   console.log('\n===== N · 规则自证（正负样本互证）=====');
   // N1 负样本：ACTIVE_ENV 切到尚未配置的 prod ⇒ getEnv() 不得交出占位符，且必须告警
-  const tmpBad = makeVariant('prod');
+  const tmpBad = makeVariant('prod', 'prod');
   const badRes = judgeEnv(tmpBad);
   fs.unlinkSync(tmpBad);
   check('N1 负样本（ACTIVE_ENV=prod 且 ID 仍是占位符）未交出占位符',
