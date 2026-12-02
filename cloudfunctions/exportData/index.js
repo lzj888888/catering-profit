@@ -341,6 +341,21 @@ function buildMonthlySheets(c) {
         a.name || '', yuan(valFen), a.start_month || '', months || '', a.terminate_month || '', perYuan,
       ];
     });
+    // 🔴 R847：老板拿 Excel 核对这张表时，第一件事就是**按列加总**。
+    //   原表的问题：明细行只有「原值」和「月均参考」两列有数，而四条统计行（本月摊销合计 /
+    //   台账应收 / 处置损失 / 一次性投入）把金额全塞在「月均参考」列 ⇒
+    //     ① 按「原值」列加总 = 0（根本没合计行）；
+    //     ② 按「月均参考」列加总 = 明细之和 + 四种语义不同的统计行，这个数没有任何意义。
+    //   ⇒ 加一条醒目分隔说明行 + 一行真正的「台账合计」（原值、月均各自可加总），
+    //     统计行留在分隔线下方，标签已写明各是什么，不与上方明细相加。
+    const sumValFen = assets.reduce((t, a) => t + (a.value_fen != null ? nz(a.value_fen) : nz(a.total_value)), 0);
+    const sumPerFen = assets.reduce((t, a) => {
+      const v = a.value_fen != null ? nz(a.value_fen) : nz(a.total_value);
+      const mo = nz(a.total_months);
+      return t + (mo > 0 ? Math.round(v / mo) : 0);
+    }, 0);
+    assetRows.push(['合计', '台账原值合计 / 月均参考合计（与上方明细逐笔相加一致）', yuan(sumValFen), '', '', '', yuan(sumPerFen)]);
+    assetRows.push(['—', '↓ 以下为统计行，口径各不相同，不与上方明细相加 ↓', '', '', '', '', '']);
     assetRows.push(['合计', '本月摊销合计（实际计入）', '', '', '', '', yuan(amort)]);
     // 🔴 R732（演练 D-⑥ 判红修复）：开关关闭时，上面每笔资产的「月均参考」仍有数字（台账是事实），
     //   而合计行是**实际计入** 0 ⇒ 老板拿计算器把明细一加，得 4,333.33，跟合计行 0 对不上，

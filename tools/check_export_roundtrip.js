@@ -401,8 +401,15 @@
   // 摊销来源第 7 列（月均参考）：装修 12000000/36 → 333333 分；小工具 80000/1 → 80000 分；两条合计行
   // 🔴 R835：末位「本月一次性投入（本月计入）」期望从 0 改为 80000 —— 与 C2 同源（旧期望把落库的 0 当权威）。
   const gotAssetFen = ran ? aRows.slice(1).map((r) => r[6]).filter((v) => typeof v === 'number').map((v) => fenOf(v)) : [];
-  const c4 = ran ? reconcileMoney([333333, 80000, 333333, 80000], gotAssetFen) : ['未产出'];
-  check('C4 摊销来源「月均参考 / 本月摊销合计 / 一次性投入」逐点回算', ran && c4.length === 0, c4.join('; ') || gotAssetFen.join(','));
+  // 🔴 R847：表3 新增一行「台账原值合计 / 月均参考合计」⇒ 该列多出 333333+80000=413333。
+  //   为什么加它：原表四条统计行把金额全塞在「月均参考」列，老板按列加总得不到任何有意义的数；
+  //   新增的这条让「原值」「月均」两列各自都能与明细逐笔对上。
+  //   ⚠️ 分隔说明行的该列是空串（非 number）⇒ 被上面的 filter 滤掉，故期望只有 4 项。
+  //   ⚠️ 期望是「逐行、有序」的 5 项：装修月均 333333 / 小工具月均 80000 /
+  //     台账合计 413333（=333333+80000）/ 本月摊销合计 333333 / 本月一次性投入 80000。
+  //     分隔说明行该列是空串（非 number）⇒ 被上面的 filter 滤掉，不占位。
+  const c4 = ran ? reconcileMoney([333333, 80000, 413333, 333333, 80000], gotAssetFen) : ['未产出'];
+  check('C4 摊销来源「月均参考 / 台账合计 / 本月摊销合计 / 一次性投入」逐点回算', ran && c4.length === 0, c4.join('; ') || gotAssetFen.join(','));
   const fenList = [0, 1, 99, 100, 12345, 333333, 4000000, 100000000];
   const c5 = ran ? reconcileMoney(fenList, fenList.map((f) => fenOf(E.yuan(f)))) : ['未产出'];
   check('C5 yuan() 往返：回算分(yuan(分)) === 原分（8 个边界值）', ran && c5.length === 0, c5.join('; ') || fenList.join(','));
@@ -573,6 +580,33 @@
   check('W3 正向：buildMonthlySheets 不污染全局（sheets 已显式声明，非隐式全局）',
     !('sheets' in global) && !w3threw,
     w3threw ? ('抛：' + w3threw) : (('sheets' in global) ? '❌ global.sheets 被写入（仍是隐式全局）' : '未污染全局'));
+
+  // ===== X · 表3 必须「能按列加总」（R847）=====
+  //   原表把四条语义不同的统计行金额全塞在「月均参考」列、而「原值」列没有任何合计
+  //   ⇒ 老板拿 Excel 按列加总：原值列得 0、月均列得一坨没有意义的和。
+  //   这是「导出件看起来专业、一验就散」的典型，比算错一个数更容易失去信任。
+  console.log('\n===== X · 表3 可加总性（明细能与合计对上） =====');
+  (function () {
+    const rows = ran ? aRows : [];
+    const head = rows[0] || [];
+    const idxVal = head.indexOf('原值(元)');
+    const idxPer = head.indexOf('月均参考(元)');
+    const sumRow = rows.find((x) => String(x[1] || '').indexOf('台账原值合计') >= 0) || null;
+    check('X-① 表3 有「台账原值合计」行（否则原值列无从加总）', !!sumRow);
+    check('X-② 该行原值列与月均列**都有数**（不是只填一边）',
+      !!sumRow && typeof sumRow[idxVal] === 'number' && typeof sumRow[idxPer] === 'number',
+      sumRow ? ('原值=' + sumRow[idxVal] + ' 月均=' + sumRow[idxPer]) : '无该行');
+    check('X-③ 有「以下为统计行，不与上方明细相加」分隔说明（防老板把统计行加进明细）',
+      rows.some((x) => String(x[1] || '').indexOf('不与上方明细相加') >= 0));
+    // 逐笔核对：明细行原值之和 ≡ 合计行原值
+    const detailVals = rows
+      .filter((x) => x !== rows[0] && String(x[0]) === '分期摊销' || String(x[0]) === '一次算清')
+      .map((x) => (typeof x[idxVal] === 'number' ? x[idxVal] : 0));
+    const sumVal = detailVals.reduce((t, v) => t + v, 0);
+    check('X-④ 明细原值逐笔相加 ≡ 台账合计行（真能对上，不是摆个样子）',
+      !!sumRow && Math.abs(Math.round(sumVal * 100) - Math.round(sumRow[idxVal] * 100)) <= 1,
+      '明细和=' + sumVal + ' 合计行=' + (sumRow ? sumRow[idxVal] : '无'));
+  }());
 
   console.log('\n===== R298 B3 导出件可回读守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   if (failN) bad.forEach((b) => console.log('   ❌ ' + b));
