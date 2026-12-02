@@ -91,11 +91,14 @@ function newPage(cfg) {
 
 /** 在 wx 桩就位的前提下跑一段（handler 会摸全局 wx），并拦截 api.toastError。 */
 async function withWx(fn, opts) {
-  const bak = { wx: global.wx };
+  // 🔴 R854：loadPage 的 finally 把 getApp 恢复了，但 handler 运行时也要用它
+  //   （R854 上传路径要拼 shop_id）。桩里必须补回，否则 handler 抛错被吞 ⇒ A-⑤ 假红。
+  const bak = { wx: global.wx, getApp: global.getApp };
+  global.getApp = () => ({ globalData: { shop_id: 'shop_test', shopLoaded: true } });
   global.wx = makeWx(opts || { reject: true });
   const origToast = api.toastError;
   api.toastError = (e) => { calls.toasts.push(e && (e.errMsg || e.message || String(e))); };
-  try { return await fn(); } finally { global.wx = bak.wx; api.toastError = origToast; }
+  try { return await fn(); } finally { global.wx = bak.wx; global.getApp = bak.getApp; api.toastError = origToast; }
 }
 
 function reset() { calls.upload = 0; calls.cloudCall = 0; calls.toasts = []; }
