@@ -21,7 +21,11 @@ function validateInput(event) {
   if (!Array.isArray(lines)) return err('lines 必须是数组');
   const cLines = [];
   for (const ln of lines) {
+    // 🔴 R853：上界缺失时 1e308 会让引擎金额溢出成 Infinity ⇒ JSON 落库变 null
     if (!isFiniteNum(ln.quantity) || ln.quantity < 0) return err('明细行 quantity 必须是非负 number（克或份）');
+    if (!Number.isSafeInteger(ln.quantity) || ln.quantity > 1e8) {
+      return err('明细行 quantity 必须是 ≤ 1e8 的整数（克或份）；填大了会让成本溢出');
+    }
     if (!isFiniteNum(ln.net_unit_cost) || ln.net_unit_cost < 0) {
       return err('明细行 net_unit_cost 必须是非负 number（净料单位成本快照）');
     }
@@ -61,7 +65,13 @@ function validateInput(event) {
   const lossPct = isFiniteNum(src.loss_pct) ? src.loss_pct : 0;
   if (lossPct < 0 || lossPct >= 100) return err('制作损耗率 loss_pct 必须 ∈ [0,100)（%）');
 
-  const targetMarginPct = isFiniteNum(src.target_margin_pct) ? src.target_margin_pct : 0;
+  // 🔴 R853：原来无范围校验 —— 填 100/150/10亿 时引擎静默把 reverse_price_fen 算成 0，
+  //   老板拿 0 去定价。目标毛利率必须 ∈ [0,100)，越界直接拒。
+  const targetMarginPctRaw = isFiniteNum(src.target_margin_pct) ? src.target_margin_pct : 0;
+  if (targetMarginPctRaw < 0 || targetMarginPctRaw >= 100) {
+    return err('目标毛利率 target_margin_pct 必须 ∈ [0,100)（%）');
+  }
+  const targetMarginPct = targetMarginPctRaw;
 
   // M3.15（R150）多规格试算（**可选**）：`spec_keys` = 要试算的规格机器键数组；
   //   `spec_prices` = { spec_key: 该规格售价(整数分) }（可选，缺省按 0 ⇒ 只出成本与建议价）。

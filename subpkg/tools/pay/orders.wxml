@@ -36,7 +36,9 @@
     </view>
   </view>
 
-  <view wx:if="{{orders.length === 0 && !loading}}" class="empty">{{t.empty}}</view>
+  <!-- 🔴 R853：失败态与空态分开 —— 网络失败时不能说「还没有订单」 -->
+  <view wx:if="{{loadError && !loading}}" class="empty">{{t.loadError || '暂时没取到订单，请重试'}}</view>
+  <view wx:elif="{{orders.length === 0 && !loading}}" class="empty">{{t.empty}}</view>
 
   <!-- 售后直达：付费用户查订单/要凭证/有疑问，不必退回「我的」页找客服。
        🔴 open-type=contact 只能挂 <button>；照 R193 透明覆盖层写法，视觉等同普通 cell。

@@ -38,11 +38,14 @@ Page({
       thinkAgain: TERMS.buttons.thinkAgain,
       cur: '¥',
       loading: TERMS.ui.loading,
+      // 🔴 R853：失败态文案（与「还没有订单」空态分开）
+      loadError: TERMS.ui.ordersLoadError,
     },
     expireText: '',
     showRenew: false,       // 到期前 30 天内或到期后 → 可见续费
     orders: [],
     loading: true,
+    loadError: false,
   },
 
   onShow() { this.load(); },
@@ -77,7 +80,9 @@ Page({
         loading: false,
       });
     } catch (e) {
-      this.setData({ loading: false });
+      // 🔴 R853：原来只 toast 后 orders 保持 [] ⇒ wxml 渲染「还没有订单」，
+      //   把「查不到」说成「没发生」（R820/R835/R845 三态纪律）。
+      this.setData({ loading: false, loadError: true, orders: [] });
       api.toastError(e);
     }
   },

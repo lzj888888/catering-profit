@@ -31,12 +31,13 @@ let pass = 0, fail = 0;
 // 🔴 签名是 (标签, 条件, 明细)：标签在前，条件在后 —— 顺序颠倒过一次，别再来第二遍。
 const ok = (m, c, d) => { if (c) { pass++; console.log('  ✅ ' + m + (d ? '  (' + d + ')' : '')); } else { fail++; console.log('  ❌ ' + m + (d ? '  (' + d + ')' : '')); } };
 
-const F = {
-  mat: 'cloudfunctions/saveMaterial/index.js',
-  asset: 'cloudfunctions/saveAsset/index.js',
-  card: 'cloudfunctions/saveCostCard/index.js',
-  sync: 'cloudfunctions/syncCostCard/index.js',
-};
+// 🔴 R853：原来只扫 4 个固定文件、只认 da.get('shop_*') —— 在 exportData 之类的
+//   未扫描文件里新增裸落点，守卫照样全绿（真变异实测）。改成**遍历所有云函数 index.js**。
+const CF_DIR = path.join(ROOT, 'cloudfunctions');
+const F = fs.readdirSync(CF_DIR)
+  .filter((n) => fs.statSync(path.join(CF_DIR, n)).isDirectory()
+    && fs.existsSync(path.join(CF_DIR, n, 'index.js')))
+  .reduce((o, n) => { o[n] = 'cloudfunctions/' + n + '/index.js'; return o; }, {});
 const SRC = Object.keys(F).reduce((o, k) => (o[k] = read(F[k]), o), {});
 
 // —— 通用判据：某处 da.get 落点是否带归属校验（与变量名无关）——
@@ -66,26 +67,31 @@ function sitesOf(s) {
 }
 
 console.log('===== A · owned() 归属判定函数 =====');
-['mat', 'asset'].forEach((k) => {
-  const s = SRC[k];
+// 🔴 R853：owned() 判据只看这两个有该函数的文件，别跟着 F 一起扩面
+['saveMaterial', 'saveAsset'].forEach((k) => {
+  const s = read('cloudfunctions/' + k + '/index.js');
   const fn = /function owned\(exist, shopId\)\s*\{\s*return exist && String\(exist\.shop_id \|\| ''\) === String\(shopId \|\| ''\) \? exist : null;\s*\}/.test(s);
   ok(`${k} owned() 语义正确（取不到/跨店 ⇒ null）`, fn);
 });
 
 console.log('\n===== B · 每个 da.get(shop_*) 落点都必须校验归属 =====');
-Object.keys(F).forEach((k) => {
+const allKeys = Object.keys(F);
+const totalSites = allKeys.reduce((t, k) => t + sitesOf(SRC[k]).length, 0);
+ok('B-① 全部云函数的 da.get 落点总数 > 0（扫描面没打空）', totalSites > 0, '总落点 ' + totalSites + ' 处 / 函数 ' + allKeys.length + ' 个');
+allKeys.forEach((k) => {
   const s = SRC[k];
   const sites = sitesOf(s);
-  ok(`${k} 存在 da.get 落点（前提：扫描面没打空）`, sites.length > 0, '落点 ' + sites.length + ' 处');
   const bad = sites.filter((it) => !guardedAt(s, it.at));
-  ok(`${k} 全部落点均带归属校验`, bad.length === 0,
-    bad.length ? '裸落点：' + bad.map((b) => b.coll + '@' + b.at).join(', ') : '全部命中 ' + sites.length + '/' + sites.length);
+  if (sites.length) {
+    ok(`${k} 全部落点均带归属校验`, bad.length === 0,
+      bad.length ? '裸落点：' + bad.map((b) => b.coll + '@' + b.at).join(', ') : '全部命中 ' + sites.length + '/' + sites.length);
+  }
 });
 
 console.log('\n===== C · 内联形态与变量名无关 =====');
 (function () {
   // 用 syncCostCard 正式写路径的真实形态（变量名 mat）验证判据不依赖变量名
-  const s = SRC.sync;
+  const s = read('cloudfunctions/syncCostCard/index.js');
   const sites = sitesOf(s).filter((it) => !guardedAt(s, it.at));
   ok('C-① 变量名 mat 的落点也能被识别为「已校验」', sites.length === 0,
     '未校验 ' + sites.length + ' 处');
@@ -98,30 +104,30 @@ console.log('\n===== C · 内联形态与变量名无关 =====');
 console.log('\n===== D · 反恒真：三个变异体必须判红 =====');
 (function () {
   // D-① 摘掉 owned() 包裹（saveMaterial）
-  const mut1 = SRC.mat.replace(/owned\(await da\.get\('shop_material', m\.id\), shopId\)/g, "await da.get('shop_material', m.id)");
+  const mut1 = read('cloudfunctions/saveMaterial/index.js').replace(/owned\(await da\.get\('shop_material', m\.id\), shopId\)/g, "await da.get('shop_material', m.id)");
   const s1 = sitesOf(mut1);
   const bad1 = s1.filter((it) => !guardedAt(mut1, it.at));
-  ok('D-① 摘掉 owned() ⇒ 判红', mut1 !== SRC.mat && bad1.length > 0,
+  ok('D-① 摘掉 owned() ⇒ 判红', mut1 !== read('cloudfunctions/saveMaterial/index.js') && bad1.length > 0,
     '裸落点 ' + bad1.length + ' 处');
 
   // D-② 摘掉 syncCostCard 正式写路径的内联 shop_id 比较（模拟 R835 修的原始缺陷）
-  const mut2 = SRC.sync.replace(
+  const mut2 = read('cloudfunctions/syncCostCard/index.js').replace(
     /if \(!mat \|\| String\(mat\.shop_id \|\| ''\) !== String\(shopId \|\| ''\)\) \{/,
     'if (!mat) {'
   );
   const s2 = sitesOf(mut2);
   const bad2 = s2.filter((it) => !guardedAt(mut2, it.at));
-  ok('D-② 摘掉内联 shop_id 比较 ⇒ 判红', mut2 !== SRC.sync && bad2.length > 0,
+  ok('D-② 摘掉内联 shop_id 比较 ⇒ 判红', mut2 !== read('cloudfunctions/syncCostCard/index.js') && bad2.length > 0,
     '裸落点 ' + bad2.length + ' 处');
 
   // D-③ 把归属比较改成永假（false && 形态）—— 文本还在，但语义已废
-  const mut3 = SRC.card.replace(
+  const mut3 = read('cloudfunctions/saveCostCard/index.js').replace(
     /const mat = got && String\(got\.shop_id \|\| ''\) === String\(shopId \|\| ''\) \? got : null;/,
     "const mat = got && false && String(got.shop_id || '') === String(shopId || '') ? got : null;"
   );
   ok('D-③ 归属比较被 false && 短路（文本仍在）⇒ 判红',
-    mut3 !== SRC.card && shortCircuited(mut3) === true && shortCircuited(SRC.card) === false,
-    '变异体被识别为短路 = ' + shortCircuited(mut3) + '；真源码被误判短路 = ' + shortCircuited(SRC.card));
+    mut3 !== read('cloudfunctions/saveCostCard/index.js') && shortCircuited(mut3) === true && shortCircuited(read('cloudfunctions/saveCostCard/index.js')) === false,
+    '变异体被识别为短路 = ' + shortCircuited(mut3) + '；真源码被误判短路 = ' + shortCircuited(read('cloudfunctions/saveCostCard/index.js')));
 }());
 
 console.log(`\n===== 跨店归属守卫结果：${pass} 通过 / ${fail} 失败 =====`);

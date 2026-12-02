@@ -134,7 +134,11 @@ function validateInput(event) {
     : (typeof card.activity_price_yuan === 'number' ? Math.round(Number((card.activity_price_yuan * 100).toFixed(10))) : 0);
   if (!Number.isInteger(activityPriceFen) || activityPriceFen < 0) return err('card.activity_price_* 活动特价必须是非负值');
 
+  // 🔴 R853：与 calcBom 同口径，目标毛利率必须 ∈ [0,100)
   const targetMarginPct = (typeof card.target_margin_pct === 'number') ? card.target_margin_pct : 0;
+  if (targetMarginPct < 0 || targetMarginPct >= 100) {
+    return err('card.target_margin_pct 必须 ∈ [0,100)（%）');
+  }
 
   // M3.15（R150）多规格：`card.specs` = [{spec_key, price_fen?, name?, coef?, enabled?}]。
   //   系数与可读名缺省由 common/specDerive.js::SPEC_PRESETS 补齐（**单源**），落库**快照**。

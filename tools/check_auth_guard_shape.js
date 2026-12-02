@@ -105,16 +105,28 @@ const hasFail = /(?:^|[^A-Za-z0-9_$])fail(?:[^A-Za-z0-9_$]|$)/.test(errImport);
 check('G3 也不再从 errors 引入 ok/fail（避免"留着等人再踩"）', errImport.length > 0 && !hasOk && !hasFail,
   errImport.length ? errImport.trim() : '未找到 require(\'./errors\') 行');
 
+// 🔴 R853：反短路判据（原定义在 G5 段之后，G4 全量判据要用 ⇒ 上移到这里）
+const SHORT_CIRCUIT = /(?:false|0|null|undefined)\s*&&[^\n]{0,100}(?:shop\.user_id|user_id)/;
+function ownerGuardIntact(s) {
+  if (!/error\s*:\s*ERROR_CODES\.FORBIDDEN/.test(s)) return false;
+  if (!/shop\.user_id\s*!==\s*userId/.test(s)) return false;
+  if (SHORT_CIRCUIT.test(s)) return false;
+  return true;
+}
+
 console.log('\n===== G4 派生副本同形（修复真的派出去了）=====');
 const sample = copies.slice(0, 3);
 check('G4 至少抽到 3 个函数目录的副本', sample.length === 3, sample.join(' / '));
+// 🔴 R853：原来只抽检 3 份、且只判 error 形状 —— 把 **61 份** cx_auth.js 全部改成
+//   `if (false && shop.user_id !== userId)` 后，这 3 份的形状仍是 {error} ⇒ 全绿，
+//   而生产实际 require 的就是这 61 份 ⇒ 全站跨租户可读写。改成**全量 + 反短路**。
 const copyBad = [];
-for (const n of sample) {
+for (const n of copies) {
   const b = fnBody(stripComments(fs.readFileSync(path.join(CF, n, 'cx_auth.js'), 'utf8')), 'assertShopOwner');
-  if (!b || !/error\s*:\s*null/.test(b) || !/error\s*:\s*ERROR_CODES\.FORBIDDEN/.test(b)) copyBad.push(n);
+  if (!b || !/error\s*:\s*null/.test(b) || !ownerGuardIntact(b)) copyBad.push(n);
 }
-check('G4 抽检副本的 assertShopOwner 已是 error 形状', copyBad.length === 0,
-  copyBad.length ? '仍旧形状：' + copyBad.join(' / ') : sample.length + ' 个同形');
+check('G4 全部副本的 assertShopOwner 都有未被短路的拦截', copyBad.length === 0,
+  copyBad.length ? ('失效 ' + copyBad.length + ' 份：' + copyBad.slice(0, 5).join(' / ')) : copies.length + ' 份全有效');
 
 console.log('\n===== G5 越权拦截本体还在（关键锚点在场 + 未被短路）=====');
 // 🔴 R835：原判据只有「文本在场」两条 ⇒ 把 `if (shop.user_id !== userId)` 改成
@@ -124,13 +136,6 @@ console.log('\n===== G5 越权拦截本体还在（关键锚点在场 + 未被�
 //   ⇒ 抽出判据函数，把「被短路」也算作不合格，并用下面的 G7 变异段自证它有牙。
 // SHORT_CIRCUIT：`false && …user_id` / `0 && …` / `null && …` 等形态。
 //   覆盖 `if (false && shop.user_id !== userId)` 这一种「文本还在、语义已废」的改法。
-const SHORT_CIRCUIT = /(?:false|0|null|undefined)\s*&&[^\n]{0,100}(?:shop\.user_id|user_id)/;
-function ownerGuardIntact(s) {
-  if (!/error\s*:\s*ERROR_CODES\.FORBIDDEN/.test(s)) return false;      // ① 拦截分支在
-  if (!/shop\.user_id\s*!==\s*userId/.test(s)) return false;            // ② 比较在
-  if (SHORT_CIRCUIT.test(s)) return false;                             // ③ 但被短路了 ⇒ 等于不在
-  return true;
-}
 check('G5-① 单源含 FORBIDDEN 分支且归属比较未被短路', ownerGuardIntact(src));
 check('G5-② 单源仍比对 shop.user_id 与传入 userId', /shop\.user_id\s*!==\s*userId/.test(src));
 
