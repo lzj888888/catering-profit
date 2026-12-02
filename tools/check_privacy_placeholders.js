@@ -91,8 +91,17 @@ const sc = scanDoc(policy.text);
 const N = sc.real.reduce((a, r) => a + r.items.length, 0);
 const metaN = sc.meta.reduce((a, r) => a + r.items.length, 0);
 
-check('P2 实扫占位符 ≥ 1（扫描面/规则非空）', N >= 1,
-  `实扫 ${N} 处：${sc.real.map((r) => `L${r.line}${r.items.join('')}`).join(' ')}`);
+// 🔴 R849：2026-12-02 四个值到手后占位符已全部填实 ⇒ 实扫 0 处。
+//   原来 P2 一见 0 就红（那是「未填态」的前提守卫），现在必须支持双态：
+//     · 未填态：N≥1，正常核口径；
+//     · 已填态：N=0，但三个文档里必须有一个明确的「已填实 / 0 处待填」标记。
+//   否则有人把政策正文删空也能假绿（扫不到 ⇒ 零失败）。
+const FILLED_MARK = /已填实|已全部填实|0\s*处待填/;
+const hasFilledMark = docs.some((d) => FILLED_MARK.test(d.text));
+check('P2 未填态实扫 ≥ 1，或已填态有明确「已填实」标记（双向 fail-closed）',
+  N >= 1 || hasFilledMark,
+  `实扫 ${N} 处；已填实标记=${hasFilledMark}`
+  + (N ? `：${sc.real.map((r) => `L${r.line}${r.items.join('')}`).join(' ')}` : ''));
 check('P3 元描述（反引号内）≥ 1（「剥反引号」规则的前提守卫）', metaN >= 1,
   `命中 ${metaN} 处：${sc.meta.map((r) => `L${r.line}${r.items.join('')}`).join(' ')}`);
 
