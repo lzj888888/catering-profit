@@ -36,12 +36,12 @@ exports.main = async (event) => {
 
   // ===== 3. 取数（含软删 —— 供"已清除"追溯；listIncludingDeleted 不注入 is_deleted 过滤）=====
   const da = makeAdapter(db);
-  // 🔴 listIncludingDeleted 单页上限 LIST_LIMIT(1000)，且**不带 skip 翻页**。
-  //   本场景是"看导过什么"（账单条数级），单店正常量级 << 1000；
-  //   但仍如实上报 `truncated`（命中上限即告知"可能不全"，绝不静默）。
-  const raw = await da.listIncludingDeleted('external_sales_daily', { shop_id: shopId });
+  // 🔴 R855：原来用 listIncludingDeleted（单页 1000、不翻页），而毛利 getDishReview 用
+  //   listAll（分页取全到 20000）⇒ 单店超 1000 行后「列表看不见老账单、毛利却算进去」。
+  //   看不见却算进去是最难自查的错账，改用分页取全；命中总上限时如实上报 truncated。
+  const raw = await da.listAllIncludingDeleted('external_sales_daily', { shop_id: shopId });
   const rows = (raw && raw.data) || [];
-  const truncated = rows.length >= common.dataAdapter.LIST_LIMIT;
+  const truncated = !!(raw && raw.truncated);
 
   // ===== 4. 聚合（纯函数）=====
   const { list, summary, unknownCount } = buildBillList(rows, { includeCleared: v.include_cleared });

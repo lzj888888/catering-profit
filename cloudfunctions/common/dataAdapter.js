@@ -65,8 +65,29 @@ function makeAdapter(db) {
   }
 
   // 管理端/审计需看软删数据时走此函数（显式命名，便于审计与 code review；普通列表一律用 list）
+  // ⚠️ 单页上限 LIST_LIMIT（1000），不翻页。**只适合"看一小段"**；要"该店全部含软删行"
+  //    请用 listAllIncludingDeleted（R855 新增）。
   async function listIncludingDeleted(coll, where) {
     return db.collection(coll).where(Object.assign({}, where || {})).limit(LIST_LIMIT).get();
+  }
+
+  // 🔴 R855：**含软删的分页取全**（与 listAll 同构，只是不过滤 is_deleted）。
+  //   起因：getSalesBills 用 listIncludingDeleted 单页 1000，而毛利 getDishReview 用 listAll
+  //   分页取全到 20000 ⇒ 单店超 1000 行后，老板在「已导入账单」列表里**看不见老账单**，
+  //   但毛利复盘**照样把那部分算进去** —— 看不见却算进去，是最难自查的一类错账。
+  //   返回 { data, truncated } 语义与 listAll 一致：truncated=true 时调用方必须透传给前端。
+  async function listAllIncludingDeleted(coll, where, extra) {
+    const cond = Object.assign({}, extra || {}, where || {});
+    const out = [];
+    let truncated = false;
+    for (let skip = 0; ; skip += LIST_LIMIT) {
+      const r = await db.collection(coll).where(cond).skip(skip).limit(LIST_LIMIT).get();
+      const rows = (r && r.data) || [];
+      out.push(...rows);
+      if (rows.length < LIST_LIMIT) break;
+      if (out.length >= LIST_TOTAL_CAP) { truncated = true; break; }
+    }
+    return { data: out, truncated };
   }
 
   // 🔴 2026-09-19 真云缺陷修复（**本轮最大发现**）：**业务主键 ≠ `_id`**
@@ -121,7 +142,7 @@ function makeAdapter(db) {
     });
   }
 
-  return { list, listAll, listIncludingDeleted, get, countActive, softDelete, insert };
+  return { list, listAll, listIncludingDeleted, listAllIncludingDeleted, get, countActive, softDelete, insert };
 }
 
 module.exports = { makeAdapter, LIST_LIMIT, LIST_TOTAL_CAP };

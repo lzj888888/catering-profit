@@ -220,5 +220,41 @@ check('7-③ 自检：匹配「认不出形态的行」必须 0 命中（不误�
   (CLR ? CLR.matchTargets([{ _id: 'XXX_1' }], [{ platform: 'taobao', biz_date: '2026-10-08', kind: '' }], { all: true }).hits.length : -1) === 0,
   '全清也不碰认不出的 id');
 
-console.log(`\n===== 已导入账单守卫结果：${pass} 通过 / ${failN} 失败 =====`);
-process.exit(failN === 0 ? 0 : 1);
+sec('⑧ R855：列表必须取全（含软删分页），不能只取单页 —— 否则「看不见却算进去」');
+// =====================================================================
+// 起因：getSalesBills 原来用 listIncludingDeleted（单页 1000、不翻页），
+//   而毛利 getDishReview 用 listAll（分页取全 20000）⇒ 超过 1000 行后，
+//   老板在「已导入账单」里看不见老账单，毛利却把它们算进去了。
+(function () {
+  const SRC = fs.readFileSync(path.join(ROOT, 'cloudfunctions/getSalesBills/index.js'), 'utf8');
+  check('8-① getSalesBills 用 listAllIncludingDeleted（分页取全），不再用单页版',
+    /listAllIncludingDeleted\s*\(/.test(SRC) && !/da\.listIncludingDeleted\s*\(/.test(SRC),
+    /listAllIncludingDeleted\s*\(/.test(SRC) ? '已用分页版' : '仍是单页版');
+  check('8-② truncated 取自分页返回（不是按行数猜）',
+    /truncated\s*=\s*!!\(raw\s*&&\s*raw\.truncated\)/.test(SRC),
+    '判据在场');
+  // 真跑：1200 行（含软删）必须全部取到；旧单页版只会给 1000
+  const DA = require(path.join(ROOT, 'cloudfunctions/common/dataAdapter.js'));
+  const ALL = Array.from({ length: 1200 }, (_, i) => ({ _id: 'd' + i, shop_id: 's1', is_deleted: i % 3 === 0 }));
+  const fakeDb = { collection: () => ({ where: (cond) => {
+    const rows = ALL.filter((r) => Object.keys(cond).every((k) => r[k] === cond[k]));
+    const q = { _s: 0, _l: DA.LIST_LIMIT, skip(n) { q._s = n; return q; }, limit(n) { q._l = n; return q; },
+      async get() { return { data: rows.slice(q._s, q._s + q._l) }; } };
+    return q;
+  } }) };
+  const da = DA.makeAdapter(fakeDb);
+  Promise.resolve(da.listAllIncludingDeleted('external_sales_daily', { shop_id: 's1' })).then((r) => {
+    check('8-③ 真跑 1200 行（含软删）全部取到', r.data.length === 1200, '实得 ' + r.data.length + ' 条');
+    const single = da.listIncludingDeleted('external_sales_daily', { shop_id: 's1' });
+    return Promise.resolve(single).then((s) => {
+      check('8-④ 反恒真：旧单页版在同样数据上只给 1000（证明样本有分辨力）',
+        s.data.length === 1000, '旧版 ' + s.data.length + ' 条');
+      console.log(`\n===== 已导入账单守卫结果：${pass} 通过 / ${failN} 失败 =====`);
+      process.exit(failN === 0 ? 0 : 1);
+    });
+  }).catch((e) => {
+    console.log('  ❌ 8-③ 真跑抛错：' + (e && e.message || e));
+    console.log(`\n===== 已导入账单守卫结果：${pass} 通过 / ${failN + 1} 失败 =====`);
+    process.exit(1);
+  });
+}());
