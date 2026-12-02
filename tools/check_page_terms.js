@@ -503,6 +503,29 @@
         : ('解析 ' + resolved + ' 条全部合规，跳过动态 ' + skipped.length + ' 条'));
   }
 
+  // ===== ⑨ R857：术语「扎账」不得回退，且外部收银系统字段名不得被替换 =====
+  //   李老师定：产品里叫「扎账」（行业词，打烊对账），不用「结账」。
+  //   但 terms.js 里有**别人系统的字段名**（客如云「堂食已结账折后额」、「还没结账的订单」），
+  //   那些是老板照着抄数的界面文字 —— 一旦被全局替换成「扎账」，老板在客如云里找不到那一行，
+  //   抄错数比界面用词不统一严重得多。
+  console.log('\n===== ⑨ 术语不回退 + 外部字段名保护 =====');
+  const TERMS_SRC = fs.readFileSync(TERMS_PATH, 'utf8');
+  const must = [
+    ['archiveNow', '扎账'],
+    ['unarchive', '取消扎账'],
+    ['archivePrev', '扎账上月'],
+  ];
+  must.forEach(([k, v]) => {
+    const re = new RegExp(k + ":\\s*'" + v + "'");
+    check('9-' + k + ' 必须是「' + v + '」（不得回退成结账）', re.test(TERMS_SRC),
+      re.test(TERMS_SRC) ? '已就位' : '未命中');
+  });
+  const protect = ['堂食已结账折后额', '还没结账'];
+  protect.forEach((k) => {
+    check('9-外部字段「' + k + '」必须原样保留（改了老板会抄错数）', TERMS_SRC.includes(k),
+      TERMS_SRC.includes(k) ? '保留' : '已被改掉');
+  });
+
   console.log('\n===== 页面术语键守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   if (failN) {
     bad.forEach((b) => console.log('   ❌ ' + b));
