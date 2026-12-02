@@ -12,7 +12,8 @@
 // ⚠️ 只认四类动作：其它 audit（登录、管理端、配额）与月度账无关，
 //   混进来会让老板在一堆技术噪音里找不到「营销费什么时候改的」。
 
-const CHANGE_ACTIONS = ['SAVE_LEDGER', 'SAVE_ASSET', 'ARCHIVE_MONTH', 'UNARCHIVE_MONTH'];
+// R845：ASSET_CHANGED 是 saveAsset 专为留痕写的独立一条（幂等那条只回 asset_id，看不出改了什么）
+const CHANGE_ACTIONS = ['SAVE_LEDGER', 'ASSET_CHANGED', 'SAVE_ASSET', 'ARCHIVE_MONTH', 'UNARCHIVE_MONTH'];
 
 /**
  * @param {Array} rows audit_log 行（已按 created_at desc 取回）

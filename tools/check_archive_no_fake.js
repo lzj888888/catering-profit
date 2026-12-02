@@ -155,6 +155,15 @@ ck('B-④ 断言数下界 ≥ 10（防删段后恒绿）', R.length + 1 >= 10, `
   ck('E-⑤ 摘掉 before_data ⇒ E-① 判红（判据有牙）',
     noBefore !== LEDGER && !(/before_data:\s*existing\s*\?/.test(noBefore)),
     `变异命中=${noBefore !== LEDGER}`);
+
+  // R845 续：资产改动也留痕 —— 幂等那条 audit 只回 asset_id（回放要用，不能塞业务字段），
+  //   所以 saveAsset 另写一条 ASSET_CHANGED 带改前改后摘要。
+  const ASSET = read('cloudfunctions/saveAsset/index.js');
+  const CHG_LIB = read('cloudfunctions/getLedger/changes.js');
+  ck('E-⑥ saveAsset 另写 ASSET_CHANGED 留痕（带 chgBefore/chgAfter）',
+    /action:\s*'ASSET_CHANGED'/.test(ASSET) && /chgBefore/.test(ASSET) && /chgAfter/.test(ASSET));
+  ck('E-⑦ 变更记录的收集范围认得 ASSET_CHANGED（否则记了也不显示）',
+    /ASSET_CHANGED/.test(CHG_LIB));
 }());
 
 // ─────────────────────────────────────────────

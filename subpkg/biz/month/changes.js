@@ -14,6 +14,7 @@ const T = TERMS.ui;
 const ACTION_TEXT = {
   SAVE_LEDGER: T.chgSaveLedger,
   SAVE_ASSET: T.chgSaveAsset,
+  ASSET_CHANGED: T.chgSaveAsset,
   ARCHIVE_MONTH: T.chgArchive,
   UNARCHIVE_MONTH: T.chgUnarchive,
 };

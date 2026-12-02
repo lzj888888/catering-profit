@@ -96,6 +96,9 @@ exports.main = async (event) => {
   if (prior) return ok(prior);
 
   let out;
+  // R845：资产改动的留痕摘要（幂等那条 audit 只回 asset_id，看不出改了什么）
+  let chgBefore = null;
+  let chgAfter = null;
   if (v.remove) {
     // ===== round107 删除：软删（不可复活）=====
     const exist = owned(await da.get('shop_amortize', v.asset.asset_id), shopId);
@@ -111,6 +114,8 @@ exports.main = async (event) => {
     await db.collection('shop_amortize').doc(exist._id || v.asset.asset_id)
       .update({ data: { is_deleted: true, updated_at: now } });
     out = { shop_id: shopId, asset_id: v.asset.asset_id, deleted: true, client_request_id: clientRequestId || '' };
+    chgBefore = { start_month: exist.start_month, name: exist.name, value_fen: exist.value_fen, mode: exist.mode };
+    chgAfter = { start_month: exist.start_month, deleted: true };
   } else if (a.asset_id) {
     // ===== 编辑：目标必须存在且未软删 =====
     const exist = owned(await da.get('shop_amortize', a.asset_id), shopId);
@@ -133,6 +138,8 @@ exports.main = async (event) => {
     patch.asset_kind = a.asset_kind || '';
     await db.collection('shop_amortize').doc(exist._id || a.asset_id).update({ data: patch });
     out = { shop_id: shopId, asset_id: a.asset_id, client_request_id: clientRequestId || '' };
+    chgBefore = { start_month: exist.start_month, name: exist.name, value_fen: exist.value_fen, total_months: exist.total_months, mode: exist.mode };
+    chgAfter = { start_month: a.start_month, name: a.name, value_fen: a.value_fen, total_months: a.total_months, mode: a.mode };
   } else {
     // ===== 新增 =====
     // round107：一次性投入挂在 start_month 那个月 ⇒ 归档月不许新记
@@ -154,6 +161,7 @@ exports.main = async (event) => {
       mode: a.mode,
     });
     out = { shop_id: shopId, asset_id: assetId, client_request_id: clientRequestId || '' };
+    chgAfter = { start_month: a.start_month, name: a.name, value_fen: a.value_fen, total_months: a.total_months, mode: a.mode };
   }
 
   // ===== 幂等登记（键与上面查重键**同源**，一律走单源 shopKey）=====
@@ -166,6 +174,22 @@ exports.main = async (event) => {
         shop_id: shopId,
         after_data: out,
         idempotency_key: common.idempotency.shopKey(shopId, clientRequestId),
+      });
+    } catch (e) { /* 审计失败不阻断主流程 */ }
+  }
+  // 🔴 R845：资产改动留痕（独立一条，不塞进幂等那条）
+  //   为什么单独一条：幂等那条的 after_data 要原样回放给前端（重放时字段不能变），
+  //   塞业务摘要进去会污染重放；而「改前改后」正是对账要看的。
+  if (chgAfter) {
+    try {
+      await common.audit.writeAudit(db, {
+        action: 'ASSET_CHANGED',
+        operator_type: 'user',
+        operator_id: userId,
+        shop_id: shopId,
+        before_data: chgBefore,
+        after_data: chgAfter,
+        remark: '',
       });
     } catch (e) { /* 审计失败不阻断主流程 */ }
   }
