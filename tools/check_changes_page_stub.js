@@ -49,7 +49,7 @@ const mkPage = () => {
   // ---------- 场景 1：有记录 ----------
   api.call = async () => ({
     changes: [
-      { action: 'SAVE_LEDGER', at: 1764600000000, remark: '结账后补录',
+      { action: 'SAVE_LEDGER', at: 1764600000000, remark: '扎账后补录',
         before: { profit_true: 1260000 }, after: { month: '2026-11', profit_true: 1218000 } },
       { action: 'ARCHIVE_MONTH', at: 1764550000000, remark: '',
         before: { is_archive: false }, after: { month: '2026-11', is_archive: true, profit_true: 1260000 } },
@@ -62,9 +62,10 @@ const mkPage = () => {
   console.log('场景1 列表条数 =', L.length);
   ck('1-① 三条记录都进列表', L.length === 3, '实得 ' + L.length);
   ck('1-② 动作名映射成人话（SAVE_LEDGER → 保存了本月账）', L[0].actionText === '保存了本月账', L[0].actionText);
-  ck('1-③ 结账动作名正确', L[1].actionText === '结账', L[1].actionText);
+  // R857：「结账」已按李老师定改为「扎账」；断言跟着改，否则改词就假红
+  ck('1-③ 扎账动作名正确', L[1].actionText === '扎账', L[1].actionText);
   ck('1-④ 未知动作不丢（原样显示，不隐瞒）', L[2].actionText === 'SOME_UNKNOWN_ACTION', L[2].actionText);
-  ck('1-⑤ 备注透传', L[0].remark === '结账后补录', JSON.stringify(L[0].remark));
+  ck('1-⑤ 备注透传', L[0].remark === '扎账后补录', JSON.stringify(L[0].remark));
   ck('1-⑥ 利润变化生成了人话行', L[0].diffs.length === 1 && /真实利润/.test(L[0].diffs[0]), L[0].diffs[0] || '(空)');
   ck('1-⑦ 利润没变的记录不产生 diff 行', L[1].diffs.length === 0, JSON.stringify(L[1].diffs));
   ck('1-⑧ 时间格式化非空（含 时:分）', /^\d{1,2}-\d{2} \d{2}:\d{2}$/.test(L[0].timeText), L[0].timeText);

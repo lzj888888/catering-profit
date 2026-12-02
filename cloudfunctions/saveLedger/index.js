@@ -272,8 +272,9 @@ exports.main = async (event) => {
           real_consume_fen: existing.real_consume_fen,
         } : null,
         after_data: out,
-        // 结账后补录是「特殊动作」，单独标出来 —— 对账时这条要能被一眼看到
-        remark: v.archiveOverride ? '结账后补录' : '',
+        // 扎账后补录是「特殊动作」，单独标出来 —— 对账时这条要能被一眼看到。
+        // 🔴 R857：remark 会**显示在变更记录页**（老板看得见），术语必须与界面一致（扎账，不是结账）。
+        remark: v.archiveOverride ? '扎账后补录' : '',
         idempotency_key: common.idempotency.shopKey(shopId, clientRequestId),
       });
     } catch (e) { /* 审计失败不阻断主流程 */ }
