@@ -2925,7 +2925,9 @@ const TERMS = {
     // 🔴 A8（2026-11-05 · 规范 v1.1 §1「拆墙」）：单品复盘**免费档**的页面内说明。
     //   免费给「销量榜 Top10 + 覆盖率 + 未匹配清单」，付费给「完整毛利排行」。
     //   ⚠️ 措辞顺序不能反：先讲**他已经拿到了什么**，再讲还差什么。
-    reviewFreeTitle: '你的销量榜已经算好了',
+    // 🔴 R852：该卡片在 tier=free 时显示，但没有 !empty 守卫 —— 未导入销量的用户会同时看到
+    //   「还没有数据」和这句「已经算好了」。改为条件式措辞。
+    reviewFreeTitle: '导入销量后，这里会显示你的销量榜',
     reviewFreeBody: '这份榜按卖出的份数排，用的是你自己导入的数据。每道菜的毛利额与毛利率，开通后才有。',
     reviewFreeMore: '共 {n} 道已建卡，本榜显示卖得最多的前 10 道',
     reviewFreeBtn: '看完整毛利排行',
@@ -4583,7 +4585,10 @@ const TERMS = {
     expireSoonTitle: '即将到期',
     expireSoonBody: (days) => `您的真实利润将在 ${days} 天后到期，续费后有效期自动累加。`,
     renewEntry: '去续费',
-    subscribeTip: '到期提醒：授权后可接收订阅消息提醒',
+    // 🔴 R852：原文「授权后可接收订阅消息提醒」是虚标 —— onAskSubscribe 传 tmplIds:[]，
+    //   全仓零 subscribeMessage.send、payExpireNotify 明确不推送。授权了永远收不到。
+    //   付费闸门关闭时也不该给人「授权了会有提醒」的错觉。
+    subscribeTip: '到期提醒：请在到期前留意本页提示',
     subscribeDenied: '未授权到期提醒，仍可在本页看到到期提示',
     // 权限 tab
     paidTabAvailable: '真实利润',
@@ -4690,7 +4695,9 @@ const TERMS = {
     privacyDisagree: '暂不同意',
     privacyOpen: '查看隐私协议',
     privacyRevoke: '撤回授权',
-    privacyRevoked: '已撤回授权',
+    // 🔴 R852：这个 key 用在 wx.showModal 的 content 上，而用户还没确认、还没进设置 —— 
+    //   动作没发生就说「已撤回」是完成态虚标。改为动作指引。
+    privacyRevoked: '请在微信设置中关闭本小程序的隐私授权',
     goSetting: '去设置',
     fileSaved: '文件已保存',
     viewFile: '查看文件',

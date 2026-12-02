@@ -78,10 +78,7 @@ const DEFERRED = [
   { path: 'ERROR_MESSAGES.ERR.M2_RED_ALERT', word: '盈利',
     by: 'WorkBuddy', date: '2026-09-20',
     reason: '「当前结构下难以盈利」同上，否定式表述' },
-  { path: 'TERMS.pay.subscribeTip', word: '订阅',
-    by: 'WorkBuddy', date: '2026-09-20',
-    reason: '「订阅消息」是微信官方能力名（授权接收服务通知），非付费订阅。' +
-            '待裁：词表收窄为「订阅会员/付费订阅」。' },
+
   { path: 'TERMS.exp.switchHint', word: '付费',
     by: 'WorkBuddy', date: '2026-09-20',
     reason: '「不会触发任何付费弹窗」是否定式安抚表述，非付费入口文案。待裁：否定式是否豁免。' },
