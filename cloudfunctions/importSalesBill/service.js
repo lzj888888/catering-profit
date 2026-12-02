@@ -733,8 +733,12 @@ function classifyGranularity(from, to) {
 
 // external_ref_id 编码（§5.1）：必含 dish_key 段 —— 否则唯一索引 (shop_id, biz_date, external_ref_id)
 //   会让同平台同天所有菜共用同一三元组 ⇒ 只落得下 1 条。
-function dishRefId(platform, bizDate, dishKey) {
-  return 'DISH:' + platform + ':' + bizDate + ':' + dishKey;
+// 🔴 R854：原来 ref 无 seq —— 同一天同平台出现两行同名菜（早晚班各一份）时，
+//   两行 _id 不同但 external_ref_id 相同，撞唯一索引 (shop,biz_date,ref) ⇒ 第二行 set 抛错、
+//   第一行已落库 ⇒ 半张表。改为带 seq，与 _id 口径合一（仍是确定性 ⇒ 重导覆盖）。
+function dishRefId(platform, bizDate, dishKey, seq) {
+  const base = 'DISH:' + platform + ':' + bizDate + ':' + dishKey;
+  return (seq === undefined || seq === null || seq === '') ? base : (base + '#' + seq);
 }
 
 // _id 确定性形态（§2.2）：SALE_<shop>_<platform>_<biz_date>_<seq> ⇒ 同表重导覆盖同一文档（幂等）。

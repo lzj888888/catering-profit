@@ -384,7 +384,26 @@ Page({
   //   （原来 onLoad 不读 options ⇒ 引导第③步跳过来仍停在「单均测算」tab，等于白跳）
   onLoad(options) {
     if (options && options.tab === 'import') this.setData({ tab: 'import' });
+    // 🔴 R854：记住本页实例属于哪家店 —— 切店后 shopSwitcher 只改 globalData、
+    //   不重建页面 ⇒ 内存里的预览与 fileID 会原样带到新店（真桩已复现）。
+    this._importShopId = String((getApp().globalData && getApp().globalData.shop_id) || '');
     this.load();
+  },
+
+  // 🔴 R854：切店时清空导入会话（预览/fileID/平台/重复检测全部作废）
+  _resetImportIfShopChanged() {
+    const cur = String((getApp().globalData && getApp().globalData.shop_id) || '');
+    if (this._importShopId && cur === this._importShopId) return;
+    this._importShopId = cur;
+    this.setData({
+      importFileID: '', importPlatform: '', importShape: '', importGrade: null,
+      importFailReason: '', importDiagText: '', importSanityText: '', importDiagFoundText: '',
+      importPreview: null, importDup: null, importPlatformChoice: '', importDone: false,
+    });
+  },
+
+  onShow() {
+    this._resetImportIfShopChanged();
   },
 
   // R234/J4d：行内提示折叠开关（仓内统一形态，五页同一实现 —— 不各写一套，否则改判据要改五处）。
@@ -756,8 +775,11 @@ Page({
     try {
       this.setData({ importing: true });
       wx.showLoading({ title: TERMS.ui.loading, mask: true });
-      // 上传到云存储（路径带时间戳，防同名覆盖）
-      const cloudPath = 'sales_bills/' + Date.now() + '_' + (file.name || 'bill.xlsx');
+      // 🔴 R854：上传路径**必须带 shop_id 段** —— 原来只带时间戳，A 店上传的 fileID
+      //   在切店后能被 B 店拿去确认，把 A 店账单写进 B 店库（同用户多店无需猜 fileID）。
+      //   云函数下载前会解析这段路径并比对归属（见 importSalesBill/index.js §2b）。
+      const sid = String((getApp().globalData && getApp().globalData.shop_id) || 'NOSHOP');
+      const cloudPath = 'sales_bills/' + sid + '/' + Date.now() + '_' + (file.name || 'bill.xlsx');
       const up = await wx.cloud.uploadFile({ cloudPath, filePath: file.path });
       const fileID = up.fileID;
       // 调云函数解析 + 甲级门禁，confirm=false 只预览

@@ -196,6 +196,16 @@ exports.main = async (event) => {
   if (v.error) return fail(v.error, v.msg);
   const clientRequestId = v.input.client_request_id;
 
+  // ===== 2b. R854：fileID 归属校验 =====
+  //   cloudPath 形如 `sales_bills/<shop_id>/<ts>_<name>`（R854 前端起改）。
+  //   老历史 fileID 没有 shop 段 ⇒ 放行（兼容存量），但新格式必须匹配当前店，
+  //   否则同一个 openid 切店后能拿 A 店的文件写进 B 店（真桩已复现）。
+  const fid = String(v.fileID || '');
+  const seg = fid.match(/sales_bills\/([^/]+)\//);
+  if (seg && seg[1] !== 'NOSHOP' && String(seg[1]) !== String(shopId)) {
+    return fail(ERROR_CODES.FORBIDDEN, '这个文件属于其他店铺，请在对应店铺里导入');
+  }
+
   // ===== 3. 下载文件 =====
   let buffer;
   try {
@@ -597,7 +607,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
       data: {
         shop_id: shopId,
         biz_date: parsed.bizDate,
-        external_ref_id: dishRefId('pos', parsed.bizDate, r.dishKey),
+        external_ref_id: dishRefId('pos', parsed.bizDate, r.dishKey, seq),
         dish_key: r.dishKey,
         qty: r.qty,
         amount: r.amountFen,          // 实际收入（元→分，整数）
@@ -758,7 +768,7 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
         data: {
           shop_id: shopId,
           biz_date: g.bizDate,
-          external_ref_id: dishRefId(platform, g.bizDate, r.dishKey),
+          external_ref_id: dishRefId(platform, g.bizDate, r.dishKey, seq),
           dish_key: r.dishKey,
           qty: r.qty,
           amount: r.amountFen,          // 销售额(元) → 分整数（🔴 非订单交易额）
@@ -889,7 +899,7 @@ async function handleDSI1Import({ shopId, userId, clientRequestId, dishDetect, m
         data: {
           shop_id: shopId,
           biz_date: g.bizDate,
-          external_ref_id: dishRefId(g.platform, g.bizDate, r.dishKey),
+          external_ref_id: dishRefId(g.platform, g.bizDate, r.dishKey, seq),
           dish_key: r.dishKey,
           qty: r.qty,
           amount: r.amountFen,
