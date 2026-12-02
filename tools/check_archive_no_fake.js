@@ -132,6 +132,32 @@ ck('B-④ 断言数下界 ≥ 10（防删段后恒绿）', R.length + 1 >= 10, `
 }());
 
 // ─────────────────────────────────────────────
+// E 段（R845）：留痕必须成对（改前 + 改后），且变更记录页必须只读
+//   为什么要守：`writeAudit` 早就支持 before_data，但三个写函数一直只传 after_data
+//   ⇒ 事后只能看到结果、看不到变化，老板问「这月改过没有」答不出来。
+//   「留痕」的价值一半在数据（成对记录）、一半在展示（能查且不能改）。
+(function () {
+  const LEDGER = read('cloudfunctions/saveLedger/index.js');
+  const ARCH = read('cloudfunctions/archiveMonth/index.js');
+  const CHANGES_JS = read('subpkg/biz/month/changes.js');
+
+  ck('E-① saveLedger 的审计带 before_data（改前值）',
+    /before_data:\s*existing\s*\?/.test(LEDGER) || /before_data:\s*\{/.test(LEDGER));
+  ck('E-② archiveMonth 结账也留痕（记 ARCHIVE_MONTH / UNARCHIVE_MONTH）',
+    /ARCHIVE_MONTH/.test(ARCH) && /UNARCHIVE_MONTH/.test(ARCH));
+  ck('E-③ 结账审计带上「结账那一刻的数」（对账基准）',
+    /action:\s*v\.archive\s*\?\s*'ARCHIVE_MONTH'/.test(ARCH) && /profit_true/.test(ARCH));
+  ck('E-④ 变更记录页是只读（不得出现 saveLedger/saveAsset/archiveMonth 等写调用）',
+    !/api\.call\(\s*'(saveLedger|saveAsset|saveCostCard|archiveMonth|clearMonth)'/.test(CHANGES_JS),
+    String(/api\.call\(\s*'(saveLedger|saveAsset|saveCostCard|archiveMonth|clearMonth)'/.test(CHANGES_JS)));
+  // 反恒真：把 before_data 摘掉，E-① 必须转红
+  const noBefore = LEDGER.replace('before_data: existing ? {', '');
+  ck('E-⑤ 摘掉 before_data ⇒ E-① 判红（判据有牙）',
+    noBefore !== LEDGER && !(/before_data:\s*existing\s*\?/.test(noBefore)),
+    `变异命中=${noBefore !== LEDGER}`);
+}());
+
+// ─────────────────────────────────────────────
 const fail = R.filter((r) => !r.pass);
 for (const r of R) {
   console.log(`  ${r.pass ? '✅' : '❌'} ${r.name}   « ${r.detail} »`);

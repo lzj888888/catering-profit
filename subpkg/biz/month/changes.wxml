@@ -1,0 +1,32 @@
+<view class="sb-page">
+  <view class="sb-card">
+    <view class="hdr">
+      <text class="ttl">{{t.title}}</text>
+      <text class="sb-badge">{{month}}</text>
+    </view>
+    <view class="lead">{{t.hint}}</view>
+  </view>
+
+  <view class="sb-card" wx:if="{{loadError}}">
+    <view class="muted">{{t.loadError}}</view>
+  </view>
+
+  <view class="sb-card" wx:elif="{{loading}}">
+    <view class="muted">{{t.loading}}</view>
+  </view>
+
+  <view class="sb-card" wx:elif="{{list.length === 0}}">
+    <view class="muted">{{t.empty}}</view>
+  </view>
+
+  <block wx:else>
+    <view class="sb-card" wx:for="{{list}}" wx:key="at">
+      <view class="sb-itm">
+        <text>{{item.actionText}}</text>
+        <text class="sb-itm-v">{{item.timeText}}</text>
+      </view>
+      <view class="dline" wx:if="{{item.remark}}">原因：{{item.remark}}</view>
+      <view class="dline" wx:for="{{item.diffs}}" wx:for-item="d" wx:key="*this">{{d}}</view>
+    </view>
+  </block>
+</view>

@@ -16,7 +16,8 @@ function validateInput(event) {
     shop_id: src.shop_id,
     month: src.month,
     archive,
-    input: { client_request_id: src.client_request_id || '' },
+    // R845：反结账/结账原因（选填）。写进 audit_log.remark，变更记录里显示"为什么改"。
+    input: { client_request_id: src.client_request_id || '', reason: String(src.reason || '').slice(0, 100) },
   };
 }
 

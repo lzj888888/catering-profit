@@ -100,6 +100,37 @@ exports.main = async (event) => {
     data: { is_archive: v.archive, archived_at: v.archive ? now : (acct.archived_at || 0), updated_at: now },
   });
 
+  // 🔴 R845：结账/反结账本身也要留痕 —— 而且要**带上结账那一刻的数**。
+  //   这是「对账基准」：老板问「这个月结账时是多少、后来改没改」，靠这一条回答。
+  //   ⚠️ 不新建 snapshot 集合：结账时把关键金额写进 audit_log 的 after_data 就够了，
+  //      量小、只增不改、复用既有索引。为「对账」单独建一张表属过度设计。
+  //   ⚠️ 必须放在 update 之后：写日志失败不能影响归档成功（与全仓「审计失败不阻断主流程」一致）。
+  try {
+    await common.audit.writeAudit(db, {
+      action: v.archive ? 'ARCHIVE_MONTH' : 'UNARCHIVE_MONTH',
+      operator_type: 'user',
+      operator_id: userId,
+      shop_id: shopId,
+      before_data: {
+        is_archive: !!acct.is_archive,
+        profit_ref: acct.operation_ref_profit_fen,
+        profit_true: acct.total_factor_real_profit_fen,
+        amortize_fen: acct.amortize_fen,
+        lump_sum_fen: acct.lump_sum_fen,
+      },
+      after_data: {
+        is_archive: !!v.archive,
+        month: v.month,
+        profit_ref: acct.operation_ref_profit_fen,
+        profit_true: acct.total_factor_real_profit_fen,
+        amortize_fen: acct.amortize_fen,
+        lump_sum_fen: acct.lump_sum_fen,
+      },
+      remark: String((v.input && v.input.reason) || ''),
+      idempotency_key: common.idempotency.shopKey(shopId, v.input.client_request_id || ''),
+    });
+  } catch (e) { /* 审计失败不阻断：归档已成功，不能因为日志失败回滚 */ }
+
   return ok({ shop_id: shopId, month: v.month, is_archive: v.archive, client_request_id: v.input.client_request_id || '' });
 };
 

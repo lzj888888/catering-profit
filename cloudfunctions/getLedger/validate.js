@@ -9,6 +9,7 @@ function validateInput(event) {
   const src = event.input || event;
   if (typeof src.shop_id !== 'string' || !src.shop_id) return err('shop_id 必须是非空字符串');
   if (typeof src.month !== 'string' || !MONTH_RE.test(src.month)) return err('month 必须是 YYYY-MM');
-  return { error: null, shop_id: src.shop_id, month: src.month, input: { client_request_id: src.client_request_id || '' } };
+  // R845：with_changes=1 时额外返回本月变更记录（默认不查，不影响既有调用与性能）
+  return { error: null, shop_id: src.shop_id, month: src.month, with_changes: src.with_changes === true || src.with_changes === 1, input: { client_request_id: src.client_request_id || '' } };
 }
 module.exports = { validateInput, MONTH_RE, ERROR_CODES };

@@ -45,11 +45,15 @@
   "preloadRule": {
     "pages/index/index": {
       "network": "wifi",
-      "packages": ["subpkg/biz"]
+      "packages": [
+        "subpkg/biz"
+      ]
     },
     "pages/m3/hub": {
       "network": "wifi",
-      "packages": ["subpkg/tools"]
+      "packages": [
+        "subpkg/tools"
+      ]
     }
   },
   "subpackages": [
@@ -72,6 +76,7 @@
       "root": "subpkg/biz",
       "pages": [
         "month/index",
+        "month/changes",
         "month/input",
         "month/inventory",
         "month/amortize",

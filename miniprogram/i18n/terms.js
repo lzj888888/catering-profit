@@ -379,6 +379,16 @@ const TERMS = {
     //   （以后补录费用、改资产台账，这个月跟着变）。这个价值老板看不见，
     //   而代价「不能改」立刻看得见 ⇒ 不解释就必然被当成碍事的功能。
     archiveValueHint: '这个月还没结账：数字还会变（以后补录费用、改资产台账，这个月会跟着变）。核对完点「结账」，这个月的数就定下来了。',
+    // 🔴 R845：本月变更记录（留痕的展示面）。老板要能回答「这月结账后改过没有、改了什么、为什么改」。
+    changesTitle: '本月变更记录',
+    changesHint: '每次保存账、结账和取消结账都会记一条，改前改后的数都在这里。记录只增不删。',
+    changesEmpty: '这个月还没有改动记录',
+    changesLoadError: '没取到变更记录，下拉页面重试',
+    chgSaveLedger: '保存了本月账',
+    chgSaveAsset: '改了资产台账',
+    chgArchive: '结账',
+    chgUnarchive: '取消结账',
+    chgProfitLine: '真实利润 {from} → {to}',
     // R611 真机反馈：三个归档按钮一个没删，是条件渲染；但界面不解释，老板以为功能丢了。
     // 只加说明，不改 canArchive / canArchivePrev / isArchive 任何判据。
     archiveHintNoPrev: '上月还没记账，所以这里只显示「结账」。等上月也有账了，才会多出「结账上月」。',

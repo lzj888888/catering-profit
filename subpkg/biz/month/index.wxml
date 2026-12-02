@@ -100,6 +100,8 @@
     <button class="btn" bindtap="goInventory">{{t.goInventory}}</button>
     <button class="btn" bindtap="goAmortize">{{t.goAmortize}}</button>
     <button class="btn ghost" bindtap="goResult">{{t.goResult}}</button>
+    <!-- 🔴 R845：变更记录入口。留痕的价值一半在「能查」—— 没有入口等于没留 -->
+    <button class="btn ghost" bindtap="goChanges">{{t.changes}}</button>
     <button class="btn ghost" wx:if="{{canArchive}}" bindtap="onArchive">{{t.archiveNow}}</button>
     <button class="btn ghost" wx:if="{{canArchivePrev}}" bindtap="onArchivePrev">{{t.archivePrev}}</button>
     <!-- 🔴 R516：归档点错月的自救入口。云函数早就支持 archive:false，前端此前没有入口

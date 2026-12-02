@@ -13,6 +13,7 @@ const { indicatorRef } = common;                    // round115：M1 行业指�
 const { makeAdapter } = common.dataAdapter;
 const { calcMonthlyProfit, resolveArchiveSwitches, amortizeTotalForMonth, disposalLossForMonth } = require('./service');
 const { validateInput } = require('./validate');
+const { buildChanges } = require('./changes');
 
 // A2 兼容：库内明细可能是旧格式（camelCase amountFen）或新格式（snake_case amount_fen + sub_items）。
 //   · 读库统一归一为 camelCase 喂引擎（引擎读 it.amountFen）；
@@ -292,8 +293,22 @@ exports.main = async (event) => {
     laborPct: pctOfInd('labor'),
   });
 
+  // ===== R845：本月变更记录（按需查，默认零成本）=====
+  let changes = [];
+  if (v.with_changes) {
+    try {
+      const cs = await db.collection('audit_log')
+        .where({ shop_id: shopId })
+        .orderBy('created_at', 'desc')
+        .limit(60)
+        .get();
+      changes = buildChanges((cs && cs.data) || [], v.month);
+    } catch (e) { changes = []; }   // 查不到不算错：变更记录是附加信息，不能拖垮主请求
+  }
+
   return ok({
     shop_id: shopId, month: v.month,
+    changes: changes,
     // 🔴 R443（2026-10-23）：现金流体检 —— 前端算「钱还能撑几个月」需要**金额**，
     //   而 indicators 只回占比 pct。单位**分**（与 sumByTag 的 amountFen 同源）。
     //   ⚠️ 缺项不出键（与 indicators 的「缺项不评级」同源）⇒ 前端不得按 0 算，

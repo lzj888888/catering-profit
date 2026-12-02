@@ -259,7 +259,21 @@ exports.main = async (event) => {
         operator_type: 'user',
         operator_id: userId,
         shop_id: shopId,
+        // 🔴 R845：留痕的核心不是「记了一次保存」，而是「**改前是什么、改后是什么**」。
+        //   `writeAudit` 早就支持 before_data，只是调用方一直没传 ⇒ 事后只能看到结果，
+        //   看不到变化，老板对账时问「这个月动过没有」答不出来。
+        //   只存**关键金额摘要**（不存整份明细）：一条 audit 几十字节，一年也就几百条；
+        //   存全量 income_items/expense_items 会让 audit_log 每月涨几十 KB，且与幂等记录重复。
+        before_data: existing ? {
+          profit_ref: existing.operation_ref_profit_fen,
+          profit_true: existing.total_factor_real_profit_fen,
+          amortize_fen: existing.amortize_fen,
+          lump_sum_fen: existing.lump_sum_fen,
+          real_consume_fen: existing.real_consume_fen,
+        } : null,
         after_data: out,
+        // 结账后补录是「特殊动作」，单独标出来 —— 对账时这条要能被一眼看到
+        remark: v.archiveOverride ? '结账后补录' : '',
         idempotency_key: common.idempotency.shopKey(shopId, clientRequestId),
       });
     } catch (e) { /* 审计失败不阻断主流程 */ }

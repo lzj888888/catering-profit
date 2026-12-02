@@ -28,6 +28,7 @@ Page({
       // 🔴 R842：老板不理解「归档」是因为它只加限制、不加功能 —— 不结账所有功能照常能用，
       //   唯一差别是数字会变。这句话就是把「不结账会怎样」说出来，让价值可见。
       archiveValueHint: TERMS.ui.archiveValueHint,
+      changes: TERMS.ui.changesTitle,
       freeHint: TERMS.freeHint,
       loading: TERMS.ui.loading,
       month: TERMS.ui.month,
@@ -318,6 +319,11 @@ Page({
         } catch (e) { api.toastError(e); }
       },
     });
+  },
+
+  // 🔴 R845：本月变更记录（留痕的展示面）
+  goChanges() {
+    wx.navigateTo({ url: '/subpkg/biz/month/changes?month=' + this.data.curMonth });
   },
 
   // 🔴 R516：取消归档（归档点错月的自救入口）
