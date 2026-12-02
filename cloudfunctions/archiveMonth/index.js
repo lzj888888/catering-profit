@@ -127,7 +127,8 @@ exports.main = async (event) => {
         lump_sum_fen: acct.lump_sum_fen,
       },
       remark: String((v.input && v.input.reason) || ''),
-      idempotency_key: common.idempotency.shopKey(shopId, v.input.client_request_id || ''),
+      // ⚠️ 不传 idempotency_key：归档的幂等靠 is_archive 状态本身（天然幂等），
+      //   这里再塞一个键就是「装饰性幂等键」—— check_idempotency 会判红（要么补查重、要么别写）。
     });
   } catch (e) { /* 审计失败不阻断：归档已成功，不能因为日志失败回滚 */ }
 
