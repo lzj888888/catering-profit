@@ -9,6 +9,7 @@ const env = require('./miniprogram/config/env.js');
 
 App({
   globalData: {
+    user_id: '',          // 用户 ID（云端 u_ 串；仅用于显示与售后核对，不含 openid）
     shop_id: '',          // 店铺 ID（页面首次 getShopContext 后写入；所有请求自动携带 commit）
     shop_name: '',
     switches: { inventorySwitchOn: false, amortizeSwitchOn: false },
@@ -156,6 +157,9 @@ App({
 
   // 供 pages 设置/读取当前店铺上下文
   setShopContext(ctx) {
+    // 🔴 R858：用户 ID 也一并存 —— 「我的」页要显示它（售后凭据）。
+    //   ⚠️ 只存 user_id（我们自己生成的 u_ 串），**绝不存 openid**（微信身份标识，不外显）。
+    this.globalData.user_id = ctx.user_id || this.globalData.user_id || '';
     this.globalData.shop_id = ctx.shop_id || '';
     this.globalData.shop_name = ctx.shop_name || '';
     this.globalData.switches = ctx.switches || { inventorySwitchOn: false, amortizeSwitchOn: false };

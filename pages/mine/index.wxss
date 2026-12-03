@@ -29,3 +29,7 @@
   width: 100%; height: 100%; padding: 0; margin: 0; background: transparent;
   border: none; border-radius: 0; line-height: normal; }
 .cell-btn-cover::after { border: none; }
+
+/* 🔴 R858：我的 ID 下方的说明 —— 告诉老板这串是干什么用的，
+   否则摆在那儿没人知道该拿它做什么（售后靠它定位到人）。 */
+.id-hint { padding: 0 28rpx 22rpx; font-size: 24rpx; line-height: 1.5; color: #8a8a8a; }

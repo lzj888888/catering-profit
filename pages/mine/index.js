@@ -26,6 +26,8 @@ Page({
       dataCleanNote: TERMS.exp.dataCleanNote,
       cancel: TERMS.buttons.cancel,
       shopName: TERMS.ui.shopName,
+      myIdLabel: TERMS.exp.myIdLabel,
+      myIdHint: TERMS.exp.myIdHint,
       goSetting: TERMS.exp.goSetting,
       // C1：关于 / 版本 / 意见反馈 / 免责声明
       about: TERMS.exp.about,
@@ -49,6 +51,7 @@ Page({
       avatarSaved: TERMS.exp.avatarSaved,
     },
     shopName: '',
+    userId: '',
     avatarUrl: '',
     nickname: '',
     loadingLogout: false,
@@ -62,6 +65,10 @@ Page({
     const app = getApp();
     this.setData({
       shopName: (app.globalData && app.globalData.shop_name) || '',
+      // 🔴 R858：显示 user_id（云端 u_ 串）。售后靠它定位到人 —— 老板报这个 ID，
+      //   我能直接查到他的账，不用靠昵称猜、不用来回问。
+      //   ⚠️ 只显示 user_id，**绝不显示 openid**（微信身份标识，外显有被关联风险）。
+      userId: (app.globalData && app.globalData.user_id) || '',
       avatarUrl: wx.getStorageSync('user_avatar') || '',
       nickname: wx.getStorageSync('user_nickname') || '',
     });
@@ -219,6 +226,20 @@ Page({
       } catch (e) {
         api.toastError(e);
       }
+    });
+  },
+
+  // 🔴 R858：复制我的 ID —— 老板找客服时把它粘过去，就能定位到他。
+  //   没有 ID 时只提示、不复制空串（避免他粘了个空的东西还以为发了）。
+  onCopyId() {
+    const id = this.data.userId || '';
+    if (!id) {
+      api.say(TERMS.exp.myIdUnavailable);
+      return;
+    }
+    wx.setClipboardData({
+      data: id,
+      success: () => api.say(TERMS.exp.copyIdDone),
     });
   },
 

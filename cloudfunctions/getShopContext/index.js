@@ -68,6 +68,9 @@ exports.main = async (event) => {
       //    交前端店铺页引导新建一个，其免费额度（used=0）也正好还剩着。
       //    出参结构与正常返回**同形**（开关/偏好给默认值），前端无需分支处理。
       return ok({
+        // 🔴 R858：无店铺态也要带 user_id —— 新用户可能先把店删空，
+        //   但「我的 ID」必须任何时候都能看到（售后靠它对上人）。
+        user_id: userId,
         shop_id: '',
         shop_name: '',
         shop_remark: '',
@@ -114,6 +117,8 @@ exports.main = async (event) => {
   const menuDishCount = menuDishCountFromRows(swRows);
 
   return ok({
+    // 🔴 R858：user_id 供「我的」页显示（售后凭据：老板报这个 ID 就能查到他）
+    user_id: userId,
     shop_id: shopId,
     shop_name: shop.name || '',
     shop_remark: shop.remark || '',

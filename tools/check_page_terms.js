@@ -526,6 +526,25 @@
       TERMS_SRC.includes(k) ? '保留' : '已被改掉');
   });
 
+  // ===== ⑩ R858：我的 ID 只许显示 user_id，绝不许把 openid 露出去 =====
+  //   user_id 是我们自己生成的 u_ 串，用于售后核对，安全；
+  //   openid 是微信身份标识，外显可能被拿去做其他小程序的关联 ⇒ 必须只见于云端，不得进任何 wxml。
+  console.log('\n===== ⑩ 用户 ID 外显边界 =====');
+  const MINE_WXML = fs.readFileSync(path.join(ROOT, 'pages/mine/index.wxml'), 'utf8');
+  check('10-① 我的页显示 userId', /\{\{\s*userId\s*\}\}/.test(MINE_WXML), '已绑定');
+  // ⚠️ 必须剥注释再判：注释里写「不显示 openid」是说明，不是外显。
+  //   wxml 只有 HTML 注释，用一次性剥离（已有的 stripComments 只认 JS 的 // 与 /* */）。
+  const WXML_STRIPPED = MINE_WXML.replace(/<!--[\s\S]*?-->/g, '');
+  check('10-② 我的页不得出现 openid（剥注释后判）', !/openid/i.test(WXML_STRIPPED),
+    /openid/i.test(WXML_STRIPPED) ? '出现了 openid' : '干净');
+  const MINE_JS = fs.readFileSync(path.join(ROOT, 'pages/mine/index.js'), 'utf8');
+  const JS_STRIPPED = stripCommentsKeepStr(MINE_JS);
+  // 两个独立判据，不依赖中间字符类（这里踩过 [\s\S] 与 \s\S 混淆的坑）
+  const SETCLIP_RE = /setClipboardData/;
+  const CLIP_DATA_RE = new RegExp('data:' + String.fromCharCode(92) + 's*id');
+  check('10-③ 复制的是 user_id（不是 openid）',
+    SETCLIP_RE.test(JS_STRIPPED) && CLIP_DATA_RE.test(JS_STRIPPED) && !/openid/i.test(JS_STRIPPED), 'ok');
+
   console.log('\n===== 页面术语键守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   if (failN) {
     bad.forEach((b) => console.log('   ❌ ' + b));
