@@ -1,0 +1,15 @@
+{
+  "name": "catering-profit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "店算·盈利分析小程序（源码单源；dev/prod 双账号 ci-key 部署）",
+  "scripts": {
+    "deploy:test": "node tools/deploy.js test",
+    "deploy:test:dry": "node tools/deploy.js test --dry-run",
+    "deploy:prod": "node tools/deploy.js prod",
+    "deploy:prod:dry": "node tools/deploy.js prod --dry-run"
+  },
+  "devDependencies": {
+    "miniprogram-ci": "2.1.31"
+  }
+}

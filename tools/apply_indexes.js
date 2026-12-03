@@ -37,6 +37,11 @@
  *   node tools/apply_indexes.js --apply --secret-file <文件>   # 真建（AppSecret 从本地文件读）
  *   WX_APPSECRET=xxx node tools/apply_indexes.js --apply       # 真建（AppSecret 从环境变量读）
  *   node tools/apply_indexes.js --apply --only user            # 单集合试水（建议第一次这么跑）
+ *
+ * 双账号场景（2026-12-03 R866）：dev 在旧号 wx33…、prod 在新号 wx… ⇒
+ *   AppID/AppSecret 必须同属新号。默认读 project.config.json（旧号）会换 token 失败；
+ *   用 --appid 显式覆盖，**不改 project.config.json**（改了会切断 dev 测试）。
+ *   node tools/apply_indexes.js --env <PROD_ID> --appid <新号AppID> --apply --secret-file <文件>
  */
 
 const fs = require('fs');
@@ -58,7 +63,8 @@ const APPLY = has('--apply');
 const ONLY = valOf('--only');
 const SECRET_FILE = valOf('--secret-file');
 const ENV_ID = valOf('--env') || (envVariables && envVariables.DEV_ENV_ID);
-const APPID = projectConfig.appid;
+// 默认跟随 project.config.json（旧号，dev 用）；双账号建 prod 时用 --appid 显式覆盖为新号。
+const APPID = valOf('--appid') || projectConfig.appid;
 
 // ---------- 派生（一切计数都实算，不写死） ----------
 const ALL_ENTRIES = Object.keys(INDEXES).map((coll) => ({ coll, indexes: INDEXES[coll] }));

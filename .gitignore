@@ -3,6 +3,15 @@ node_modules/
 **/node_modules/
 .DS_Store
 
+# ===== R868（2026-12-03）：部署密钥 / 本地环境配置，绝不入库 =====
+# .env.example 是模板（无真实密钥），显式反排除允许入库；.env.* 全部挡住。
+.env
+.env.*
+!/.env.example
+# ci-key 私钥文件（代码上传密钥）——泄露等于可被他人发版，只放仓库外。
+*.key
+*.pem
+
 # 微信开发者工具本地私有配置（含个人/本地设置，官方建议不共享）
 project.private.config.json
 

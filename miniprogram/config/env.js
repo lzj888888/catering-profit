@@ -21,7 +21,7 @@
 module.exports = {
   ENV_MAP: {
     dev: 'cloud1-d4gphpoxy337f2a25', // 真实 dev 环境 ID（微信侧免费环境，控制台短名 cloud1；2026-09-14 定）
-    prod: 'catering-prod-xxxxxxxx', // TODO(用户): 替换为控制台真实环境 ID（catering-prod-xxxxxx）
+    prod: 'cater-prod-d8ghfpb540d516bed', // 真实 prod 环境 ID（2026-12-03 李老师在新号「餐饮智算」下创建；提审前需复核逐字符）
   },
 
   // 当前激活环境：开发期 'dev'；发布切 'prod'。
