@@ -74,6 +74,35 @@ ci-key 只看**后者**；空名单 = 拒绝所有，即使后台文案写「未
 
 ---
 
+## 3.A DEV 调试模式 —— 李老师一说「我要调试小程序」就走这套
+
+**定义**：调试 = **A 号 + dev 环境 + dev 分支 + 不碰任何发布动作**。B 号/prod 只在上线授权后使用。
+
+**触发后我的固定动作（可直接照做）**：
+1. 跑 `npm run dev:mode:ensure`（核验 7 项单源；`ACTIVE_ENV` 若被误切会自动改回 dev 并备份，其余不符只报告、不盲改）。只读核验用 `npm run dev:mode`。
+2. 确认开发者工具登录 **A 号（千云微信扫码）**；mp 后台 / 云开发控制台也登 **A 号「餐饮店算」**。
+3. 开始逐页走查 / 修码 → `node verify_all.js`（353/353）→ 提交 dev → `npm run deploy:test:dry` → `npm run deploy:test`。
+4. 结束后报告：改了什么、门禁结果、还有什么没修。
+
+**登录与操作归属（调试期）**：
+
+| 对象 | 用哪个 | 说明 |
+|---|---|---|
+| 微信开发者工具（模拟器 / 编译 / 预览码） | **A 号，千云微信扫码** | `project.config.json` 的 appid 就是 A 号；B 号登录会导致 dev 环境对不上 |
+| mp 后台 / 云开发控制台（看数据、看云函数日志） | **A 号「餐饮店算」，千云扫码** | dev 环境 `cloud1-d4gphpoxy337f2a25` 在 A 号下 |
+| 云函数部署 | A 号 `npm run deploy:test` | prod 的 `deploy:prod` 调试期一律不跑 |
+| B 号「餐饮智算」 | **调试期不用** | 仅上线授权后用于 ci-key / 白名单 / 提审 |
+| 真机预览码 | 李老师扫 | 模拟器 ≠ 真机 |
+
+**`npm run dev:mode` 核验的 7 项**（实测全 OK 才叫就绪）：appid=`wx33c110dc57a9c8dc`、`ACTIVE_ENV=dev`、`ENV_MAP.dev=cloud1-d4gphpoxy337f2a25`、`initDb` 白名单同值、`.env.test` 的 APPID/ENV_ID 同值、当前分支=`dev`。
+若 `ACTIVE_ENV` 被误切，用 `npm run dev:mode:ensure` 精确改回（自动备份 + 跑环境守卫）；appid / 环境 ID / 分支不符属人工面，按本文件核对，脚本拒绝盲改。
+
+**调试期禁止**：合 main、打 prod-ready tag、部署 prod、切 `ACTIVE_ENV=prod`、提审——这些是上线面，须李老师明确给窗口（见 §5.B）。
+
+⚠️ **`tools/switch_account.js` 是历史迁移脚本**（旧号→新号），selftest 里还假设 prod 是占位符，**不要拿来当调试切换用**。
+
+---
+
 ## 4. 代码管理：万无一失、不灌脏数据
 
 ### 4.1 分支模型（当前真实状态）
@@ -155,6 +184,10 @@ ci-key 只看**后者**；空名单 = 拒绝所有，即使后台文案写「未
 ## 8. 命令速查
 
 ```bash
+# 「我要调试小程序」→ 先核验 DEV 模式（7 项单源，只读）
+npm run dev:mode
+npm run dev:mode:ensure   # 仅当 ACTIVE_ENV 被误切时用；自动备份 + 守卫
+
 # 门禁（必跑）
 node verify_all.js
 

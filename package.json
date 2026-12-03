@@ -7,7 +7,9 @@
     "deploy:test": "node tools/deploy.js test",
     "deploy:test:dry": "node tools/deploy.js test --dry-run",
     "deploy:prod": "node tools/deploy.js prod",
-    "deploy:prod:dry": "node tools/deploy.js prod --dry-run"
+    "deploy:prod:dry": "node tools/deploy.js prod --dry-run",
+    "dev:mode": "node tools/dev_mode.js",
+    "dev:mode:ensure": "node tools/dev_mode.js --ensure"
   },
   "devDependencies": {
     "miniprogram-ci": "2.1.31"
