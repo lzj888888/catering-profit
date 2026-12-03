@@ -12,7 +12,7 @@ const token = process.env.KUNGFU_AGENT_API_KEY || (cred.references && cred.refer
 
 if (!token) { console.error('无可用凭据'); process.exit(2); }
 
-const reqFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/_ASK_权益发放方式_需求.md';
+const reqFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/_ASK_环境与发布策略_需求.md';
 const question = fs.readFileSync(reqFile, 'utf8');
 
 const body = {
@@ -60,7 +60,7 @@ const body = {
     }
   }
 
-  const outFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/_REPLY_功夫_权益发放.md';
+  const outFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/_REPLY_功夫_环境策略.md';
   fs.writeFileSync(outFile, out, 'utf8');
   console.log('已写入，字符数 ' + out.length);
 })();
