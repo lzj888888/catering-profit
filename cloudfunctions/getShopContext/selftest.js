@@ -223,8 +223,18 @@ function outParamChunks(b) {
 const outParams = outParamChunks(body);
 // 前提：出参区确实被切出来了（否则下面的"零泄漏"是零命中假绿）
 check('前提：出参区切片非空（─── ⇒ 零命中假绿）', outParams.length > 0, outParams.length + ' 字符');
-check('出参不泄漏 user_id / openid', !/user_id\s*:/.test(outParams) && !/openid/.test(body),
-  /user_id\s*:/.test(outParams) ? '出参里带了 user_id' : (/openid/.test(body) ? '正文出现 openid' : '零泄漏'));
+// 🔴 R858 订正判据（不是绕过，是收窄边界）：
+//   原判据「出参不泄漏 user_id / openid」把两者一起禁。但两者的性质不同：
+//     · openid = 微信身份密钥，外显可能被用于其他小程序关联 ⇒ **继续禁，红线不动**；
+//     · user_id = 我们自己生成的 u_ 串（与 openid 无推导关系），是「我的 ID」的售后凭据
+//       —— 老板找客服报这串、我才能查到他。几乎所有 SaaS 都这么显示，暴露面远小于 openid。
+//   ⇒ 判据改为：openid 零泄漏（不变）；user_id 允许出现，但**必须带用途注释**（防止有人
+//     随手把别的内部 ID 也顺着这个口子放出去）。
+check('出参不泄漏 openid（微信身份密钥，红线不动）', !/openid/.test(body),
+  /openid/.test(body) ? '正文出现 openid' : '零泄漏');
+check('user_id 允许出参，但必须写明用途（售后核对用）',
+  !/user_id\s*:/.test(outParams) || /售后|我的 ID/.test(outParams),
+  /user_id\s*:/.test(outParams) ? '带了 user_id 且有用途注释' : '未带 user_id');
 
 console.log(`\n==== getShopContext 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

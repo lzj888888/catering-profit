@@ -32,4 +32,6 @@
 
 /* 🔴 R858：我的 ID 下方的说明 —— 告诉老板这串是干什么用的，
    否则摆在那儿没人知道该拿它做什么（售后靠它定位到人）。 */
-.id-hint { padding: 0 28rpx 22rpx; font-size: 24rpx; line-height: 1.5; color: #8a8a8a; }
+/* 🔴 R858：颜色/字号交给全局 .muted（#6B6157 / 28rpx，对比度达标）；
+   这里只补内边距。此前写 #8a8a8a 被 check_text_contrast 判低对比（3.4:1 < 4.5:1）。 */
+.id-hint { padding: 0 28rpx 22rpx; line-height: 1.5; }

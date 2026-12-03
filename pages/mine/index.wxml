@@ -24,7 +24,7 @@
       <text class="lbl">{{t.myIdLabel}}</text>
       <text class="val muted">{{userId}}</text>
     </view>
-    <view class="id-hint">{{t.myIdHint}}</view>
+    <view class="id-hint muted">{{t.myIdHint}}</view>
   </view>
 
   <!-- R193：站级兜底入口三条（此前全站缺失 / 只有到期弹条能进）
