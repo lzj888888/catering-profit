@@ -1,0 +1,184 @@
+# START HERE · 店算项目操作总纲（唯一权威入口）
+
+> **任何人（李老师 / 巴迪 / 其他 AI / 后续接手者）在任何会话接手本项目，先读完本文件再动手。**
+> 最后更新：2026-12-03 · R872 · 全量门禁 353/353 PASS
+> **冲突裁决顺序：本文件 > `review/RUNBOOK_prod上线执行手册_2026-12-03.md` > 其他 review 文档。**
+> 旧文档中的过时描述（RUNBOOK 步 4 的「62 函数」、步 5 的 `<PROD_ID>` 占位符）一律以本文件为准：
+> prod 全量 = **61** 函数（自动排除 `initDb`）；prod ID = `cater-prod-d8ghfpb540d516bed` 已填入 `env.js`。
+
+---
+
+## 0. 五条红线（先记住，再谈操作）
+
+1. **「你做决定」≠「授权上线」**。上下文说「还没稳定 / 很多没做好」时，正确解读是「稳妥前提下做技术决策」。发布准入类动作（合 main、打 prod-ready tag、部署 prod、切 `ACTIVE_ENV`、提审）**必须李老师明确给上线窗口**。（R872 越界教训）
+2. **门禁绿 ≠ 产品完成**。353/353 只表示「已有判据全过」（必要非充分），证明不了产品做完；真机测试、外部样例、交互完整性不在门禁覆盖内。
+3. **先审后合、不采信任何自述**（包括我方上一轮）。每轮收尾先查 `git status` / 日志 / 轮次索引，再下结论；结论要带可复现证据。
+4. **不确定的决策先叫两家裁判**（功夫 + 豆包），brief 必须包含「对我不利的事实 / 我的盲点」，否则结论会偏袒；核对输出文件路径，别覆盖旧归档。
+5. **密钥不入库、不回显、不写记忆**。私钥只在仓库外 `C:/Users/lzj/Secrets/`，`.env.*` / `*.key` 已被 `.gitignore` 挡住；文档只记路径和字节数。
+
+---
+
+## 1. 双账号身份矩阵 —— 「写代码」和「上线」是两套身份，别混
+
+| 维度 | **A 号：写代码 / 日常测试** | **B 号：上线 / 生产** |
+|---|---|---|
+| 后台显示名 | **餐饮店算**（橙色店算 logo） | **餐饮智算** |
+| AppID | `wx33c110dc57a9c8dc` | `wxe6e6e769ce2b8b57` |
+| 环境 ID | `cloud1-d4gphpoxy337f2a25`（dev） | `cater-prod-d8ghfpb540d516bed`（prod） |
+| 管理员 / 扫码人 | **千云微信** | **公司微信（认证管理员）** |
+| 代码上传密钥（ci-key） | `C:/Users/lzj/Secrets/cater-dev-ci.key` | `C:/Users/lzj/Secrets/cater-prod-ci.key` |
+| 代码上传 IP 白名单 | `106.92.109.186`（IPv4，两号各自配） | `106.92.109.186`（IPv4，两号各自配） |
+| 环境配置文件 | `.env.test` | `.env.prod` |
+| 部署命令 | `npm run deploy:test` | `npm run deploy:prod`（需 main + clean + tag） |
+| 当前状态 | 主力开发/测试环境 | 未切流量；已有 13 个函数残留（无用户流量，下次全量覆盖） |
+
+**当前激活环境**：`miniprogram/config/env.js` 的 `ACTIVE_ENV = 'dev'` —— **未切 prod，未提审**。
+
+**账号识别坑（R870 实测）**：千云扫码后的账号列表有 3 项：小程序测试号 / **餐饮店算** / 小游戏测试号。
+**别选测试号**——它走 `/wawep/evcode/sandbox` 后台、AppID `wx59cfdb121dc416f`，与本项目无关。
+切号入口：mp 后台右上角头像 →「切换账号」（左下角账号名只弹 B 号信息，不是切号）。
+
+---
+
+## 2. 扫码速查 —— 谁扫哪个码
+
+| 场景 | 谁扫 | 为什么 |
+|---|---|---|
+| A 号（dev）生成 ci-key / 配 IP 白名单 / 看 AppSecret | **千云微信** | A 号认证管理员 |
+| B 号（prod）生成 ci-key / 配 IP 白名单 / 重置 AppSecret | **公司微信（认证管理员）** | B 号认证管理员，千云扫不通 |
+| 微信开发者工具登录 A 号做调试 | **千云微信** | A 号就是千云扫码的那个 |
+| 真机预览 / 体验版回归（上线前） | **李老师** | 真机不能由自动化替代，模拟器≠真机 |
+| 小程序测试号 sandbox | **谁都别扫** | 与本项目无关，R870 踩过坑 |
+
+**CI 两个白名单不是一回事**：「开发者 ID / AppSecret」区 与「代码上传 / ci-key」区是两套。
+ci-key 只看**后者**；空名单 = 拒绝所有，即使后台文案写「未开启 IP 名单保护」也会报 `-10008 invalid ip`。
+**换网络后两号都要改白名单 IP**（当前锁 `106.92.109.186`）。
+
+---
+
+## 3. 怎么配合、以后不会遗忘
+
+**机制靠文件，不靠记性**：
+- 本文件固定在仓库根 `START_HERE.md`，是唯一入口；任何新约定**只往这里加**，旧文档不再各自扩写。
+- 每次接手（人或 AI）的**开场提示语句**（可直接复制）：
+
+  > 接手店算项目：先读仓库根 `START_HERE.md`；再查 `git branch/status`、`review/ROUND_INDEX.md` 的 CURRENT/NEXT、最近的 `review/PLAN_*` 裁定。
+  > 先报告「当前分支/环境 + 未完成项」，再开始动手；不确定的决策先叫两家裁判。
+
+- 每次收尾固定三件事：① 落盘证据/裁定文档 → ② 更新 `ROUND_INDEX` → ③ 写工作区记忆（长期红线同时更新用户级记忆）。
+- 接手开场白里**必须自带**本文件指针：工作区 `MEMORY.md` 与用户级 `MEMORY.md` 都已指向这里。
+
+**分工**：
+- **李老师**：决策与拍板；平台控制台（资质/类目/商户号/AppSecret/白名单扫码）；真机测试与功能微调；给出上线窗口。
+- **巴迪（AI）**：门禁/套件/sync/git/重启键/判读探针；文本与命令行能搞定的全自动；出问题先取证再报告，不静默合并。
+
+---
+
+## 4. 代码管理：万无一失、不灌脏数据
+
+### 4.1 分支模型（当前真实状态）
+
+| 分支/标记 | 位置 | 语义 |
+|---|---|---|
+| `dev` | 主线，含全部代码（R871/R872） | 日常开发、门禁、提交都在这 |
+| `main` | `b56aaec`（已回滚） | 发布锚点，只在李老师授权上线时才动 |
+| `prod-ready-*` tag | **不存在**（R872 已删本地+远端） | 只有明确上线窗口才打 |
+
+**门禁**：`node verify_all.js`（353 套件），任何提交前必须全绿。
+**合并方向**：在 `dev` 上收编 `main`（`git merge --no-ff main`），使 dev HEAD 成为可快进推 main 的单一锚点；不要在 main 上直接合 dev（main 落后 401 提交会引发未跟踪文件阻碍）。
+
+### 4.2 防脏数据六条（硬约束）
+
+1. **`initDb` 绝不部署/执行到 prod**：带 `DEV_ENV_ID` 白名单；`deploy.js` 已自动排除（dev=62、prod=61，`--only=initDb` 被拒）。种子只走「dev 控制台导出 → prod 控制台导入」两行：`subscription_plan` / `feature_permissions`，**行数必须一致**。
+2. **不用 A 号密钥/AppSecret 写 B 号环境**：双主体隔离，旧号 secret 换不到新号 token；`apply_indexes.js` 必须显式 `--appid wxe6e6e769ce2b8b57`。
+3. **云函数环境变量两号各配一次**（`TCB_ENV` / `ADMIN_SETUP_TOKEN` 等），dry-run 打印清单供核对。
+4. **不本地造数据往 prod 补**：prod 数据只来自控制台导入和真实用户写入；任何"补两行"都要先审口径。
+5. **索引以 `cloudfunctions/initDb/collections.js` 为单源**（33 集合 / 55 索引），先 dry-run 核对 33/55 再 `--apply`；报「已存在但定义不同」时人工裁定，不盲删。
+6. **`_probe_tmp/` 里的 merge-tree / 长 diff 过程件用完即删**：会被「已证伪短语守卫 R85」当活文档扫，制造假红（R872 踩过，150 万行 diff → 135 处假红）。
+
+### 4.3 回滚
+
+`git checkout <旧 tag>` → 重跑 `deploy:prod`（云函数无历史版本，**Git 是版本真相源**）。当前没有 prod-ready tag，回滚锚点是 `b56aaec`。
+
+---
+
+## 5. 更新流程（两种，别混）
+
+### A. 日常改码 / 测试（不需要上线授权）
+```
+改码 → node verify_all.js（353/353）→ git commit dev → push origin dev
+     → npm run deploy:test:dry → npm run deploy:test（A 号 dev）
+     → 自测 / 页面走查 → 问题回到改码
+```
+推送正解：`git -c url."ssh://git@ssh.github.com:443/".insteadOf="git@github.com:" push origin dev`（origin 是 SSH 形式，老的 https insteadOf 已失效）。
+
+### B. 真正上线（**必须李老师明确授权窗口**，缺一不可）
+1. 李老师确认「功能测完、可以上线」→ 给上线窗口
+2. `dev` 收编 `main` → fast-forward 推 `main` → 打 `prod-ready-<date>-R<号>` tag
+3. `npm run deploy:prod:dry`（门禁三项：main + clean + tag；61 函数已排除 initDb）
+4. `npm run deploy:prod`（B 号 ci-key，全量 61 函数）
+5. 切 `miniprogram/config/env.js` 的 `ACTIVE_ENV='prod'` → `node tools/check_env_ready.js` 必须 12/0
+6. 出码 → **李老师真机扫码回归** → 确认无问题后再提审
+
+**任何一步没得到明确授权就停在第 1 步之前。** R872 就是在第 2/4 步越界。
+
+---
+
+## 6. 接线矩阵：哪些线在哪个环境接
+
+| 线 | 在哪接 / 现状 | 谁做 |
+|---|---|---|
+| **真实支付** | **未接**。代码 `cloudfunctions/payCreateOrder/service.js` 的 `ENABLE_REAL_PAYMENT=false`，只生成 `pending` 订单 + 人工发放权益。接真支付需：B 号主体执照 + 商户号就绪 → 改开关 + 回调配置；**属于生产发布决策，不在当前"接线"范围** | 李老师给资质/商户号，巴迪改码 |
+| **售后 / 退款标记** | 代码侧 `adminRefundMark` 在 dev；真实退款/客服助手在线在平台后台（B 号） | 巴迪改码；李老师后台 |
+| **管理员初始化** | `adminInit` 用 `ADMIN_SETUP_TOKEN`（线下密钥）；prod 库已建 33 集合/种子，日常运行**不需要**再跑 | 如真机发现需要，李老师定 |
+| **隐私指引 / 类目 / 客服助手 / 提审** | 平台后台（B 号），自动化做不了 | 李老师 |
+| **索引 / 种子** | prod 已建（33/55 + 两行种子）；变更走 `apply_indexes.js --env --appid` dry-run → apply | 巴迪（李老师给 AppSecret） |
+| **云函数部署** | dev → A 号；prod → B 号 ci-key（main + tag 门禁） | 巴迪 |
+| **真机预览码** | 上线前出，扫码归李老师 | 李老师 |
+
+---
+
+## 7. 当前进度快照（R872 · 2026-12-03）
+
+**已完成**：双号 ci-key 全通、两号白名单、B 号 AppSecret 重置、prod 库 33 集合/55 索引/种子、两家终稿复核、`deploy.js` 的 initDb 漏排修复、门禁 353/353、R872 越界回滚（main/tag 已还原）。
+
+**未完成（产品未稳定，不碰上线）**：
+- 小程序**整体重跑一遍**（李老师发起，逐页走查、该修就修）
+- 真机测试、外部销量样例（美团/京东）、页面按钮无反馈等横向排查
+- 功能微调（李老师边测边提）
+- 上述补齐 → 重新评审 → 明确授权窗口 → 才重走第 5 节 B 流程
+
+**已叫停**：prod 全量部署停在 13/61（0 失败），prod 残留 13 函数无流量；`ACTIVE_ENV` 仍 dev、未提审，线上用户全程不受影响。
+
+---
+
+## 8. 命令速查
+
+```bash
+# 门禁（必跑）
+node verify_all.js
+
+# dev 部署
+npm run deploy:test:dry
+npm run deploy:test
+
+# prod 部署（仅在明确授权上线后；需 main + clean + tag）
+npm run deploy:prod:dry
+npm run deploy:prod
+
+# 切环境后守卫
+node tools/check_env_ready.js
+
+# git 推送（SSH 443 正解）
+git -c url."ssh://git@ssh.github.com:443/".insteadOf="git@github.com:" push origin dev
+```
+
+---
+
+## 9. 索引与记忆
+
+- 执行细节：`review/RUNBOOK_prod上线执行手册_2026-12-03.md`（注意过时数字以本文件为准）
+- 越界教训与两家裁定：`review/PLAN_2026-12-03_R872_上线动作越界复盘与两家裁定.md`
+- 双号破案：`review/PLAN_2026-12-03_R870_双号cikey全通与账号迷局破案.md`
+- 轮次编号：`review/ROUND_INDEX.md`（CURRENT / NEXT）
+- 长期记忆指针：工作区 `.workbuddy/memory/MEMORY.md`、用户级 `~/.workbuddy/.../MEMORY.md`
