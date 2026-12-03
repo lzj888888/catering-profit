@@ -2034,6 +2034,18 @@ const TERMS = {
     //   标题问的是「该主推哪些、该换哪些」，因为这是老板看这个页面的真实目的；
     //   quadNote 必须说清分界依据（自己店的中位数），否则数字会被当成行业标准。
     quadTitle: '哪些菜该主推、哪些该换',
+    // 🔴 R876/R877：命名定「堂食量利四象限」+ 方位角标（只加展示、不改分类逻辑）
+    quadSectionTitle: '堂食量利四象限',
+    quadBoundary: '仅堂食单品；外卖/团购因核算规则不同暂不纳入，本结果不代表门店整体经营状况',
+    quadBadgeStar: '左上',
+    quadBadgeTraffic: '右上',
+    quadBadgePotential: '左下',
+    quadBadgeCut: '右下',
+    quadTableTitle: '全量速查表',
+    quadTableOpen: '展开全部菜名 ▾',
+    quadTableClose: '收起 ▴',
+    quadExportBtn: '导出四象限 Excel',
+    quadExporting: '正在生成...',
     // 🔴 R781：换轴后分界说明必须改 —— 纵轴是每份毛利额（不是毛利率），且分类目比
     // 🔴 R782：删掉「都跟同类目自己的菜比」—— 没填类目时实际走全店比，那句话是假的。
     //   类目/全店两种说明拆成下面两条，页面按 scope 选（守 check_page_terms：登记了才能上屏）。
@@ -2943,6 +2955,11 @@ const TERMS = {
     //   外卖侧那个金额是**平台侧金额（顾客实付/商品原价）**，不是商家到手 ⇒
     //   佣金与配送被算进了毛利（实测锚点：规范 v1.2 §1.1 外卖到手率仅 66.67%）。
     reviewTakeawayMarginNote: '外卖的毛利率只扣了食材成本，未扣平台佣金与配送费；实际毛利低于此值',
+    // 🔴 R877：外卖榜默认收起（保留数据与导入通道）
+    reviewTakeawayFoldBar: '外卖单品复盘（默认收起）',
+    reviewTakeawayFoldHint: '按原价口径算、毛利估高，仅供参考；准确到手额请用「外卖每单赚多少」',
+    reviewTakeawayFoldOpen: '展开明细 ▾',
+    reviewTakeawayFoldClose: '收起 ▴',
     reviewMargin: '毛利率',
     // ===== R615 M3 决策台（2026-11-07）：把复盘出参组织成「该动哪道菜」=====
     //   🔴 分界线一律用**本店当月**中位数，页面上把分界值写出来 —— 不用 30:60:10 这类无来源阈值（D14）。

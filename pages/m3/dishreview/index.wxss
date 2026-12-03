@@ -120,3 +120,27 @@
 
 /* R804：常驻免责（与诊断页同款；原先复盘页缺） */
 .dg-disclaimer { margin: 24rpx 28rpx 40rpx; font-size: 28rpx; line-height: 1.6; color: #888780; }
+
+/* ===== R876/R877：四象限命名/角标/边界/速查表/导出 + 外卖折叠（纯展示层） ===== */
+.quad-boundary { margin: -4rpx 0 12rpx; font-size: 28rpx; line-height: 1.5; color: #8A5A10; background: #FDF6E8; padding: 12rpx 16rpx; border-radius: 8rpx; }
+.quad-badge { display: inline-block; margin-top: 6rpx; font-size: 28rpx; color: #776C5E; background: #F1EFE8; padding: 2rpx 12rpx; border-radius: 20rpx; }
+.quad-table-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; padding: 18rpx 16rpx; min-height: 88rpx; line-height: 52rpx; background: #EEF4FB; border-radius: 8rpx; }
+.quad-table-t { font-size: 28rpx; color: #1e3a5f; }
+.quad-table-act { font-size: 28rpx; color: #1e3a5f; }
+.quad-table { margin-top: 12rpx; border-top: 1rpx solid #F0E9DC; }
+.qt-row { display: flex; flex-wrap: wrap; padding: 12rpx 8rpx; border-bottom: 1rpx solid #F5F0E8; font-size: 28rpx; color: #4A4238; }
+.qt-cat { color: #8A5A10; background: #FDF6E8; font-size: 28rpx; }
+.qt-head { color: #776C5E; font-weight: 600; }
+.qt-name { width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qt-quad { width: 24%; }
+.qt-num { width: 19%; text-align: right; }
+.qt-action { width: 100%; margin-top: 6rpx; color: #776C5E; line-height: 1.4; }
+.qt-star { color: #3B6D11; }
+.qt-traffic { color: #BA7517; }
+.qt-potential { color: #185FA5; }
+.qt-cut { color: #A32D2D; }
+.quad-export { margin-top: 16rpx; width: 100%; }
+.tk-fold-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 8rpx; padding: 18rpx 16rpx; min-height: 88rpx; line-height: 52rpx; background: #F1EFE8; border-radius: 8rpx; }
+.tk-fold-t { font-size: 28rpx; color: #5F5E5A; }
+.tk-fold-act { font-size: 28rpx; color: #5F5E5A; }
+.tk-fold-hint { margin: 8rpx 4rpx 12rpx; font-size: 28rpx; color: #9A5B00; line-height: 1.4; }

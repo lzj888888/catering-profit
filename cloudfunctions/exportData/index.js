@@ -86,6 +86,7 @@ function xlsxBase64(header, rows, sheetName) {
   return xlsxSheetsBase64([{ name: sheetName, header: header, rows: rows }]);
 }
 // 工作表名（≤31 字符，Excel 硬限）
+// 🔴 R877：m3_dishreview 走 sheets 多表分支（表名由前端 sheets[].name 给出），不占这里四键。
 const SHEET_NAME = { m1_report: '月度报表', m3_cards: '菜品成本卡', m2_compare: '方案对比', m2_matrix: '场景矩阵' };
 
 // ===== A7（2026-11-05 · 规范 v1.1 §1）：M2 免费导出的署名页 =====
@@ -432,7 +433,11 @@ exports.main = async (event) => {
   // G1（2026-10-11）：场景矩阵导出同样「前端已算好 table 传进来」，但**免费**（见下方 isM2FreeExport）。
   const isCompare = v.export_type === 'm2_compare';
   const isMatrix = v.export_type === 'm2_matrix' || v.scope === 'm2_matrix';
-  const scope = isMatrix ? 'm2_matrix' : (isCompare ? 'm2_compare' : (v.scope === 'm3_cards' ? 'm3_cards' : 'm1_report'));
+  // 🔴 R877：新增 m3_dishreview（堂食量利四象限，付费）——与 m3_cards 同一付费墙 hasFeature('export')。
+  const scope = isMatrix ? 'm2_matrix'
+    : (isCompare ? 'm2_compare'
+      : (v.scope === 'm3_cards' ? 'm3_cards'
+        : (v.scope === 'm3_dishreview' ? 'm3_dishreview' : 'm1_report')));
 
   // 🔴 G4（2026-10-11 李老师拍板·引流豁免）：M2 场景矩阵导出**免费**，不读付费墙。
   //   理由：M2 整体定位「免费 Excel 盈亏平衡/选址测算引流 → 付费 H5 转化」，
@@ -530,6 +535,24 @@ exports.main = async (event) => {
     header = Array.isArray(table.header) ? table.header : [];
     body = table.rows || [];
     fileBase = `${shopName || '店铺'}_方案对比`;
+  } else if (scope === 'm3_dishreview') {
+    // 🔴 R877：堂食量利四象限导出 —— 前端 getDishReview 已算好象限/每份毛利/动作（同 M2「前端算好、
+    //   云函数只序列化」模式），这里只做**归属校验 + 付费墙（上方 hasFeature('export')）+ 入参收敛**。
+    //   付费：本 scope 不在 isM2FreeExport 内 ⇒ 走统一导出能力键，与 m3_cards 一致。
+    //   防御：只认固定两张表的结构，逐行限长/限列，拒绝把任意大对象塞进 Excel。
+    const raw = Array.isArray(v.sheets) ? v.sheets.slice(0, 2) : [];
+    const normSheet = (s, name) => {
+      if (!s || typeof s !== 'object' || !Array.isArray(s.header) || !Array.isArray(s.rows)) return null;
+      const hdr = s.header.slice(0, 16).map((h) => String(h == null ? '' : h).slice(0, 40));
+      const rows = s.rows.slice(0, 200).map((r) => (Array.isArray(r) ? r : [])
+        .slice(0, 16).map((c) => String(c == null ? '' : c).slice(0, 500)));
+      return { name, header: hdr, rows };
+    };
+    const s1 = normSheet(raw[0], '堂食四象限');
+    const s2 = normSheet(raw[1], '本周行动清单');
+    if (!s1 || !s1.rows.length) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, '还没有可导出的四象限数据，先看一遍排行榜');
+    sheets = s2 ? [s1, s2] : [s1];
+    fileBase = `${shopName || '店铺'}_堂食四象限_${month || '全部'}`;
   } else {
     // 🔴 R297-⑥（审计 M3-B6）：**必须是 listAll（分页取全）** —— `shop_cost_card` 是版本模型
     //   （只 INSERT 不 UPDATE），行数 = Σ(各 card_code 的版本数)；`list()` 单页硬上限 1000

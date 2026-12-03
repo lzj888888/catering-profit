@@ -216,7 +216,9 @@
          之所以放在明细榜之前：老板打开这个页面要的是"我该动哪道菜"，
          逐行看 21 个数只会让他关掉页面。分界线用本店中位数，页脚已注明依据。 -->
     <block wx:if="{{quadrant}}">
-      <view class="section-title">{{t.quadTitle}}</view>
+      <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
+      <view class="section-title">{{t.quadSectionTitle}}</view>
+      <view class="quad-boundary">{{t.quadBoundary}}</view>
       <!-- 🔴 R782：先说清这四格是「按类目比」还是「全店一起比」。
            改前无条件印「主菜跟主菜比」，而 category 在默认建卡流程里是看不见的 ⇒ 那句是假的。 -->
       <view class="quad-scope" wx:if="{{quadrant.ok}}">{{quadrant.scopeText}}</view>
@@ -231,6 +233,8 @@
               <text class="quad-name">{{qc.title}}</text>
               <text class="quad-count">{{qc.count}}</text>
             </view>
+            <!-- 🔴 R876：方位角标（如实反映 2×2 渲染位置；纯展示，不改分档） -->
+            <view class="quad-badge">{{qc.badge}}</view>
             <view class="quad-hint">{{qc.hint}}</view>
             <view class="quad-names" wx:if="{{!qc.empty}}">
               <text class="quad-nm" wx:for="{{qc.names}}" wx:key="*this" wx:for-item="nm">{{nm}}</text>
@@ -250,11 +254,34 @@
         <view class="quad-unc" wx:if="{{quadrant.unclassifiedText}}">{{quadrant.unclassifiedText}}</view>
         <!-- 🔴 R786：成本待补的菜也不进四格 —— 必须点名，否则"少了 N 道"看着像丢数据 -->
         <view class="quad-unc" wx:if="{{quadrant.noCostText}}">{{quadrant.noCostText}}</view>
+        <!-- 🔴 R874：全量速查表（点开才列全部菜，默认收起；按类目分段，每道带象限+销量+每份毛利+动作） -->
+        <view class="quad-table-bar" wx:if="{{quadrant.allRows.length}}" bindtap="toggleQuadTable">
+          <text class="quad-table-t">{{t.quadTableTitle}}（{{quadrant.allRows.length}} 道）</text>
+          <text class="quad-table-act">{{quadTableOpen ? t.quadTableClose : t.quadTableOpen}}</text>
+        </view>
+        <view class="quad-table" wx:if="{{quadTableOpen && quadrant.allRows.length}}">
+          <view class="qt-row qt-cat" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr" wx:if="{{qr.catFirst}}">{{qr.cat}}</view>
+          <view class="qt-row qt-head">
+            <text class="qt-name">菜品</text>
+            <text class="qt-quad">象限</text>
+            <text class="qt-num">份数</text>
+            <text class="qt-num">每份毛利</text>
+          </view>
+          <view class="qt-row" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr">
+            <text class="qt-name">{{qr.name}}</text>
+            <text class="qt-quad qt-{{qr.qKey}}">{{qr.qLabel}}</text>
+            <text class="qt-num">{{qr.qty}}</text>
+            <text class="qt-num">{{qr.cmText}}</text>
+            <view class="qt-action">{{qr.action}}</view>
+          </view>
+        </view>
         <view class="muted quad-note">{{t.quadNote}}</view>
       </view>
       <view class="card2" wx:else>
         <view class="muted">{{quadrant.needText || quadrant.notText}}</view>
       </view>
+      <!-- 🔴 R877：导出按钮（付费 scope m3_dishreview；两张表：全量10列+本周行动清单） -->
+      <button class="btn btn-small ghost quad-export" wx:if="{{quadrant.ok}}" bindtap="onExportQuadrant" disabled="{{exporting}}">{{exporting ? t.quadExporting : t.quadExportBtn}}</button>
     </block>
 
     <view class="section-title">{{t.reviewDineIn}} · {{tier === 'free' ? t.reviewFreeRankTitle : t.reviewRankTitle}}</view>
@@ -319,6 +346,15 @@
            （实测锚点：规范 v1.2 §1.1 外卖到手率仅 66.67%）⇒ 不说明就是让用户拿虚高数定价。
            ⚠️ 只放外卖区块：堂食侧那个金额就是售价，`售价 − 食材成本` 叫毛利率没毛病。 -->
       <view class="muted">{{t.reviewTakeawayMarginNote}}</view>
+      <!-- 🔴 R877：外卖榜默认收起（李老师拍板）——保留数据与导入通道，只折层级；
+           折叠条把"按原价算、毛利虚高"的风险前置，点开才看明细。守卫 check_dishreview_engine
+           的 by_platform/unmatched/emptyReason 渲染逻辑仍在源码里（只是多一层 wx:if）。 -->
+      <view class="tk-fold-bar" bindtap="toggleTakeawayFold">
+        <text class="tk-fold-t">{{t.reviewTakeawayFoldBar}}</text>
+        <text class="tk-fold-act">{{takeawayFoldOpen ? t.reviewTakeawayFoldClose : t.reviewTakeawayFoldOpen}}</text>
+      </view>
+      <view class="tk-fold-hint">{{t.reviewTakeawayFoldHint}}</view>
+      <block wx:if="{{takeawayFoldOpen}}">
       <block wx:for="{{takeaway}}" wx:key="platform">
         <view class="section-title">{{t.reviewTakeaway}} · {{item.platformName}}</view>
         <view class="card2" wx:if="{{item.ranked.length}}">
@@ -351,6 +387,7 @@
           <view class="cell"><text class="lbl">{{t.reviewTotalRevenue}}</text><text class="val">{{t.cur}}{{item.totals.revenueText}}</text></view>
           <view class="cell" wx:if="{{item.unmatchedCount}}"><text class="lbl">{{t.reviewUnmatched}}</text><text class="val">{{item.unmatchedCount}}</text></view>
         </view>
+      </block>
       </block>
     </block>
     <block wx:else>

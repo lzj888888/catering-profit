@@ -10,6 +10,7 @@
 // 毛利率阈值用户自定义（默认 30 仅占位，不做成警戒线 —— R128 同族）。
 const api = require('../../../utils/api.js');
 const ui = require('../../../utils/ui.js');
+const exportFile = require('../../../utils/exportFile.js');   // R877：四象限 Excel 导出投递单源
 const { openPaywall } = require('../../../utils/paywall.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 // R260：菜名映射「建议卡」纯函数（**只预选、不落库**，规范 v1.9 §0 D32）
@@ -67,6 +68,18 @@ Page({
       reviewTitle: TERMS.card.reviewTitle,
       // R689（M3 优化 A）：四象限的标题与说明（格子内的标题/提示已在 buildQuadrant 里取好）
       quadTitle: TERMS.card.quadTitle,
+      // 🔴 R876/R877：四象限命名/边界/速查表/导出/外卖折叠（wxml 用到即登记，守 check_page_terms）
+      quadSectionTitle: TERMS.card.quadSectionTitle,
+      quadBoundary: TERMS.card.quadBoundary,
+      quadTableTitle: TERMS.card.quadTableTitle,
+      quadTableOpen: TERMS.card.quadTableOpen,
+      quadTableClose: TERMS.card.quadTableClose,
+      quadExportBtn: TERMS.card.quadExportBtn,
+      quadExporting: TERMS.card.quadExporting,
+      reviewTakeawayFoldBar: TERMS.card.reviewTakeawayFoldBar,
+      reviewTakeawayFoldHint: TERMS.card.reviewTakeawayFoldHint,
+      reviewTakeawayFoldOpen: TERMS.card.reviewTakeawayFoldOpen,
+      reviewTakeawayFoldClose: TERMS.card.reviewTakeawayFoldClose,
       quadNote: TERMS.card.quadNote,
       quadNeed: TERMS.card.quadNeed,
       quadAllLoss: TERMS.card.quadAllLoss,
@@ -243,6 +256,10 @@ Page({
     //   覆盖率 / 自助餐 / 阈值 / 已关联 / 账单 只是**折层级，不删**（守 R264/R272/R255/R252）。
     moreOpen: false,
     dataOpen: false,
+    // 🔴 R874/R877：全量速查表默认收起、外卖榜默认收起（保留数据与导入通道，只折层级）
+    quadTableOpen: false,
+    takeawayFoldOpen: false,
+    exporting: false,
     threshold: 30,           // 用户自定义阈值（默认占位值，非警戒线）
     thresholdInput: '30',
     curMonth: '',
@@ -468,11 +485,13 @@ Page({
         .replace('{v}', fmtYuan(Math.abs(Math.round(cmOf(worst)))));
     }
 
+    // 🔴 R876：角标方位只**如实反映实际 2×2 渲染位置**（grid 顺序 star/traffic/potential/cut
+    //   ⇒ 左上 star、右上 traffic、左下 potential、右下 cut），不照搬教科书方位，避免角标与画面自相矛盾。
     const defs = [
-      { key: 'star', title: TERMS.card.quadStar, hint: TERMS.card.quadStarHint },
-      { key: 'traffic', title: TERMS.card.quadTraffic, hint: TERMS.card.quadTrafficHint },
-      { key: 'potential', title: TERMS.card.quadPotential, hint: TERMS.card.quadPotentialHint },
-      { key: 'cut', title: TERMS.card.quadCut, hint: TERMS.card.quadCutHint },
+      { key: 'star', title: TERMS.card.quadStar, hint: TERMS.card.quadStarHint, badge: TERMS.card.quadBadgeStar },
+      { key: 'traffic', title: TERMS.card.quadTraffic, hint: TERMS.card.quadTrafficHint, badge: TERMS.card.quadBadgeTraffic },
+      { key: 'potential', title: TERMS.card.quadPotential, hint: TERMS.card.quadPotentialHint, badge: TERMS.card.quadBadgePotential },
+      { key: 'cut', title: TERMS.card.quadCut, hint: TERMS.card.quadCutHint, badge: TERMS.card.quadBadgeCut },
     ];
     const bucket = { star: [], traffic: [], potential: [], cut: [] };
     // 🔴 R781：**分类目比**（主菜跟主菜比，不跨类目）。
@@ -543,6 +562,7 @@ Page({
         key: d.key,
         title: d.title,
         hint: d.hint,
+        badge: d.badge,   // R876：方位角标（纯展示，不参与任何分档判据）
         count: list.length,
         names: list.slice(0, 3).map((x) => x.name),
         moreText: list.length > 3
@@ -564,8 +584,39 @@ Page({
     const grossTop = byGross.slice(0, topN).reduce((s2, r) => s2 + posFen(r), 0);
     const concPct = grossAll > 0 ? Math.round((grossTop / grossAll) * 1000) / 10 : null;
 
+    // 🔴 R874/R876：全量「菜名 → 象限 → 销量 → 每份毛利 → 动作」速查表。
+    //   复用已算好的 bucket + defs（零重复判据、零新增数据源）；只做展示层扁平化。
+    //   按类目分段（与四格同源），段内按格子顺序 star/traffic/potential/cut。
+    const qLabel = { star: TERMS.card.quadStar, traffic: TERMS.card.quadTraffic,
+      potential: TERMS.card.quadPotential, cut: TERMS.card.quadCut };
+    const qAction = { star: TERMS.card.quadStarHint, traffic: TERMS.card.quadTrafficHint,
+      potential: TERMS.card.quadPotentialHint, cut: TERMS.card.quadCutHint };
+    // catFirst：类目分段标记在 JS 侧算好（WXML 不引用 index-1，真机更稳）
+    const lastCat = { v: null };
+    const allRows = [];
+    (groups || []).forEach((grp) => {
+      const cat = String((grp[0] && grp[0].category) || '').trim() || TERMS.card.reviewUnmatched;
+      defs.forEach((d) => {
+        bucket[d.key].filter((r) => grp.indexOf(r) >= 0).forEach((r) => {
+          allRows.push({
+            idx: allRows.length,
+            cat,
+            catFirst: cat !== lastCat.v,
+            name: r.name,
+            qLabel: qLabel[d.key],
+            qKey: d.key,
+            qty: Number(r.qty) || 0,
+            cmText: fmtYuan(Math.round(cmOf(r))),
+            action: qAction[d.key],
+          });
+          lastCat.v = cat;
+        });
+      });
+    });
+
     return {
       ok: true,
+      allRows,
       qtyMid: Math.round(qtyMid * 10) / 10,
       cmAvgText: fmtYuan(Math.round(cmAvgAll)),
       cmAvgFen: Math.round(cmAvgAll),
@@ -1413,6 +1464,47 @@ Page({
   toggleDecRest() { this.setData({ decRestOpen: !this.data.decRestOpen }); },
   toggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
+  // R874：全量速查表 / R877：外卖榜默认收起（只切展示，不切算法、不切数据源）
+  toggleQuadTable() { this.setData({ quadTableOpen: !this.data.quadTableOpen }); },
+  toggleTakeawayFold() { this.setData({ takeawayFoldOpen: !this.data.takeawayFoldOpen }); },
+  // R877：导出四象限 Excel（付费 scope，与 m3_cards 同一付费墙）。表格在云函数端由
+  //   getDishReview 同源数据生成两张表（全量10列 + 本周行动清单），这里只投递。
+  async onExportQuadrant() {
+    if (this.data.exporting) return;
+    const rows = (this.data.quadrant && this.data.quadrant.allRows) || [];
+    if (!rows.length) { wx.showToast({ title: '还没有可导出的四象限数据', icon: 'none' }); return; }
+    this.setData({ exporting: true });
+    wx.showLoading({ title: TERMS.card.quadExporting, mask: true });
+    try {
+      const month = this.data.month || ui.nowMonth();
+      // 表1 全量表（10 列）：类目/菜名/象限/份数/每份毛利(元)/动作 + 优先级/备注(空)/日期/趋势。
+      const s1 = {
+        header: ['类目', '菜名', '象限', '份数', '每份毛利(元)', '一句话动作', '调整优先级', '备注', '统计月份', '说明'],
+        rows: rows.map((r) => [
+          r.cat, r.name, r.qLabel, r.qty, r.cmText, r.action,
+          ({ star: '低', traffic: '中', potential: '中', cut: '高' })[r.qKey] || '',
+          '', month, '仅堂食；外卖/团购不纳入',
+        ]),
+      };
+      // 表2 本周行动清单：高优先级（占位菜）自动预填，带勾选项，打印钉墙用。
+      const hi = rows.filter((r) => r.qKey === 'cut').slice(0, 10);
+      const s2 = {
+        header: ['□完成', '菜名', '象限', '动作', '预期效果', '执行人', '完成日期'],
+        rows: hi.map((r) => ['□', r.name, r.qLabel, r.action, '减少亏损/释放精力', '', '']),
+      };
+      const d = await api.call('exportData', {
+        scope: 'm3_dishreview', format: 'xlsx', month, sheets: [s1, s2],
+        client_request_id: 'ex4_' + Date.now(),
+      });
+      wx.hideLoading();
+      this.setData({ exporting: false });
+      exportFile.deliver(d);
+    } catch (e) {
+      wx.hideLoading();
+      this.setData({ exporting: false });
+      api.toastError(e);
+    }
+  },
 
   // 🔴 R301：切「统计月份」⇒ 按新区间重新取数。用 `<picker mode="date" fields="month">`
   //   （系统选择器、**零新术语/零新数据源**），值是 `YYYY-MM`。
