@@ -552,6 +552,13 @@ exports.main = async (event) => {
     const s2 = normSheet(raw[1], '本周行动清单');
     if (!s1 || !s1.rows.length) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, '还没有可导出的四象限数据，先看一遍排行榜');
     sheets = s2 ? [s1, s2] : [s1];
+    // 🔴 R880：sheets-only 分支此前**只设 sheets、没设 header/body**，而下面 JSON/CSV 通道要
+    //   `body.map(...)`、返回处要 `count: body.length` ⇒ 真跑云函数必抛 TypeError
+    //   （前端 format:'xlsx' 走默认通道，崩在 count 处 ⇒ 老板点「导出四象限 Excel」只看到系统异常）。
+    //   R878 的页面桩只验了请求载荷、没跑云端，所以门禁 353/353 全绿也没抓到。
+    //   兼容通道与 m1_report 同口径：只出第一张表（堂食四象限），行动清单仍保留在 xlsx 第二表。
+    header = s1.header;
+    body = s1.rows;
     fileBase = `${shopName || '店铺'}_堂食四象限_${month || '全部'}`;
   } else {
     // 🔴 R297-⑥（审计 M3-B6）：**必须是 listAll（分页取全）** —— `shop_cost_card` 是版本模型

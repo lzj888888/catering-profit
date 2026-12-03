@@ -4,7 +4,7 @@
 //       + R727 销量样例事实守卫（tools/check_sales_sample_facts.js，四张平台表在仓 + 粒度/规格实跑解析，防「样例待提供」第三次复发）
 //       + R726 算钱口径守卫（tools/check_r714_decisions.js，R714 三件口径由台账四票机器化：
 //         名单 ≡ 落地、E-6 真跑非有限 coverage 抑制、E-1/E-2 文案双副本与上屏、含反恒真）
-// 串联：353 个套件（🔴 R845 新增 changes-page-stub ⇒ 352→353）（🔴 R838 新增 privacy-authorize-flow ⇒ 351→352）（🔴 R835 新增 error-state-vs-empty ⇒ 350→351）（🔴 R833 新增 cross-shop-ownership ⇒ 349→350）（🔴 R823 新增 breakeven-closure ⇒ 348→349）（🔴 R815 新增 profit-flow-closure ⇒ 347→348）（🔴 R813 新增 verdict-display ⇒ 346→347）（🔴 R808 新增 home-entries ⇒ 345→346）（🔴 R807 新增 showcase-flow ⇒ 344→345）（🔴 R777 新增 redline-sync ⇒ 343→344）（🔴 R765 修归因：343 不是 R758 的结果 —— R758 追加 hub-icons「M3 枢纽页线性图标 + 状态徽标：
+// 串联：354 个套件（🔴 R880 新增 m3-dishreview-export「页面造表→云函数真跑→真 xlsx 读回」跨月全链守卫 ⇒ 353→354）（🔴 R845 新增 changes-page-stub ⇒ 352→353）（🔴 R838 新增 privacy-authorize-flow ⇒ 351→352）（🔴 R835 新增 error-state-vs-empty ⇒ 350→351）（🔴 R833 新增 cross-shop-ownership ⇒ 349→350）（🔴 R823 新增 breakeven-closure ⇒ 348→349）（🔴 R815 新增 profit-flow-closure ⇒ 347→348）（🔴 R813 新增 verdict-display ⇒ 346→347）（🔴 R808 新增 home-entries ⇒ 345→346）（🔴 R807 新增 showcase-flow ⇒ 344→345）（🔴 R777 新增 redline-sync ⇒ 343→344）（🔴 R765 修归因：343 不是 R758 的结果 —— R758 追加 hub-icons「M3 枢纽页线性图标 + 状态徽标：
 //       资源/接线/徽标三面 + 反恒真」是 340→341；R761 追加 promo-three-stage「活动测算第三段 + 代金券实付口径」是 342→343；
 //       2026-11-24 R1 追加 pay-flow-contract「订单流水跨函数字段/状态契约」；
 //       2026-11-24 R752 追加 consume-derive「耗用核查：理论 vs 实际 恒等式 + 四种算不了必须拦住」；
@@ -1962,6 +1962,10 @@ const SUITES = [
   // 🔴 R845：守「变更记录页三态不许互相冒充」—— 留痕页把「查不到」说成「没发生」，
   //   比别处的错误态更危险（它直接否定留痕本身的意义）。
   ['changes-page-stub', 'tools/check_changes_page_stub.js'],
+  // 🔴 R880：四象限付费导出「页面造表 → 云函数序列化 → 真 xlsx 读回」跨月真跑守卫。
+  //   R878 页面桩只验请求载荷，漏掉云端 sheets-only 分支未设 body ⇒ 导出必崩而门禁全绿。
+  //   本套件变动月份两次、真读回 xlsx，并用变异回灌证明判据有牙。
+  ['m3-dishreview-export', 'tools/check_m3_dishreview_export.js'],
 ];
 
 // 🔒 R59 守卫（自校验）：头部注释「// 串联：N 个套件」必须 ≡ SUITES.length。
