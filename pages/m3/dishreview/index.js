@@ -91,6 +91,10 @@ Page({
       quadConcLow: TERMS.card.quadConcLow,
       // 🔴 R783：类目缺失的直达按钮文案（漏登记 = 按钮空白，守 check_page_terms）
       quadFillCat: TERMS.card.quadFillCat,
+      // R887c：口径旁注常驻（订单数输入框下方，不折叠）+ 折叠标题明确化
+      quadScopeNote: TERMS.card.quadScopeNote,
+      quadCalcFoldTitle: TERMS.card.quadCalcFoldTitle,
+      splitFillBtn: TERMS.card.splitFillBtn,
       reviewAfterFact: TERMS.card.reviewAfterFact,
       // 🔴 R307：占比拆分参考榜（估算）—— 逐条列举，漏登记 = 页面静默空白（守 check_page_terms）
       splitTitle: TERMS.card.splitTitle,
@@ -1044,6 +1048,13 @@ Page({
     if (any !== this.data.truncated) this.setData({ truncated: any });
   },
 
+  // 🔴 R887c：占比估算缺「本月外卖有效订单数」时的直达补填入口。
+  //   订单数不是手填的，是从 M1 账本 income_items(category=takeaway) 自动读取
+  //   ⇒ 只能带老板去月度核算页填外卖收入，填完回来本页重新读。
+  goFillOrder() {
+    wx.navigateTo({ url: '/subpkg/biz/month/index' });
+  },
+
   // ===== R307：占比拆分参考榜（估算 · 仅在空态）=====
   // 🔴 为什么在空态：实测销量拿不到时这是唯一能让 M3「打开就有东西看」的路；
   //   放在空态 ⇒ **天然不与实测榜混排**（R306 铁律①），不用额外做互斥逻辑。
@@ -1490,7 +1501,7 @@ Page({
       const H = ['区域', '菜名', '份数', '每份毛利(元)', '建议动作'];
       const body1 = [];
       // 抬头三行（非标准表头，靠第一行占位保持列对齐）
-      body1.push(['堂食量利四象限分析', '', '', '', '']);
+      body1.push(['菜单分析四象限', '', '', '', '']);
       body1.push([shopName + ' · ' + month, '', '', '', '']);
       body1.push(['口径：仅堂食单品；外卖/团购不纳入，不代表门店整体经营状况', '', '', '', '']);
       body1.push(['', '', '', '', '']);

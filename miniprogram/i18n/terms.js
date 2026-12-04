@@ -1049,8 +1049,8 @@ const TERMS = {
       importPickPlatformHint: '选好平台后点「确认导入」即可落库。',
       // ===== R885：粘贴导入（AI 转文本→主动粘贴；文案中性不提任何工具名，防审核擦边）=====
       importPasteTitle: '粘贴表格导入',
-      importPasteHint: '支持粘贴 4 列简化表（日期/菜名/销量/销售额）或标准格式。从 Excel 复制会自动带 Tab，直接粘就行；或让 AI 整理后复制。',
-      importPastePh: '日期\t商品名称\t销量\t销售额\n2026-09-07\t红烧肉\t30\t300',
+      importPasteHint: '一次可导入整月账单（1 日至当月最后一日），系统自动识别日期区间；跨月账单按各自月份分开统计。需包含：日期、商品名称、销量、销售额四列。从 Excel 复制会自动带 Tab，直接粘就行。',
+      importPastePh: '日期\t商品名称\t销量\t销售额\n2026-09-01\t红烧肉\t30\t300\n2026-09-02\t红烧肉\t28\t280\n……可继续粘贴到当月最后一日\n2026-09-30\t红烧肉\t31\t310',
       importPasteBtn: '解析粘贴内容',
       importParsing: '解析中…',
       importPasteErrTitle: '⚠️ 以下行有问题，已跳过：',
@@ -2062,7 +2062,7 @@ const TERMS = {
     //   quadNote 必须说清分界依据（自己店的中位数），否则数字会被当成行业标准。
     quadTitle: '哪些菜该主推、哪些该换',
     // 🔴 R876/R877：命名定「堂食量利四象限」+ 方位角标（只加展示、不改分类逻辑）
-    quadSectionTitle: '堂食量利四象限',
+    quadSectionTitle: '菜单分析四象限',
     quadBoundary: '仅堂食单品；外卖/团购因核算规则不同暂不纳入，本结果不代表门店整体经营状况',
     quadPrereqLine: '前提：先建好成本卡、菜名和收银系统一致；表里要有 日期/菜名/销量/销售额',
     quadBadgeStar: '左上',
@@ -2077,6 +2077,10 @@ const TERMS = {
     // 🔴 R781：换轴后分界说明必须改 —— 纵轴是每份毛利额（不是毛利率），且分类目比
     // 🔴 R782：删掉「都跟同类目自己的菜比」—— 没填类目时实际走全店比，那句话是假的。
     //   类目/全店两种说明拆成下面两条，页面按 scope 选（守 check_page_terms：登记了才能上屏）。
+    // R887c：口径旁注常驻（不折叠）+ 折叠标题明确化 + 补填按钮文案
+    quadScopeNote: '菜品汇总含堂食+外卖；当前订单数仅统计外卖',
+    quadCalcFoldTitle: '数据口径与计算说明',
+    splitFillBtn: '去补填',
     quadNote: '横轴按销量、纵轴按每份留住多少钱；分界线取「该组总毛利额 ÷ 总份数」，不是各菜百分比的平均',
     quadScopeCategory: '四格都在同类目内比（热菜跟热菜、饮品跟饮品），不同类目之间不能横向比',
     // 🔴 R783：动作从文字改成按钮（见 wxml 的 goFillCategory）—— 文字说"去成本卡"但没入口＝死指路（R572 教训）
@@ -2887,9 +2891,9 @@ const TERMS = {
     // 🔴 R307：占比拆分参考榜（估算）——外卖销量拿不到时的轻量补位，见 utils/shareSplit.js 头注。
     //   ⚠️ 每条文案都 **≤17 字**（`check_hint_fold` 对 ≥18 字的行内提示要求必须折叠）。
     splitTitle: '按占比估一个',
-    splitIntro: '还没有实测销量，先按占比估个大概',
-    splitOrderLabel: '本月外卖有效订单数',
-    splitNoOrder: '本月还没填有效订单数，去补一下',
+    splitIntro: '当前为估算值：暂无实测销量，按销售额占比推算；补填实测销量后自动重算。',
+    splitOrderLabel: '本月外卖有效订单数（仅外卖）',
+    splitNoOrder: '本月还没填外卖有效订单数',
     splitPickPh: '选一道菜',
     splitPctPh: '占比 %',
     splitAdd: '再加一道',
@@ -2982,7 +2986,7 @@ const TERMS = {
     //   （不叫"食材毛利率"——大家平时都这么叫），故防误导改走"同屏说清差在哪"：
     //   外卖侧那个金额是**平台侧金额（顾客实付/商品原价）**，不是商家到手 ⇒
     //   佣金与配送被算进了毛利（实测锚点：规范 v1.2 §1.1 外卖到手率仅 66.67%）。
-    reviewTakeawayMarginNote: '外卖的毛利率只扣了食材成本，未扣平台佣金与配送费；实际毛利低于此值',
+    reviewTakeawayMarginNote: '⚠️ 外卖毛利率仅扣食材成本，未扣平台佣金、配送费，实际毛利更低',
     // 🔴 R877：外卖榜默认收起（保留数据与导入通道）
     reviewTakeawayFoldBar: '外卖单品复盘（默认收起）',
     reviewTakeawayFoldHint: '按原价口径算、毛利估高，仅供参考；准确到手额请用「外卖每单赚多少」',

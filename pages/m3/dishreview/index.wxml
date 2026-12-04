@@ -147,8 +147,14 @@
       <block wx:if="{{splitOpen}}">
         <view class="muted">{{t.splitIntro}}</view>
         <view class="muted">{{t.splitOrderLabel}}：{{splitHasOrder ? splitOrderCount : '—'}}</view>
-        <!-- 没有有效订单数 ⇒ 不算（**不编 0 单**），只给去补的指引 -->
-        <view class="warn" wx:if="{{!splitHasOrder}}">{{t.splitNoOrder}}</view>
+        <!-- 🔴 R887c：口径旁注常驻（不折叠，紧跟订单数下方）——两家确认：避免老板误以为是全渠道订单数 -->
+        <view class="muted scope-note">{{t.quadScopeNote}}</view>
+        <!-- 🔴 R887c：没有有效订单数 ⇒ inline 提示条 + 内联「去补填」按钮（位于占比估算区上方）。
+             没有直达处理函数，按钮走跳 M1 收入登记（订单数在那里填），不用 toast 糊弄。 -->
+        <view class="warn" wx:if="{{!splitHasOrder}}">
+          <text>{{t.splitNoOrder}}</text>
+          <button class="btn-small inline-btn" bindtap="goFillOrder">{{t.splitFillBtn}}</button>
+        </view>
         <block wx:if="{{splitHasOrder}}">
           <view class="cell" wx:for="{{splitRows}}" wx:key="rid" wx:for-index="si">
             <picker class="lbl" range="{{splitOptions}}" value="{{item.cardIdx}}" data-idx="{{si}}" bindchange="onSplitPick">
