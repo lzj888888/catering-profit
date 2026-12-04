@@ -2077,10 +2077,7 @@ const TERMS = {
     // 🔴 R781：换轴后分界说明必须改 —— 纵轴是每份毛利额（不是毛利率），且分类目比
     // 🔴 R782：删掉「都跟同类目自己的菜比」—— 没填类目时实际走全店比，那句话是假的。
     //   类目/全店两种说明拆成下面两条，页面按 scope 选（守 check_page_terms：登记了才能上屏）。
-    // R887c：口径旁注常驻（不折叠）+ 折叠标题明确化 + 补填按钮文案
-    quadScopeNote: '菜品汇总含堂食+外卖；当前订单数仅统计外卖',
-    quadCalcFoldTitle: '数据口径与计算说明',
-    splitFillBtn: '去补填',
+    // R888c：占比估算下线，splitFillBtn/quadScopeNote/quadCalcFoldTitle 三个孤儿键已删
     quadNote: '横轴按销量、纵轴按每份留住多少钱；分界线取「该组总毛利额 ÷ 总份数」，不是各菜百分比的平均',
     quadScopeCategory: '四格都在同类目内比（热菜跟热菜、饮品跟饮品），不同类目之间不能横向比',
     // 🔴 R783：动作从文字改成按钮（见 wxml 的 goFillCategory）—— 文字说"去成本卡"但没入口＝死指路（R572 教训）
@@ -2888,27 +2885,6 @@ const TERMS = {
     // ===== M3.33（批次 G） 单品毛利复盘（导入销量 → 排行榜）=====
     //   【事后复盘】口径文案（v1.2 §M3.35 原文），落 card 命名空间、不新建顶层命名空间。
     reviewTitle: '菜品赚多赚少排行榜',
-    // 🔴 R307：占比拆分参考榜（估算）——外卖销量拿不到时的轻量补位，见 utils/shareSplit.js 头注。
-    //   ⚠️ 每条文案都 **≤17 字**（`check_hint_fold` 对 ≥18 字的行内提示要求必须折叠）。
-    splitTitle: '按占比估一个',
-    splitIntro: '当前为估算值：暂无实测销量，按销售额占比推算；补填实测销量后自动重算。',
-    splitOrderLabel: '本月外卖有效订单数（仅外卖）',
-    splitNoOrder: '本月还没填外卖有效订单数',
-    splitPickPh: '选一道菜',
-    splitPctPh: '占比 %',
-    splitAdd: '再加一道',
-    splitCalc: '算一下',
-    splitResultTitle: '参考毛利贡献',
-    splitNote: '按你填的占比估算，不是实测',
-    splitQty: '估算份数',
-    splitContrib: '毛利贡献',
-    splitLossTag: '亏本',
-    splitTotal: '合计',
-    splitErrNoRows: '先选菜并填占比',
-    splitErrDup: '同一道菜选了两遍',
-    splitErrPct: '占比要填 0–100 的数字',
-    splitErrSum: '占比合计超过 100%，请调小',
-    splitErrNoPrice: '有菜没填售价，算不出毛利',
     // 🔴 R309：成本变动提醒（同一张卡上一版 vs 本版的单份成本）。短标签，避免触发折叠要求。
     costDriftUp: '成本↑{p}%',
     costDriftDown: '成本↓{p}%',
@@ -3330,7 +3306,7 @@ const TERMS = {
     //   ⇒ 指向本页自己的按钮。
     // 🔴 R721：去掉方位词「页面上方」—— 切月份或已导过时首屏按钮被 !bills.length 挡掉，
     //   照着找会扑空（R2-2）。不改页面结构（加按钮会撞 goBtnN===2 与 A-⑤）。
-    reviewEmpty: '还没有堂食销量 —— 点「导入销量表」就能导。',
+    reviewEmpty: '还没有堂食销量数据 —— 导入销量表后这里会出榜。',
     // ===== R252：已导入账单「查看 + 清除」（补 R251 报障第 ④ 问的真缺口）=====
     //   背景：`external_sales_daily` 全站只有写入、没有删除 ⇒ 导错了**看不见也删不掉**
     //   （李老师 2026-10-09 真机报障：「菜品毛利复盘没有清除键 或者其他键正常吗？只有一个 去映射。」）

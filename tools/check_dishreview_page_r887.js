@@ -1,23 +1,23 @@
-// tools/check_dishreview_page_r887.js —— R887d · 四象限减负「页面 handler 真跑」桩守卫
+// tools/check_dishreview_page_r887.js —— R887d/R888c · 四象限减负「页面 handler 真跑」桩守卫
 //
 // 为什么要有（miniprogram-page-stub L2，与 R885b 同族缺口）：
 //   R887 落地了三处新交互——noteOpen 折叠默认收起 / toggleNote 折叠开关 / goFillOrder 去补填直达，
-//   以及 6 个新术语键的页面注册。此前只有静态 grep 守卫（page_terms/wxml_structure/m3_chain_clarity）
-//   和云端算法守卫（dishreview_engine），**没有一条真跑页面源码**：
+//   以及 6 个新术语键的页面注册。此前只有静态 grep 守卫，**没有一条真跑页面源码**：
 //     · 折叠条 bindtap 写错 handler 名 ⇒ 静态守卫照过，真机点不动；
 //     · toggleNote 写成恒等（不翻转）⇒ 静态守卫照过，真机永远展开不了；
-//     · goFillOrder 跳错路径（如跳回本页死循环）⇒ 静态守卫查不到 url；
 //     · 术语漏注册 ⇒ wxml 用到的 key 在 t 里是 undefined ⇒ 真机静默空白。
+//   🔴 R888c 更正：占比估算下线，goFillOrder（跳 M1）已删除。C 组改为验证 goImport 跳独立导入页，
+//      并断言页面源码**不再读取 M1**（getLedger / goFillOrder 均无），坐实模块独立。
 //   本守卫用 global.Page 桩捕获配置、原样 require 生产源码，真跑 handler，杜绝假绿。
 //
 // 判据组：
 //   A 装载与初值（noteOpen 默认收起）
 //   B toggleNote 真跑（收起→展开→收起，非恒等）
-//   C goFillOrder 真跑（navigateTo 到 M1 月度核算页，非死循环）
+//   C goImport 真跑（跳 R885 独立导入页，且页面无 M1 读取）
 //   D R887 新术语已注册且文案正确（防真机静默空白）
 //   E 术语双副本逐字节一致
-//   F WXML 折叠结构（hidden 而非 wx:if，节点仍在原位；两条 bindtap 都在）
-//   G 变异回灌（把两个 handler 换掉必须转红，证明判据有牙）
+//   F WXML 折叠结构（hidden 而非 wx:if，节点仍在原位；bindtap 都在）
+//   G 变异回灌（把 handler 换掉必须转红，证明判据有牙）
 // 运行：node tools/check_dishreview_page_r887.js   （EXIT 0 = 全绿）
 (function () {
   'use strict';
@@ -75,7 +75,7 @@
   }
 
   console.log('\n===== A · 装载与初值 =====');
-  check('A1 页面源码可 require（未抄副本）', !!cfg && typeof cfg.toggleNote === 'function' && typeof cfg.goFillOrder === 'function');
+  check('A1 页面源码可 require（未抄副本）', !!cfg && typeof cfg.toggleNote === 'function' && typeof cfg.goImport === 'function');
   const p = mkPage();
   check('A2 noteOpen 默认收起（首屏不显示口径墙）', p.data.noteOpen === false, String(p.data.noteOpen));
 
@@ -86,31 +86,34 @@
   p.toggleNote();
   check('B2 再点一次收起（非恒等/非零 reset）', p.data.noteOpen === false, String(p.data.noteOpen));
 
-  console.log('\n===== C · goFillOrder 真跑 =====');
+  console.log('\n===== C · goImport 真跑 + M1 依赖已解除 =====');
   NAVS.length = 0;
-  p.goFillOrder();
+  p.goImport();
   check('C1 navigateTo 被调用一次', NAVS.length === 1, NAVS.length + ' 次');
-  check('C2 跳 M1 月度核算页（非本页死循环）',
-    NAVS[0] && NAVS[0].url === '/subpkg/biz/month/index', NAVS[0] && NAVS[0].url);
+  check('C2 跳 R885 独立导入页（非 M1）',
+    NAVS[0] && NAVS[0].url === '/subpkg/biz/takeaway/index?tab=import', NAVS[0] && NAVS[0].url);
+  const srcC = fs.readFileSync(PAGE, 'utf8');
+  check('C3 页面源码无 getLedger 调用（M1 账本读取已解除）', !/getLedger/.test(srcC));
+  check('C4 页面源码无 goFillOrder（跳 M1 的补填入口已删）', !/goFillOrder/.test(srcC));
+  check('C5 页面源码无 shareSplit/splitRank（占比估算引擎已删）',
+    !/shareSplit|splitRank/.test(srcC));
 
   console.log('\n===== D · R887 新术语已注册（防真机静默空白）=====');
   const NEED = {
     quadSectionTitle: '菜单分析四象限',
-    quadScopeNote: '菜品汇总含堂食+外卖；当前订单数仅统计外卖',
     noteFoldTitle: '这些数字怎么算的？',
-    splitFillBtn: '去补填',
-    splitOrderLabel: '本月外卖有效订单数（仅外卖）',
-    splitNoOrder: '本月还没填外卖有效订单数',
   };
   Object.keys(NEED).forEach((k) => {
     const v = p.data.t[k];
     check('D ' + k + ' 已注册且文案精确', v === NEED[k], JSON.stringify(v));
   });
+  check('D4 已删的占比估算术语未注册（splitTitle 不该出现在 t）', p.data.t.splitTitle === undefined);
 
   console.log('\n===== E · 术语双副本逐字节一致 =====');
   const ta = fs.readFileSync(TERMS_A, 'utf8');
   const tb = fs.readFileSync(TERMS_B, 'utf8');
   check('E1 两份 terms.js 逐字节一致', ta === tb, ta.length + ' vs ' + tb.length + ' 字节');
+  check('E2 占比估算术语已从双副本删除（splitTitle 不在）', !/\bsplitTitle\s*:/.test(ta));
 
   console.log('\n===== F · WXML 折叠结构（节点仍在原位）=====');
   const wxml = fs.readFileSync(WXML, 'utf8');
@@ -119,16 +122,21 @@
     || /\{\{t\.reviewAfterFact\}\}[^<]*<\/view>/.test(wxml) && /hidden="\{\{!noteOpen\}\}"/.test(wxml),
     'reviewAfterFact');
   check('F2 折叠条绑定 toggleNote', /bindtap="toggleNote"/.test(wxml));
-  check('F3 去补填按钮绑定 goFillOrder', /bindtap="goFillOrder"/.test(wxml));
-  check('F4 口径旁注常驻（quadScopeNote 不被 hidden 包）',
-    /class="muted scope-note">\{\{t\.quadScopeNote\}\}/.test(wxml));
+  check('F3 导入引导绑定 goImport（替代已删的去补填）', /bindtap="goImport"/.test(wxml));
+  check('F3b 空态块不重复塞导入按钮（前部 !bills.length 块已有入口，防同名按钮第三次出现）',
+    !/wx:if="\{\{empty\}\}"[\s\S]{0,300}bindtap="goImport"/.test(wxml));
+  check('F3c reviewEmpty 文案不再死指路「点导入销量表」（按钮在前部块）',
+    p.data.t.reviewEmpty.indexOf('点「导入销量表」') < 0, p.data.t.reviewEmpty);
+  check('F4 占比估算的孤儿口径旁注 quadScopeNote 已从 WXML 删除',
+    !/quadScopeNote/.test(wxml));
   check('F5 错账/合规提示未被折叠（外卖毛利警示常驻）',
     wxml.indexOf('reviewTakeawayMarginNote') >= 0
     && !/hidden="\{\{!noteOpen\}\}"[^>]*>\{\{t\.reviewTakeawayMarginNote\}\}/.test(wxml));
+  check('F6 占比估算 WXML 块已删（无 splitRows/onSplitCalc）',
+    !/splitRows|onSplitCalc|splitResult/.test(wxml));
 
   console.log('\n===== G · 变异回灌（判据有牙）=====');
-  // 变异体装载：源码字符串替换 handler 主体，new Function 原样跑，依赖用 fakeRequire
-  const src = fs.readFileSync(PAGE, 'utf8');
+  const src = srcC;
   const dir = path.dirname(PAGE);
   const fakeRequire = (r) => {
     for (const k of Object.keys(PAGE_HOOKS)) if (r.endsWith(k)) return PAGE_HOOKS[k];
@@ -153,16 +161,16 @@
   const mp1 = mkPage(mut1);
   mp1.toggleNote();
   check('G1 抹掉翻转逻辑后展开断言转红（非假绿）', mp1.data.noteOpen !== true, String(mp1.data.noteOpen));
-  // G2: goFillOrder 跳错路径 ⇒ C2 必转红
-  const B1 = "wx.navigateTo({ url: '/subpkg/biz/month/index' });";
-  const B2 = "wx.navigateTo({ url: '/pages/m3/dishreview/index' });";
-  check('G0c goFillOrder 锚点唯一', src.indexOf(B1) >= 0 && src.indexOf(B1, src.indexOf(B1) + 1) < 0);
+  // G2: goImport 跳错路径（跳回本页/跳 M1）⇒ C2 必转红
+  const B1 = "wx.navigateTo({ url: '/subpkg/biz/takeaway/index?tab=import' });";
+  const B2 = "wx.navigateTo({ url: '/subpkg/biz/month/index' });";
+  check('G0c goImport 锚点唯一', src.indexOf(B1) >= 0 && src.indexOf(B1, src.indexOf(B1) + 1) < 0);
   const mut2 = loadMutant(src.replace(B1, B2));
   NAVS.length = 0;
-  mkPage(mut2).goFillOrder();
-  check('G2 跳错路径后跳转断言转红（非假绿）',
-    !NAVS[0] || NAVS[0].url !== '/subpkg/biz/month/index', NAVS[0] && NAVS[0].url);
+  mkPage(mut2).goImport();
+  check('G2 跳错路径（跳 M1）后断言转红（非假绿）',
+    !NAVS[0] || NAVS[0].url !== '/subpkg/biz/takeaway/index?tab=import', NAVS[0] && NAVS[0].url);
 
-  console.log('\n===== R887d 四象限页面桩守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
+  console.log('\n===== R887d/R888c 四象限页面桩守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN ? 1 : 0);
 })();

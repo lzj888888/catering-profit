@@ -1,4 +1,4 @@
-// tools/check_profit_flow_closure.js —— 第 348 套件（R815）
+// tools/check_profit_flow_closure.js —— 第 347 套件（R815）
 //
 // 守：M1 结果页「钱是怎么算出来的」五行等式，必须和落库利润**算得平**。
 //

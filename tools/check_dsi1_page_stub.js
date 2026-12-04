@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/check_dsi1_page_stub.js —— R585（第 226 套件）
+// tools/check_dsi1_page_stub.js —— R585（第 225 套件）
 //
 // 用途：证明「云函数回了 DSI-1 的预览数据后，导入页把它组装成什么」。
 //   这一层桩的是 Page / wx / getApp，但**页面源码是真的跑**（不复制逻辑），

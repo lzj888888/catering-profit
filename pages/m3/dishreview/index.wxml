@@ -135,56 +135,16 @@
     <!-- ▲ 关闭「更多分析」折叠区（覆盖率 / C 档 / 自助餐 / 阈值 都在这里面，只是折起来） -->
     </block>
 
-    <!-- 空态 -->
+    <!-- 空态：R888c 占比估算下线后只留纯状态说明。不给按钮——
+         上方 !bills.length 块已有【导入销量表】入口（goImport），这里再加就是第三个重复按钮
+         （R888 两家一致判"同名导入按钮重复=设计缺陷"）。 -->
     <view class="card2" wx:if="{{empty}}">
       <view class="muted">{{t.reviewEmpty}}</view>
     </view>
 
-    <!-- ===== R307：占比拆分参考榜（**估算**）=====
-         为什么只放空态：实测销量拿不到时，这是唯一能让 M3「打开就有东西看」的路（见 utils/shareSplit.js 头注）。
-         放在空态 ⇒ **天然不与实测榜混排**（R306 铁律①），不需要额外做互斥逻辑。
-         ⚠️ 结果区必须固定挂一行「按你填的占比估算，不是实测」(splitNote) —— 不许让老板以为是实测。 -->
-    <view class="card2" wx:if="{{empty && splitCards.length}}">
-      <view class="cell drill-head" bindtap="onSplitOpen">
-        <text class="lbl">{{t.splitTitle}}</text>
-        <text class="val">{{splitOpen ? t.collapse : t.expand}}</text>
-      </view>
-      <block wx:if="{{splitOpen}}">
-        <view class="muted">{{t.splitIntro}}</view>
-        <view class="muted">{{t.splitOrderLabel}}：{{splitHasOrder ? splitOrderCount : '—'}}</view>
-        <!-- 🔴 R887c：口径旁注常驻（不折叠，紧跟订单数下方）——两家确认：避免老板误以为是全渠道订单数 -->
-        <view class="muted scope-note">{{t.quadScopeNote}}</view>
-        <!-- 🔴 R887c：没有有效订单数 ⇒ inline 提示条 + 内联「去补填」按钮（位于占比估算区上方）。
-             没有直达处理函数，按钮走跳 M1 收入登记（订单数在那里填），不用 toast 糊弄。 -->
-        <view class="warn" wx:if="{{!splitHasOrder}}">
-          <text>{{t.splitNoOrder}}</text>
-          <button class="btn-small inline-btn" bindtap="goFillOrder">{{t.splitFillBtn}}</button>
-        </view>
-        <block wx:if="{{splitHasOrder}}">
-          <view class="cell" wx:for="{{splitRows}}" wx:key="rid" wx:for-index="si">
-            <picker class="lbl" range="{{splitOptions}}" value="{{item.cardIdx}}" data-idx="{{si}}" bindchange="onSplitPick">
-              <text>{{item.name || t.splitPickPh}}</text>
-            </picker>
-            <input class="val" type="digit" value="{{item.pctText}}" placeholder="{{t.splitPctPh}}"
-              data-idx="{{si}}" bindinput="onSplitPct" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="btn-del" data-idx="{{si}}" bindtap="onSplitDel">×</text>
-          </view>
-          <view class="group-ops">
-            <button class="btn-mini" wx:if="{{splitRows.length < splitMax}}" bindtap="onSplitAdd">{{t.splitAdd}}</button>
-            <button class="btn-mini" bindtap="onSplitCalc">{{t.splitCalc}}</button>
-          </view>
-          <view class="warn" wx:if="{{splitErr}}">{{splitErr}}</view>
-          <block wx:if="{{splitResult}}">
-            <view class="muted">{{t.splitResultTitle}} · {{t.splitTotal}} {{t.cur}}{{splitResult.sumContribText}}</view>
-            <view class="cell" wx:for="{{splitResult.list}}" wx:key="index" wx:for-index="ri">
-              <text class="lbl">{{item.name}}<text class="warn" wx:if="{{item.loss}}"> {{t.splitLossTag}}</text></text>
-              <text class="val">{{t.splitQty}} {{item.qtyText}} · {{t.splitContrib}} {{t.cur}}{{item.contribText}}</text>
-            </view>
-            <view class="muted">{{t.splitNote}}</view>
-          </block>
-        </block>
-      </block>
-    </view>
+    <!-- R888c：占比估算参考榜已整体下线（M3/M1 独立 + 算法基数错）。
+         空态仅保留 reviewEmpty 引导：「还没有堂食销量 —— 点「导入销量表」就能导」，
+         实测销量走粘贴导入（R885），不再估算、不再读 M1 订单数。 -->
 
     <!-- 堂食榜（两来源分开呈现；外卖空态另列，不混榜）
          🔴 A8（2026-11-05）：免费档只给「销量排行」—— 表头与行都**隐藏毛利/毛利率两列**

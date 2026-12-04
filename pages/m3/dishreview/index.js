@@ -22,7 +22,6 @@ const dh = require('../../../utils/dataHealth.js');
 // R615 M3 决策台：把复盘出参组织成「该动哪道菜」（纯函数，零云函数改动）
 const M3D = require('../../../utils/m3Decision.js');
 // 🔴 R307：占比拆分参考榜（纯函数）—— 外卖销量拿不到时的**轻量补位**，见模块头注（含三条铁律）
-const { splitRank, MAX_ROWS, qtyText } = require('../../../utils/shareSplit.js');
 
 const fenYuan = (fen) => (Number(fen) || 0) / 100;
 const fmtYuan = (fen) => fenYuan(fen).toFixed(2);
@@ -35,11 +34,7 @@ const _ymdOf = (ts) => {
 };
 const _ymOf = (ts) => _ymdOf(ts).slice(0, 7);
 const fmtPct = (p) => (Number(p) || 0).toFixed(2) + '%';
-// R606-bis：行级可编辑循环的稳定身份键工厂（与 month/input.js 同款）。
-//   wx:for 用位置键 + 每次按键整体重赋值数组 ⇒ 原生 <input> 按下标复用 DOM ⇒ 节点身份错位、
-//   表现为「框填不进/丢焦点」。rid 仅渲染层用，提交时由 onSplitCalc 重建干净 payload（不含 rid）。
-const _ridPrefix = 'k' + Date.now().toString(36) + '_';
-let _ridSeq = 0;
+// R888c：占比估算下线，原 R606-bis 行级身份键工厂（ensureRid/_ridPrefix/_ridSeq）一并清除。
 
 // R689（M3 优化 A）：中位数 —— 四象限的分界线用它，不用平均数。
 // 为什么不用平均数：一家店若有一道爆款卖 300 份、其余 20 份，
@@ -49,12 +44,6 @@ function medianOf(arr) {
   const n = a.length;
   if (!n) return 0;
   return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
-}
-
-function ensureRid(r) {
-  if (!r) r = {};
-  if (!r.rid) r.rid = _ridPrefix + (_ridSeq++).toString(36);
-  return r;
 }
 
 Page({
@@ -92,31 +81,9 @@ Page({
       // 🔴 R783：类目缺失的直达按钮文案（漏登记 = 按钮空白，守 check_page_terms）
       quadFillCat: TERMS.card.quadFillCat,
       // R887c：口径旁注常驻（订单数输入框下方，不折叠）+ 折叠标题明确化
-      quadScopeNote: TERMS.card.quadScopeNote,
-      quadCalcFoldTitle: TERMS.card.quadCalcFoldTitle,
       noteFoldTitle: TERMS.card.noteFoldTitle,
-      splitFillBtn: TERMS.card.splitFillBtn,
       reviewAfterFact: TERMS.card.reviewAfterFact,
-      // 🔴 R307：占比拆分参考榜（估算）—— 逐条列举，漏登记 = 页面静默空白（守 check_page_terms）
-      splitTitle: TERMS.card.splitTitle,
-      splitIntro: TERMS.card.splitIntro,
-      splitOrderLabel: TERMS.card.splitOrderLabel,
-      splitNoOrder: TERMS.card.splitNoOrder,
-      splitPickPh: TERMS.card.splitPickPh,
-      splitPctPh: TERMS.card.splitPctPh,
-      splitAdd: TERMS.card.splitAdd,
-      splitCalc: TERMS.card.splitCalc,
-      splitResultTitle: TERMS.card.splitResultTitle,
-      splitNote: TERMS.card.splitNote,
-      splitQty: TERMS.card.splitQty,
-      splitContrib: TERMS.card.splitContrib,
-      splitLossTag: TERMS.card.splitLossTag,
-      splitTotal: TERMS.card.splitTotal,
-      splitErrNoRows: TERMS.card.splitErrNoRows,
-      splitErrDup: TERMS.card.splitErrDup,
-      splitErrPct: TERMS.card.splitErrPct,
-      splitErrSum: TERMS.card.splitErrSum,
-      splitErrNoPrice: TERMS.card.splitErrNoPrice,
+      // R888c：占比估算 20 键已下线（M3/M1 独立 + 算法基数错），不再注册
       reviewDineIn: TERMS.card.reviewDineIn,
       reviewTakeaway: TERMS.card.reviewTakeaway,
       reviewTakeawayEmpty: TERMS.card.reviewTakeawayEmpty,
@@ -280,17 +247,7 @@ Page({
     unmatched: [],           // 未匹配菜品
     totals: null,
     empty: false,
-    // 🔴 R307：占比拆分参考榜（**估算**）。只在空态渲染 ⇒ 天然不与实测榜混排（R306 铁律①）。
-    //   `splitCards` 与 `loadCards()` 同一次 `getCostCard({})` 派生，**不新增读接口**。
-    splitOpen: false,
-    splitCards: [],        // [{ code, name, priceFen, costFen }]
-    splitOptions: [],      // picker 显示名
-    splitRows: [],         // [{ cardIdx, name, pctText }]
-    splitOrderCount: 0,    // 本月外卖有效订单数（来自 M1 已落库的 sub_items[].qty）
-    splitHasOrder: false,
-    splitResult: null,     // 算完才赋值；null ⇒ 不渲染结果区
-    splitErr: '',          // 人话（按 code 查 terms）
-    splitMax: 5,
+    // R888c：占比估算 data 字段已下线（M3/M1 独立 + 算法基数错）
     // R252：已导入账单列表（getSalesBills 读侧；与复盘榜同源集合，但**独立读取**）
     bills: [],
     billsSummary: null,
@@ -696,10 +653,8 @@ Page({
     this._setTrunc('review', dh.isTruncated(d));
     // 🔴 R255：成本卡列表（「关联」picker 用）。**必须在这里先拉** —— 下面构造
     //   unmatched（显示已关联卡名）与 mappings（显示卡名）都要用它做 code→name。
-    const { cardOptions, cardCodes, nameByCode, splitCards, truncated: cardsTruncated } = await this.loadCards();
+    const { cardOptions, cardCodes, nameByCode, truncated: cardsTruncated } = await this.loadCards();
     this._setTrunc('cards', cardsTruncated);
-    // R307：占比估算的候选卡（与「关联」picker 同源，不额外读库）
-    this.setData({ splitCards, splitOptions: (splitCards || []).map((c) => c.name) });
 
     // 🔴 A8（2026-11-05）：免费档云端只回 `free_top`（销量 Top N，**不含成本/毛利字段**），
     //   付费档回完整 `dine_in`。这里只是**换数据源**，下游覆盖率/未匹配/映射逻辑一行不动 ——
@@ -1051,114 +1006,9 @@ Page({
     if (any !== this.data.truncated) this.setData({ truncated: any });
   },
 
-  // 🔴 R887c：占比估算缺「本月外卖有效订单数」时的直达补填入口。
-  //   订单数不是手填的，是从 M1 账本 income_items(category=takeaway) 自动读取
-  //   ⇒ 只能带老板去月度核算页填外卖收入，填完回来本页重新读。
-  goFillOrder() {
-    wx.navigateTo({ url: '/subpkg/biz/month/index' });
-  },
-
-  // ===== R307：占比拆分参考榜（估算 · 仅在空态）=====
-  // 🔴 为什么在空态：实测销量拿不到时这是唯一能让 M3「打开就有东西看」的路；
-  //   放在空态 ⇒ **天然不与实测榜混排**（R306 铁律①），不用额外做互斥逻辑。
-
-  async onSplitOpen() {
-    const next = !this.data.splitOpen;
-    this.setData({ splitOpen: next });
-    // 懒加载：只有真打开才去读 M1（避免每次进页多一次云调用）
-    if (!next || this.data.splitHasOrder) return;
-    const n = await this.fetchOrderCount();
-    this.setData({ splitOrderCount: n, splitHasOrder: n > 0 });
-  },
-
-  /** 本月外卖有效订单数（M1 已落库的 `sub_items[].qty`，与 R302「到手账」同一取法） */
-  async fetchOrderCount() {
-    try {
-      const d = await api.call('getLedger', { month: this.data.month });
-      let n = 0;
-      for (const it of (d.income_items || [])) {
-        if (!it || it.category !== 'takeaway') continue;
-        for (const si of (it.sub_items || [])) n += Number(si && si.qty) || 0;
-      }
-      return n;
-    } catch (e) {
-      return 0;   // 读不到 ⇒ 当"没填"处理，页面会让他去补（**不编 0 单**）
-    }
-  },
-
-  // R606-bis：行为行级可编辑循环提供稳定身份键（不随数组重排/重赋值而漂），
-  // 原生 <input> 按下标复用 DOM ⇒ 位置键会导致「框填不进/丢焦点」。rid 仅渲染层用。
-  onSplitAdd() {
-    const rows = (this.data.splitRows || []).slice();
-    if (rows.length >= MAX_ROWS) return;
-    rows.push(ensureRid({ cardIdx: -1, name: '', pctText: '' }));
-    // 改了输入 ⇒ 旧结果作废（防"结果区还显示上一次的数"）
-    this.setData({ splitRows: rows, splitResult: null, splitErr: '' });
-  },
-
-  onSplitDel(e) {
-    const i = Number(e.currentTarget.dataset.idx);
-    const rows = (this.data.splitRows || []).slice();
-    rows.splice(i, 1);
-    this.setData({ splitRows: rows, splitResult: null, splitErr: '' });
-  },
-
-  onSplitPick(e) {
-    const i = Number(e.currentTarget.dataset.idx);
-    const rows = (this.data.splitRows || []).slice();
-    const ci = Number(e.detail.value);
-    const card = (this.data.splitCards || [])[ci] || {};
-    // ⚠️ 选重了**不自动去重**（静默改用户输入更糟）⇒ 交给 checkShares 报 `dupCard`
-    // R606-bis：用 Object.assign 保留原行的 rid（否则整行重建会丢稳定键 ⇒ 输入框错位）
-    rows[i] = Object.assign({}, rows[i], { cardIdx: ci, name: card.name || '', pctText: rows[i].pctText || '' });
-    this.setData({ splitRows: rows, splitResult: null, splitErr: '' });
-  },
-
-  onSplitPct(e) {
-    const i = Number(e.currentTarget.dataset.idx);
-    const rows = (this.data.splitRows || []).slice();
-    rows[i] = Object.assign({}, rows[i], { pctText: e.detail.value });
-    this.setData({ splitRows: rows, splitResult: null, splitErr: '' });
-  },
-
-  onSplitCalc() {
-    const rows = (this.data.splitRows || []).map((r) => {
-      const c = (this.data.splitCards || [])[r.cardIdx] || {};
-      return { cardCode: c.code || '', name: c.name || '', priceFen: c.priceFen, costFen: c.costFen, pctText: r.pctText };
-    });
-    const res = splitRank({ orderCount: this.data.splitOrderCount, rows });
-    const T = this.data.t;
-    if (res.needOrderCount) { this.setData({ splitResult: null, splitErr: T.splitNoOrder }); return; }
-    if (res.errors.length) {
-      const map = {
-        noRows: T.splitErrNoRows, dupCard: T.splitErrDup, pctInvalid: T.splitErrPct,
-        pctOver: T.splitErrPct, pctSumOver: T.splitErrSum, noPrice: T.splitErrNoPrice,
-      };
-      const msgs = res.errors.map((c) => map[c]).filter((x) => !!x);
-      this.setData({ splitResult: null, splitErr: msgs.join('；') });
-      return;
-    }
-    const list = (res.list || []).map((x) => ({
-      name: x.name,
-      sharePct: x.sharePct,
-      qtyText: qtyText(x.estQty),
-      unitGrossText: api.fenToYuan(x.unitGrossFen, 2),
-      contribText: api.fenToYuan(x.contribFen, 2),
-      // 亏损菜**必须原样露出**（负号 + 标记），不许显示成 0 或省略
-      loss: x.loss,
-      neg: x.contribFen < 0,
-    }));
-    this.setData({
-      splitErr: '',
-      splitResult: {
-        list,
-        totalPctText: String(res.totalPct),
-        sumQtyText: qtyText(res.sumEstQty),
-        sumContribText: api.fenToYuan(res.sumContribFen, 2),
-        sumNeg: res.sumContribFen < 0,
-      },
-    });
-  },
+  // 🔴 R888c：占比估算参考榜已下线。原因：算法用「M1 外卖订单数 × 占比」当份数，
+  //   隐含"一单只点一道菜"，外卖一单多菜 ⇒ 系统性低估；且 M3 与 M1 独立，不该读 M1 账本。
+  //   实测销量改走粘贴导入（R885），空态只保留「导入销量表」引导。
 
   // ===== R255：成本卡列表（供「关联」picker 用）=====
   //   复用既有 `getCostCard({})`（出参 list[] = 该店各卡的最新版本），**不新增读接口**。
@@ -1184,20 +1034,10 @@ Page({
       });
       // 🔴 R299：把 `truncated` **带出去**（由调用方统一汇总显示，见 _setTrunc）。
       //   卡少了 ⇒ picker 选项少 ⇒ 用户明明有卡却挂不上，且零提示（静默少卡）。
-      // 🔴 R307：同时派生 `splitCards`（占比估算用）—— **同一次读、不新增接口**。
-      //   售价/成本取该卡**最新版本**（byCode 已按 version 取大）；缺值按 0（后面 `checkShares` 会拦 `noPrice`）。
-      const splitCards = codes.map((cc) => {
-        const c = byCode.get(cc) || {};
-        return {
-          code: cc,
-          name: nameByCode[cc] || cc,
-          priceFen: Number(c.price_fen) || 0,
-          costFen: Number(c.total_cost_fen) || 0,
-        };
-      });
-      return { cardCodes: codes, cardOptions, nameByCode, splitCards, truncated: dh.isTruncated(res) };
+      // R888c：占比估算的 splitCards 派生已下线，loadCards 只供「关联」picker 用。
+      return { cardCodes: codes, cardOptions, nameByCode, truncated: dh.isTruncated(res) };
     } catch (e) {
-      return { cardCodes: [], cardOptions: [], nameByCode: {}, splitCards: [], truncated: false };
+      return { cardCodes: [], cardOptions: [], nameByCode: {}, truncated: false };
     }
   },
 

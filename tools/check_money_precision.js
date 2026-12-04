@@ -339,11 +339,7 @@ const REGISTRY = {
   'subpkg/biz/card/index.js': {
     'PAREN|) * 100|#1': ['ratio', 'R309 成本变动：变化百分比 = (本版-上版) x 100 / 上版 -- 不是元->分'],
   },
-  'utils/shareSplit.js': {
-    'IDENT|totalPct * 100|#1': ['ratio', 'R307 占比合计归一到 2 位小数（33.3+33.3+33.4 的浮点尾差）—— **不是**元→分'],
-    'IDENT|pct * 100|#1': ['ratio', 'R307 占比归一到 2 位小数后回报 —— **不是**元→分'],
-    'IDENT|unitGrossFen * 100|#1': ['ratio', 'R307 单份毛利率：毛利 ÷ 售价 → 百分数 —— **不是**元→分'],
-  },
+  // R888c：占比估算下线，utils/shareSplit.js 三条登记随之删除（文件已删）
   'utils/importSanity.js': {
     'IDENT|avgYuan * 100|#1': ['ratio', 'R303 一级校验：均价（元）归一到 2 位小数后再回报 —— **不是**元→分换算'],
   },

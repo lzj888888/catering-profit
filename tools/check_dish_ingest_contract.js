@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/check_dish_ingest_contract.js —— 菜品明细采集契约守卫（R574 · 第 222 套件）
+// tools/check_dish_ingest_contract.js —— 菜品明细采集契约守卫（R574 · 第 221 套件）
 //
 // 为什么必须机器守（写在前面，避免将来有人把它当"又一个 grep 套件"删掉）：
 //   `external_sales_daily` 这张表只有**一个** `biz_date`，没有字段表达「这一行代表 1 天还是 7 天」。
