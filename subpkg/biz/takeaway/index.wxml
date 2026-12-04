@@ -350,6 +350,12 @@
         <text class="val">{{importZeroAmountQty.length}} {{t.importRowUnit}}</text>
       </view>
       <view class="warn" wx:if="{{importGrade && !importGrade.pass}}">{{t.importFail}}</view>
+      <!-- 🔴 R883：导入前体检 —— 覆盖提示 + 菜名匹配（老板点确认前就该看到） -->
+      <view class="warn" wx:if="{{importExistText}}">{{t.importExistTitle}}</view>
+      <view class="muted" wx:if="{{importExistText}}">{{importExistText}}</view>
+      <view class="warn" wx:if="{{importCardNoCardText}}">{{importCardNoCardText}}</view>
+      <view class="muted" wx:if="{{importCardMissingText}}">{{importCardMissingText}}</view>
+      <button class="btn ghost btn-small" wx:if="{{importCardNoCardText || importCardMissingText}}" bindtap="goBuildCard">{{t.importCardGoBuild}}</button>
       <!-- 🔴 R250：门禁失败的**原因**（此前只渲染上面那句笼统话，用户看不出是"这份文件没数据"）。
            `importFailReason` 为空串时整行不渲染（例如形态 C 预览期的 platform_missing 不算门禁失败）。 -->
       <view class="muted" wx:if="{{importGrade && !importGrade.pass && importFailReason}}">{{importFailReason}}</view>
@@ -407,6 +413,12 @@
       <view class="warn" wx:if="{{importGrade && !importGrade.pass}}">{{t.importFail}}</view>
       <!-- 🔴 R250：同上分支 —— 门禁失败原因必须透出（现场：京东 SKU 级空模板 ⇒ CHANNEL_EMPTY）。 -->
       <view class="muted" wx:if="{{importGrade && !importGrade.pass && importFailReason}}">{{importFailReason}}</view>
+      <!-- 🔴 R883：平面 A（堂食菜品销售统计）也要做体检 —— 覆盖提示 + 菜名匹配 -->
+      <view class="warn" wx:if="{{importExistText}}">{{t.importExistTitle}}</view>
+      <view class="muted" wx:if="{{importExistText}}">{{importExistText}}</view>
+      <view class="warn" wx:if="{{importCardNoCardText}}">{{importCardNoCardText}}</view>
+      <view class="muted" wx:if="{{importCardMissingText}}">{{importCardMissingText}}</view>
+      <button class="btn ghost btn-small" wx:if="{{importCardNoCardText || importCardMissingText}}" bindtap="goBuildCard">{{t.importCardGoBuild}}</button>
       <button class="btn primary" wx:if="{{importGrade && importGrade.pass}}" style="margin-top:24rpx;" bindtap="onConfirmImport">{{t.importConfirm}}</button>
       </block>
     </view>

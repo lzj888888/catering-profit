@@ -219,6 +219,12 @@
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
       <view class="section-title">{{t.quadSectionTitle}}</view>
       <view class="quad-boundary">{{t.quadBoundary}}</view>
+      <!-- 🔴 R883：四象限的**前置条件**（李老师要求：要有地方提示带哪些列、必须先建成本卡、
+           菜名要和收银系统一致）。做成**一行常驻提示**，点它去建卡/关联页 ——
+           不折叠、不新增交互（本页没有折叠机制，为一段说明新造一套不划算）。
+           ⚠️ 为什么必须写在页面上：菜名不一致（「宫保鸡丁」vs「宫保鸡丁盖饭」）会静默算成两道菜，
+           老板只会觉得"少了菜"，不会想到是名字对不上。 -->
+      <view class="quad-prereq" bindtap="goMap">{{t.quadPrereqLine}} ›</view>
       <!-- 🔴 R782：先说清这四格是「按类目比」还是「全店一起比」。
            改前无条件印「主菜跟主菜比」，而 category 在默认建卡流程里是看不见的 ⇒ 那句是假的。 -->
       <view class="quad-scope" wx:if="{{quadrant.ok}}">{{quadrant.scopeText}}</view>

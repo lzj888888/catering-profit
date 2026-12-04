@@ -30,6 +30,7 @@ const {
   DISH_SHAPES, detectDishMatrix, parseDishSales, parseDishSalesC, parseDishSalesD, dishRefId, saleDocId,
   BILL_IMPORT_ENABLED,   // R259：账单导入开关（只作用账单，形态 A/B/C 不受影响）
   detectDupImport,       // R271：跨平台重复导入检测（纯函数，零 IO ⇒ 守卫/探针可直测）
+  rangesOverlap,         // R883：区间重叠判定（覆盖提示用）
   diagnoseColumns,       // R286：认不出表形态时「缺哪几列」诊断（走 ok 通道，见 :111 附近说明）
 } = require('./service');
 const { validateInput } = require('./validate');
@@ -65,6 +66,69 @@ async function detectDupFromDb(shopId, platform, groups) {
     });
   });
   return detectDupImport(existing, incoming, platform);
+}
+
+// ===== R883：导入前体检（覆盖概览 + 菜名匹配）=====
+// 两件事都在**预览期**做——老板点「确认导入」之前就该知道：
+//   ① 库里已有同渠道数据，本次会不会覆盖（而不是导完才发现翻倍）；
+//   ② 这次导入的菜名，有几道在成本卡里找得到（找不到的进了四象限也没毛利，等于白导）。
+// ⚠️ 都走 `da.listAll`（与读侧 getDishReview 同一入口），分页/软删/上限口径同源。
+
+// ① 已有数据概览：同店同渠道、与本次区间**重叠**的旧行 → 汇总给老板看
+async function fetchExistingRange(shopId, platform, from, to) {
+  const da = common.dataAdapter.makeAdapter(db);
+  const res = await da.listAll('external_sales_daily', { shop_id: shopId });
+  const rows = (res && res.data) || [];
+  const hits = [];
+  for (const r of rows) {
+    const p = (r.platform == null ? '' : String(r.platform)).trim();
+    if (p !== platform) continue;
+    // 一行可能是「区间汇总」（period_from/to 跨多天）也可能是逐日行，两种都要按区间判重叠
+    const rf = (r.period_from || r.biz_date || '');
+    const rt = (r.period_to || r.biz_date || '');
+    if (!rangesOverlap(rf, rt, from, to)) continue;
+    hits.push(r);
+  }
+  if (!hits.length) return null;
+  let qty = 0, amountFen = 0;
+  let minD = '', maxD = '';
+  for (const r of hits) {
+    qty += (Number(r.qty) || 0);
+    amountFen += (Number(r.amount) || 0);
+    const f = (r.period_from || r.biz_date || '');
+    const t2 = (r.period_to || r.biz_date || '');
+    if (f && (!minD || f < minD)) minD = f;
+    if (t2 && (!maxD || t2 > maxD)) maxD = t2;
+  }
+  return { rows: hits.length, qty: qty, amountFen: amountFen, from: minD, to: maxD };
+}
+
+// ② 菜名匹配体检：本次要导入的菜，有几道能在成本卡里找到
+//   判据与读侧完全一致：先按归一菜名精确匹配（成本卡 name 归一后同名）。
+//   ⚠️ 只报「找不找得到」，不做模糊猜测 —— 模糊猜错比不猜更坏（会把宫保鸡丁盖饭算成宫保鸡丁）。
+async function checkCardMatch(shopId, dishKeys) {
+  const da = common.dataAdapter.makeAdapter(db);
+  let cards = [];
+  try {
+    const res = await da.listAll('shop_cost_card', { shop_id: shopId });
+    cards = (res && res.data) || [];
+  } catch (e) { cards = []; }
+  const names = new Set();
+  for (const c of cards) {
+    const nm = common.dishKey.normalizeDishName(c && c.name);
+    if (nm) names.add(nm);
+  }
+  const total = (dishKeys || []).length;
+  if (!total) return { total: 0, matched: 0, missing: [], noCard: names.size === 0 };
+  const missing = [];
+  let matched = 0;
+  for (const k of dishKeys) {
+    const nk = common.dishKey.normalizeDishName(k);
+    if (!nk) continue;
+    if (names.has(nk)) matched += 1;
+    else missing.push(nk);
+  }
+  return { total: total, matched: matched, missing: missing.slice(0, 20), noCard: names.size === 0 };
 }
 
 exports.main = async (event) => {
@@ -550,6 +614,41 @@ async function pruneStaleGroup(db, shopId, platform, bizDate, writtenIds, now) {
   return { pruned: pruned, failed: failed };
 }
 
+// ===== R883：按「重叠区间」整段软删（覆盖动作）=====
+// 为什么需要：`pruneStaleGroup` 只清**同一个 bizDate** 下的旧行。而老板「先导 7 天、再导整月」时，
+//   7 天表的 bizDate=末日(9/13)、整月表 bizDate=9/30 ⇒ 两者管不着彼此 ⇒ 旧行留下 ⇒ 叠加翻倍
+//   （真跑：3行/35份 → 6行/175份）。这里在**写入前**把与本次区间重叠的旧行整段软删，
+//   再整批插入 ⇒ 同一时段永远只有一份数据。
+// ⚠️ 与 `pruneStaleGroup` 并存不冲突：这里负责「跨 bizDate 的区间重叠」，那里负责「同一天内多余行」。
+async function pruneOverlapRange(shopId, platform, from, to, now) {
+  if (!from || !to) return { pruned: 0, failed: 0 };
+  let rows = [];
+  try {
+    const res = await db.collection('external_sales_daily')
+      .where({ shop_id: shopId, platform: platform, is_deleted: false })
+      .field({ _id: true, biz_date: true, period_from: true, period_to: true })
+      .limit(1000)
+      .get();
+    rows = (res && res.data) || [];
+  } catch (e) {
+    return { pruned: 0, failed: 1 };   // 读失败 ⇒ 状态未知哨兵（与 pruneStaleGroup 同口径）
+  }
+  let pruned = 0, failed = 0;
+  for (const r of rows) {
+    if (!r || !r._id) continue;
+    const rf = (r.period_from || r.biz_date || '');
+    const rt = (r.period_to || r.biz_date || '');
+    if (!rangesOverlap(rf, rt, from, to)) continue;
+    try {
+      await db.collection('external_sales_daily').doc(r._id).update({
+        data: { is_deleted: true, updated_at: now },
+      });
+      pruned++;
+    } catch (e) { failed++; }
+  }
+  return { pruned: pruned, failed: failed };
+}
+
 async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform }) {
   // 形态 B：套餐明细表 —— 不入库（组分已并入菜品表，禁止两表相加）
   if (dishDetect.shape === DISH_SHAPES.B) {
@@ -569,11 +668,20 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
 
   // 预览（不落库）
   if (!confirm) {
+    // 🔴 R883：导入前体检 —— 覆盖概览 + 菜名匹配（老板点确认前就该看到）
+    const _pf = parsed.periodFrom || parsed.bizDate;
+    const _pt = parsed.periodTo || parsed.bizDate;
+    const _existing = await fetchExistingRange(shopId, 'pos', _pf, _pt);
+    const _keys = [];
+    (parsed.rows || []).forEach((r) => { if (r.dishKey && _keys.indexOf(r.dishKey) < 0) _keys.push(r.dishKey); });
+    const _card = await checkCardMatch(shopId, _keys);
     return ok({
       shop_id: shopId,
       platform: 'pos',
       shape: DISH_SHAPES.A,
       grade,
+      existing: _existing,
+      cardCheck: _card,
       preview: {
         bizDate: parsed.bizDate,
         // R574 / #109：预览就把"这是几天"告诉前端（不落库也要能看见）。
@@ -597,6 +705,9 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
   if (prior) return ok(prior);
 
   const now = nowUtc();
+  // 🔴 R883：先按「重叠区间」整段软删旧行，再整批插入 —— 解决「7天→整月」叠加翻倍。
+  const _ovA = await pruneOverlapRange(shopId, 'pos',
+    parsed.periodFrom || parsed.bizDate, parsed.periodTo || parsed.bizDate, now);
   let written = 0;
   const writtenIds = new Set();   // R587：本次写了哪些 _id（用于清掉多余的旧行）
   for (let seq = 0; seq < parsed.rows.length; seq++) {
@@ -659,8 +770,8 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
     period_to: parsed.periodTo || parsed.bizDate,
     granularity: parsed.granularity,
     written,
-    pruned: prA.pruned,          // R587：清掉的旧残留行数
-    pruneFailed: prA.failed,     // R587：清理失败行数（>0 ⇒ 可能残留旧行）
+    pruned: prA.pruned + _ovA.pruned,   // R587：清掉的旧残留行（含 R883 区间重叠整段清）
+    pruneFailed: prA.failed + _ovA.failed,     // R587：清理失败行数（>0 ⇒ 可能残留旧行）
     totals: parsed.totals,
     nonInt: parsed.nonInt,
     unmatched: parsed.unmatched,
@@ -723,6 +834,18 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
       // 🔴 R271：跨平台重复检测结果（前端据此**在点确认之前**就警告，见 utils/api.js 的 msg 覆盖说明）。
       //   未选平台 ⇒ null（不是"没重复"）；前端只在 platform 有值后才读它。
       dup: (platform ? await detectDupFromDb(shopId, platform, parsed.groups) : null),
+      // 🔴 R883：导入前体检（仅当选了平台；未选 ⇒ null，前端不渲染）
+      //   ① existing：同店同渠道、与本次区间重叠的旧数据（老板据此决定是否覆盖）
+      //   ② cardCheck：本次菜名有几道能在成本卡里找到（找不到 = 进了四象限也没毛利）
+      existing: platform ? await fetchExistingRange(shopId, platform,
+        (parsed.groups[0] || {}).bizDate || '', (parsed.groups[parsed.groups.length - 1] || {}).bizDate || '') : null,
+      cardCheck: await (async () => {
+        const keys = [];
+        (parsed.groups || []).forEach((g) => (g.rows || []).forEach((r) => {
+          if (r.dishKey && keys.indexOf(r.dishKey) < 0) keys.push(r.dishKey);
+        }));
+        return checkCardMatch(shopId, keys);
+      })(),
       preview: {
         groups: parsed.groups,
         totals: parsed.totals,
@@ -756,8 +879,13 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
   if (prior) return ok(prior);
 
   const now = nowUtc();
+  // 🔴 R883：先按「重叠区间」整段软删旧行（覆盖语义），再插入。
+  //   形态 C 是逐日的 ⇒ 区间取首组 bizDate ~ 末组 bizDate。
+  const _cFrom = (parsed.groups[0] || {}).bizDate || '';
+  const _cTo = (parsed.groups[parsed.groups.length - 1] || {}).bizDate || _cFrom;
+  const _ovC = await pruneOverlapRange(shopId, platform, _cFrom, _cTo, now);
   let written = 0;
-  let prunedC = 0, pruneFailC = 0;
+  let prunedC = _ovC.pruned, pruneFailC = _ovC.failed;
   for (const g of parsed.groups) {
     const writtenIds = new Set();   // R587：本组写了哪些 _id
     for (let seq = 0; seq < g.rows.length; seq++) {

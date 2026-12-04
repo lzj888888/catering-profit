@@ -1044,9 +1044,26 @@ const TERMS = {
       importColsBody: '只要有 3 列就行：① 商品名／菜名　② 销量　③ 销售额。不会从后台导也没关系 —— 自己用 Excel 列这 3 列，一样能导入。',
       importBillRecognized: '识别到：{plat} · {rows} 行 · {months}',
       // v1.7 §2.5：形态 C（外卖商品销量）导入 —— platform 机器判不出 ⇒ 必须先选平台
-      importShapeCHint: '这是外卖商品销量表，请先选择平台再导入。',
+      importShapeCHint: '这是商品销量表。默认按「堂食」分析；如果这张表来自外卖平台，请在下面改选。',
       importPickPlatform: '请选择外卖平台',
       importPickPlatformHint: '选好平台后点「确认导入」即可落库。',
+      // ===== R883：导入前体检（覆盖提示 + 菜名匹配 + 堂食口径确认）=====
+      // 背景（李老师定调）：老板只想知道「这段时间哪些菜卖得多、哪些赚钱」。
+      //   只要能解析出日期/菜名/销量/销售额 + 成本卡，就能出四象限 —— 不防外卖，只把口径说清。
+      //   唯一必须处理的是：重复导入会叠加（真跑 7天+整月 = 35份变175份），导之前就要提示覆盖。
+      importDineConfirmTitle: '确认这是堂食分析',
+      importDineConfirmBody: '这批数据将按「堂食」进四象限分析。如果它其实是外卖平台的表，点「这是外卖」改选（外卖毛利按平台标价算，会偏高）。',
+      importDineConfirmOk: '是堂食，导入',
+      importDineConfirmTakeaway: '这是外卖',
+      // 覆盖提示：只在「同店同渠道 + 区间重叠」时出（9月与10月并存不提示）
+      importExistTitle: '⚠️ 这段时间库里已经有数据',
+      importExistBody: '已有 {range} 共 {rows} 行、{qty} 份、{amount} 元。这次导入会覆盖它们（旧数据软删留痕，不物理删除）。',
+      importExistConfirm: '确认覆盖',
+      // 菜名匹配体检：找不到的菜进了四象限也没毛利，必须在导之前告诉他
+      importCardAllOk: '这 {n} 道菜都能在成本卡里找到。',
+      importCardMissing: '⚠️ {n} 道菜在成本卡里找不到，导入后这几道算不了毛利：{names}',
+      importCardNoCard: '⚠️ 你还没建成本卡 —— 先建卡，导入的销量才能算出毛利。',
+      importCardGoBuild: '去建成本卡',
       importZeroAmountLabel: '零元行',
       // 🔴 R715（语义审计·自救路径）：同一份销量数据有**两个导入入口**（本 tab 与排行榜页），
       //   但清除入口只在排行榜页（`clearSalesBills`，R252/R707）。从本页导错的人在这里
@@ -2037,6 +2054,7 @@ const TERMS = {
     // 🔴 R876/R877：命名定「堂食量利四象限」+ 方位角标（只加展示、不改分类逻辑）
     quadSectionTitle: '堂食量利四象限',
     quadBoundary: '仅堂食单品；外卖/团购因核算规则不同暂不纳入，本结果不代表门店整体经营状况',
+    quadPrereqLine: '前提：先建好成本卡、菜名和收银系统一致；表里要有 日期/菜名/销量/销售额',
     quadBadgeStar: '左上',
     quadBadgeTraffic: '右上',
     quadBadgePotential: '左下',

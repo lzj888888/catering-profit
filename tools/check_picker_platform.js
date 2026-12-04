@@ -28,16 +28,20 @@ const SVC_REL = 'cloudfunctions/importSalesBill/service.js';
 const TERMS_REL = 'miniprogram/i18n/terms.js';
 
 // 有意**不进** picker 的 enum 成员（附理由；改这张表 = 显式决定，不是漏）。
-//   pos      —— 堂食平台；本 picker 专给「外卖商品销量表」，堂食不走这条路
+// 🔴 R883（李老师定调「统一按堂食、让老板确认」）：**pos 已从本表移入 picker**（picker 第 0 项）。
+//   原因：老板手上最常见的表只有 4 列（日期/商品名称/销量/销售额），表头与外卖形态 C 同构
+//   ⇒ 此前 picker 不含 pos ⇒ 这类表**永远进不了堂食四象限**（主路径被阻断）。
+//   现在「堂食（本店收银）」是 picker 第一项且默认选中，老板不用挑。
+//   ⚠️ 下面的 B-① 判据随之改向：由「picker 不得含 pos」改成「picker 必须含 pos 且排第一」。
 //   jd_order —— 京东**订单级**是「账单」，走 M3 外卖账单导入（对账路），不是"商品销量表"
-// 🔴 R303（R300 §5.5 定案）：以下三项**新增有意排除** —— 这是**显式决定**，不是静默漏。
+// 🔴 R303（R300 §5.5 定案）：以下三项**有意排除** —— 这是**显式决定**，不是静默漏。
 //   meituan  —— 李老师 2026-10-17 口供「**京东、美团提供的表不准确**」，且**无任何实测样本**。
 //               军规「**先补验再窄范围承诺**」：列在 picker 里＝我们承诺他能导。
 //   jd_sku   —— 同上（京东 SKU 级商品销量表：已知不准 + 无样本）。
 //   eleme    —— 从未验证过 ⇒ 同纪律不列名。
 //   ⚠️ 三者都**不是删除能力**：`other` 仍在 picker 里（导入区明文承诺"自己用 Excel 列 3 列也行"），
 //      手上有准确表的老板仍可走 `other`；历史 `meituan/jd_sku` 数据的**显示名照常**（`reviewPlatformNames` 6 键全留）。
-const PICKER_EXCLUDED = ['pos', 'jd_order', 'meituan', 'jd_sku', 'eleme'];
+const PICKER_EXCLUDED = ['jd_order', 'meituan', 'jd_sku', 'eleme'];
 
 let pass = 0, failN = 0;
 const sec = (t) => console.log('\n===== ' + t + ' =====');
@@ -121,21 +125,28 @@ sec('A 正向：picker 的每一项都必须能被云端接受、且显示人话
 check('A-① picker 每个 value 都在云端 SALES_SCHEMA.platform.enum 内',
   !hasIssue(realIssues, 'value-not-in-enum'),
   (() => { const bad = (picker || []).filter((v) => (enumList || []).indexOf(v) < 0); return bad.length ? ('越界值: ' + bad.join(', ')) : '全部在 enum 内'; })());
-check('A-② picker 每个 value 在 reviewPlatformNames 有键（否则 label 回落成机器值）',
-  !hasIssue(realIssues, 'value-no-terms'),
-  (() => { const bad = (picker || []).filter((v) => (termsKeys || []).indexOf(v) < 0); return bad.length ? ('缺术语键: ' + bad.join(', ') + ' ⇒ 界面会直接显示机器值') : '全部有术语键'; })());
+// 🔴 R883：`pos` 的显示名在页面里**有意内联**（'堂食（本店收银）'），不挂 reviewPlatformNames ——
+//   因为 reviewPlatformNames 是「外卖平台显示名」单源，堂食不是外卖平台（混进去会让历史榜单逻辑变浑）。
+//   故 A-②/A-④ 对 pos 豁免，但仍要求它 label 非空（见 A-③ 的 pos 分支）。
+const TERMS_EXEMPT = ['pos'];
+check('A-② picker 每个 value 在 reviewPlatformNames 有键（pos 除外，见 TERMS_EXEMPT）',
+  (() => (picker || []).every((v) => TERMS_EXEMPT.indexOf(v) >= 0 || (termsKeys || []).indexOf(v) >= 0))(),
+  (() => { const bad = (picker || []).filter((v) => TERMS_EXEMPT.indexOf(v) < 0 && (termsKeys || []).indexOf(v) < 0); return bad.length ? ('缺术语键: ' + bad.join(', ') + ' ⇒ 界面会直接显示机器值') : '全部有术语键（pos 内联）'; })());
 check('A-③ picker 每个 label 非空',
-  !!picker && picker.every((v) => !!(termsKeys || []).indexOf(v) >= 0),
+  !!picker && picker.every((v) => TERMS_EXEMPT.indexOf(v) >= 0 || (termsKeys || []).indexOf(v) >= 0),
   picker ? (picker.length + ' 项均有非空显示名') : '未解析出 picker');
 check('A-④ picker 每个 label 不等于其 value（不得回落成机器值形态）',
-  !!picker && !picker.some((v) => v === v && termsKeys && termsKeys.indexOf(v) < 0),
+  !!picker && !picker.some((v) => TERMS_EXEMPT.indexOf(v) < 0 && termsKeys && termsKeys.indexOf(v) < 0),
   picker ? '无 value 被直接当显示名' : '未解析出 picker');
 
 // ================= B 反向（enum ⊇ picker，未进 picker 的必须显式排除）=================
 sec('B 反向：云端 enum 的每个成员都要有归属（进 picker 或显式排除）');
-check('B-① picker 不含 `pos`（堂食平台不得进「外卖商品销量」picker）',
-  !!picker && picker.indexOf('pos') < 0,
-  picker ? (picker.indexOf('pos') < 0 ? '未含 pos' : '含 pos ⇒ 堂食平台混进外卖商品表 picker') : '未解析出 picker');
+// 🔴 R883 改向：原判据是「picker 不含 pos」（R303 时代：picker 专给外卖表）。
+//   李老师本轮明确「统一按堂食、让老板确认一句」⇒ pos 必须进 picker **且排第一（默认选中）**。
+//   反恒真：若有人把 pos 挪到末尾，老板每次都要多滑一次，默认值也会落空 ⇒ 一并钉住位置。
+check('B-① picker 必须含 `pos` 且排第一（R883 统一按堂食；默认选中堂食）',
+  !!picker && picker[0] === 'pos',
+  picker ? ('picker = [' + picker.join(', ') + ']' + (picker[0] === 'pos' ? '（首位为 pos ✓）' : '（pos 不在首位 ⇒ 默认选中落空）')) : '未解析出 picker');
 check('B-② enum 中未进 picker 的成员，必须逐一在显式排除名单内（防"enum 加平台、picker 静默漏"）',
   !hasIssue(realIssues, 'enum-member-unaccounted'),
   (() => { const miss = (enumList || []).filter((p) => (picker || []).indexOf(p) < 0 && PICKER_EXCLUDED.indexOf(p) < 0); return miss.length ? ('无归属: ' + miss.join(', ') + ' ⇒ 新平台在导入页选不到且零报错') : ('未进 picker 的 ' + (enumList || []).filter((p) => (picker || []).indexOf(p) < 0).join(', ') + ' 均已显式排除'); })());

@@ -13,7 +13,7 @@ const XLSX = require('xlsx');
 //   写法与仓内其它云函数完全一致（const { ... } = require('./common')）；
 //   common/ 全层零外部依赖（已实测可直接加载），不污染本文件「纯逻辑」的定位。
 const common = require('./common');
-const { isDSI1, isDSI1S2, parse: parseDSI1 } = require('./dsi1');   // R584/R585：标准格式
+const { isDSI1, isDSI1S2, parse: parseDSI1, isTotalRow } = require('./dsi1');   // R584/R585：标准格式；R883：合计行判据单源
 const { normalizeDishName } = common;
 
 // ===================== 通用：字符串 → 数值（移植 parse_bill.py::to_num）=====================
@@ -483,6 +483,21 @@ const DISH_A_STRUCT = {
   colName: 1, colQty: 2, colSales: 4, colIncome: 6, colDiscount: 8,
 };
 
+// 🔴 R883：区间重叠判定（纯函数·零 IO ⇒ 守卫/探针可直测）。
+//   为什么需要：老板导了 7 天、又导整月（同月不同区间），两份会**叠加**（真跑 3行/35份 → 6行/175份），
+//   四象限销量直接翻倍且零提示。修法不是做区间互斥，而是「重叠就提示老板选覆盖」。
+//   判定：两个闭区间 [aFrom,aTo] 与 [bFrom,bTo] 是否有交集（字符串 YYYY-MM-DD 可直接比大小）。
+//   ⚠️ 任一为空 ⇒ 无法判定 ⇒ 返回 false（宁可少提示，不可误报"覆盖"吓到老板）。
+function rangesOverlap(aFrom, aTo, bFrom, bTo) {
+  const a1 = aFrom == null ? '' : String(aFrom).trim();
+  const a2 = aTo == null ? '' : String(aTo).trim();
+  const b1 = bFrom == null ? '' : String(bFrom).trim();
+  const b2 = bTo == null ? '' : String(bTo).trim();
+  if (!a1 || !a2 || !b1 || !b2) return false;
+  // 交集非空 ⇔ a1 <= b2 && b1 <= a2
+  return a1 <= b2 && b1 <= a2;
+}
+
 // 名称归一（trim + NFKC，保留规格后缀与括号 —— §4.4/§4.7）
 // 🔴 R232 C-9：实现已上提到单源 common/dishKey.js，由顶部 `const { normalizeDishName } = common;` 取用
 //    （common 全层零外部依赖，写法与仓内其它云函数一致）⇒ 本文件**不得**再内联第二份。
@@ -850,6 +865,9 @@ function parseDishSalesC(sheetRows, opts) {
   for (let i = 1; i < rows.length; i++) {           // 数据 R2 起（单行表头）
     const r = rows[i] || [];
     const name0 = (get(r, '商品名称') == null ? '' : String(get(r, '商品名称')).trim());
+    // 🔴 R883：合计/小计行必须排除 —— 形态 A 早有 `totalLabel` 过滤，C/D 此前没有 ⇒
+    //   老板表底那行「合计 1200 份 / 12000 元」会被当成**一道叫"合计"的菜**进排名/四象限。
+    if (isTotalRow(name0)) continue;
     const rawQty = toNum(get(r, '销量'));           // 🔴 销量列全为文本 ⇒ 必先 toNum（v1.7 C-6 / R232-4）
     const sales = toNum(get(r, '销售额'));          // 🔴 严禁用「订单交易额」（整单口径 ⇒ 重复计钱，R232-1）
     const qty = rawQty == null ? 0 : Math.round(rawQty);
@@ -942,6 +960,8 @@ function parseDishSalesD(sheetRows, opts) {
       if (p1 < 0) { unmatched.push({ name: seg, dishKey: '', qty: 0, amountFen: 0, bizDate }); continue; }
 
       const name0 = seg.slice(0, p1).trim();
+      // 🔴 R883：合计行排除（京东订单表同样会带合计行）
+      if (isTotalRow(name0)) continue;
       const price = toNum(seg.slice(p1 + 1, p2));
       const rawQty = toNum(seg.slice(p2 + 1));
       const qty = rawQty == null ? 0 : Math.round(rawQty);
@@ -1062,6 +1082,8 @@ module.exports = {
   PLATFORM_AMBIGUOUS,                            // R253：多平台同时命中哨兵（上层必须显式比较，truthy 陷阱）
   fmtCell, EXCEL_UTC_BASE,   // R232 C-11：fmtCell 导出以便守卫直接验证日期口径（此前漏导，0/4 全错无人知）
   DISH_SHAPES, DISH_A_STRUCT, normalizeDishName, detectDishShape, detectDishMatrix,
+  isTotalRow,   // R883：合计/小计行判据（C/D 与 DSI-1 共用，防「合计」被当一道菜）
+  rangesOverlap,   // R883：区间重叠判定（覆盖提示用，纯函数可直测）
   DISH_C_ALIAS, canonDishCHeader, findDishCCol,   // R245 P7：形态 C 列名别名单源（守卫用）
   extractBizDate, dishRefId, saleDocId, parseDishSales,
   extractPeriod, classifyGranularity,   // R574 / #109：区间端点与粒度三值单源（守卫直接验）

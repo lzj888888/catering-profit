@@ -123,6 +123,8 @@
 
 /* ===== R876/R877：四象限命名/角标/边界/速查表/导出 + 外卖折叠（纯展示层） ===== */
 .quad-boundary { margin: -4rpx 0 12rpx; font-size: 28rpx; line-height: 1.5; color: #8A5A10; background: #FDF6E8; padding: 12rpx 16rpx; border-radius: 8rpx; }
+/* R883：四象限前置条件一行提示（可点去建卡/关联；字号 ≥28rpx 守 AD 门禁） */
+.quad-prereq { margin: 0 0 12rpx; font-size: 28rpx; line-height: 1.5; color: #1F5FA8; background: #EDF4FD; padding: 12rpx 16rpx; border-radius: 8rpx; }
 .quad-badge { display: inline-block; margin-top: 6rpx; font-size: 28rpx; color: #776C5E; background: #F1EFE8; padding: 2rpx 12rpx; border-radius: 20rpx; }
 .quad-table-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; padding: 18rpx 16rpx; min-height: 88rpx; line-height: 52rpx; background: #EEF4FB; border-radius: 8rpx; }
 .quad-table-t { font-size: 28rpx; color: #1e3a5f; }

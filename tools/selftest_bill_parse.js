@@ -111,8 +111,11 @@ check('前端 utils/gradeGate.js 与云端 SALES_SCHEMA 的 platform.enum 逐值
   'cloud=[' + (eCloud || []).join(',') + '] front=[' + (eFront || []).join(',') + ']');
 const platValidate = (vaSrc.match(/PLATFORMS = \[([^\]]*)\]/) || [])[1];
 const pv = platValidate ? platValidate.replace(/['"\s]/g, '').split(',').filter(Boolean) : [];
-check('入参 validate.js 的 PLATFORMS 含 jd_order/jd_sku 且不含 pos（入口不得把京东平台吞成空）',
-  pv.indexOf('jd_order') >= 0 && pv.indexOf('jd_sku') >= 0 && pv.indexOf('pos') < 0,
+// 🔴 R883：判据改向 —— 原要求「不含 pos」，但李老师定调「统一按堂食、让老板确认一句」，
+//   4 列简化表必须能以 pos 落库（否则永远进不了堂食四象限）。
+//   现在要求：含 jd_order/jd_sku（京东不得被吞成空）**且含 pos**（堂食入口放行）。
+check('入参 validate.js 的 PLATFORMS 含 jd_order/jd_sku 且含 pos（R883：堂食放行、京东不吞）',
+  pv.indexOf('jd_order') >= 0 && pv.indexOf('jd_sku') >= 0 && pv.indexOf('pos') >= 0,
   'PLATFORMS=[' + pv.join(',') + ']');
 
 // ============================================================================================

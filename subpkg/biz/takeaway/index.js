@@ -74,8 +74,15 @@ const DSI_HEADERS = ['日期', '渠道', '平台', '商品名称', '销量', '�
 //   · `eleme` —— 从未验证过 ⇒ 同纪律不列名（需要时归 `other`）。
 // ⚠️ `TERMS.card.reviewPlatformNames` 的**历史键必须全留**（meituan / eleme / jd_order / jd_sku / taobao / other）
 //   —— 已落库的历史数据显示名靠它，删了会让**历史榜单漏出机器值**（R271 老坑）。已核：6 键齐全。
-const IMPORT_PLATFORM_OPTIONS = ['taobao', 'other']
-  .map((v) => ({ value: v, label: (TERMS.card.reviewPlatformNames[v] || v) }));
+// 🔴 R883（李老师定调）：**不再防外卖**，改成「统一按堂食、让老板确认一句」。
+//   为什么加 `pos` 进 picker：老板手上最常见的表只有 4 列（日期/商品名称/销量/销售额），
+//   表头与外卖形态 C 完全同构 ⇒ `detectDishShape` 判成 C ⇒ 此前 picker 只有 taobao/other
+//   ⇒ platform 永远 ≠ 'pos' ⇒ **这类表根本进不了堂食四象限**（主路径被阻断）。
+//   现在 picker 第一项就是「堂食（本店收银）」，且**默认选它** —— 老板进来不用挑，
+//   直接就是他最常导的堂食；真导外卖的再自己改（改完有明显口径提示）。
+//   ⚠️ 其余平台选项的取舍（meituan/jd_sku/eleme 不列名）**维持 R303 原判**，不因本轮改动放宽。
+const IMPORT_PLATFORM_OPTIONS = ['pos', 'taobao', 'other']
+  .map((v) => ({ value: v, label: (v === 'pos' ? '堂食（本店收银）' : (TERMS.card.reviewPlatformNames[v] || v)) }));
 
 // 🔴 R271：平台机器值 → 显示名（**唯一映射处**）。
 //   `reviewPlatformNames` 里不含 'pos'（那是堂食，非外卖平台）⇒ 单独兜底，否则界面会漏出机器值。
@@ -271,6 +278,19 @@ Page({
       importPickPlatform: TK.importPickPlatform,
       importPickPlatformHint: TK.importPickPlatformHint,
       importZeroAmountLabel: TK.importZeroAmountLabel,
+      // 🔴 R883：导入前体检（覆盖 + 菜名匹配 + 堂食口径确认）—— wxml 用到即须登记，
+      //   否则页面渲染成**空白且零报错**（check_page_terms P2-1 会判红，正是防这个）。
+      importDineConfirmTitle: TK.importDineConfirmTitle,
+      importDineConfirmBody: TK.importDineConfirmBody,
+      importDineConfirmOk: TK.importDineConfirmOk,
+      importDineConfirmTakeaway: TK.importDineConfirmTakeaway,
+      importExistTitle: TK.importExistTitle,
+      importExistBody: TK.importExistBody,
+      importExistConfirm: TK.importExistConfirm,
+      importCardAllOk: TK.importCardAllOk,
+      importCardMissing: TK.importCardMissing,
+      importCardNoCard: TK.importCardNoCard,
+      importCardGoBuild: TK.importCardGoBuild,
       // R715：导错了的自救路径（清除入口在排行榜页）
       importClearFixTitle: TK.importClearFixTitle,
       importClearFixBody: TK.importClearFixBody,
@@ -370,6 +390,12 @@ Page({
     importPlatformMissing: false,       // 预览期平台必空（云函数回该标志）⇒ 不据此禁用「确认导入」
     // ===== R271：跨平台重复导入防护 =====
     importDup: null,                    // 云函数回的 { dup, platform, hit, scanned }
+    // 🔴 R883：导入前体检（云函数回） —— 覆盖提示 + 菜名匹配 + 堂食口径确认
+    importExist: null,                  // { rows, qty, amountFen, from, to } 或 null
+    importExistText: '',                // 覆盖提示正文（js 拼好，wxml 不拼字符串）
+    importCardMissingText: '',          // 菜名在成本卡里找不到的提示
+    importCardNoCardText: '',           // 还没建成本卡
+    importIsTakeawayChoice: false,      // 当前 picker 选的是外卖（用于显示口径提示）
     importDupText: '',                  // 警告正文（js 侧拼好，wxml 不做字符串处理）
     importDupFixText: '',               // 「改选『X』覆盖」引导句
     importDupBlock: false,              // 命中 ⇒ 禁用「确认导入」（防销量翻倍）
@@ -816,8 +842,11 @@ Page({
           importFailReason: '', importBillRecognizedText: '', importPlatformLabel: '',
           importSanityText: '',
           importPlatformMissing: false, importZeroAmountQty: [],
-          importDup: null, importDupText: '', importDupFixText: '', importDupBlock: false,
-          importDiagText: body,
+        importDup: null, importDupText: '', importDupFixText: '', importDupBlock: false,
+        // R883：体检态清空（诊断态没有有效预览）
+        importExist: null, importExistText: '', importCardMissingText: '', importCardNoCardText: '',
+        importIsTakeawayChoice: false,
+        importDiagText: body,
           importDiagFoundText: (dg.foundCols && dg.foundCols.length)
             ? (TK.importDiagFound || '').replace('{cols}', dg.foundCols.slice(0, 8).join('、')) : '',
         });
@@ -936,13 +965,21 @@ Page({
         importPlatformChoiceLabel: '',
         // 🔴 R271：形态 C 默认带上「上次用的平台」（老板每月导一次，不让他每次都重新想）。
         //   ⚠️ 只是**预选**，picker 里看得见、可改；不是静默替他选。
-        importPlatformIndex: isC ? this.savedPlatformIndex() : -1,
-        importPlatformChoice: (isC && this.savedPlatformIndex() >= 0)
-          ? (IMPORT_PLATFORM_OPTIONS[this.savedPlatformIndex()] || {}).value : '',
+        // 🔴 R883：**默认选「堂食」**（picker 第 0 项）—— 老板最常导的就是堂食，
+        //   不该让他每次都先挑平台。上次记忆过其它平台（如 taobao）则沿用记忆值。
+        //   ⚠️ 只是**预选**，picker 里看得见、可改；不是静默替他选（改外卖会有口径提示）。
+        importPlatformIndex: isC ? (this.savedPlatformIndex() < 0 ? 0 : this.savedPlatformIndex()) : -1,
+        importPlatformChoice: (isC
+          ? (IMPORT_PLATFORM_OPTIONS[(this.savedPlatformIndex() < 0 ? 0 : this.savedPlatformIndex())] || {}).value
+          : ''),
+        importIsTakeawayChoice: false,
         // 账单分支：把"这张表被认成什么了"说清楚（平台 + 行数 + 月份）⇒ 老板知道该换哪种表
         importPlatformLabel: platformLabel(d.platform),
         importBillRecognizedText: (!isC && p && p.totals) ? this.buildRecognizedText(d.platform, p) : '',
       });
+      // 🔴 R883：接上导入前体检（覆盖 + 菜名匹配）。放在 setData 之后单独一次，
+      //   因为它要读当前 picker 的选中值（默认堂食）来拼口径提示，且可能触发重复检测。
+      this.applyImportCheck(d);
       // 预选了平台 ⇒ 立刻查一次重复（不等点「确认导入」才报错）
       if (isC && this.data.importPlatformChoice) this.refreshDup();
     } catch (e) {
@@ -969,6 +1006,47 @@ Page({
     return parts.length ? ((T.importSanityTitle || '') + '：' + parts.join('；')) : '';
   },
 
+  // 🔴 R883：导入前体检 —— 把云函数回的 existing / cardCheck 拼成老板看得懂的两句话。
+  //   为什么在 JS 拼：wxml 不做字符串/浮点处理（本页一贯约定，见 buildSanityText）。
+  //   ⚠️ 空 ⇒ 回空串（不渲染），**不假报"一切正常"** —— 没提示≠体检通过。
+  applyImportCheck(d) {
+    const T = this.data.t;
+    const exist = d && d.existing;
+    const card = d && d.cardCheck;
+    let existText = '';
+    if (exist && exist.rows > 0) {
+      const range = (exist.from && exist.to)
+        ? (exist.from === exist.to ? exist.from : (exist.from + ' ~ ' + exist.to)) : '';
+      existText = String(T.importExistBody)
+        .replace('{range}', range || '（这段时间）')
+        .replace('{rows}', String(exist.rows || 0))
+        .replace('{qty}', String(exist.qty || 0))
+        .replace('{amount}', ((Number(exist.amountFen) || 0) / 100).toFixed(2));
+    }
+    let cardMissingText = '';
+    let cardNoCardText = '';
+    if (card) {
+      if (card.noCard) {
+        cardNoCardText = T.importCardNoCard || '';
+      } else if (card.missing && card.missing.length) {
+        cardMissingText = String(T.importCardMissing)
+          .replace('{n}', String(card.missing.length))
+          .replace('{names}', card.missing.slice(0, 5).join('、') + (card.missing.length > 5 ? ' 等' : ''));
+      }
+    }
+    this.setData({
+      importExist: exist || null,
+      importExistText: existText,
+      importCardMissingText: cardMissingText,
+      importCardNoCardText: cardNoCardText,
+    });
+  },
+
+  // 🔴 R883：picker 里改选平台时，同步「选的是不是外卖」——用于显示口径提示（不改任何算法）
+  syncTakeawayChoice(platform) {
+    this.setData({ importIsTakeawayChoice: !!platform && platform !== 'pos' });
+  },
+
   // 形态 C 平台选择（v1.7 §2.5：platform 机器判不出 ⇒ 必须选平台；未选 ⇒ 提交禁用）
   onImportPlatformPick(e) {
     const i = Number(e.detail.value);
@@ -980,6 +1058,7 @@ Page({
       // 换平台 ⇒ 先清掉上一次的重复判定（避免残留旧结论把按钮一直禁用）
       importDup: null, importDupText: '', importDupFixText: '', importDupBlock: false,
     });
+    this.syncTakeawayChoice(opt ? opt.value : '');
     if (opt && opt.value) this.refreshDup();
   },
 
@@ -1047,6 +1126,9 @@ Page({
       wx.showToast({ title: this.data.t.importPickPlatform, icon: 'none' });
       return;
     }
+    // 🔴 R883：先过「堂食口径确认」+「覆盖确认」两道，再落库。
+    const okToWrite = await this.askBeforeImport(platform);
+    if (!okToWrite) return;
     this.setData({ importing: true });
     try {
       wx.showLoading({ title: TK.importIng, mask: true });
@@ -1091,6 +1173,58 @@ Page({
     }
   },
 
+  // 🔴 R883：落库前的两道确认（**都只在前端做，不新增后端参数**）。
+  //   ① 堂食口径确认：老板点「确认导入」时，明确告诉他「这是堂食分析」——李老师原话
+  //      「你加一句说这是堂食分析，然后让他自己确认一下导进来是堂食的」。
+  //      如果其实是外卖，给一个「这是外卖」出口 → 直接把 picker 改到外卖，不落库。
+  //   ② 覆盖确认：库里有区间重叠的数据才弹（9月/10月并存不弹），说清会覆盖多少。
+  //   返回 true = 可以落库。
+  askBeforeImport(platform) {
+    const T = this.data.t;
+    return new Promise((resolve) => {
+      const doOverwriteCheck = () => {
+        if (!this.data.importExistText) { resolve(true); return; }
+        wx.showModal({
+          title: T.importExistTitle,
+          content: this.data.importExistText,
+          confirmText: T.importExistConfirm,
+          confirmColor: '#e74c3c',
+          cancelText: T.cancel || '取消',
+          success: (r) => resolve(!!r.confirm),
+          fail: () => resolve(false),
+        });
+      };
+      // 只有「选的是堂食」时才需要确认口径；选外卖的老板已经自己声明过了
+      if (platform !== 'pos') { doOverwriteCheck(); return; }
+      wx.showModal({
+        title: T.importDineConfirmTitle,
+        content: T.importDineConfirmBody,
+        confirmText: T.importDineConfirmOk,
+        cancelText: T.importDineConfirmTakeaway,
+        success: (r) => {
+          if (r.confirm) { doOverwriteCheck(); return; }
+          if (r.cancel) {
+            // 老板说「这是外卖」：不落库，把 picker 切到「其他」让他重新确认
+            const idx = IMPORT_PLATFORM_OPTIONS.findIndex((o) => o.value === 'taobao');
+            const i = idx >= 0 ? idx : IMPORT_PLATFORM_OPTIONS.length - 1;
+            const opt = IMPORT_PLATFORM_OPTIONS[i] || {};
+            this.setData({
+              importPlatformIndex: i,
+              importPlatformChoice: opt.value || '',
+              importPlatformChoiceLabel: opt.label || '',
+              importIsTakeawayChoice: true,
+              importExist: null, importExistText: '',
+            });
+            wx.showToast({ title: T.importPickPlatformHint, icon: 'none' });
+            this.refreshDup();
+          }
+          resolve(false);
+        },
+        fail: () => resolve(false),
+      });
+    });
+  },
+
   // P0#8：导入成功结果条 —— 两个出口 + 收起
   goRecon() { wx.navigateTo({ url: '/subpkg/tools/recon/index' }); },
   /**
@@ -1125,5 +1259,7 @@ Page({
   },
 
   goDishReview() { wx.navigateTo({ url: '/pages/m3/dishreview/index' }); },
+  // 🔴 R883：菜名在成本卡里找不到时，一键去建卡（建卡页已有，不新造）
+  goBuildCard() { wx.navigateTo({ url: '/subpkg/biz/card/index' }); },
   dismissDone() { this.setData({ importDone: false, importDoneText: '' }); },
 });

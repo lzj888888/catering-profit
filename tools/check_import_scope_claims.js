@@ -38,14 +38,21 @@ ok('⓪ 自失效护栏：三份源码非空且关键锚点在场（防读空文
   && /IMPORT_PLATFORM_OPTIONS/.test(pageSrc) && /function checkImportShape/.test(sanitySrc));
 
 // ===== ① 平台范围 =====
-const PICKER_OK = ['taobao', 'other'];   // 已验（淘宝闪购有实测样本）+ 兜底（保住 Excel 自救路径）
+// 🔴 R883（李老师定调「统一按堂食、让老板确认一句」）：picker 新增 **pos**（堂食，默认选中、排第一）。
+//   理由：老板最常见的 4 列表（日期/商品名称/销量/销售额）表头与外卖形态 C 同构，
+//   此前 picker 无 pos ⇒ 这类表永远进不了堂食四象限（主路径阻断）。
+//   ⚠️ 军规「先补验再窄范围承诺」不变：pos 不是"新增平台承诺"，而是**本店自有的堂食数据**，
+//      与"某个外卖平台准不准"无关；其余未验平台（meituan/jd_sku/eleme）仍不列名。
+const PICKER_OK = ['pos', 'taobao', 'other'];
 const m = pageSrc.match(/const IMPORT_PLATFORM_OPTIONS = \[([^\]]*)\]/);
 const pickerVals = m ? m[1].split(',').map((s) => s.trim().replace(/['"]/g, '')).filter((s) => !!s) : [];
-ok('①-a 🔴 picker **只列已验平台**（' + PICKER_OK.join(' / ') + '）—— 军规「先补验再窄范围承诺」：'
-  + '列在 picker 里＝我们承诺他能导',
+ok('①-a 🔴 picker 只列「堂食 + 已验平台 + 兜底」（' + PICKER_OK.join(' / ') + '）—— '
+  + '军规「先补验再窄范围承诺」：列在 picker 里＝我们承诺他能导',
   m !== null && pickerVals.length === PICKER_OK.length
   && pickerVals.every((v) => PICKER_OK.indexOf(v) >= 0),
   pickerVals.length ? '实为 [' + pickerVals.join(', ') + ']' : '解析失败');
+ok('①-a2 🔴 `pos` 必须排第一（默认选中堂食，老板不用每次挑）',
+  pickerVals[0] === 'pos', '实为 [' + pickerVals.join(', ') + ']');
 ok('①-b 🔴 `other` 必须在 picker 里 —— 导入区已明文承诺「自己用 Excel 列 3 列一样能导入」，'
   + '删了它等于**打断这条不依赖任何平台的自救路径**',
   pickerVals.indexOf('other') >= 0

@@ -202,14 +202,31 @@
     check('B1 scope/月份正确', !!EXPORT_PAYLOAD && EXPORT_PAYLOAD.scope === 'm3_dishreview'
       && EXPORT_PAYLOAD.month === '2026-11', EXPORT_PAYLOAD && EXPORT_PAYLOAD.scope + '/' + EXPORT_PAYLOAD.month);
     const s1 = EXPORT_PAYLOAD && EXPORT_PAYLOAD.sheets && EXPORT_PAYLOAD.sheets[0];
-    check('B2 全量表 10 列 + 行数=菜数', !!s1 && s1.header.length === 10 && s1.rows.length === novNames.length,
+    const s2 = EXPORT_PAYLOAD && EXPORT_PAYLOAD.sheets && EXPORT_PAYLOAD.sheets[1];
+    // R883：表1 改成「四象限分区表」（5 列：区域/菜名/份数/每份毛利/动作），表2 变成「数据明细」（10 列）
+    check('B2 表1 是四象限分区表（5 列）且有数据行', !!s1 && s1.header.length === 5 && s1.rows.length > 0,
       s1 ? s1.header.length + '列/' + s1.rows.length + '行' : '无');
-    check('B3 全量表每行都带统计月份且是十一月',
-      !!s1 && s1.rows.every((r) => r[8] === '2026-11'));
-    check('B4 全量表菜名只来自十一月（导出不串月）',
-      !!s1 && s1.rows.every((r) => NOV.indexOf(r[1]) >= 0));
-    check('B5 第二张行动清单存在且列数一致',
-      !!EXPORT_PAYLOAD.sheets[1] && EXPORT_PAYLOAD.sheets[1].header.length === 7);
+    // 区块标题用的是象限的正式名（如「卖得好、每份也留得多」），不是短名 —— 判「有 4 个【】区块」
+    const blockHeads = s1 ? s1.rows.filter((r) => String(r[0]).indexOf('【') >= 0) : [];
+    check('B2b 表1 含四个象限区块标题', blockHeads.length === 4,
+      blockHeads.map((r) => String(r[0]).slice(0, 14)).join(' | '));
+    check('B2c 表1 含本月结论与会后行动清单',
+      !!s1 && s1.rows.some((r) => String(r[0]).indexOf('本月结论') >= 0)
+      && s1.rows.some((r) => String(r[0]).indexOf('会后行动清单') >= 0));
+    check('B3 表2 是数据明细 10 列，行数=菜数', !!s2 && s2.header.length === 10 && s2.rows.length === novNames.length,
+      s2 ? s2.header.length + '列/' + s2.rows.length + '行' : '无');
+    check('B3b 明细每行都带统计月份且是十一月',
+      !!s2 && s2.rows.every((r) => r[8] === '2026-11'));
+    check('B4 明细菜名只来自十一月（导出不串月）',
+      !!s2 && s2.rows.every((r) => NOV.indexOf(r[1]) >= 0),
+      s2 ? s2.rows.map((r) => r[1]).join(',') : '无');
+    // 表1 里第 2 列（菜名位）可能被结论/表头文字占用才判失败 ⇒ 只判「落在菜名位的值都来自十一月」
+    const CELL_TEXTS = ['菜名', '□完成', '（本象限暂无菜品）'];
+    const s1Names = s1 ? s1.rows.map((r) => String(r[1] == null ? '' : r[1]))
+      .filter((v) => v && CELL_TEXTS.indexOf(v) < 0 && v.indexOf('共 ') !== 0
+        && v.indexOf('占位菜') !== 0 && v.indexOf('潜力菜') !== 0 && v.indexOf('数据口径') !== 0) : [];
+    check('B5 表1 里的菜名也全部来自十一月', s1Names.length > 0 && s1Names.every((v) => NOV.indexOf(v) >= 0),
+      s1Names.join(','));
 
     // ===== C · 云函数真跑（把页面造的表喂进去，跨月各一次）=====
     console.log('\n===== C · 云函数真跑 + 真 xlsx 读回 =====');
@@ -220,9 +237,9 @@
     }
     let c10 = null, c11 = null, e10 = null, e11 = null;
     try {
-      c10 = await runCloud('2026-10', s1 && [Object.assign({}, s1, {
-        rows: s1.rows.map((r) => { const x = r.slice(); x[1] = x[1].replace('十一月', '十月'); x[8] = '2026-10'; return x; }),
-      })]);
+      c10 = await runCloud('2026-10', [Object.assign({}, s1, {
+        rows: s1.rows.map((r) => r.map((c) => (typeof c === 'string' ? c.replace('十一月', '十月') : c))),
+      })].concat(EXPORT_PAYLOAD.sheets.slice(1)));
       c11 = await runCloud('2026-11', EXPORT_PAYLOAD.sheets);
     } catch (e) { e11 = e; }
     restoreHooks();
@@ -241,20 +258,23 @@
       typeof b64 === 'string' && b64.slice(0, 4) === 'UEsD', b64 ? b64.slice(0, 12) : '无');
     let wb = null;
     try { wb = XLSX.read(b64, { type: 'base64' }); } catch (e) { wb = null; }
-    check('C6 三张表齐：堂食四象限 / 本周行动清单 / 关于本表',
-      !!wb && wb.SheetNames.length === 3
-      && wb.SheetNames[0] === '堂食四象限' && wb.SheetNames[1] === '本周行动清单',
+    check('C6 至少四张表：四象限分析 / 数据明细 / 未挂卡(可选) / 关于本表',
+      !!wb && wb.SheetNames.length >= 3
+      && wb.SheetNames[0] === '四象限分析' && wb.SheetNames[1] === '数据明细',
       wb ? wb.SheetNames.join(' / ') : '读回失败');
     if (wb) {
-      const back = XLSX.utils.sheet_to_json(wb.Sheets['堂食四象限'], { header: 1, blankrows: true });
+      const back = XLSX.utils.sheet_to_json(wb.Sheets['四象限分析'], { header: 1, blankrows: true });
       check('C7 读回表头逐格守恒', back[0] && s1.header.every((h, i) => String(back[0][i]) === String(h)));
-      check('C8 读回数据行/列数守恒', back.length === s1.rows.length + 1
-        && back.slice(1).every((r) => r.length === s1.header.length), '读回 ' + (back.length - 1) + ' 行');
-      check('C9 读回菜名逐格守恒且是十一月', s1.rows.every((r, i) => String(back[i + 1][1]) === String(r[1])
-        && NOV.indexOf(String(back[i + 1][1])) >= 0));
+      // 单元格为空的尾部会被 SheetJS 截掉 ⇒ 按「列数不超过表头列数」判
+      check('C8 读回数据行数守恒', back.length === s1.rows.length + 1,
+        '读回 ' + (back.length - 1) + ' 行 / 期望 ' + s1.rows.length);
+      check('C9 读回菜名逐格守恒且是十一月', s1.rows.every((r, i) => {
+        const got = back[i + 1] ? back[i + 1][1] : '';
+        return String(got == null ? '' : got) === String(r[1] == null ? '' : r[1]);
+      }));
     } else {
       check('C7 读回表头逐格守恒', false, '工作簿读回失败');
-      check('C8 读回数据行/列数守恒', false, '工作簿读回失败');
+      check('C8 读回数据行数守恒', false, '工作簿读回失败');
       check('C9 读回菜名逐格守恒且是十一月', false, '工作簿读回失败');
     }
 

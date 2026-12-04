@@ -1,0 +1,420 @@
+// tools/check_import_takeaway_roundtrip.js —— R883 · 导入→覆盖→四象限 全链路真跑守卫
+//
+// 为什么要有这条（李老师本轮定调 + 真跑过的缺口）：
+//   ① 4 列简化表（日期/商品名称/销量/销售额）表头与外卖形态 C 完全同构
+//      ⇒ R883 之前 picker 只给 taobao/other ⇒ 这类表**永远进不了堂食四象限**。
+//   ② 同月换区间（先 7 天、再整月）会**叠加**（真跑 3行/35份 → 6行/175份），四象限销量翻倍。
+//   ③ 合计行（表底「合计 1200 份」）会被当成一道菜进榜。
+//   ④ 菜名与成本卡对不上（宫保鸡丁 vs 宫保鸡丁盖饭）会静默算成两道菜。
+//   本守卫用**内存库**真跑 importSalesBill.main，逐条钉死上面四件事。
+//
+// 判据组：
+//   A 合计行判据（纯函数，含不误杀「合计套餐」）
+//   B 区间重叠判据（纯函数，含边界/跨月/空值）
+//   C 4 列表以 pos 导入 → 落 pos → 进堂食四象限（真跑 main + 内存库）
+//   D 覆盖：先 7 天再整月 → 库内不翻倍（真跑 main + 内存库）
+//   E 不同月并存：9 月与 10 月互不覆盖
+//   F 外卖选 taobao → 进外卖榜、不进堂食
+//   G 菜名匹配体检：命中/未命中/无卡三种
+//   H 变异回灌：抹掉合计行过滤 / 区间清理，判据必须转红
+// 运行：node tools/check_import_takeaway_roundtrip.js   （EXIT 0 = 全绿）
+(function () {
+  'use strict';
+  const path = require('path');
+  const Module = require('module');
+  const ROOT = path.resolve(__dirname, '..');
+  const FN = path.join(ROOT, 'cloudfunctions', 'importSalesBill', 'index.js');
+  const SVC = path.join(ROOT, 'cloudfunctions', 'importSalesBill', 'service.js');
+  const DSI = path.join(ROOT, 'cloudfunctions', 'importSalesBill', 'dsi1.js');
+  const GSVC = path.join(ROOT, 'cloudfunctions', 'getDishReview', 'service.js');
+
+  let pass = 0; let failN = 0;
+  function check(name, cond, detail) {
+    if (cond) { pass++; console.log('  ✅ ' + name + (detail ? ' —— ' + detail : '')); }
+    else { failN++; console.log('  ❌ ' + name + (detail ? ' —— ' + detail : '')); }
+  }
+
+  // ================= xlsx 兜底（门禁环境没有 NODE_PATH，与 R880 守卫同款三级解析）=================
+  // 🔴 必须在 require service.js **之前**装好 —— service.js 顶层就有 `require('xlsx')`。
+  const XLSX_LIB = (() => {
+    const WS = process.env.B3_XLSX_WS || 'C:/Users/lzj/.workbuddy/binaries/node/workspace/node_modules';
+    for (const p of [
+      path.join(ROOT, 'node_modules', 'xlsx'),
+      path.join(ROOT, 'cloudfunctions', 'importSalesBill', 'node_modules', 'xlsx'),
+      path.join(WS, 'xlsx'),
+    ].concat(process.env.B3_XLSX_PATH ? [process.env.B3_XLSX_PATH] : [])) {
+      try { const m = require(p); if (m && m.utils && m.utils.book_new) return m; } catch (e) { /* next */ }
+    }
+    return null;
+  })();
+  // 全局 xlsx 拦截（裸 require('xlsx') 一律命中受管工作区那份）
+  const _origLoadTop = Module._load;
+  Module._load = function (req) {
+    if (req === 'xlsx' && XLSX_LIB) return XLSX_LIB;
+    return _origLoadTop.apply(this, arguments);
+  };
+
+  const S = require(SVC);
+  const D = require(DSI);
+  const G = require(GSVC);
+
+  // ================= A · 合计行判据 =================
+  console.log('\n===== A · 合计行判据（不误杀真实菜名）=====');
+  check('A1 「合计/小计/总计」都判为合计行',
+    S.isTotalRow('合计') && S.isTotalRow('小计') && S.isTotalRow('总计'));
+  check('A2 「合计（12项）」「合计(12)」也判为合计行',
+    S.isTotalRow('合计（12项）') && S.isTotalRow('合计(12)'));
+  check('A3 首尾空格不影响（"  合计  "）', S.isTotalRow('  合计  '));
+  check('A4 🔴 不误杀真实菜名「合计套餐」', S.isTotalRow('合计套餐') === false);
+  check('A5 普通菜名/空值/undefined 都不算', !S.isTotalRow('红烧肉') && !S.isTotalRow('') && !S.isTotalRow(null));
+
+  // ================= B · 区间重叠判据 =================
+  console.log('\n===== B · 区间重叠判据 =====');
+  check('B1 7天 ⊂ 整月 ⇒ 重叠', S.rangesOverlap('2026-09-07', '2026-09-13', '2026-09-01', '2026-09-30') === true);
+  check('B2 9月 vs 10月 ⇒ 不重叠', S.rangesOverlap('2026-09-01', '2026-09-30', '2026-10-01', '2026-10-31') === false);
+  check('B3 边界相接（9/15）⇒ 重叠', S.rangesOverlap('2026-09-01', '2026-09-15', '2026-09-15', '2026-09-30') === true);
+  check('B4 相邻不交（9/10 vs 9/11）⇒ 不重叠', S.rangesOverlap('2026-09-01', '2026-09-10', '2026-09-11', '2026-09-20') === false);
+  check('B5 空值 ⇒ 不重叠（宁可少提示，不可误报）', S.rangesOverlap('', '', '2026-09-01', '2026-09-30') === false);
+
+  // ================= 内存库桩 =================
+  function makeDb() {
+    const store = new Map();   // _id -> doc
+    const coll = {
+      doc: (id) => ({
+        set: async ({ data }) => { store.set(id, Object.assign({ _id: id }, data)); return { stats: { created: 1 } }; },
+        update: async ({ data }) => {
+          const cur = store.get(id) || { _id: id };
+          store.set(id, Object.assign({}, cur, data));
+          return { stats: { updated: 1 } };
+        },
+        get: async () => ({ data: store.get(id) || null }),
+      }),
+      where: (cond) => {
+        let lim = 1000;
+        const api = {
+          field: () => api,
+          limit: (n) => { lim = n; return api; },
+          get: async () => {
+            const out = [];
+            for (const v of store.values()) {
+              let ok = true;
+              for (const k of Object.keys(cond)) {
+                const want = cond[k];
+                if (want && typeof want === 'object' && want.$in) {
+                  if ((want.$in || []).indexOf(v[k]) < 0) { ok = false; break; }
+                } else if (v[k] !== want) { ok = false; break; }
+              }
+              if (ok) out.push(v);
+              if (out.length >= lim) break;
+            }
+            return { data: out };
+          },
+        };
+        return api;
+      },
+      add: async ({ data }) => {
+        const id = 'auto_' + Math.random().toString(36).slice(2);
+        store.set(id, Object.assign({ _id: id }, data));
+        return { _id: id };
+      },
+    };
+    return {
+      store,
+      collection: () => coll,
+      command: { in: (arr) => ({ $in: arr }) },
+    };
+  }
+
+  // common 桩（导入云函数依赖）
+  function makeCommonStub(db) {
+    return {
+      rateLimit: { makeDbRateLimiter: () => async () => ({ limited: false }) },
+      resolveAuth: async () => ({ user: { id: 'u_r883' } }),
+      assertShopOwner: async () => ({}),
+      ERROR_CODES: {
+        INVALID_PARAM: 'INVALID_PARAM', RESOURCE_NOT_FOUND: 'RESOURCE_NOT_FOUND',
+        FEATURE_LOCKED: 'FEATURE_LOCKED', SYSTEM_ERROR: 'SYSTEM_ERROR', FORBIDDEN: 'FORBIDDEN',
+      },
+      ok: (d) => ({ code: 'SUCCESS', data: d }),
+      fail: (code, msg) => ({ code, msg: msg || code }),
+      dataAdapter: {
+        makeAdapter: () => ({
+          listAll: async (name, where) => {
+            const out = [];
+            for (const v of db.store.values()) {
+              if (name === 'shop_cost_card') {
+                if (v.__t !== 'card') continue;
+              } else if (name === 'external_sales_daily') {
+                if (v.__t !== 'sale') continue;
+              } else { continue; }
+              let ok = true;
+              for (const k of Object.keys(where || {})) if (v[k] !== where[k]) { ok = false; break; }
+              if (ok) out.push(v);
+            }
+            return { data: out };
+          },
+          get: async () => ({ name: '审计测试店' }),
+          list: async () => ({ data: [] }),
+        }),
+      },
+      utilTime: { nowUtc: () => '2026-12-04T00:00:00.000Z' },
+      dishKey: { normalizeDishName: (n) => (n == null ? '' : String(n).trim().normalize('NFKC')) },
+      idempotency: {
+        findPriorResult: async () => null,
+        shopKey: (s, c) => s + '|' + c,
+      },
+      audit: { writeAudit: async () => {} },
+      toMonth: (d) => String(d || '').slice(0, 7),
+      hasFeature: async () => true,
+    };
+  }
+
+  const SDK = { init() {}, DYNAMIC_CURRENT_ENV: 'x', getWXContext: () => ({ openid: 'u_r883' }) };
+  let CUR_DB = null;
+  const origLoad = Module._load;
+  let E = null;
+
+  function loadImporter(db) {
+    CUR_DB = db;
+    const commonStub = makeCommonStub(db);
+    Module._load = function (req, parent) {
+      if (req === 'wx-server-sdk') {
+        return Object.assign({}, SDK, { database: () => db });
+      }
+      if (req === './common' && parent && parent.filename === FN) return commonStub;
+      return origLoad.apply(this, arguments);
+    };
+    const savedCache = require.cache[FN];
+    delete require.cache[FN];
+    let mod = null;
+    try { mod = require(FN); } catch (e) { mod = null; }
+    if (savedCache) require.cache[FN] = mod || savedCache;
+    Module._load = origLoad;
+    return mod;
+  }
+
+  // ================= C · 4 列表以 pos 导入 =================
+  console.log('\n===== C · 4 列表选堂食 → 落 pos → 进四象限 =====');
+  // 造 xlsx 内容：4 列
+  const XLSX_MAKER = (() => {
+    const WS = process.env.B3_XLSX_WS || 'C:/Users/lzj/.workbuddy/binaries/node/workspace/node_modules';
+    for (const p of [path.join(ROOT, 'node_modules', 'xlsx'), path.join(WS, 'xlsx')]) {
+      try { const m = require(p); if (m && m.utils && m.utils.book_new) return m; } catch (e) { /* next */ }
+    }
+    return null;
+  })();
+  check('C0 真 xlsx 库可用（探针不静默降级）', !!XLSX_MAKER);
+
+  function fourColTable(rows) {
+    const aoa = [['日期', '商品名称', '销量', '销售额']].concat(rows);
+    const ws = XLSX_MAKER.utils.aoa_to_sheet(aoa);
+    const wb = XLSX_MAKER.utils.book_new();
+    XLSX_MAKER.utils.book_append_sheet(wb, ws, 'Sheet1');
+    return XLSX_MAKER.write(wb, { type: 'base64', bookType: 'xlsx' });
+  }
+
+  async function runImport(db, b64, platform) {
+    const mod = loadImporter(db);
+    if (!mod) return { code: 'LOAD_FAIL' };
+    // bufferToMatrix 走 cloud.downloadFile：这里直接替换 SDK 的 downloadFile 返回 buffer
+    const buf = Buffer.from(b64, 'base64');
+    const dbWithFile = db;
+    // 重新注入 downloadFile
+    const commonStub = makeCommonStub(dbWithFile);
+    Module._load = function (req, parent) {
+      if (req === 'wx-server-sdk') {
+        return {
+          init() {}, DYNAMIC_CURRENT_ENV: 'x', database: () => dbWithFile,
+          getWXContext: () => ({ openid: 'u_r883' }),
+          downloadFile: async () => ({ fileContent: buf }),
+        };
+      }
+      if (req === './common' && parent && parent.filename === FN) return commonStub;
+      return origLoad.apply(this, arguments);
+    };
+    const saved = require.cache[FN];
+    delete require.cache[FN];
+    let m2 = null;
+    try { m2 = require(FN); } catch (e) { m2 = null; }
+    if (saved) require.cache[FN] = m2 || saved;
+    Module._load = origLoad;
+    if (!m2) return { code: 'LOAD_FAIL' };
+    return m2.main({
+      shop_id: 'shop_r883', fileID: 'cloud://x/sales_bills/shop_r883/a.xlsx',
+      platform: platform, confirm: false,
+    });
+  }
+
+  async function main() {
+    const db = makeDb();
+    const b64 = fourColTable([
+      ['2026-09-07', '耙牛肉', 30, 300],
+      ['2026-09-07', '小面', 60, 300],
+      ['', '合计', 90, 600],
+    ]);
+    const r = await runImport(db, b64, 'pos');
+    check('C1 4 列表选堂食 → 预览成功（非 fail）', !!r && r.code === 'SUCCESS',
+      r ? (r.code + ' ' + (r.msg || '')) : 'null');
+    if (r && r.code === 'SUCCESS' && r.data) {
+      check('C2 预览回 platform=pos', r.data.platform === 'pos', String(r.data.platform));
+      check('C3 预览识别为形态 C（表头同构，不改判据）', r.data.shape === 'waimai_goods', String(r.data.shape));
+      check('C4 预览带 cardCheck（菜名匹配体检）', !!r.data.cardCheck,
+        r.data.cardCheck ? ('总' + r.data.cardCheck.total + '/缺' + r.data.cardCheck.missing.length) : '无');
+      check('C5 预览带 existing 字段（覆盖体检；首次为空）', r.data.existing === null || r.data.existing === undefined,
+        JSON.stringify(r.data.existing));
+      const groups = (r.data.preview && r.data.preview.groups) || [];
+      const names = [];
+      groups.forEach((g) => (g.rows || []).forEach((x) => names.push(x.dishKey)));
+      check('C6 🔴 合计行被过滤（不出现「合计」这道菜）', names.indexOf('合计') < 0, names.join(','));
+      check('C7 两道真菜都在', names.indexOf('耙牛肉') >= 0 && names.indexOf('小面') >= 0, names.join(','));
+    }
+
+    // ===== D · 覆盖：先 7 天再整月 =====
+    console.log('\n===== D · 覆盖：先导 7 天、再导整月 ⇒ 不翻倍 =====');
+    const db2 = makeDb();
+    // 第一次：7 天（逐日 9/7~9/13，用简化两行数据代表）
+    const b7 = fourColTable([
+      ['2026-09-07', '耙牛肉', 30, 300],
+      ['2026-09-13', '小面', 60, 300],
+    ]);
+    const r7pre = await runImport(db2, b7, 'pos');
+    // 正式落库（confirm=true 需再走一次，这里直接调 confirm）
+    async function runConfirm(d, b64c, platform) {
+      const mod = loadImporter(d);
+      if (!mod) return { code: 'LOAD_FAIL' };
+      const buf = Buffer.from(b64c, 'base64');
+      const cs = makeCommonStub(d);
+      Module._load = function (req, parent) {
+        if (req === 'wx-server-sdk') {
+          return {
+            init() {}, DYNAMIC_CURRENT_ENV: 'x', database: () => d,
+            getWXContext: () => ({ openid: 'u_r883' }),
+            downloadFile: async () => ({ fileContent: buf }),
+          };
+        }
+        if (req === './common' && parent && parent.filename === FN) return cs;
+        return origLoad.apply(this, arguments);
+      };
+      const saved = require.cache[FN];
+      delete require.cache[FN];
+      let m2 = null;
+      try { m2 = require(FN); } catch (e) { m2 = null; }
+      if (saved) require.cache[FN] = m2 || saved;
+      Module._load = origLoad;
+      if (!m2) return { code: 'LOAD_FAIL' };
+      return m2.main({ shop_id: 'shop_r883', fileID: 'cloud://x/sales_bills/shop_r883/a.xlsx', platform, confirm: true });
+    }
+    const c7 = await runConfirm(db2, b7, 'pos');
+    const alive = () => Array.from(db2.store.values()).filter((v) => v.__t === 'sale' && v.is_deleted === false);
+    // 注意：内存库里 sale 文档由 set 写入，无 __t 标记 ⇒ 用 platform+biz_date 判
+    const aliveSales = () => Array.from(db2.store.values()).filter((v) => v.platform && v.dish_key && v.is_deleted === false);
+    const n7 = aliveSales().length;
+    const q7 = aliveSales().reduce((s, v) => s + (Number(v.qty) || 0), 0);
+    console.log('  导 7 天后：' + n7 + ' 行 / ' + q7 + ' 份');
+    // 第二次：整月（同两菜，日期 9/1 与 9/30）
+    const bMonth = fourColTable([
+      ['2026-09-01', '耙牛肉', 40, 400],
+      ['2026-09-30', '小面', 80, 400],
+    ]);
+    const cm = await runConfirm(db2, bMonth, 'pos');
+    const n2 = aliveSales().length;
+    const q2 = aliveSales().reduce((s, v) => s + (Number(v.qty) || 0), 0);
+    console.log('  再导整月后：' + n2 + ' 行 / ' + q2 + ' 份');
+    check('D1 两次导入都成功', c7 && c7.code === 'SUCCESS' && cm && cm.code === 'SUCCESS',
+      (c7 && c7.code) + ' / ' + (cm && cm.code));
+    check('D2 🔴 库内不翻倍（覆盖掉 7 天，只剩整月 2 行）', n2 === 2, '实际 ' + n2 + ' 行');
+    check('D3 🔴 总份数 = 整月的 120，不是 7天+整月 的 210', q2 === 120, '实际 ' + q2 + ' 份');
+    check('D4 旧行是软删（is_deleted=true），不是物理删除',
+      Array.from(db2.store.values()).filter((v) => v.platform && v.dish_key && v.is_deleted === true).length > 0);
+
+    // ===== E · 不同月并存 =====
+    console.log('\n===== E · 9 月与 10 月互不覆盖 =====');
+    const db3 = makeDb();
+    const sep = fourColTable([['2026-09-15', '九月菜', 10, 100]]);
+    const oct = fourColTable([['2026-10-15', '十月菜', 20, 200]]);
+    await runConfirm(db3, sep, 'pos');
+    await runConfirm(db3, oct, 'pos');
+    const rows3 = Array.from(db3.store.values()).filter((v) => v.platform && v.dish_key && v.is_deleted === false);
+    const months = Array.from(new Set(rows3.map((v) => String(v.biz_date || '').slice(0, 7))));
+    check('E1 九月与十月两份数据并存（互不覆盖）', rows3.length === 2, '实际 ' + rows3.length + ' 行');
+    check('E2 月份集合 = {2026-09, 2026-10}', months.sort().join(',') === '2026-09,2026-10', months.join(','));
+
+    // ===== F · 外卖选 taobao =====
+    console.log('\n===== F · 外卖选 taobao → 进外卖榜、不进堂食 =====');
+    const db4 = makeDb();
+    const tk = fourColTable([['2026-09-07', '外卖菜', 30, 300]]);
+    const ctk = await runConfirm(db4, tk, 'taobao');
+    const rows4 = Array.from(db4.store.values()).filter((v) => v.platform && v.dish_key && v.is_deleted === false);
+    const plat4 = Array.from(new Set(rows4.map((v) => v.platform)));
+    check('F1 落库平台是 taobao（不是 pos）', plat4.length === 1 && plat4[0] === 'taobao', plat4.join(','));
+    const sp = G.splitSales(rows4.map((v) => ({ platform: v.platform, dish_key: v.dish_key, qty: v.qty, amount: v.amount })));
+    check('F2 外卖数据进外卖榜、堂食 0 行', sp.dineIn.length === 0 && sp.takeaway.length === 1,
+      '堂食' + sp.dineIn.length + '/外卖' + sp.takeaway.length);
+
+    // ===== G · 菜名匹配体检 =====
+    console.log('\n===== G · 菜名匹配体检 =====');
+    const db5 = makeDb();
+    // 放两张成本卡
+    db5.store.set('card1', { __t: 'card', shop_id: 'shop_r883', card_code: 'C1', name: '耙牛肉', version: 1, total_cost: 500, is_deleted: false });
+    db5.store.set('card2', { __t: 'card', shop_id: 'shop_r883', card_code: 'C2', name: '小面', version: 1, total_cost: 200, is_deleted: false });
+    const b5 = fourColTable([
+      ['2026-09-07', '耙牛肉', 30, 300],
+      ['2026-09-07', '宫保鸡丁盖饭', 10, 100],
+    ]);
+    const r5 = await runImport(db5, b5, 'pos');
+    if (r5 && r5.code === 'SUCCESS' && r5.data && r5.data.cardCheck) {
+      const cc = r5.data.cardCheck;
+      check('G1 命中 1 道（耙牛肉有卡）', cc.matched === 1, 'matched=' + cc.matched);
+      check('G2 🔴 未命中 1 道，且点名「宫保鸡丁盖饭」',
+        cc.missing.length === 1 && cc.missing[0] === '宫保鸡丁盖饭', JSON.stringify(cc.missing));
+      check('G3 没卡场景标记 false（有卡时不误报）', cc.noCard === false);
+    } else {
+      check('G1 命中 1 道（耙牛肉有卡）', false, '预览未返回 cardCheck');
+      check('G2 🔴 未命中 1 道，且点名「宫保鸡丁盖饭」', false, '-');
+      check('G3 没卡场景标记 false（有卡时不误报）', false, '-');
+    }
+    // 无卡场景
+    const db6 = makeDb();
+    const r6 = await runImport(db6, b5, 'pos');
+    if (r6 && r6.code === 'SUCCESS' && r6.data && r6.data.cardCheck) {
+      check('G4 一张卡都没有 ⇒ noCard=true（前端提示「先建卡」）', r6.data.cardCheck.noCard === true);
+    } else {
+      check('G4 一张卡都没有 ⇒ noCard=true（前端提示「先建卡」）', false, '无 cardCheck');
+    }
+
+    // ===== H · 变异回灌 =====
+    console.log('\n===== H · 变异回灌（证明判据有牙）=====');
+    const fs = require('fs');
+    const svcSrc = fs.readFileSync(SVC, 'utf8');
+    const ANCHOR_TOTAL = "    if (isTotalRow(name0)) continue;\n";
+    check('H0 合计行过滤锚点存在', svcSrc.indexOf(ANCHOR_TOTAL) >= 0);
+    // 抹掉合计行过滤，重跑「带合计行的表」应该多出一道「合计」
+    const mutated = svcSrc.replace(ANCHOR_TOTAL, '');
+    // ⚠️ 变异体必须写在 service.js **同目录** —— 它 require('./dsi1')、'./cx_dishKey' 等相对依赖，
+    //   放到 _probe_tmp 下会解析失败 ⇒ 变异体加载不了，H1 就假绿（这正是本轮差点踩的坑）。
+    const tmpSvc = path.join(path.dirname(SVC), '_r883_mutant_service.js');
+    fs.writeFileSync(tmpSvc, mutated, 'utf8');
+    let mutOk = false;
+    let mutErr = '';
+    try {
+      const MS = require(tmpSvc);
+      const p = MS.parseDishSalesC([['日期', '商品名称', '销量', '销售额'],
+        ['2026-09-07', '耙牛肉', 30, 300], ['2026-09-07', '合计', 30, 300]], { platform: 'pos' });
+      const ks = [];
+      p.groups.forEach((g) => g.rows.forEach((x) => ks.push(x.dishKey)));
+      mutOk = ks.indexOf('合计') >= 0;
+      mutErr = '变异体解析出: ' + ks.join(',');
+    } catch (e) { mutOk = false; mutErr = '变异体加载/执行失败: ' + (e && e.message); }
+    try { delete require.cache[require.resolve(tmpSvc)]; } catch (e) { /* ignore */ }
+    try { fs.unlinkSync(tmpSvc); } catch (e) { /* ignore */ }
+    check('H1 🔴 抹掉合计行过滤后，「合计」会变成一道菜（判据有牙）', mutOk === true, mutErr);
+
+    console.log('\n===== R883 导入/覆盖 全链路守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
+    process.exit(failN ? 1 : 0);
+  }
+
+  main().catch((e) => {
+    console.error('异步异常：' + (e && e.stack || e));
+    process.exit(1);
+  });
+})();

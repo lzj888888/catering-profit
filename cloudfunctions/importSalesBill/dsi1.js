@@ -55,6 +55,21 @@ const ERR = {
   BAD_YEAR: '年份看着不对',
 };
 
+// 🔴 R883：合计行判据（**单源落在此处** —— dsi1.js 是叶子模块，service.js 已 require 它，
+//   反向 require 会形成循环依赖）。形态 C/D 与 DSI-1 共用，防「合计」被当一道菜。
+//   为什么需要：老板表底几乎必有一行「合计 / 小计 / 总计」。形态 A 靠 totalLabel 排除，
+//   而 C/D/DSI-1 此前**完全不过滤** ⇒ 那行会当一道叫「合计」的菜进销量榜，销量金额直接翻倍。
+//   判据：去空格后**完全等于**下列词，或形如「合计（12项）」。**不做包含匹配** ——
+//   「合计套餐」可能是真实菜名，按包含处理会误杀真实菜品（宁可漏拦，不可错删）。
+const TOTAL_ROW_WORDS = ['合计', '小计', '总计', '总额'];
+function isTotalRow(name) {
+  const n = (name == null ? '' : String(name)).trim();
+  if (!n) return false;
+  if (TOTAL_ROW_WORDS.indexOf(n) >= 0) return true;
+  if (/^(合计|小计|总计|总额)\s*[（(].*[）)]$/.test(n)) return true;
+  return false;
+}
+
 /** 单元格取字符串（去首尾空格） */
 function s(v) {
   return v == null ? '' : String(v).trim();
@@ -141,6 +156,9 @@ function parse(rows) {
     const platName = s(r[2]);
     const name0 = s(r[3]);
     if (!name0) return { ok: false, error: `${ERR.BAD_NAME}：第 ${i + 1} 行` };
+    // 🔴 R883：合计/小计行排除 —— 老板表底那行「合计 1200 份 / 12000 元」会被当一道菜。
+    //   判据单源在 service.js::isTotalRow（与形态 C/D 共用，不内联第二份）。
+    if (isTotalRow(name0)) continue;
 
     const rawQty = toNum(r[4]);
     const sales = toNum(r[5]);
@@ -264,4 +282,4 @@ function isDSI1S2(headers) {
   return true;
 }
 
-module.exports = { HEADERS, HEADERS_S2, isDSI1, isDSI1S2, parse, normDate, toNum, ERR, PLATFORM_MAP, groupByPlatformDate };
+module.exports = { HEADERS, HEADERS_S2, isDSI1, isDSI1S2, parse, normDate, toNum, ERR, PLATFORM_MAP, groupByPlatformDate, isTotalRow };

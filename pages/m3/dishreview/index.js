@@ -71,6 +71,8 @@ Page({
       // 🔴 R876/R877：四象限命名/边界/速查表/导出/外卖折叠（wxml 用到即登记，守 check_page_terms）
       quadSectionTitle: TERMS.card.quadSectionTitle,
       quadBoundary: TERMS.card.quadBoundary,
+      // R883：四象限前置条件一行提示（点它去建卡/关联页）
+      quadPrereqLine: TERMS.card.quadPrereqLine,
       quadTableTitle: TERMS.card.quadTableTitle,
       quadTableOpen: TERMS.card.quadTableOpen,
       quadTableClose: TERMS.card.quadTableClose,
@@ -1467,18 +1469,77 @@ Page({
   // R874：全量速查表 / R877：外卖榜默认收起（只切展示，不切算法、不切数据源）
   toggleQuadTable() { this.setData({ quadTableOpen: !this.data.quadTableOpen }); },
   toggleTakeawayFold() { this.setData({ takeawayFoldOpen: !this.data.takeawayFoldOpen }); },
-  // R877：导出四象限 Excel（付费 scope，与 m3_cards 同一付费墙）。表格在云函数端由
-  //   getDishReview 同源数据生成两张表（全量10列 + 本周行动清单），这里只投递。
+  // R877：导出四象限 Excel（付费 scope，与 m3_cards 同一付费墙）。
+  // 🔴 R883：改成「3 张表」，对应李老师要的「按象限分组、能打印开会」：
+  //   表1 四象限分析 —— 抬头 + 四个区块（每区列该象限的菜/份数/每份毛利/动作）+ 本月结论 + 会后行动清单
+  //   表2 数据明细 —— 一菜一行平铺（排序检索、财务二次加工用）
+  //   表3 未挂成本卡 —— 找不到成本卡的菜单列（不静默消失，告诉他去建卡）
   async onExportQuadrant() {
     if (this.data.exporting) return;
-    const rows = (this.data.quadrant && this.data.quadrant.allRows) || [];
+    const q = this.data.quadrant || {};
+    const rows = q.allRows || [];
     if (!rows.length) { wx.showToast({ title: '还没有可导出的四象限数据', icon: 'none' }); return; }
     this.setData({ exporting: true });
     wx.showLoading({ title: TERMS.card.quadExporting, mask: true });
     try {
       const month = this.data.month || ui.nowMonth();
-      // 表1 全量表（10 列）：类目/菜名/象限/份数/每份毛利(元)/动作 + 优先级/备注(空)/日期/趋势。
-      const s1 = {
+      const shopName = (getApp().globalData && getApp().globalData.shop_name) || '本店';
+
+      // ===== 表1：四象限分析（分区 + 结论 + 行动清单）=====
+      // 用 5 列布局：区域 / 菜名 / 份数 / 每份毛利(元) / 建议动作
+      const H = ['区域', '菜名', '份数', '每份毛利(元)', '建议动作'];
+      const body1 = [];
+      // 抬头三行（非标准表头，靠第一行占位保持列对齐）
+      body1.push(['堂食量利四象限分析', '', '', '', '']);
+      body1.push([shopName + ' · ' + month, '', '', '', '']);
+      body1.push(['口径：仅堂食单品；外卖/团购不纳入，不代表门店整体经营状况', '', '', '', '']);
+      body1.push(['', '', '', '', '']);
+      // 四个区块（按 cells 顺序：明星/走量/潜力/占位）
+      const cellsOrder = ['star', 'traffic', 'potential', 'cut'];
+      const cellTitle = {};
+      (q.cells || []).forEach((c) => { cellTitle[c.key] = c.title + '（' + c.count + ' 道）— ' + c.hint; });
+      cellsOrder.forEach((k) => {
+        const list = rows.filter((r) => r.qKey === k);
+        // 🔴 R883：空象限也要占一块 —— 开会时老板会问「潜力菜呢？」，
+        //   直接消失会让人以为漏了；写成一行「（本象限暂无）」更清楚。
+        body1.push(['【' + (cellTitle[k] || k) + '】', '', '', '', '']);
+        if (!list.length) {
+          body1.push(['', '（本象限暂无菜品）', '', '', '']);
+        } else {
+          list.forEach((r) => body1.push(['', r.name, r.qty, r.cmText, r.action]));
+        }
+        body1.push(['', '', '', '', '']);
+      });
+      // 本月结论（自动生成三句）
+      body1.push(['本月结论', '', '', '', '']);
+      const total = q.total || rows.length;
+      const cnt = (k) => rows.filter((r) => r.qKey === k).length;
+      body1.push(['', '共 ' + total + ' 道菜参与分析；明星 ' + cnt('star') + ' 道、走量 ' + cnt('traffic')
+        + ' 道、潜力 ' + cnt('potential') + ' 道、占位 ' + cnt('cut') + ' 道。', '', '', '']);
+      const cutRows = rows.filter((r) => r.qKey === 'cut');
+      if (cutRows.length) {
+        const worst = cutRows.slice().sort((a, b) => (Number(a.cmText) - Number(b.cmText)))[0];
+        body1.push(['', '占位菜 ' + cutRows.length + ' 道长期不赚钱，优先处理「' + (worst ? worst.name : '') + '」。', '', '', '']);
+      }
+      const potRows = rows.filter((r) => r.qKey === 'potential').slice(0, 3);
+      if (potRows.length) {
+        body1.push(['', '潜力菜（每份赚得多但卖得少）：' + potRows.map((r) => r.name).join('、') + '，建议本周主推。', '', '', '']);
+      }
+      body1.push(['', '数据口径：每份毛利 = 销售额 ÷ 份数 − 成本卡每份成本；分界线为该组加权平均。', '', '', '']);
+      body1.push(['', '', '', '', '']);
+      // 会后行动清单
+      body1.push(['会后行动清单', '', '', '', '']);
+      body1.push(['□完成', '菜名', '动作', '执行人', '完成日期']);
+      rows.filter((r) => r.qKey === 'cut').slice(0, 10).forEach((r) => {
+        body1.push(['□', r.name, r.action, '', '']);
+      });
+      rows.filter((r) => r.qKey === 'potential').slice(0, 5).forEach((r) => {
+        body1.push(['□', r.name, r.action, '', '']);
+      });
+      const s1 = { header: H, rows: body1 };
+
+      // ===== 表2：数据明细（一菜一行，10 列平铺）=====
+      const s2 = {
         header: ['类目', '菜名', '象限', '份数', '每份毛利(元)', '一句话动作', '调整优先级', '备注', '统计月份', '说明'],
         rows: rows.map((r) => [
           r.cat, r.name, r.qLabel, r.qty, r.cmText, r.action,
@@ -1486,16 +1547,18 @@ Page({
           '', month, '仅堂食；外卖/团购不纳入',
         ]),
       };
-      // 表2 本周行动清单：高优先级（占位菜）自动预填，带勾选项，打印钉墙用。
-      const hi = rows.filter((r) => r.qKey === 'cut').slice(0, 10);
-      const s2 = {
-        header: ['□完成', '菜名', '象限', '动作', '预期效果', '执行人', '完成日期'],
-        rows: hi.map((r) => ['□', r.name, r.qLabel, r.action, '减少亏损/释放精力', '', '']),
-      };
-      const d = await api.call('exportData', {
-        scope: 'm3_dishreview', format: 'xlsx', month, sheets: [s1, s2],
-        client_request_id: 'ex4_' + Date.now(),
-      });
+
+      // ===== 表3：未挂成本卡（不静默消失）=====
+      // 数据源：页面 data.unmatched（已按营收降序，见 load 里的 unmatchedSorted）
+      const unmatched = (this.data.unmatched || []);
+      const s3 = unmatched.length ? {
+        header: ['菜名', '份数', '销售额(元)', '状态'],
+        rows: unmatched.slice(0, 300).map((u) => [u.name, u.qty, u.amountText || '', '未建成本卡，未计入四象限']),
+      } : null;
+
+      const payload = { scope: 'm3_dishreview', format: 'xlsx', month, sheets: s3 ? [s1, s2, s3] : [s1, s2],
+        client_request_id: 'ex4_' + Date.now() };
+      const d = await api.call('exportData', payload);
       wx.hideLoading();
       this.setData({ exporting: false });
       exportFile.deliver(d);

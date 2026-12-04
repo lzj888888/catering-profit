@@ -540,18 +540,21 @@ exports.main = async (event) => {
     //   云函数只序列化」模式），这里只做**归属校验 + 付费墙（上方 hasFeature('export')）+ 入参收敛**。
     //   付费：本 scope 不在 isM2FreeExport 内 ⇒ 走统一导出能力键，与 m3_cards 一致。
     //   防御：只认固定两张表的结构，逐行限长/限列，拒绝把任意大对象塞进 Excel。
-    const raw = Array.isArray(v.sheets) ? v.sheets.slice(0, 2) : [];
+    // 🔴 R883：从 2 张表扩到 3 张（四象限分区 / 数据明细 / 未挂卡菜品）。
+    //   李老师要的是「按象限分组、能打印开会」的表；同时保留平铺明细给财务二次加工。
+    const raw = Array.isArray(v.sheets) ? v.sheets.slice(0, 3) : [];
     const normSheet = (s, name) => {
       if (!s || typeof s !== 'object' || !Array.isArray(s.header) || !Array.isArray(s.rows)) return null;
       const hdr = s.header.slice(0, 16).map((h) => String(h == null ? '' : h).slice(0, 40));
-      const rows = s.rows.slice(0, 200).map((r) => (Array.isArray(r) ? r : [])
+      const rows = s.rows.slice(0, 300).map((r) => (Array.isArray(r) ? r : [])
         .slice(0, 16).map((c) => String(c == null ? '' : c).slice(0, 500)));
       return { name, header: hdr, rows };
     };
-    const s1 = normSheet(raw[0], '堂食四象限');
-    const s2 = normSheet(raw[1], '本周行动清单');
+    const s1 = normSheet(raw[0], '四象限分析');
+    const s2 = normSheet(raw[1], '数据明细');
+    const s3 = normSheet(raw[2], '未挂成本卡');
     if (!s1 || !s1.rows.length) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, '还没有可导出的四象限数据，先看一遍排行榜');
-    sheets = s2 ? [s1, s2] : [s1];
+    sheets = [s1].concat(s2 ? [s2] : []).concat(s3 ? [s3] : []);
     // 🔴 R880：sheets-only 分支此前**只设 sheets、没设 header/body**，而下面 JSON/CSV 通道要
     //   `body.map(...)`、返回处要 `count: body.length` ⇒ 真跑云函数必抛 TypeError
     //   （前端 format:'xlsx' 走默认通道，崩在 count 处 ⇒ 老板点「导出四象限 Excel」只看到系统异常）。

@@ -9,11 +9,13 @@ function validateInput(event) {
 
   if (typeof src.fileID !== 'string' || !src.fileID) return err('fileID 必须是非空字符串');
 
-  // platform 可选：不传则云函数按表头自动检测；传了必须是外卖平台枚举（不含 pos —— 堂食不走这条路）。
+  // platform 可选：不传则云函数按表头自动检测；传了必须是平台枚举。
   // 🔴 v1.7 §10-2：形态 C 的 platform 必须由调用方显式传入（不许按文件名猜）；此处放宽以放行 eleme/other。
-  // 🔴 R245：与 service.js::SALES_SCHEMA.platform.enum 同一平台面（多了 jd_order/jd_sku；
-  //    仍不含 pos —— 堂食不走这条路）。
-  const PLATFORMS = ['taobao', 'meituan', 'jd_order', 'jd_sku', 'eleme', 'other'];
+  // 🔴 R245：与 service.js::SALES_SCHEMA.platform.enum 同一平台面（多了 jd_order/jd_sku）。
+  // 🔴 R883（李老师定调「统一按堂食、让老板确认」）：**加入 `pos`** —— 4 列简化表的表头与外卖出
+  //   形态 C 同构，此前 picker 没有堂食选项 ⇒ 这类表永远进不了四象限（主路径阻断）。
+  //   现在老板可在 picker 里选「堂食（本店收银）」→ platform='pos' → 进堂食四象限。
+  const PLATFORMS = ['pos', 'taobao', 'meituan', 'jd_order', 'jd_sku', 'eleme', 'other'];
   const platform = PLATFORMS.indexOf(src.platform) >= 0 ? src.platform : '';
 
   const confirm = src.confirm === true;
