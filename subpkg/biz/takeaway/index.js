@@ -286,6 +286,9 @@ Page({
       importPasteBtn: TK.importPasteBtn,
       importParsing: TK.importParsing,
       importPasteErrTitle: TK.importPasteErrTitle,
+      // R886：粘贴路径中性报错 + 老用户过渡句（两家复核：Q3/Q1）
+      importPasteEmpty: TK.importPasteEmpty,
+      importFileFallbackHint: TK.importFileFallbackHint,
       importPasteStatsText: TK.importPasteStatsText,
       importZeroAmountLabel: TK.importZeroAmountLabel,
       // 🔴 R883：导入前体检（覆盖 + 菜名匹配 + 堂食口径确认）—— wxml 用到即须登记，
@@ -797,9 +800,9 @@ Page({
   // 用户主动点「解析粘贴内容」——绝不自动读剪贴板（R885b 合规）
   async onParsePaste() {
     const text = this.data.importPasteText || '';
-    if (!text.trim()) { wx.showToast({ title: '请先粘贴表格内容', icon: 'none' }); return; }
+    if (!text.trim()) { wx.showToast({ title: this.data.t.importPasteEmpty, icon: 'none' }); return; }
     const matrix = parsePastedText(text);
-    if (!matrix.length) { wx.showToast({ title: '没读到数据行，请检查粘贴内容', icon: 'none' }); return; }
+    if (!matrix.length) { wx.showToast({ title: this.data.t.importPasteEmpty, icon: 'none' }); return; }
     // 列语义识别（4列模板销量/销售额调换也能定位）；表头不在首行时也能找
     const hdrIdx = matrix.findIndex((r) => detectColumnsByHeader(r).name >= 0 && detectColumnsByHeader(r).qty >= 0);
     const hint = hdrIdx >= 0 ? detectColumnsByHeader(matrix[hdrIdx]) : { date: 0, name: 1, qty: 2, amount: 3 };

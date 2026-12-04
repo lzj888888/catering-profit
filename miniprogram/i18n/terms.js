@@ -302,7 +302,7 @@ const TERMS = {
     //   李老师真机原话：「它又系统异常就跳到微信那里去了，选择一个聊天」——
     //   两个问题叠在一起：一是没预告会跳走，二是取消后还弹「系统异常」（已在
     //   subpkg/biz/takeaway/index.js 拆 try 修掉）。这句话专治第一件。
-    importWechatHint: '点了会跳出微信的聊天列表 —— 先把 Excel 发到「文件传输助手」，在这里选它就行。',
+    importWechatHint: '也可以用老办法：把 Excel 发到微信「文件传输助手」，点下面按钮会跳到微信聊天列表，在那里选它就行。',
     // R419：M1/M2 两页共用的金额提示（说明见 NOTE_R418 / NOTE_R419）
     amountBadTip: '有金额栏填的内容读不成数字（常见：带逗号「12,000」、全角「１２０００」、带空格），会被按 0 元计算。请改成纯数字。',
     // 🔴 R600（技术债清偿）：弹窗四句也进单源。原先库存/资产页把标题+正文**硬编码在页面里**，
@@ -1049,12 +1049,14 @@ const TERMS = {
       importPickPlatformHint: '选好平台后点「确认导入」即可落库。',
       // ===== R885：粘贴导入（AI 转文本→主动粘贴；文案中性不提任何工具名，防审核擦边）=====
       importPasteTitle: '粘贴表格导入',
-      importPasteHint: '支持粘贴 4 列简化表（日期/菜名/销量/销售额）或标准格式。从 Excel 复制，或让 AI 整理后复制。',
+      importPasteHint: '支持粘贴 4 列简化表（日期/菜名/销量/销售额）或标准格式。从 Excel 复制会自动带 Tab，直接粘就行；或让 AI 整理后复制。',
       importPastePh: '日期\t商品名称\t销量\t销售额\n2026-09-07\t红烧肉\t30\t300',
       importPasteBtn: '解析粘贴内容',
       importParsing: '解析中…',
       importPasteErrTitle: '⚠️ 以下行有问题，已跳过：',
-      importPasteStatsText: '识别到 {rows} 道菜、{days} 天；跳过 {skipped} 行（表头/合计/空行）',
+      importPasteEmpty: '未识别到有效表格内容，请检查是否完整复制',
+      importFileFallbackHint: '之前用文件导入的？下面还能选',
+      importPasteStatsText: '读到 {rows} 道菜、{days} 天数据 ✓（表头和空行已滤掉）',
       // ===== R883：导入前体检（覆盖提示 + 菜名匹配 + 堂食口径确认）=====
       // 背景（李老师定调）：老板只想知道「这段时间哪些菜卖得多、哪些赚钱」。
       //   只要能解析出日期/菜名/销量/销售额 + 成本卡，就能出四象限 —— 不防外卖，只把口径说清。

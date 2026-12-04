@@ -106,7 +106,10 @@
     check('C6 platform=pos（堂食默认）', req.platform === 'pos', String(req.platform));
     check('C7 预览 setData 落了', !!p.data.importPreview && p.data.importPasteMode === true,
       JSON.stringify(p.data.importPreview));
-    check('C8 统计文案拼好（wxml 不做函数）', /识别到.*道菜/.test(p.data.importPasteStatsText || ''),
+    // R886：文案由「识别到…跳过」改为「读到…已滤掉」（两家复核 Q4：老板把"跳过"理解成丢数据）
+    check('C8 统计文案拼好（wxml 不做函数，且不含易误解的"跳过"）',
+      /读到.*道菜/.test(p.data.importPasteStatsText || '') && /已滤掉/.test(p.data.importPasteStatsText || '')
+      && !/跳过/.test(p.data.importPasteStatsText || ''),
       p.data.importPasteStatsText);
     check('C9 校验零误报（表头/合计都跳过）', (p.data.importPasteErrors || []).length === 0,
       JSON.stringify(p.data.importPasteErrors));

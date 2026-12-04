@@ -250,6 +250,8 @@
       <view class="muted" wx:if="{{importPasteStatsText}}">{{importPasteStatsText}}</view>
     </view>
 
+    <!-- 🔴 R886：老用户过渡句（功夫复核 Q1）——习惯性下拉找按钮的老板能接住 -->
+    <view class="muted">{{t.importFileFallbackHint}}</view>
     <view class="pick-jump-hint">{{t.importWechatHint}}</view>
     <button class="btn ghost" bindtap="onChooseFile">{{t.importPick}}</button>
 
