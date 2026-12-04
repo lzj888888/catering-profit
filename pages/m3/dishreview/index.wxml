@@ -7,8 +7,13 @@
   </block>
 
   <block wx:else>
-    <!-- 事后复盘口径（v1.2 §M3.35 原文，落 card 命名空间） -->
-    <view class="afterfact">{{t.reviewAfterFact}}</view>
+    <!-- 🔴 R887c：事后复盘口径默认收起（纯口径解释，不是错账提示）——折层级不删，
+         节点仍在原位（守 check_m3_chain_clarity「说明先于输入框」），仅视觉收起。 -->
+    <view class="afterfact" hidden="{{!noteOpen}}">{{t.reviewAfterFact}}</view>
+    <view class="tk-fold-bar" bindtap="toggleNote">
+      <text class="tk-fold-t">{{t.noteFoldTitle}}</text>
+      <text class="tk-fold-act">{{noteOpen ? t.reviewMoreClose : t.reviewMoreOpen}}</text>
+    </view>
 
     <!-- ===== R301：统计期间（**必须先于任何数字**）=====
          为什么放最上面：在此之前本榜是**跨月累计**却按"当前月"呈现 ⇒ 老板会以为"这道菜这个月卖过"
@@ -345,7 +350,7 @@
     <!-- 🔴 R451：两款毛利率口径并列提示（李老师拍板「并列摆、不强行统一」）。
          本页毛利＝菜品卡现算，M2 选址测算的毛利＝用户手填 ⇒ 保本数会不同，同屏把差在哪讲清即可。
          样式复用本页 .muted（index.wxss:7，28rpx ≥ AD 门禁），零新增样式。 -->
-    <view class="muted" wx:if="{{totals}}">{{t.reviewTwoMarginNote}}</view>
+    <view class="muted" wx:if="{{totals}}" hidden="{{!noteOpen}}">{{t.reviewTwoMarginNote}}</view>
 
     <!-- R272c：自助餐块已上移到覆盖率 C 档之后（页面顶部），此处不再重复渲染。 -->
 

@@ -94,6 +94,7 @@ Page({
       // R887c：口径旁注常驻（订单数输入框下方，不折叠）+ 折叠标题明确化
       quadScopeNote: TERMS.card.quadScopeNote,
       quadCalcFoldTitle: TERMS.card.quadCalcFoldTitle,
+      noteFoldTitle: TERMS.card.noteFoldTitle,
       splitFillBtn: TERMS.card.splitFillBtn,
       reviewAfterFact: TERMS.card.reviewAfterFact,
       // 🔴 R307：占比拆分参考榜（估算）—— 逐条列举，漏登记 = 页面静默空白（守 check_page_terms）
@@ -262,6 +263,8 @@ Page({
     //   覆盖率 / 自助餐 / 阈值 / 已关联 / 账单 只是**折层级，不删**（守 R264/R272/R255/R252）。
     moreOpen: false,
     dataOpen: false,
+    // 🔴 R887c：纯口径说明默认收起（折层级不删；错账/合规/操作提示不进这里）
+    noteOpen: false,
     // 🔴 R874/R877：全量速查表默认收起、外卖榜默认收起（保留数据与导入通道，只折层级）
     quadTableOpen: false,
     takeawayFoldOpen: false,
@@ -1476,6 +1479,8 @@ Page({
   // R804：该动哪道菜 —— 折叠其余建议
   toggleDecRest() { this.setData({ decRestOpen: !this.data.decRestOpen }); },
   toggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
+  // R887c：纯口径说明折叠开关（默认收起，只折层级不删文案）
+  toggleNote() { this.setData({ noteOpen: !this.data.noteOpen }); },
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
   // R874：全量速查表 / R877：外卖榜默认收起（只切展示，不切算法、不切数据源）
   toggleQuadTable() { this.setData({ quadTableOpen: !this.data.quadTableOpen }); },

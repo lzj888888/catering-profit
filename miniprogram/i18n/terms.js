@@ -3258,6 +3258,8 @@ const TERMS = {
     reviewTodoSuf: ' 道菜没挂成本卡，算不出毛利',
     reviewTodoBtn: '去挂',
     reviewMoreTitle: '更多分析',
+    // R887c：纯口径说明折叠入口（默认收起，折层级不删；错账/合规提示不进这里）
+    noteFoldTitle: '这些数字怎么算的？',
     reviewMoreOpen: '展开',
     reviewMoreClose: '收起',
     reviewDataTitle: '数据设置',
