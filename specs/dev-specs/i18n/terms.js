@@ -1047,6 +1047,14 @@ const TERMS = {
       importShapeCHint: '这是商品销量表。默认按「堂食」分析；如果这张表来自外卖平台，请在下面改选。',
       importPickPlatform: '请选择外卖平台',
       importPickPlatformHint: '选好平台后点「确认导入」即可落库。',
+      // ===== R885：粘贴导入（AI 转文本→主动粘贴；文案中性不提任何工具名，防审核擦边）=====
+      importPasteTitle: '粘贴表格导入',
+      importPasteHint: '支持粘贴 4 列简化表（日期/菜名/销量/销售额）或标准格式。从 Excel 复制，或让 AI 整理后复制。',
+      importPastePh: '日期\t商品名称\t销量\t销售额\n2026-09-07\t耙牛肉\t30\t300',
+      importPasteBtn: '解析粘贴内容',
+      importParsing: '解析中…',
+      importPasteErrTitle: '⚠️ 以下行有问题，已跳过：',
+      importPasteStatsText: '识别到 {rows} 道菜、{days} 天；跳过 {skipped} 行（表头/合计/空行）',
       // ===== R883：导入前体检（覆盖提示 + 菜名匹配 + 堂食口径确认）=====
       // 背景（李老师定调）：老板只想知道「这段时间哪些菜卖得多、哪些赚钱」。
       //   只要能解析出日期/菜名/销量/销售额 + 成本卡，就能出四象限 —— 不防外卖，只把口径说清。

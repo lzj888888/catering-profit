@@ -74,6 +74,10 @@ const MIN_ASSERT = 30;        // 断言数下界（实测值的保守下沿）
 //   🔴 登记失效（键在面内已不存在）也让判红 —— 与 `check_idempotency.js::EXEMPT_KEY` 同款机制。
 // ============================================================================
 const REGISTRY = {
+  // R885 粘贴导入：元 → 整数分（入库单位），与云端 yuanToFen 同口径；Math.round 十进制安全。
+  'utils/pasteParser.js': {
+    'IDENT|amount * 100|#1': ['money', 'validateRows：清洗后的销售额（元）→ 整数分，Math.round 消浮点噪声'],
+  },
   // R615 营收日报表解析：两处 `* 100` 都收在单源函数里（原本四处各写一遍
   //   Math.round(x*100)/100，既重复、又因 `a[b] * 100` 落不进三形态桶而漏登记）。
   //   两处都是**元 ⇄ 分**的金额换算 ⇒ money（必须十进制安全形态，且都是 Math.round 形态）。

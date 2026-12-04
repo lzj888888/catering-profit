@@ -7,7 +7,10 @@ function validateInput(event) {
   if (!event || typeof event !== 'object') return err('event 必须是对象');
   const src = event.input || event;
 
-  if (typeof src.fileID !== 'string' || !src.fileID) return err('fileID 必须是非空字符串');
+  // 🔴 R885：粘贴导入（action='paste_import'）没有 fileID —— 矩阵由前端直接传来，
+  //   云函数跳过下载文件那段、复用现有解析器与落库逻辑。其余路径 fileID 仍必填。
+  const isPaste = src.action === 'paste_import';
+  if (!isPaste && (typeof src.fileID !== 'string' || !src.fileID)) return err('fileID 必须是非空字符串');
 
   // platform 可选：不传则云函数按表头自动检测；传了必须是平台枚举。
   // 🔴 v1.7 §10-2：形态 C 的 platform 必须由调用方显式传入（不许按文件名猜）；此处放宽以放行 eleme/other。
@@ -22,9 +25,11 @@ function validateInput(event) {
 
   return {
     error: null,
-    fileID: src.fileID,
+    fileID: src.fileID || '',
     platform,
     confirm,
+    isPaste,
+    matrix: isPaste ? src.matrix : null,
     input: { client_request_id: src.client_request_id || '' },
   };
 }

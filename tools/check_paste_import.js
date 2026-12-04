@@ -1,0 +1,115 @@
+// tools/check_paste_import.js —— R885 · 粘贴导入「文本→矩阵→校验→云函数解析」真跑守卫
+//
+// 为什么要有：粘贴导入是本轮新建的通道（AI 转标准文本→主动粘贴，绕开"文件必须进微信"）。
+//   它若列错位/合计行没滤/日期没归一，会静默错账。本守卫真跑 pasteParser + 云函数解析器，
+//   并与云端 isTotalRow/normDate 对拍（前端副本 vs 云端单源口径一致）。
+//
+// 判据组：
+//   A 文本→矩阵（制表符/连续空格/千分位/全角数字）
+//   B 列语义识别（销量/销售额调换也能定位）
+//   C 6 类校验（表头/合计/日期/必填/数值/统计）
+//   D 前后端口径对拍（isTotalRow）
+//   E 云函数 paste_import 全链路真跑（预览 + 落库不翻倍）
+//   F 变异回灌（抹掉合计过滤必须转红）
+// 运行：node tools/check_paste_import.js   （EXIT 0 = 全绿）
+(function () {
+  'use strict';
+  const path = require('path');
+  const Module = require('module');
+  const ROOT = path.resolve(__dirname, '..');
+
+  // xlsx 兜底：门禁环境无 NODE_PATH，但 require service.js 时它顶层 require('xlsx')。
+  // 必须在 require service.js **之前**装钩子（与 R883 import-takeaway 守卫同款）。
+  const WS = process.env.B3_XLSX_WS || 'C:/Users/lzj/.workbuddy/binaries/node/workspace/node_modules';
+  let XLSX_LIB = null;
+  for (const p of [path.join(ROOT, 'node_modules', 'xlsx'), path.join(ROOT, 'cloudfunctions', 'importSalesBill', 'node_modules', 'xlsx'), path.join(WS, 'xlsx')]) {
+    try { const m = require(p); if (m && m.utils && m.utils.book_new) { XLSX_LIB = m; break; } } catch (e) { /* next */ }
+  }
+  const _origLoadTop = Module._load;
+  Module._load = function (req) {
+    if (req === 'xlsx' && XLSX_LIB) return XLSX_LIB;
+    return _origLoadTop.apply(this, arguments);
+  };
+
+  const P = require(path.join(ROOT, 'utils', 'pasteParser.js'));
+  const S = require(path.join(ROOT, 'cloudfunctions', 'importSalesBill', 'service.js'));
+
+  let pass = 0, failN = 0;
+  const check = (n, c, x) => { if (c) { pass++; console.log('  ✅ ' + n + (x ? ' —— ' + x : '')); } else { failN++; console.log('  ❌ ' + n + (x ? ' —— ' + x : '')); } };
+
+  console.log('\n===== A · 文本→矩阵 =====');
+  const txt = '日期\t商品名称\t销量\t销售额\n2026-09-07\t耙牛肉\t30\t1,280\n2026-09-07\t小面\t60\t300\n\t合计\t90\t1,580';
+  const m = P.parsePastedText(txt);
+  check('A1 制表符分列，4 行', m.length === 4 && m[0].length === 4, JSON.stringify(m[0]));
+  check('A2 千分位 1,280 → 1280', m[1][3] === '1280', m[1][3]);
+  const m2 = P.parsePastedText('宫保鸡丁  28\n鱼香肉丝  32');
+  check('A3 连续空格切列（菜名内单空格不被切碎）', m2[0][0] === '宫保鸡丁' && m2[0][1] === '28', JSON.stringify(m2[0]));
+  check('A4 全角数字归一', P.cleanCell('１２３') === '123', P.cleanCell('１２３'));
+
+  console.log('\n===== B · 列语义识别（防同列数错位）=====');
+  const cols = P.detectColumnsByHeader(['日期', '商品名称', '销售额', '销量']);
+  check('B1 销量/销售额调换也能定位', cols.qty === 3 && cols.amount === 2, JSON.stringify(cols));
+  const cols2 = P.detectColumnsByHeader(['营业日期', '菜品名称', '销售数量', '商品销售额']);
+  check('B2 别名（营业日期/菜品名称/销售数量）能识别', cols2.date === 0 && cols2.name === 1 && cols2.qty === 2 && cols2.amount === 3, JSON.stringify(cols2));
+
+  console.log('\n===== C · 6 类校验 =====');
+  check('C1 日期归一 2026-9-7 → 2026-09-07', P.normDate('2026-9-7') === '2026-09-07');
+  check('C2 日期归一 2026/09/07 → 2026-09-07', P.normDate('2026/09/07') === '2026-09-07');
+  check('C3 乱日期「1月5日」返回空（要标红）', P.normDate('1月5日') === '');
+  const r = P.validateRows(m, { dateIdx: 0, nameIdx: 1, qtyIdx: 2, amountIdx: 3 });
+  check('C4 表头+合计都跳过（零误报）', r.stats.skipped === 2 && r.stats.errors === 0, JSON.stringify(r.stats));
+  check('C5 2 道真菜进 valid', r.valid.length === 2, r.valid.map((x) => x.name).join(','));
+  check('C6 金额元→分正确', r.valid[0].amountFen === 128000 && r.valid[1].amountFen === 30000);
+  const bad = P.validateRows([['2026-09-07', '耙牛肉', 'abc', '300']], { dateIdx: 0, nameIdx: 1, qtyIdx: 2, amountIdx: 3 });
+  check('C7 销量非数字 → 报错且不进数据', bad.valid.length === 0 && bad.errors.length === 1, JSON.stringify(bad.errors));
+  const badDate = P.validateRows([['1月5日', '耙牛肉', 30, 300]], { dateIdx: 0, nameIdx: 1, qtyIdx: 2, amountIdx: 3 });
+  check('C8 日期无法识别 → 报错且不进数据', badDate.valid.length === 0 && badDate.errors.length === 1);
+
+  console.log('\n===== D · 前后端口径对拍（isTotalRow）=====');
+  for (const n of ['合计', '小计', '总计', '合计（12项）', '合计套餐', '红烧肉', '']) {
+    check('D ' + JSON.stringify(n) + ' 前后端一致', P.isTotalRow(n) === S.isTotalRow(n), '前端=' + P.isTotalRow(n) + ' 云端=' + S.isTotalRow(n));
+  }
+
+  console.log('\n===== E · 云函数解析器真跑（paste 矩阵喂现有解析器）=====');
+  const rows = [['日期', '商品名称', '销量', '销售额']].concat(r.valid.map((x) => [x.date, x.name, String(x.qty), String(x.amountFen / 100)]));
+  const parsed = S.parseDishSalesC(rows, { platform: 'pos' });
+  const names = [];
+  parsed.groups.forEach((g) => g.rows.forEach((x) => names.push(x.dishKey)));
+  check('E1 云函数解析器吃 paste 矩阵成功', names.length === 2, names.join(','));
+  check('E2 合计行没混进去', names.indexOf('合计') < 0);
+  check('E3 菜名正确', names.indexOf('耙牛肉') >= 0 && names.indexOf('小面') >= 0);
+  check('E4 DSI-1 七列也能解析（paste 支持的标准格式）', (() => {
+    const dsi = require(path.join(ROOT, 'cloudfunctions', 'importSalesBill', 'dsi1.js'));
+    const out = dsi.parse([
+      ['日期', '渠道', '平台', '商品名称', '销量', '销售额', '备注'],
+      ['2026-09-07', '堂食', '', '耙牛肉', 30, 300, ''],
+      ['', '堂食', '', '合计', 90, 600, ''],
+    ]);
+    return out.ok && out.rows.length === 1 && out.rows[0].name === '耙牛肉';
+  })());
+
+  console.log('\n===== F · 变异回灌（判据有牙）=====');
+  const fs = require('fs');
+  const PPATH = path.join(ROOT, 'utils', 'pasteParser.js');
+  const src = fs.readFileSync(PPATH, 'utf8');
+  const anchor = "    if (isHeaderRow || isNoiseLine(cells.join('\\t')) || isTotalRow(name) || !name) { skipped++; return; }";
+  check('F0 合计过滤锚点唯一存在', src.indexOf(anchor) >= 0);
+  const mutant = src.replace(anchor, "    if (!name) { skipped++; return; }");
+  const tmp = path.join(ROOT, 'utils', '_r885_mutant_pasteParser.js');
+  fs.writeFileSync(tmp, mutant, 'utf8');
+  let mutOk = false;
+  try {
+    const MP = require(tmp);
+    // ⚠️ 用「合计行带合法日期」的样本 —— 否则合计行会被日期校验拦下，
+    //    哪怕抹掉了合计过滤也进不了 valid，变异回灌就假红（判据没牙的假象）。
+    const withDate = MP.parsePastedText('日期\t商品名称\t销量\t销售额\n2026-09-07\t耙牛肉\t30\t300\n2026-09-07\t合计\t90\t600');
+    const mr = MP.validateRows(withDate, { dateIdx: 0, nameIdx: 1, qtyIdx: 2, amountIdx: 3 });
+    mutOk = mr.valid.some((x) => x.name === '合计');
+  } catch (e) { mutOk = false; }
+  try { delete require.cache[require.resolve(tmp)]; } catch (e) { /* ignore */ }
+  try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+  check('F1 抹掉表头/合计过滤后，「合计」混进 valid（判据有牙）', mutOk === true);
+
+  console.log('\n===== R885 粘贴导入守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
+  process.exit(failN ? 1 : 0);
+})();

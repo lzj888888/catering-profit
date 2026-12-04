@@ -16,6 +16,8 @@ const { openPaywall } = require('../../../utils/paywall.js');
 const { fetchEntitlement } = require('../../../utils/entitlement.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 const { calcTakeawayOrder, reverseListedPrice } = require('../../../utils/takeawayDerive.js');
+// 🔴 R885：粘贴导入纯逻辑（文本→矩阵 + 6类校验），前端单源，不碰云函数解析副本
+const { parsePastedText, detectColumnsByHeader, validateRows } = require('../../../utils/pasteParser.js');
 // 🔴 R259：产品级开关**单源**（账单导入暂停展示）。⚠️ 只作用"账单"，形态 A/B/C 不受影响 ——
 //   它们与账单同出一个 tab 与同一个云函数（云函数按表头自动判形态），藏整个 tab 会连带
 //   砍掉外卖单品复盘的输入通道。详见 utils/featureFlags.js 头注 + NOTE_2026-10-10。
@@ -277,6 +279,14 @@ Page({
       importShapeCHint: TK.importShapeCHint,
       importPickPlatform: TK.importPickPlatform,
       importPickPlatformHint: TK.importPickPlatformHint,
+      // R885：粘贴导入（wxml 用到即须登记，否则渲染空白且零报错）
+      importPasteTitle: TK.importPasteTitle,
+      importPasteHint: TK.importPasteHint,
+      importPastePh: TK.importPastePh,
+      importPasteBtn: TK.importPasteBtn,
+      importParsing: TK.importParsing,
+      importPasteErrTitle: TK.importPasteErrTitle,
+      importPasteStatsText: TK.importPasteStatsText,
       importZeroAmountLabel: TK.importZeroAmountLabel,
       // 🔴 R883：导入前体检（覆盖 + 菜名匹配 + 堂食口径确认）—— wxml 用到即须登记，
       //   否则页面渲染成**空白且零报错**（check_page_terms P2-1 会判红，正是防这个）。
@@ -360,6 +370,12 @@ Page({
     saving: false,
     // M3.17 账单导入（批次 F 阶段①）
     importFileID: '',      // 云存储 fileID
+    // 🔴 R885：粘贴导入（AI 转标准文本→主动粘贴，绕开"文件必须进微信"的限制）
+    importPasteText: '',   // 粘贴框内容
+    importPasteErrors: [], // 校验错误行 [{row, reason}]，预览里置灰红标
+    importPasteStats: null,// { days, rows, skipped, errors }
+    importPasteMode: false,// 当前是不是粘贴模式（决定确认时走 paste_import 还是 fileID）
+    importPasteStatsText: '', // 校验统计的展示文案（js 拼好，wxml 不做函数/字符串处理）
     importPlatform: '',    // 检测到的平台
     importGrade: null,     // 甲级门禁结果
     importFailReason: '',  // 🔴 R250：门禁失败原因（failures[0].code → 人话），空串 ⇒ 不渲染该行
@@ -773,6 +789,84 @@ Page({
     this.syncTitle(tab);
   },
 
+  // ===== 🔴 R885：粘贴导入（AI 转标准文本 → 主动粘贴，绕开"文件必须进微信"限制）=====
+  // 粘贴**纯前端解析**成矩阵 + 6 类校验；预览走云函数 paste_import（复用现有解析器，零分叉）。
+  onPasteInput(e) {
+    this.setData({ importPasteText: (e && e.detail && e.detail.value) || '' });
+  },
+  // 用户主动点「解析粘贴内容」——绝不自动读剪贴板（R885b 合规）
+  async onParsePaste() {
+    const text = this.data.importPasteText || '';
+    if (!text.trim()) { wx.showToast({ title: '请先粘贴表格内容', icon: 'none' }); return; }
+    const matrix = parsePastedText(text);
+    if (!matrix.length) { wx.showToast({ title: '没读到数据行，请检查粘贴内容', icon: 'none' }); return; }
+    // 列语义识别（4列模板销量/销售额调换也能定位）；表头不在首行时也能找
+    const hdrIdx = matrix.findIndex((r) => detectColumnsByHeader(r).name >= 0 && detectColumnsByHeader(r).qty >= 0);
+    const hint = hdrIdx >= 0 ? detectColumnsByHeader(matrix[hdrIdx]) : { date: 0, name: 1, qty: 2, amount: 3 };
+    const schema = {
+      dateIdx: hint.date >= 0 ? hint.date : 0,
+      nameIdx: hint.name >= 0 ? hint.name : 1,
+      qtyIdx: hint.qty >= 0 ? hint.qty : 2,
+      amountIdx: hint.amount >= 0 ? hint.amount : 3,
+    };
+    const checked = validateRows(matrix, schema);
+    if (!checked.valid.length) {
+      this.setData({ importPasteErrors: checked.errors, importPasteStats: checked.stats, importPreview: null });
+      wx.showToast({ title: '没有可导入的数据行，请检查格式', icon: 'none' });
+      return;
+    }
+    // 造云函数要的矩阵：归一后的 4 列（日期/菜名/销量/销售额）+ 表头
+    const rows = [['日期', '商品名称', '销量', '销售额']].concat(
+      checked.valid.map((r) => [r.date || '', r.name, String(r.qty), String(r.amountFen / 100)])
+    );
+      this.setData({
+        importPasteErrors: checked.errors,
+        importPasteStats: checked.stats,
+        importPasteStatsText: String(this.data.t.importPasteStatsText)
+          .replace('{rows}', String(checked.stats.rows))
+          .replace('{days}', String(checked.stats.days))
+          .replace('{skipped}', String(checked.stats.skipped)),
+        importPasteMode: true,
+      importPasteMatrix: { rows },
+      importing: true,
+    });
+    wx.showLoading({ title: this.data.t.importParsing, mask: true });
+    try {
+      const d = await api.call('importSalesBill', {
+        action: 'paste_import', matrix: { rows }, platform: 'pos', confirm: false,
+      });
+      wx.hideLoading();
+      this.setData({ importing: false });
+      if (d && d.diagnosis) {
+        wx.showToast({ title: '这张表认不出，请检查列名', icon: 'none' });
+        return;
+      }
+      // 复用现有预览渲染：粘贴结果的 groups 直接用 valid 行造，不依赖云端 preview 结构
+      const preview = {
+        groupCount: checked.stats.days,
+        dateRangeText: (() => {
+          const ds = Array.from(new Set(checked.valid.map((r) => r.date).filter(Boolean))).sort();
+          return ds.length ? (ds[0] === ds[ds.length - 1] ? ds[0] : (ds[0] + ' ~ ' + ds[ds.length - 1])) : '';
+        })(),
+        amountYuan: (checked.valid.reduce((s, r) => s + r.amountFen, 0) / 100).toFixed(2),
+      };
+      this.setData({
+        importPreview: preview,
+        importShape: (d && d.shape) || 'waimai_goods',
+        importPlatform: 'pos',
+        importGrade: (d && d.grade) || { pass: true },
+        importPlatformChoice: 'pos',
+        importPlatformChoiceLabel: '堂食（本店收银）',
+        importFileID: '', // 粘贴模式无文件
+      });
+      this.applyImportCheck(d || {});
+    } catch (e) {
+      wx.hideLoading();
+      this.setData({ importing: false });
+      api.toastError(e);
+    }
+  },
+
   // 选文件 → 上传云存储 → importSalesBill(confirm=false) 预览（不落库）
   async onChooseFile() {
     if (this.data.importing) return;
@@ -1118,7 +1212,11 @@ Page({
 
   // 用户确认 → importSalesBill(confirm=true) 落库
   async onConfirmImport() {
-    if (!this.data.importFileID) { wx.showToast({ title: TK.importNoFile, icon: 'none' }); return; }
+    // 🔴 R885：粘贴模式没有 fileID（矩阵在 importPasteMatrix），只在文件模式才拦 fileID
+    if (!this.data.importPasteMode && !this.data.importFileID) {
+      wx.showToast({ title: TK.importNoFile, icon: 'none' });
+      return;
+    }
     if (this.data.importing) return;
     // 形态 C：必须先选平台（缺值云函数也会 fail，此处前端兜底拦住，避免白跑一趟）
     const platform = this.data.importShape === DISH_SHAPES.C ? this.data.importPlatformChoice : this.data.importPlatform;
@@ -1132,7 +1230,12 @@ Page({
     this.setData({ importing: true });
     try {
       wx.showLoading({ title: TK.importIng, mask: true });
-      const res = await api.call('importSalesBill', { fileID: this.data.importFileID, platform, confirm: true });
+      // 🔴 R885：粘贴模式直接把矩阵交给云函数（复用现有解析器落库），不需要 fileID
+      const res = this.data.importPasteMode
+        ? await api.call('importSalesBill', {
+          action: 'paste_import', matrix: this.data.importPasteMatrix, platform, confirm: true,
+        })
+        : await api.call('importSalesBill', { fileID: this.data.importFileID, platform, confirm: true });
       // 🔴 R585：DSI-1 的 platform 是空的（一份表可含多平台）⇒ 不能用「已按某平台导入完成」。
       //   改说「导入了多少行、含哪几个渠道」—— 这才是老板真正要核对的信息。
       const dsiNames = (res && res.shape === DISH_SHAPES.S)
@@ -1149,6 +1252,9 @@ Page({
       this.setData({
         importing: false,
         importFileID: '', importShape: '', importPlatform: '', importGrade: null,
+        // R885：粘贴态清空（下次导入不残留）
+        importPasteText: '', importPasteErrors: [], importPasteStats: null,
+        importPasteMode: false, importPasteMatrix: null,
         importFailReason: '', importSanityText: '',
         importPreview: null, importPlatformIndex: -1, importPlatformChoice: '', importPlatformChoiceLabel: '', importZeroAmountQty: [],
         // 🔴 R271：清空重复判定，避免残留旧结论把下次导入的「确认导入」一直禁用

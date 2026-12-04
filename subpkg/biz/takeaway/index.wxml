@@ -234,8 +234,24 @@
     <!-- 🔴 R712：点按钮会**跳走**到微信聊天列表 —— 平台唯一能读文件的路，换不了。
          必须在点之前说清，否则老板被弹到微信界面以为点错了（李老师真机原话：
          「它又系统异常就跳到微信那里去了，选择一个聊天」）。 -->
+    <!-- 🔴 R885：粘贴导入通道（AI 转标准文本 → 主动粘贴，绕开"文件必须进微信"限制）。
+         与文件通道并列：粘贴是主路径，文件选择放后面兜底。
+         ⚠️ 文案中性、不提任何 AI/助手名字（功夫审核提醒：避免诱导用外部工具）。
+         ⚠️ 明确支持的形态（豆包要求）：4 列简化表 / DSI-1 七列标准格式。 -->
+    <view class="card2">
+      <view class="card-title">{{t.importPasteTitle}}</view>
+      <view class="muted">{{t.importPasteHint}}</view>
+      <textarea class="import-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
+        placeholder="{{t.importPastePh}}" maxlength="-1" auto-height />
+      <button class="btn primary btn-small" bindtap="onParsePaste" disabled="{{importing}}">{{t.importPasteBtn}}</button>
+      <!-- 校验结果：异常行置灰红标，不进最终数据（R885b 六类校验） -->
+      <view class="warn" wx:if="{{importPasteErrors.length}}">{{t.importPasteErrTitle}}（{{importPasteErrors.length}} 行）</view>
+      <view class="muted" wx:if="{{importPasteErrors.length}}">{{importPasteErrors[0].reason}}</view>
+      <view class="muted" wx:if="{{importPasteStatsText}}">{{importPasteStatsText}}</view>
+    </view>
+
     <view class="pick-jump-hint">{{t.importWechatHint}}</view>
-    <button class="btn primary" bindtap="onChooseFile">{{t.importPick}}</button>
+    <button class="btn ghost" bindtap="onChooseFile">{{t.importPick}}</button>
 
     <!-- 🔴 R715（自救路径）：同一份销量数据有**两个导入入口**（本 tab 与排行榜页），
          但清除入口只在排行榜页（`clearSalesBills`）。从本页导错的人在这里找不到回头路，

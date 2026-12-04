@@ -270,18 +270,33 @@ exports.main = async (event) => {
     return fail(ERROR_CODES.FORBIDDEN, '这个文件属于其他店铺，请在对应店铺里导入');
   }
 
-  // ===== 3. 下载文件 =====
-  let buffer;
-  try {
-    const res = await cloud.downloadFile({ fileID: v.fileID });
-    buffer = res.fileContent;
-  } catch (e) {
-    return fail(ERROR_CODES.INVALID_PARAM, '文件下载失败：' + (e && (e.errMsg || e.message)));
+  // ===== 3/4. 取矩阵：粘贴模式直接用前端传来的矩阵；文件模式下载 xlsx 再转 =====
+  // 🔴 R885：粘贴导入不上传文件，前端把文本切成二维矩阵直接传进来 —— 跳过下载与 xlsx 解析，
+  //   后续 detectDishMatrix → handleDishImport 的预览/门禁/落库**整条链路复用**，零分叉。
+  let matrix;
+  if (v.isPaste) {
+    const raw = v.matrix;
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) {
+      return fail(ERROR_CODES.INVALID_PARAM, '粘贴内容为空或格式不对，请检查后重试');
+    }
+    if (raw.rows.length > 5000) {
+      return fail(ERROR_CODES.INVALID_PARAM, '一次最多 5000 行，请分批粘贴');
+    }
+    // 逐行限长（与云端解析其他入口同口径，拒绝把任意大对象塞进来）
+    const rows = raw.rows.slice(0, 5000).map((r) => (Array.isArray(r) ? r : [])
+      .slice(0, 20).map((c) => (c == null ? '' : String(c).slice(0, 500))));
+    matrix = { sheets: { pasted: { rows } } };
+  } else {
+    let buffer;
+    try {
+      const res = await cloud.downloadFile({ fileID: v.fileID });
+      buffer = res.fileContent;
+    } catch (e) {
+      return fail(ERROR_CODES.INVALID_PARAM, '文件下载失败：' + (e && (e.errMsg || e.message)));
+    }
+    if (!buffer) return fail(ERROR_CODES.INVALID_PARAM, '文件内容为空');
+    matrix = bufferToMatrix(buffer);
   }
-  if (!buffer) return fail(ERROR_CODES.INVALID_PARAM, '文件内容为空');
-
-  // ===== 4. xlsx → 矩阵 =====
-  const matrix = bufferToMatrix(buffer);
 
   // ===== 5. 分流：营收日报表（R616）→ 堂食菜品表（批次 G）→ 外卖账单（批次 F）=====
   // 🔴 R616 营收日报表放在**最前**：它的签名极独特（表头同一行同时含「日期」「班次」「现金」），
