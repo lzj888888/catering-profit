@@ -4,6 +4,14 @@
    原先在这里写死 `background:#fff; border-radius:12rpx` ⇒ 同一屏两种圆角（12 / 24），
    正是"三页视觉不统一"的可见来源。 */
 .cat-picker { margin: 16rpx 0; padding: 0 24rpx; }
+/* 🔴 R896（三家一致）：覆盖全局 `.cell` 的 space-between —— 改前标签贴左、值贴右，
+   中间一大片空白，老板读成"框窄/不知道点哪"。现在：标签固定宽、值紧跟、▾ 在值右侧。
+   整条 picker 仍铺满可点（触控区 88rpx 由 .cell 的 padding 撑起，不缩小）。 */
+.cat-picker { justify-content: flex-start; }
+.cat-lbl { flex: 0 0 auto; width: 96rpx; }
+.cat-val-wrap { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+.cat-val { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cat-caret { flex: 0 0 auto; margin-left: 8rpx; color: #776C5E; font-size: 26rpx; }
 /* R191：row-ops 平铺按钮区已废弃（4 个按钮 → 卡片右上「⋯」），保留注释说明去向，勿再加回。 */
 /* 左侧色条：色值走 app.wxss 的 .stripe-material（单源），本页只给边框形态 */
 /* R207：左侧 8rpx 色条 + 20rpx 圆角 = 小程序经典「尖角溢出」现场

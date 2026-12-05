@@ -138,7 +138,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   reset();
   let p = fresh(cfg);
   p.data.text = MIXED;
-  p.onParse();
+  await p.onParse();
   const rows = p.data.rows || [];
   check('B-① 三行解析：2 条合格 / 1 条脏行，计数文案同步',
     rows.length === 3 && p.data.okCount === 2 && p.data.badCount === 1,
@@ -171,7 +171,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   reset();
   p = fresh(cfg);
   p.data.text = '重庆小面\t堂食\t12\t216\n卤牛肉\t堂食\t3\t135';
-  p.onParse();
+  await p.onParse();
   check('B-⑦ 🔴 整表拦截（销售表）：不产红行、blocked=true、把读到的第一行摆给老板看',
     p.data.blocked === true && (p.data.rows || []).length === 0 && !!p.data.blockSample && p.data.okCount === 0,
     'blocked=' + p.data.blocked + ' rows=' + (p.data.rows || []).length + ' sample=' + p.data.blockSample);
@@ -180,14 +180,14 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   reset();
   p = fresh(cfg);
   p.data.text = '名称,采购单价\n甲,,斤,abc\n乙,,斤,xyz';
-  p.onParse();
+  await p.onParse();
   check('B-⑧ 全坏态：rows 有内容但 okCount=0 ⇒ 给一句「为什么全灰」的说明',
     (p.data.rows || []).length === 2 && p.data.okCount === 0 && !!p.data.allBadTitle,
     'rows=' + (p.data.rows || []).length + ' allBadTitle=' + p.data.allBadTitle);
 
   // 改对了再解析：旧提示必须清掉
   p.data.text = '名称,采购单价\n甲,12.5';
-  p.onParse();
+  await p.onParse();
   check('B-⑨ 🔴 改对后再解析，必须清掉上次的 blocked / allBadTitle（否则改对了还挂着旧提示）',
     p.data.blocked === false && p.data.allBadTitle === '' && p.data.okCount === 1,
     'blocked=' + p.data.blocked + ' allBadTitle=' + (p.data.allBadTitle || '(空)'));
@@ -196,7 +196,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   reset();
   p = fresh(cfg);
   p.data.text = '   ';
-  p.onParse();
+  await p.onParse();
   check('B-⑩ 空粘贴 ⇒ 只提示、不进入预览态', p.data.parsed !== true && !!seen.toast,
     'parsed=' + p.data.parsed + ' toast=' + (seen.toast && seen.toast.title));
 
@@ -204,15 +204,17 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   reset();
   p = fresh(cfg);
   p.data.text = '名称,采购单价\n炸鸡腿,18.5\n坏行,,斤,abc\n牛腩,42';
-  p.onParse();
+  await p.onParse();
   await p.onSave();
   const saves = calls.filter((c) => c.name === 'saveMaterial');
   check('B-⑪ 只发「已勾 且 合格」的行（脏行绝不上行）',
     saves.length === 2 && saves.every((c) => c.params.material.name !== '坏行'),
     '发出=' + saves.map((c) => c.params.material.name).join(','));
   const ids = saves.map((c) => c.params.client_request_id);
-  check('B-⑫ 🔴 幂等键每条唯一（同批内重复会互相顶掉）',
-    ids.length === 2 && ids[0] !== ids[1] && ids.every((x) => /^matb_\d+_\d+$/.test(x)),
+  // 🔴 R896b 翻向（原判据：`matb_<时间戳>_<序号>`）—— 实测该形态跨批次不幂等，同表重导会堆同名原料。
+  //   现在键 = 内容指纹；判据改为「两条内容不同 ⇒ 指纹不同」+「不再依赖时间戳」。
+  check('B-⑫ 🔴 幂等键=内容指纹（内容不同则键不同；不再用时间戳）',
+    ids.length === 2 && ids[0] !== ids[1] && ids.every((x) => x.indexOf('matb_') === 0) && !/matb_\d+_\d+$/.test(ids[0]),
     ids.join(' | '));
   check('B-⑬ 成功回执说清条数', !!p.data.doneText && p.data.failText === '' && !seen.loading,
     'done=' + p.data.doneText);
@@ -221,18 +223,20 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   reset();
   p = fresh(cfg);
   p.data.text = '名称,采购单价\n炸鸡腿,18.5\n牛腩,42';
-  p.onParse();
+  await p.onParse();
   saveFailNames = ['牛腩'];
   await p.onSave();
-  check('B-⑭ 🔴 单条失败不拖累其它：成功 1 条 + 失败名单点名',
-    /1/.test(p.data.doneText) && /牛腩/.test(p.data.failText),
+  // 🔴 R896b 翻向：回执改为「新增 X 条 · 更新 Y 条 · 跳过 Z 条」（三家一致：不许只说"成功 N 条"），
+  //   所以判据改为「新增 1 条被点名」+「失败名单点名」，不再断言裸数字 1。
+  check('B-⑭ 🔴 单条失败不拖累其它：新增 1 条 + 失败名单点名',
+    /新增 1 条/.test(p.data.doneText) && /牛腩/.test(p.data.failText),
     'done=' + p.data.doneText + ' fail=' + p.data.failText);
 
   // 重入
   reset();
   p = fresh(cfg);
   p.data.text = '名称,采购单价\n炸鸡腿,18.5';
-  p.onParse();
+  await p.onParse();
   p.data.saving = true;
   await p.onSave();
   check('B-⑮ saving 时重入不再发请求（防连点重复导入）',
@@ -243,7 +247,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   reset();
   p = fresh(cfg);
   p.data.text = '名称,采购单价\n炸鸡腿,18.5';
-  p.onParse();
+  await p.onParse();
   p.onUnselect();
   await p.onSave();
   check('B-⑯ 一个都没勾 ⇒ 不发请求、不弹 loading',
@@ -389,12 +393,12 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   }
 
   // D-1 脏行默认勾选
-  await mut('D-1 脏行默认也勾', BATCH, BATCH_SRC, 'checked: x.ok,', 'checked: true,',
+  await mut('D-1 脏行默认也勾', BATCH, BATCH_SRC, 'checked: defaultChecked,', 'checked: true,',
     'B-② 脏行默认不勾', async (mc) => {
       reset();
       const mp = fresh(mc);
       mp.data.text = '名称,采购单价\n炸鸡腿,18.5\n坏行,,斤,abc';
-      mp.onParse();
+      await mp.onParse();
       return { degraded: mp.data.rows[1].checked === true, detail: '脏行 checked=' + mp.data.rows[1].checked };
     });
 
@@ -404,7 +408,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
       reset();
       const mp = fresh(mc);
       mp.data.text = '名称,采购单价\n炸鸡腿,18.5\n坏行,,斤,abc';
-      mp.onParse();
+      await mp.onParse();
       mp.onToggleRow({ currentTarget: { dataset: { i: 1 } } });
       return { degraded: mp.data.rows[1].checked === true, detail: '脏行 checked=' + mp.data.rows[1].checked };
     });
@@ -415,7 +419,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
       reset();
       const mp = fresh(mc);
       mp.data.text = '重庆小面\t堂食\t12\t216';
-      mp.onParse();
+      await mp.onParse();
       return { degraded: mp.data.blocked !== true, detail: 'blocked=' + mp.data.blocked + ' rows=' + (mp.data.rows || []).length };
     });
 
@@ -458,7 +462,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
       reset();
       const mp = fresh(mc);
       mp.data.text = '名称,采购单价\n炸鸡腿,18.5\n坏行,,斤,abc';
-      mp.onParse();
+      await mp.onParse();
       mp.data.rows[1].checked = true;   // 强行勾上脏行
       await mp.onSave();
       const n = calls.filter((c) => c.name === 'saveMaterial' && c.params.material.name === '坏行').length;
@@ -471,7 +475,7 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
       reset();
       const mp = fresh(mc);
       mp.data.text = '名称,采购单价\n炸鸡腿,18.5\n牛腩,42';
-      mp.onParse();
+      await mp.onParse();
       mp.onToggleRow({ currentTarget: { dataset: { i: 0 } } });
       return { degraded: mp.data.rows[0].checked === true, detail: '第一行 checked=' + mp.data.rows[0].checked };
     });

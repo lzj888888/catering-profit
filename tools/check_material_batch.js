@@ -119,12 +119,20 @@ const bJs = read('subpkg/biz/material/batch.js') || '';
 check('B-④ 保存复用既有 saveMaterial（不新增云函数，避免牵动四处同步面）',
   /api\.call\(\s*'saveMaterial'/.test(bJs), '命中 saveMaterial 调用');
 
-check('B-⑤ 幂等键每条唯一（同一批第 k 条不同键，重放不互相顶掉）',
-  /client_request_id:\s*'matb_'\s*\+\s*stamp/.test(bJs) || /'matb_'\s*\+\s*stamp/.test(bJs),
-  '命中 matb_ + stamp 形态');
+// 🔴 R896b 翻向（原判据：「幂等键 = matb_ + stamp」，即时间戳）——
+//   实测该形态导致同表重导堆出同名原料（1→2→3 条），已改**内容指纹**。
+//   现在判：键必须是 fingerprint（跨批次稳定），且**不得**再用 Date.now/stamp。
+check('B-⑤ 幂等键用内容指纹（跨批次稳定，同表重导不重复建档）',
+  /client_request_id:\s*'matb_'\s*\+\s*\(r\.fingerprint/.test(bJs) && !/client_request_id:\s*'matb_'\s*\+\s*stamp/.test(bJs),
+  '命中 matb_ + fingerprint，且不再用 stamp');
 
-check('B-⑥ 解析有问题的行默认不勾选（fail-closed：脏数据不许混进导入）',
-  /checked:\s*x\.ok/.test(bJs), '命中 checked: x.ok');
+// 🔴 R896b 翻向（原判据：「checked: x.ok」，即所有合法行默认勾）——
+//   三家一致：diff（库里已有同规格但价变了）与 same（完全相同）**默认不勾**，
+//   必须老板显式确认，否则就是静默改他的档案。
+//   现在判：默认勾选必须由 defaultChecked（依 kind 判定）驱动，且明确排除了 diff/same。
+check('B-⑥ 默认勾选按 kind 判定（diff/same 默认不勾，new/dupSpec 才勾）',
+  /defaultChecked/.test(bJs) && /kind === 'new' \|\| c\.kind === 'dupSpec'/.test(bJs) && /checked:\s*defaultChecked/.test(bJs),
+  '命中 defaultChecked 且按 kind 排除 diff/same');
 
 check('B-⑦ 页面调纯函数解析，不在页面里内联重写一套解析',
   /batch\.parsePaste\(/.test(bJs), '命中 parsePaste 调用');
@@ -351,6 +359,69 @@ const eShadow = '.btn.disabled { background: #ccc; color: #fff; box-shadow: none
 check('E-⑫ 反恒真：影子样本 `.btn.disabled{…}`（全仓零引用的旧写法）判红，真 app.wxss 判绿',
   disGuarded(eShadow) === false && disGuarded(eApp) === true,
   'shadow=' + disGuarded(eShadow) + ' real=' + disGuarded(eApp));
+
+// ================= F · R896 分类列 / 默认分类 / 跨月差异（三家一致 B+C+D） =================
+console.log('\n===== F · R896 分类列 / 默认分类 / 跨月差异 =====');
+
+// --- F-① 分类中文 → 枚举映射（只认确定写法，不猜）---
+check('F-① 分类中文可映射（肉类→meat / 蔬菜→veg / 干货→dry）',
+  batch.parseCategory('肉类').value === 'meat' && batch.parseCategory('蔬菜').value === 'veg' && batch.parseCategory('干货').value === 'dry',
+  JSON.stringify([batch.parseCategory('肉类'), batch.parseCategory('蔬菜'), batch.parseCategory('干货')]));
+
+check('F-② 未认识别写判红（不静默落 other —— 三家一致反对猜分类）',
+  !!batch.parseCategory('海鲜类').error, JSON.stringify(batch.parseCategory('海鲜类')));
+
+check('F-③ 空分类返回空值（交由批级默认兜底，不擅自填 other）',
+  batch.parseCategory('').value === '' && batch.parseCategory(null).value === '',
+  JSON.stringify(batch.parseCategory('')));
+
+// --- F-④ 第 7 列分类解析 ---
+const f7 = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95\t肉类', '斤', '');
+check('F-④ 第 7 列分类被解析', f7.rows.length === 1 && f7.rows[0].row.category === 'meat',
+  'category=' + (f7.rows[0] && f7.rows[0].row.category));
+
+// --- F-⑤ 行级 > 批级 > other ---
+const f5row = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95\t肉类', '斤', 'veg');
+const f5batch = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95', '斤', 'veg');
+const f5none = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95', '斤', '');
+check('F-⑤ 分类优先级 行级 > 批级 > other',
+  f5row.rows[0].row.category === 'meat' && f5batch.rows[0].row.category === 'veg' && f5none.rows[0].row.category === 'other',
+  [f5row.rows[0].row.category, f5batch.rows[0].row.category, f5none.rows[0].row.category].join('/'));
+
+// --- F-⑥ 内容指纹：同内容同指纹、改价即改指纹 ---
+const fpA = batch.materialFingerprint({ name: '巴沙鱼', brand_spec: '箱装', purchase_unit: '件', purchase_price_fen: 19500, convert_factor: 24000, yield_rate: 95, category: 'other' });
+const fpB = batch.materialFingerprint({ name: '巴沙鱼', brand_spec: '箱装', purchase_unit: '件', purchase_price_fen: 21000, convert_factor: 24000, yield_rate: 95, category: 'other' });
+check('F-⑥ 指纹：同内容相同、价格变了就不同（幂等键的基础）', fpA !== fpB && fpA === batch.materialFingerprint({ name: '巴沙鱼', brand_spec: '箱装', purchase_unit: '件', purchase_price_fen: 19500, convert_factor: 24000, yield_rate: 95, category: 'other' }), fpA + ' vs ' + fpB);
+
+// --- F-⑦ 与库内比对四分类（跨月涨价 = diff，不是 new）---
+const dbRows = [{ id: 'm1', name: '巴沙鱼', brand_spec: '箱装', purchase_unit: '件', purchase_price_fen: 19500, convert_factor: 24000, yield_rate: 95, category: 'other' }];
+const kSame = batch.classifyAgainstDb(batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95', '斤', '').rows, dbRows)[0];
+const kDiff = batch.classifyAgainstDb(batch.parsePaste('巴沙鱼\t箱装\t件\t210\t24000\t95', '斤', '').rows, dbRows)[0];
+const kNew = batch.classifyAgainstDb(batch.parsePaste('龙利鱼\t箱装\t件\t180\t20000\t95', '斤', '').rows, dbRows)[0];
+const kDup = batch.classifyAgainstDb(batch.parsePaste('巴沙鱼\t散装\t斤\t9.5\t500\t95', '斤', '').rows, dbRows)[0];
+check('F-⑦ 库内比对：相同=same / 涨价=diff / 新的=new / 异规格=dupSpec',
+  kSame.kind === 'same' && kDiff.kind === 'diff' && kNew.kind === 'new' && kDup.kind === 'dupSpec',
+  [kSame.kind, kDiff.kind, kNew.kind, kDup.kind].join('/'));
+
+check('F-⑧ diff 带 targetId（点击更新时用它走 saveMaterial 更新分支）',
+  kDiff.targetId === 'm1', 'targetId=' + kDiff.targetId);
+
+// --- F-⑨ 批内同名标记（不删行）---
+const f9 = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95\n巴沙鱼\t箱装\t件\t195\t24000\t95', '斤', '');
+check('F-⑨ 批内同名两行都被标记（且不删行）',
+  f9.rows.length === 2 && f9.rows[0].dupInBatch && f9.rows[1].dupInBatch, 'dupNames=' + JSON.stringify(f9.dupNames));
+
+// --- F-⑩ 老六列回归：不带分类列也照常解析 ---
+const f10 = batch.parsePaste('炸鸡腿\t箱装\t件\t195\t24000\t95', '斤', '');
+check('F-⑩ 老六列回归（无分类列仍可解，落 other）',
+  f10.rows.length === 1 && f10.rows[0].ok && f10.rows[0].row.category === 'other',
+  'ok=' + f10.rows[0].ok + ' cat=' + f10.rows[0].row.category);
+
+// --- F-⑪ 页面接线：解析后拉库比对 + diff 默认不勾 + 回执分清三类 ---
+check('F-⑪ 页面 onParse 拉 getMaterial 做库内比对',
+  /getMaterial/.test(bJs) && /classifyAgainstDb/.test(bJs), '');
+check('F-⑫ 回执分清「新增/更新/跳过」（不再只说成功 N 条）',
+  /matBatchDoneSplit/.test(bJs), '');
 
 console.log('\n===== 原料批量录入守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

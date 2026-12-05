@@ -8,10 +8,16 @@
     <button class="btn ghost top-add" bindtap="goBatch">{{t.batchEntry}}</button>
   </view>
 
+  <!-- 🔴 R896（三家一致）：分类筛选条改「紧凑全宽」——
+       改前用全局 `.cell` 的 space-between：标签贴左、值贴右，中间大片空白（与团购费率框同一病根），
+       老板读成"框很窄/不知道该点哪"。现在标签固定宽、值紧跟其右、▾ 提示可点，整条仍是触控区。 -->
   <picker mode="selector" range="{{catOptions}}" range-key="label" bindchange="onCatFilter">
     <view class="cell cat-picker sb-card">
-      <text class="lbl">{{t.filterCategory}}</text>
-      <text class="val">{{catLabel || t.marginAll}}</text>
+      <text class="lbl cat-lbl">{{t.filterCategory}}</text>
+      <view class="cat-val-wrap">
+        <text class="val cat-val">{{catLabel || t.marginAll}}</text>
+        <text class="cat-caret">▾</text>
+      </view>
     </view>
   </picker>
 

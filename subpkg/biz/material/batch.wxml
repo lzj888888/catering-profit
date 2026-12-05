@@ -5,9 +5,26 @@
     <view class="tip">{{t.cols}}</view>
     <view class="tip">{{t.quick}}</view>
     <view class="tip">{{t.headerAuto}}</view>
+    <!-- 🔴 R896（三家一致 A）：一键复制标准空表（含示例行 + 填写规则）。
+         老板"不知道怎么排列"是最大的录入门槛，示例行是最低成本的教程。 -->
+    <view class="top-row">
+      <button class="btn-small ghost ops-btn" bindtap="onCopyTemplate">{{t.tplCopy}}</button>
+    </view>
+    <!-- 🔴 R896（三家一致 C）：本批默认分类 —— 整批同一类（如全是冷冻品）时选一次即可。
+         仅对**没写分类列**的行生效；行级写了分类就以行为准。 -->
+    <view class="cat-row">
+      <text class="lbl cat-lbl">{{t.batchCatLabel}}</text>
+      <picker range="{{catOptions}}" range-key="label" value="{{catIndex}}" bindchange="onBatchCat">
+        <view class="cat-val-wrap">
+          <text class="val cat-val">{{catOptions[catIndex].label}}</text>
+          <text class="cat-caret">▾</text>
+        </view>
+      </picker>
+    </view>
     <textarea class="paste" value="{{text}}" placeholder="{{t.ph}}" bindinput="onText" maxlength="-1" />
     <view class="tip">{{t.pasteTip}}</view>
     <view class="tip">{{t.needConv}}</view>
+    <view class="tip">{{t.catHint}}</view>
   </view>
 
   <view class="top-row">
@@ -43,6 +60,13 @@
     <view class="top-row" wx:if="{{okCount > 0}}">
       <button class="btn-small ghost ops-btn" bindtap="onSelectAll">{{t.selectAll}}</button>
       <button class="btn-small ghost ops-btn" bindtap="onUnselect">{{t.unselect}}</button>
+      <!-- 🔴 R896b（三家一致 C）：批量勾"价格有变的" —— 老板主动点这一下才更新，默认仍不勾 -->
+      <button class="btn-small ghost ops-btn" wx:if="{{diffCount > 0}}" bindtap="onSelectDiff">{{t.selectDiff}}</button>
+    </view>
+
+    <!-- 🔴 R896b：diff 提示 —— 不自动勾、不自动改档案，先让老板知道"库里已有但价不一样" -->
+    <view class="guard guard-diff" wx:if="{{diffTip}}">
+      <text class="guard-b">{{diffTip}}</text>
     </view>
 
     <view class="card2 stripe-material {{item.checked ? 'row-on' : ''}}" wx:for="{{rows}}" wx:key="index" data-i="{{index}}" catchtap="onToggleRow">
@@ -53,6 +77,19 @@
       <view class="cell">
         <text class="lbl">{{item.specText}}</text>
         <text class="val" wx:if="{{item.checked}}">{{t.checked}}</text>
+      </view>
+      <!-- R896：分类摆出来（老板要能看见"这条会归到哪类"，而不是导完才发现进了「其他」） -->
+      <view class="cell">
+        <text class="lbl">{{t.catLabel}}</text>
+        <text class="val">{{item.catText}}</text>
+      </view>
+      <!-- R896b：库里已有同规格（价格可能变了）—— 摆出来，让老板勾之前就知道会更新谁 -->
+      <view class="db-row" wx:if="{{item.dbText}}">
+        <text class="db-txt">{{item.dbText}}</text>
+      </view>
+      <!-- R896：本表内同名（多半是粘了两遍）—— 只提示，让老板自己决定勾哪条 -->
+      <view class="warn-row" wx:if="{{item.dupInBatch}}">
+        <text class="warn-txt">{{item.dupText}}</text>
       </view>
       <view class="tip">{{item.src}}</view>
       <view class="err-row" wx:for="{{item.errors}}" wx:for-item="e" wx:key="*this">
@@ -68,6 +105,8 @@
   <!-- ③ 结果区 -->
   <view class="card2" wx:if="{{doneText}}">
     <view class="cell"><text class="val ok-text">{{doneText}}</text></view>
+    <!-- 🔴 R896b（三家一致）：更新了价 ⇒ 必须说清"已建成本卡不会自动跟着变"（快照隔离是财务要求） -->
+    <view class="db-row" wx:if="{{priceNote}}"><text class="db-txt">{{priceNote}}</text></view>
     <view class="err" wx:if="{{failText}}">{{failText}}</view>
     <view class="top-row">
       <button class="btn-small ghost ops-btn" catchtap="backToList">{{t.back}}</button>

@@ -269,8 +269,9 @@ Page({
     //   旧代码用 baseWordOf(件)=个 去写，页面显示成「1 件 = 10000 个」——老板以为按个算。
     const w = units.baseWordOf(cu);
     this.setData({
-      // 标签说「这个系数用哪个单位表达」（round155 起随右侧所选单位走，不再恒为克）
-      convertLabel: TERMS.card.matConvertOf(cu),
+      // 🔴 R896（三家一致）：标签改问句式「1 件 = 多少克？」—— 老板看不懂「换算系数」四个字，
+      //   哪怕控件形态早就人话了。传采购单位 u + 基准词 w，页面不自己拼串。
+      convertLabel: TERMS.card.matConvertOf(u, w),
       // 提示说**归一化后**的口径：1 件 = 20000 克（净料口径 · 可手改）—— 老板据此复核
       convertHint: TERMS.card.matConvertHintOf(u, f, w),
       convertLeft: TERMS.card.matConvertLeftOf(u),

@@ -23,6 +23,17 @@ const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 // 并发批次：一次 5 条。太大 ⇒ 云函数并发超限；太小 ⇒ 60 条要等太久
 const CONCURRENCY = 5;
 
+// R896：分类枚举 → 中文（预览行回显用）。与 material/index.js 的 CATEGORY_LABELS 同源语义，
+//   但这里不能直接 require 页面文件（页面不是模块）⇒ 从 TERMS 取同一份文案。
+const CAT_LABEL = {
+  meat: TERMS.card.catMeat,
+  veg: TERMS.card.catVeg,
+  dry: TERMS.card.catDry,
+  season: TERMS.card.catSeason,
+  pack: TERMS.card.catPack,
+  other: TERMS.card.catOther,
+};
+
 Page({
   data: {
     t: {
@@ -52,6 +63,15 @@ Page({
       blockBody: TERMS.card.matBatchBlockBody,
       allBadBody: TERMS.card.matBatchAllBadBody,
       backTop: TERMS.card.matBatchBackTop,
+      // 🔴 R896（三家一致）：分类列 + 本批默认分类 + 一键复制模板
+      catLabel: TERMS.card.matBatchCatLabel,
+      batchCatLabel: TERMS.card.matBatchDefaultCat,
+      catHint: TERMS.card.matBatchCatHint,
+      tplCopy: TERMS.card.matBatchTplCopy,
+      // R896b：WXML 用到即须在 t 里注册（check_page_terms 判据：缺键 = 真机静默空白）
+      selectDiff: TERMS.card.matBatchSelectDiff,
+      priceNote: TERMS.card.matBatchPriceNote,
+      tplCopied: TERMS.card.matBatchTplCopied,
       cur: '¥',
     },
     text: '',
@@ -63,7 +83,19 @@ Page({
     saveBtn: TERMS.card.matBatchSave,
     saving: false,
     doneText: '',
+    priceNote: '',   // R896b：更新了价后的成本卡提示
     failText: '',
+    // 🔴 R896：本批默认分类（枚举值，'' = 不设，仅对未写分类列的行生效）
+    catOptions: [
+      { value: '', label: TERMS.card.matBatchCatNone },
+      { value: 'meat', label: TERMS.card.catMeat },
+      { value: 'veg', label: TERMS.card.catVeg },
+      { value: 'dry', label: TERMS.card.catDry },
+      { value: 'season', label: TERMS.card.catSeason },
+      { value: 'pack', label: TERMS.card.catPack },
+      { value: 'other', label: TERMS.card.catOther },
+    ],
+    catIndex: 0,
     // 🔴 R705：三种"导不进"的状态分开表达，别让老板自己去猜
     blocked: false,      // 整表拦下（这是销售表，不是原料表）
     blockSample: '',     // 拦下时把我们读到的第一行摆给他看
@@ -76,19 +108,39 @@ Page({
 
   onText(e) { this.setData({ text: e.detail.value }); },
 
-  onParse() {
+  // R896：本批默认分类（只对未写分类列的行生效；行级优先）
+  onBatchCat(e) {
+    const i = Number(e.detail.value);
+    if (!Number.isInteger(i) || i < 0 || i >= this.data.catOptions.length) return;
+    this.setData({ catIndex: i });
+  },
+
+  // R896：一键复制标准空表（含示例行 + 填写规则）。老板最难的是"不知道该怎么排"，
+  //   给一张能照着改的表，比十句说明有效（豆包/功夫一致首选）。
+  onCopyTemplate() {
+    const tpl = TERMS.card.matBatchTemplateText(
+      TERMS.card.matBatchDefaultCat, TERMS.card.catMeat, TERMS.card.catVeg);
+    wx.setClipboardData({
+      data: tpl,
+      success: () => wx.showToast({ title: this.data.t.tplCopied, icon: 'none', duration: 3000 }),
+    });
+  },
+
+  async onParse() {
     const text = this.data.text;
     if (!String(text || '').trim()) {
       wx.showToast({ title: TERMS.card.matBatchEmpty, icon: 'none' });
       return;
     }
-    const r = batch.parsePaste(text, TERMS.card.matUnitDefault);
+    const bc = (this.data.catOptions[this.data.catIndex] || {}).value || '';
+    const r = batch.parsePaste(text, TERMS.card.matUnitDefault, bc);
     // 每次解析都清掉上一次的拦截/全坏态，否则改对了内容还挂着旧提示
     const reset = {
       parsed: true,
       parseBtn: TERMS.card.matBatchReparse,
       saveBtn: TERMS.card.matBatchSave,
       doneText: '',
+      priceNote: '',
       failText: '',
       blocked: false,
       blockSample: '',
@@ -109,32 +161,69 @@ Page({
       }));
       return;
     }
+    // 🔴 R896（三家一致 D+C）：与**库内已有原料**比对 —— 判 same/diff/dupSpec/new。
+    //   为什么要拉一次：老板每月导新价目表时，同名同规格价格变了（跨月涨价）如果照样新建，
+    //   库里会出现两条同名同规格不同价的原料，成本卡按 id 取价 ⇒ 同一道菜两个成本、零报错。
+    //   ⇒ diff 行**默认不勾选**，让老板显式决定"更新价 / 另建 / 跳过"（不静默改他的档案）。
+    //   ⚠️ 读失败不阻断解析（比对是增强信息，不是解析前提）：失败则全部按 new 处理。
+    let cls = [];
+    try {
+      const dm = await api.call('getMaterial', {});
+      cls = batch.classifyAgainstDb(r.rows, (dm && dm.list) || []);
+    } catch (e) { cls = []; }
+    const clsByIndex = {};
+    for (const c of cls) clsByIndex[c.index] = c;
     // 展示态在 js 里算好 —— WXML 里不得调方法（check_list_ux 判据）
-    const rows = r.rows.map((x) => ({
-      index: x.index,
-      ok: x.ok,
-      errors: x.errors.slice(),
-      name: x.row.name || TERMS.card.matBatchUnnamed,
-      priceText: api.fenToYuan(x.row.purchase_price_fen, 2),
-      specText: TERMS.card.matConvertHintOf(
-        x.row.purchase_unit,
-        x.row.convert_factor,
-        units.baseWordOf(x.row.purchase_unit),
-      ),
-      yieldText: String(x.row.yield_rate),
-      src: (x.cells || []).join(' · '),
-      checked: x.ok,                 // 有问题的行**默认不选**（fail-closed：不把脏数据混进去）
-      material: x.row,
-    }));
+    const rows = r.rows.map((x) => {
+      const c = clsByIndex[x.index] || { kind: 'new', targetId: '' };
+      // 🔴 默认勾选规则（三家一致）：
+      //   · new（库里没有）⇒ 勾（这是老板最常见意图）
+      //   · diff（同名同规格但价格/换算/出成率变了）⇒ **不勾**（必须老板显式确认）
+      //   · same（完全相同）⇒ **不勾**（幂等会挡，勾了也是白跑，且回执要说清"已存在跳过"）
+      //   · dupSpec（同名不同规格）⇒ 勾（合法两条）
+      const defaultChecked = x.ok && (c.kind === 'new' || c.kind === 'dupSpec');
+      return {
+        index: x.index,
+        ok: x.ok,
+        errors: x.errors.slice(),
+        name: x.row.name || TERMS.card.matBatchUnnamed,
+        priceText: api.fenToYuan(x.row.purchase_price_fen, 2),
+        specText: TERMS.card.matConvertHintOf(
+          x.row.purchase_unit,
+          x.row.convert_factor,
+          units.baseWordOf(x.row.purchase_unit),
+        ),
+        yieldText: String(x.row.yield_rate),
+        // R896：分类回显（枚举 → 中文）。老板必须看得见"这条会归到哪类"。
+        catText: CAT_LABEL[x.row.category] || TERMS.card.catOther,
+        // R896：本表内同名（多半是粘了两遍）—— 只提示，不删行、不擅自合并
+        dupInBatch: !!x.dupInBatch,
+        dupText: x.dupInBatch ? TERMS.card.matBatchDupInBatch : '',
+        fingerprint: x.fingerprint || '',
+        // R896：与库内比对结果
+        kind: c.kind,
+        targetId: c.targetId || '',
+        dbText: (c.kind === 'diff' || c.kind === 'same')
+          ? TERMS.card.matBatchDbHas(api.fenToYuan(x.row.purchase_price_fen, 2))
+          : '',
+        src: (x.cells || []).join(' · '),
+        checked: defaultChecked,       // 有问题的行**默认不选**（fail-closed：不把脏数据混进去）
+        material: x.row,
+      };
+    });
     const okCount = rows.filter((x) => x.ok).length;
     const badCount = rows.length - okCount;
     const checkedCount = rows.filter((x) => x.checked).length;
+    const diffCount = rows.filter((x) => x.kind === 'diff').length;
     this.setData(Object.assign({}, reset, {
       rows,
       okCount,
       badCount,
       checkedCount,
       countText: TERMS.card.matBatchCountOf(okCount, badCount),
+      // R896：有 diff 就提示"这些是库里已有的，价格不一样，默认没勾"
+      diffCount,
+      diffTip: diffCount > 0 ? TERMS.card.matBatchDiffTip(diffCount) : '',
       // 🔴 R705：一条可导行都没有 ⇒ 界面上不再出现「全选/全不选/导入」，
       //   改为一句话说明 + 一个「回顶部改」的按钮。原来那排按钮点下去毫无反应，
       //   李老师的描述是「都点不动」——那不是按钮坏了，是**没有可操作对象**。
@@ -179,28 +268,69 @@ Page({
     this.setData(patch);
   },
 
+  // 🔴 R896（三家一致 C）：一键勾上所有「库里已有但价格变了」的行。
+  //   为什么需要：老板月初导整张新价目表时，几十条 diff 一条条点太累；
+  //   但仍要他**主动点这一下**才更新 —— 默认不勾这条底线不能破（不静默改他的档案）。
+  onSelectDiff() {
+    let n = 0;
+    const patch = {};
+    this.data.rows.forEach((x, i) => {
+      if (x.ok && x.kind === 'diff') { patch['rows[' + i + '].checked'] = true; }
+      if (x.checked || (x.ok && x.kind === 'diff')) n += 1;
+    });
+    patch.checkedCount = n;
+    this.setData(patch);
+  },
+
   async onSave() {
     if (this.data.saving) return;
     const targets = this.data.rows.filter((x) => x.checked && x.ok);
     if (targets.length === 0) return;
-    this.setData({ saving: true, doneText: '', failText: '' });
+    this.setData({ saving: true, doneText: '', priceNote: '', failText: '' });
     wx.showLoading({ title: TERMS.card.matBatchSaving, mask: true });
     const stamp = Date.now();
     let okN = 0;
     const failed = [];
+    const okNew = [];
+    const okUpd = [];
     for (let i = 0; i < targets.length; i += CONCURRENCY) {
       const group = targets.slice(i, i + CONCURRENCY);
-      const tasks = group.map((r, j) => api.call('saveMaterial', {
-        material: r.material,
-        // 幂等键**每条唯一**（同一批里第 k 条），重放不会互相顶掉
-        client_request_id: 'matb_' + stamp + '_' + (i + j),
-      }).then(() => { okN += 1; }).catch(() => { failed.push(r.name); }));
+      const tasks = group.map((r) => api.call('saveMaterial', {
+        // 🔴 R896（三家一致）：diff 行（库里已有同规格、但价格变了）老板勾了 ⇒ **走更新分支**，
+        //   即把库里那条的 id 带上（saveMaterial 带 id = 更新既有档案，不带 = 新建）。
+        //   ⚠️ 只有老板勾了才会走到这里；默认不勾 ⇒ 绝不静默改他的档案。
+        //   ⚠️ 更新后写库用的是新价，但**成本卡仍是旧快照**（导入完成后另行提示，不自动同步）。
+        material: (r.kind === 'diff' && r.targetId)
+          ? Object.assign({}, r.material, { id: r.targetId })
+          : r.material,
+        // 🔴 R896（李老师问「再导一次有没有影响」）：幂等键 = **内容指纹**，不是时间戳。
+        //   改前是 'matb_' + Date.now() + '_' + i ⇒ 每次点导入都是新键 ⇒ 同一份表重导
+        //   会在库里堆出同名原料（实测 1→2→3 条，成本卡按 id 取价会拿到两个价）。
+        //   改成指纹后：同表重导 = 同键 = 幂等命中 = 不重复建档；
+        //   同名但规格/价格不同 = 指纹不同 = 仍会新建（那是合法的两条，不替老板合并）。
+        client_request_id: 'matb_' + (r.fingerprint || (stamp + '_' + r.index)),
+      }).then(() => {
+        okN += 1;
+        // 🔴 R896b：按**实际成功**的条目统计（不是按勾选数）——否则失败 1 条仍报"新增 2 条"，
+        //   等于给老板一个假回执（check_material_pages_stub B-⑭ 真跑抓到）。
+        if (r.kind === 'diff') okUpd.push(r); else okNew.push(r);
+      }).catch(() => { failed.push(r.name); }));
       await Promise.all(tasks);
     }
     wx.hideLoading();
+    // 🔴 R896（三家一致）：回执必须分清「新增 / 更新 / 跳过」，不许再出现"导入 0 条成功"。
+    //   改前同一份表重导会静默多建一条；现在同键幂等 ⇒ 会返回首次结果 ⇒ 实际没新增，
+    //   但界面若只说"成功 N 条"，老板会以为又建了一份。这里按 kind 分开报。
+    const nNew = okNew.length;
+    const nDiff = okUpd.length;
+    const skipped = this.data.rows.filter((r) => r.ok && !r.checked).length;
     this.setData({
       saving: false,
-      doneText: TERMS.card.matBatchDoneOf(okN),
+      doneText: TERMS.card.matBatchDoneSplit(nNew, nDiff, skipped),
+      // 🔴 R896b（三家一致）：更新了价就必须说清"成本卡不会自动跟着变"。
+      //   本仓成本卡是**快照隔离**（有意的财务设计：3 月成本不能用 4 月价重算），
+      //   所以只提示、绝不自动同步 —— 自动改历史成本卡等于篡改已确认的财务数据。
+      priceNote: nDiff > 0 ? TERMS.card.matBatchPriceNote : '',
       failText: failed.length ? TERMS.card.matBatchFailOf(failed.length) + '：' + failed.slice(0, 5).join('、') : '',
     });
   },

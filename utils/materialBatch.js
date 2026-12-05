@@ -58,13 +58,44 @@ function isHeaderRow(cells) {
 //   ② 速记（2~3 列）：名称 | 采购单价(元) [| 采购单位]
 //   判别：第 2 列是数字 **且**（总列数 ≤3 或 第 4 列为空）⇒ 走 ②。
 //   否则一律走 ① —— 「箱装24」这种规格串不是数字，不会误判。
-const FIELD = { NAME: 0, BRAND: 1, UNIT: 2, PRICE: 3, CONV: 4, YIELD: 5 };
+// 🔴 R896（三家一致 B+C）：① 扩到 7 列，第 7 列 = 分类（可选）。
+//   不改前 6 列的位置语义 ⇒ 老表照旧能用（守卫 A 组回归）。
+const FIELD = { NAME: 0, BRAND: 1, UNIT: 2, PRICE: 3, CONV: 4, YIELD: 5, CATEGORY: 6 };
+
+// 🔴 R896：分类中文 → 枚举。**只认确定的写法**，认不出就判红（不猜、不静默落 other）。
+//   为什么不做模糊匹配：豆包/功夫一致反对"猜分类"——同一原料在不同业态归类不同
+//   （腐竹在华南算干货、木耳在东北算干货、鸡蛋在烘焙算原料），猜错会静默污染分品类核算。
+//   映射表本身是"老板写的就是这个词"的等值翻译，不是猜测。
+const CATEGORY_ALIAS = {
+  '肉类': 'meat', '肉': 'meat', '荤': 'meat', '荤菜': 'meat', 'meat': 'meat',
+  '蔬菜': 'veg', '菜': 'veg', '素': 'veg', '素菜': 'veg', '果蔬': 'veg', 'veg': 'veg',
+  '干货': 'dry', '干': 'dry', '粮油': 'dry', '米面': 'dry', 'dry': 'dry',
+  '调味': 'season', '调料': 'season', '调味品': 'season', 'season': 'season',
+  '包材': 'pack', '包装': 'pack', '耗材': 'pack', 'pack': 'pack',
+  '其他': 'other', '其它': 'other', 'other': 'other',
+};
+// 供 UI 与守卫复用的合法中文类名（顺序固定，与 CATEGORY_ALIAS 的键一一对应到 6 类）
+const CATEGORY_LABELS_CN = ['肉类', '蔬菜', '干货', '调味', '包材', '其他'];
+
+/**
+ * 分类串 → 枚举。返回 { value } 或 { error }。
+ * 🔴 空串 ⇒ { value: '' }（交给调用方的「本批默认分类」兜底，本函数不擅自填 other）。
+ */
+function parseCategory(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return { value: '' };
+  const hit = CATEGORY_ALIAS[s] || CATEGORY_ALIAS[s.toLowerCase()];
+  if (hit) return { value: hit };
+  return { error: '分类不在可选池：' + s + '（' + CATEGORY_LABELS_CN.join('/') + '）' };
+}
+
 
 function pickColumns(cells) {
   const c = (cells || []).map((x) => String(x == null ? '' : x).trim());
   const quick = c.length >= 2 && isNumLike(c[FIELD.BRAND]) && (c.length <= 3 || c[FIELD.PRICE] === '');
   if (quick) {
-    return { name: c[0], brand_spec: '', purchase_unit: c[2] || '', priceYuan: c[1], convert: '', yieldRate: '' };
+    // R896：速记形态没有分类列 ⇒ category 恒空串（由「本批默认分类」兜底），不能留 undefined
+    return { name: c[0], brand_spec: '', purchase_unit: c[2] || '', priceYuan: c[1], convert: '', yieldRate: '', category: '' };
   }
   // 🔴 R705 第三形态「名称 | 规格/分类 | 单价」（三列，第 3 列是钱不是单位）
   //   实测事故（李老师 2026-11-11 真机）：粘「耙牛肉 卤味烧腊 68」，老逻辑走位置语义把第 3 列
@@ -72,7 +103,7 @@ function pickColumns(cells) {
   //   为什么要判 `!isUnitWord(c[2])`：否则「炸鸡腿 箱装24 件」会被误当价格（那第 3 列 '件' 在池里
   //   ⇒ 仍走位置语义，行为零变化）。判据宁可窄 —— 只认这三列、且第 3 列确实不是单位词。
   if (c.length === 3 && !isNumLike(c[1]) && isNumLike(c[2]) && !isUnitWord(c[2])) {
-    return { name: c[0], brand_spec: c[1], purchase_unit: '', priceYuan: c[2], convert: '', yieldRate: '' };
+    return { name: c[0], brand_spec: c[1], purchase_unit: '', priceYuan: c[2], convert: '', yieldRate: '', category: '' };
   }
   return {
     name: c[FIELD.NAME] || '',
@@ -81,6 +112,8 @@ function pickColumns(cells) {
     priceYuan: c[FIELD.PRICE] || '',
     convert: c[FIELD.CONV] || '',
     yieldRate: c[FIELD.YIELD] || '',
+    // R896：第 7 列 = 分类（可选）。列数不足时自动是空串，老表零影响。
+    category: c[FIELD.CATEGORY] || '',
   };
 }
 
@@ -104,7 +137,7 @@ function looksLikeSalesTable(cells) {
 
 // 一行 → { ok, errors, row }。row 是**可直接喂 saveMaterial** 的入参形态（元→分在这一层做完）。
 // ⚠️ 错误**不静默兜底**：缺啥报啥，让老板在预览页看见红字自己补 —— 与 edit.js「不许静默改掉老板敲的数」同律。
-function buildRow(cells, defaultUnit) {
+function buildRow(cells, defaultUnit, batchCategory) {
   const p = pickColumns(cells);
   const errors = [];
   const name = String(p.name || '').trim();
@@ -145,6 +178,16 @@ function buildRow(cells, defaultUnit) {
     }
   }
 
+  // 🔴 R896：分类优先级 = **行级（第 7 列）> 本批默认 > other**。
+  //   改前无条件写死 'other'（这是"其他里堆一堆"的根因）；现在：
+  //     · 第 7 列写了合法中文 ⇒ 用它；写了不认识的 ⇒ 判红（不猜，三家一致）；
+  //     · 第 7 列空 ⇒ 用本批默认分类（老板在页面选的）；批级也没选 ⇒ 才落 'other'。
+  let category = 'other';
+  const catParsed = parseCategory(p.category);
+  if (catParsed.error) errors.push(catParsed.error);
+  else if (catParsed.value) category = catParsed.value;
+  else if (batchCategory) category = String(batchCategory);
+
   const row = {
     name,
     brand_spec: String(p.brand_spec || ''),
@@ -152,9 +195,9 @@ function buildRow(cells, defaultUnit) {
     purchase_price_fen: priceFen,
     convert_factor: convert_factor == null ? 0 : convert_factor,
     yield_rate,
-    // 批量录入不碰虚拟原料 / 分类默认 other / 别名备注留空（与 edit.js 新增态一致）
+    // 批量录入不碰虚拟原料 / 别名备注留空（与 edit.js 新增态一致）
     is_virtual: false,
-    category: 'other',
+    category,
     aliases: '[]',
     remark: '',
     std_key: '',
@@ -162,9 +205,85 @@ function buildRow(cells, defaultUnit) {
   return { ok: errors.length === 0, errors, row };
 }
 
+/**
+ * 🔴 R896（李老师问「再次/多次导入有没有影响」）：原料行**内容指纹**。
+ *
+ * 为什么需要：`saveMaterial` 新增分支每次 `genId()` INSERT ⇒ 天然非幂等；页面改前用
+ *   `'matb_' + Date.now()` 当 client_request_id ⇒ **每次点导入都是新键** ⇒ 同一份表重导
+ *   = 库里多一条同名原料（实测 1→2→3 条）。成本卡按 id 取价，两条同名原料会给出两个价。
+ *
+ * 判据：**内容完全相同的行**才算同一条（名称+单位+单价+换算+出成率+分类）。
+ *   ⚠️ 同名但规格/价格不同 ⇒ **指纹不同 ⇒ 仍允许导入**（"巴沙鱼 箱装" 与 "巴沙鱼 散装"
+ *   是两条合法原料，不能替老板合并 —— 本仓红线：不替老板编数据/不擅自改他的档案）。
+ *   同名不同价的重复风险由**预览页提示**暴露，不静默处理。
+ */
+function materialFingerprint(row) {
+  const r = row || {};
+  return [
+    String(r.name == null ? '' : r.name).trim(),
+    String(r.brand_spec == null ? '' : r.brand_spec).trim(),
+    String(r.purchase_unit == null ? '' : r.purchase_unit).trim(),
+    Number(r.purchase_price_fen) || 0,
+    Number(r.convert_factor) || 0,
+    Number(r.yield_rate) || 0,
+    String(r.category == null ? '' : r.category).trim(),
+  ].join('|');
+}
+
+/**
+ * 🔴 R896（李老师问「跨月数据进来有没有影响、有差异的」）：把本次要导入的行与**库里已有原料**比对。
+ *
+ * 为什么要比：原料库没有"月份"概念（它是主档案，不是流水），但老板会每月导一次新价目表。
+ *   同名同规格但价格变了 ⇒ 改前行为是**再建一条**，库里出现两条同名同规格不同价的原料，
+ *   成本卡按 id 取价 ⇒ 不同菜可能引用不同那条 ⇒ 同一道菜两个成本，且零报错。
+ *
+ * 返回三分类（**只分类、不决定**，怎么处理由页面/老板定）：
+ *   · same   同名 + 同规格 + **内容完全相同** ⇒ 真重复（幂等会挡住，不重复建）
+ *   · diff   同名 + 同规格 + 价格/换算/出成率有变 ⇒ **疑似改价**（最需要老板确认的那类）
+ *   · new    库里没有同名 ⇒ 全新
+ *   · dupSpec 同名但规格不同 ⇒ 合法的两条（如「巴沙鱼 箱装」vs「散装」），不提示
+ *
+ * ⚠️ 这里**不做任何自动更新/自动删除**：本仓红线「不替老板编数据、不擅自改他的档案」。
+ *   页面只把分类结果摆给老板看，让他决定跳过/新建/去改价。
+ */
+function classifyAgainstDb(rows, dbMaterials, fingerprintOf) {
+  const fp = fingerprintOf || materialFingerprint;
+  const byName = new Map();
+  for (const m of (dbMaterials || [])) {
+    if (!m || m.is_virtual) continue;                 // 虚拟原料不参与（只读）
+    const k = String(m.name || '').trim();
+    if (!k) continue;
+    if (!byName.has(k)) byName.set(k, []);
+    byName.get(k).push(m);
+  }
+  const out = [];
+  for (const r of rows) {
+    const row = r.row || {};
+    const k = String(row.name || '').trim();
+    const hits = byName.get(k) || [];
+    // 库里同名原料的指纹（用与本次行同一套口径，避免"同物不同算"）
+    const sameSpec = hits.filter((m) => String(m.brand_spec || '').trim() === String(row.brand_spec || '').trim()
+      && String(m.purchase_unit || '').trim() === String(row.purchase_unit || '').trim());
+    if (!hits.length) out.push({ index: r.index, kind: 'new', targetId: '' });
+    else if (!sameSpec.length) out.push({ index: r.index, kind: 'dupSpec', targetId: '' });
+    else {
+      const cur = sameSpec[0];
+      const curFp = fp({
+        name: cur.name, brand_spec: cur.brand_spec, purchase_unit: cur.purchase_unit,
+        purchase_price_fen: cur.purchase_price_fen != null ? cur.purchase_price_fen : cur.purchase_price,
+        convert_factor: cur.convert_factor, yield_rate: cur.yield_rate, category: cur.category,
+      });
+      const isSame = curFp === fp(row);
+      out.push({ index: r.index, kind: isSame ? 'same' : 'diff', targetId: cur.id || '' });
+    }
+  }
+  return out;
+}
+
 // 入口：整段粘贴文本 → { rows, headerSkipped, blankLines }
 //   rows: [{ index, ok, errors, row, cells }]（index 从 1 起，与界面行号一致）
-function parsePaste(text, defaultUnit) {
+//   🔴 R896：`batchCategory` = 页面「本批默认分类」选择（枚举值，空 ⇒ 不设）。仅对**没写分类列**的行生效。
+function parsePaste(text, defaultUnit, batchCategory) {
   const lines = String(text == null ? '' : text).split(/\r?\n/);
   const rows = [];
   let headerSkipped = false;
@@ -190,10 +309,26 @@ function parsePaste(text, defaultUnit) {
       sample = cells.join(' · ');
     }
     if (blocked) continue;
-    const b = buildRow(cells, defaultUnit);
+    const b = buildRow(cells, defaultUnit, batchCategory);
     rows.push({ index: rows.length + 1, ok: b.ok, errors: b.errors, row: b.row, cells });
   }
-  return { rows, headerSkipped, blankLines, blocked, sample };
+  // 🔴 R896：批内**同名**检测 —— 同一份表里出现两次同名原料，多数是重复粘贴（老板粘了两遍）。
+  //   只标记、不删行、不合并（同名不同规格是合法的两条，删了就是替老板做决定）。
+  //   页面据 row.dupInBatch 显示「本表内重复」，让老板自己决定勾哪条。
+  const nameCount = new Map();
+  for (const r of rows) {
+    if (!r.ok) continue;
+    const k = String((r.row && r.row.name) || '').trim();
+    if (!k) continue;
+    nameCount.set(k, (nameCount.get(k) || 0) + 1);
+  }
+  for (const r of rows) {
+    const k = String((r.row && r.row.name) || '').trim();
+    r.dupInBatch = !!(k && (nameCount.get(k) || 0) > 1);
+    // 内容指纹：页面用它当幂等键 ⇒ 同一份表重导不会重复建档（见 materialFingerprint 注释）
+    r.fingerprint = r.ok ? materialFingerprint(r.row) : '';
+  }
+  return { rows, headerSkipped, blankLines, blocked, sample, dupNames: Array.from(nameCount.entries()).filter(([, n]) => n > 1).map(([k]) => k) };
 }
 
 module.exports = {
@@ -205,4 +340,11 @@ module.exports = {
   pickColumns,
   buildRow,
   isNumLike,
+  // R896：分类映射与合法中文类名（页面 picker 与守卫都从这里取，不各写一份）
+  parseCategory,
+  CATEGORY_LABELS_CN,
+  // R896：内容指纹（页面当幂等键用 ⇒ 同表重导不重复建档）
+  materialFingerprint,
+  // R896：与库内已有原料比对（跨月/多次导入的差异分类，只分类不决定）
+  classifyAgainstDb,
 };

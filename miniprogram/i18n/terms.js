@@ -2341,6 +2341,25 @@ const TERMS = {
     matBatchAllBadTitle: (n) => `${n} 条一条都导不进去`,
     matBatchAllBadBody: '每一行的问题都写在上面了。改上面的粘贴内容，再点「重新解析」即可——不用退出重来。',
     matBatchBackTop: '回顶部改粘贴内容',
+    // 🔴 R896（三家一致 B+C+A）：分类列 + 本批默认分类 + 一键复制模板。
+    matBatchCatLabel: '分类',
+    matBatchDefaultCat: '本批默认分类',
+    matBatchCatNone: '不设（未写的行归「其他」）',
+    matBatchCatHint: '第 7 列可写分类（肉类/蔬菜/干货/调味/包材/其他）；不写就按「本批默认分类」算',
+    matBatchTplCopy: '复制空表模板',
+    matBatchTplCopied: '已复制，粘到备忘录或 Excel 里照着改',
+    matBatchDupInBatch: '本表内同名 —— 多半是粘了两遍，请只勾一条（同名不同规格可两条都建）',
+    // 🔴 R896b（三家一致）：跨月/多次导入 —— 库里已有同规格但价格变了，默认不勾，让老板显式选
+    matBatchDbHas: (price) => `库里已有，本次 ${price}`,
+    matBatchDiffTip: (n) => `有 ${n} 条原料库里已经有同名同规格，但价格/换算/出成率不一样。默认没帮你勾——是涨价要更新，还是另一家供应商要另建，你自己定。`,
+    matBatchDoneSplit: (nNew, nDiff, nSkip) => `新增 ${nNew} 条 · 更新 ${nDiff} 条 · 跳过 ${nSkip} 条`,
+    matBatchSelectDiff: '勾上价格有变的',
+    matBatchPriceNote: '价格已更新。注意：已经建好的成本卡用的是建卡时的旧价，不会自动跟着变（这样上月报表不会被这月涨价钱改掉）。要按新价算，请进成本卡「同步最新价」。',
+    matBatchTemplateText: (catWord, meatWord, vegWord) =>
+      '原料名称\t规格\t采购单位\t单价(元)\t换算\t出成率(%)\t分类\n'
+      + '巴沙鱼\t箱装\t件\t195\t24000\t95\t' + meatWord + '\n'
+      + '小葱\t本地\t斤\t3.5\t500\t80\t' + vegWord + '\n'
+      + '（' + catWord + '一列可留空；换算填「1 采购单位 = 多少克」，件/箱/桶必须自己填）',
     matDelete: '删除',
     matDeleteConfirm: '删除后该原料不再出现在列表，但已保存成本卡的快照不受影响。确定删除？',
     // 🔴 R406（队列 #19）：改价后的**如实告知**。改前行为 =「保存 → toast 已保存 → 返回列表」，
