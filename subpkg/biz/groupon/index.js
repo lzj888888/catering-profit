@@ -39,8 +39,18 @@ Page({
       pricePh: G.grouponPricePh,
       rate: G.grouponRate,
       ratePh: G.grouponRatePh,
+      rateNote: G.grouponRateNote,
+      rateConfirm: G.grouponRateConfirm,
+      rateConfirmKeep: G.grouponRateConfirmKeep,
+      rateConfirmFix: G.grouponRateConfirmFix,
       promo: G.grouponPromo,
+      promoNote: G.grouponPromoNote,
       dine: G.grouponDine,
+      vsDine: G.grouponVsDine,
+      vsDineMore: G.grouponVsDineMore,
+      costSnapshot: G.grouponCostSnapshot,
+      commissionFormula: G.grouponCommissionFormula,
+      staleTip: G.grouponStaleTip,
       calc: G.grouponCalc,
       result: G.grouponResult,
       commission: G.grouponCommission,
@@ -51,8 +61,6 @@ Page({
       //   分母口径见 utils/grouponDerive.js:38（毛利率分母 = 到手额，不是团购价），说明文案挂在页面下方。
       profitRate: G.grouponProfitRate,
       twoRateNote: G.grouponTwoRateNote,
-      vsDine: G.grouponVsDine,
-      vsDineMore: G.grouponVsDineMore,
       lossHint: G.grouponLossHint,
       dataTruncated: TERMS.ui.dataTruncated,
       amountBadTip: TERMS.ui.amountBadTip,
@@ -64,9 +72,11 @@ Page({
     priceYuan: '',       // 团购价（元，录入）
     ratePct: '',         // 佣金率（%，无默认）
     promoYuan: '',       // 推广费（选填，元）
-    dineYuan: '',        // 堂食挂牌价（选填，元）
+    dineYuan: '',        // 堂食挂牌价（选填，元）—— R893d 第二批下线，第一批保留
     result: null,        // calcGrouponOrder 输出
     view: null,          // 展示用（分→元）
+    resultStale: false,  // R893d：输入变化后旧结果仅作参考（灰显），点算后复位
+    showCostSnapshotNote: false, // R893d：成本快照提示仅套餐卡（card_type=3）显示
     truncated: false,    // R299：成本卡列表可能被服务端截断
     badAmountCount: 0,   // R443：读不成的金额/百分比栏数（>0 ⇒ 不计算）
     loading: true,
@@ -99,14 +109,34 @@ Page({
     }
   },
 
+  // 🔴 R893d（三家一致）：切卡 = 换了一笔生意 ⇒ 旧结果张冠李戴必须整块作废；
+  //   但**不清输入**（老板可能在比对两张卡的同一团购价）。成本快照提示只对套餐显示。
   onPick(e) {
     const i = Number(e.detail.value);
-    this.setData({ cardIndex: i });
+    const c = this.data.dishes[i];
+    this.setData({
+      cardIndex: i,
+      result: null, view: null, resultStale: false,
+      showCostSnapshotNote: !!(c && c.card_type === 3),
+    });
   },
-  onPrice(e) { this.setData({ priceYuan: e.detail.value }); },
-  onRate(e) { this.setData({ ratePct: e.detail.value }); },
-  onPromo(e) { this.setData({ promoYuan: e.detail.value }); },
-  onDine(e) { this.setData({ dineYuan: e.detail.value }); },
+  // 🔴 R893d：改输入只标 stale（灰显旧结果供对比），不清结果、不清输入——
+  //   两家一致反对"整块消失逼重填"，那会毁掉"微调费率看变化"的核心工作流。
+  onPrice(e) { this.setData({ priceYuan: e.detail.value, resultStale: !!this.data.result }); },
+  onRate(e) { this.setData({ ratePct: e.detail.value, resultStale: !!this.data.result }); },
+  onPromo(e) { this.setData({ promoYuan: e.detail.value, resultStale: !!this.data.result }); },
+  onDine(e) { this.setData({ dineYuan: e.detail.value, resultStale: !!this.data.result }); },
+
+  // 🔴 R893d：费率软确认判据（功夫「小数位≥2」口径，豆包「不弹 0.5」共识）——
+  //   0.06（想填 6%）触发；0.5（合法低费率）不触发；6 不触发。
+  //   只判定，不自动改数（猜错比不猜更糟，与 AmountInput 同口径）。
+  rateNeedsConfirm(v) {
+    const r = Number(v);
+    if (!(r > 0 && r < 1)) return false;
+    const s = String(v);
+    const dot = s.indexOf('.');
+    return dot >= 0 && s.length - dot - 1 >= 2;
+  },
 
   // 🔴 R443：金额/百分比「读不成」必须在算之前说出来（与 M1/M2/成本卡同一口径）
   //   为什么：下面 `fen()` 实现是 `Number(v) || 0` ——
@@ -128,18 +158,40 @@ Page({
     if (!this.data.priceYuan) { wx.showToast({ title: G.grouponNeedPrice, icon: 'none' }); return; }
     // 🔴 R443：先判「读得成吗」——读不成就不出数（否则 0 会被当真实金额算出一份"假结果"）
     if (this.checkAmounts() > 0) return;
-    // 元→分（与外卖页同一换算，乘 100 取整）
+    // 🔴 R893d：费率软确认（0.06 想填 6% ⇒ 少算 97.5 倍）。只确认不改数：
+    //   cancel ⇒ 改成 ×100（0.06→6）；confirm ⇒ 按原值算（真签 0.06% 的合法商家）。
+    if (this.rateNeedsConfirm(this.data.ratePct)) {
+      const shown = this.data.ratePct;
+      const fixed = String(Number(shown) * 100);
+      wx.showModal({
+        title: this.data.t.rateConfirm,
+        content: this.data.t.rateConfirm + ' ' + shown + '%?',
+        confirmText: this.data.t.rateConfirmKeep,
+        cancelText: this.data.t.rateConfirmFix.replace('{v}', fixed),
+        success: (r) => {
+          if (r && r.cancel) this.setData({ ratePct: fixed });
+          this.doCalc(idx);
+        },
+      });
+      return;
+    }
+    this.doCalc(idx);
+  },
+
+  // 真正的计算（软确认后也走这里）——R893d 抽出；堂食对比留到第二批下线
+  doCalc(idx) {
     const fen = (v) => Math.round(Number(((Number(v) || 0) * 100).toFixed(10)));
     const r = calcGrouponOrder({
       priceFen: fen(this.data.priceYuan),
       costFen: this.data.dishes[idx].unit_cost_fen,
       ratePct: Number(this.data.ratePct) || 0,
       promoFen: fen(this.data.promoYuan),
-      dineFen: fen(this.data.dineYuan),
+      dineFen: fen(this.data.dineYuan), // R893d 第二批才下线，第一批保留
     });
     const fmt = (v) => (v / 100).toFixed(2);
     this.setData({
       result: r,
+      resultStale: false,
       view: {
         price: fmt(r.priceFen),
         commission: fmt(r.commissionFen),
@@ -148,9 +200,9 @@ Page({
         profit: fmt(r.profitFen),
         netRate: r.netRatePct,
         profitRate: r.profitRatePct,
-        // vsDineFen = 堂食毛利 − 团购利润（见 grouponDerive.js）⇒ < 0 才是团购多赚；
-        // 与 card/edit.js 的 vsDineNeg（> 0 = 团购拉低毛利）同源，勿反。
-        // 金额一律取绝对值，避免「多赚 ¥-5.00」
+        // 佣金公式回显（豆包：让老板能反推验证口径）
+        formula: fmt(r.priceFen) + ' × ' + (Number(this.data.ratePct) || 0) + '%',
+        // 堂食对比：R893d 第二批下线，第一批保留
         vsDine: fmt(Math.abs(r.vsDineFen)),
         vsDineMore: r.vsDineFen < 0,
         hasDine: r.hasDine,

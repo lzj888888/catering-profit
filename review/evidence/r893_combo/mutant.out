@@ -1,0 +1,207 @@
+
+=== A 套餐建卡 buildComboLines（5 子菜成本固化） ===
+[
+  {
+    "quantity": 1,
+    "net_unit_cost": 98000,
+    "material_id": "",
+    "material_name": "宫保鸡丁",
+    "line_type": 2,
+    "sub_card_ref": "A",
+    "sub_version": 3
+  },
+  {
+    "quantity": 1,
+    "net_unit_cost": 12000,
+    "material_id": "",
+    "material_name": "米饭",
+    "line_type": 2,
+    "sub_card_ref": "B",
+    "sub_version": 1
+  },
+  {
+    "quantity": 1,
+    "net_unit_cost": 20000,
+    "material_id": "",
+    "material_name": "例汤",
+    "line_type": 2,
+    "sub_card_ref": "C",
+    "sub_version": 2
+  },
+  {
+    "quantity": 1,
+    "net_unit_cost": 0,
+    "material_id": "",
+    "material_name": "餐位费",
+    "line_type": 2,
+    "sub_card_ref": "D",
+    "sub_version": 1
+  },
+  {
+    "quantity": 1,
+    "net_unit_cost": 5000,
+    "material_id": "",
+    "material_name": "茶水",
+    "line_type": 2,
+    "sub_card_ref": "E",
+    "sub_version": 1
+  }
+]
+
+=== B 团购试算（佣金基数=团购价） ===
+{
+  "priceFen": 6500,
+  "costFen": 1470,
+  "commissionFen": 390,
+  "promoFen": 300,
+  "netFen": 5810,
+  "profitFen": 4340,
+  "netRatePct": 89.38,
+  "profitRatePct": 74.7,
+  "dineProfitFen": 0,
+  "vsDineFen": 0,
+  "hasDine": false
+}
+
+=== C1 佣金率填 0.06（想表达6%） ===
+{
+  "priceFen": 6500,
+  "costFen": 1470,
+  "commissionFen": 4,
+  "promoFen": 0,
+  "netFen": 6496,
+  "profitFen": 5026,
+  "netRatePct": 99.94,
+  "profitRatePct": 77.37,
+  "dineProfitFen": 0,
+  "vsDineFen": 0,
+  "hasDine": false
+}
+
+=== C2 佣金率填 6（正确） ===
+{
+  "priceFen": 6500,
+  "costFen": 1470,
+  "commissionFen": 390,
+  "promoFen": 0,
+  "netFen": 6110,
+  "profitFen": 4640,
+  "netRatePct": 94,
+  "profitRatePct": 75.94,
+  "dineProfitFen": 0,
+  "vsDineFen": 0,
+  "hasDine": false
+}
+
+=== C3 AmountInput 判 6% / 0.06 ===
+{
+  "pct6": {
+    "state": "other",
+    "fen": 0,
+    "readable": false
+  },
+  "pct006": {
+    "state": "ok",
+    "fen": 6,
+    "readable": true
+  }
+}
+
+=== D1 填堂食挂牌价188 ===
+{
+  "priceFen": 6500,
+  "costFen": 1470,
+  "commissionFen": 390,
+  "promoFen": 0,
+  "netFen": 6110,
+  "profitFen": 4640,
+  "netRatePct": 94,
+  "profitRatePct": 75.94,
+  "dineProfitFen": 17330,
+  "vsDineFen": 12690,
+  "hasDine": true
+}
+
+=== D2 不填堂食挂牌价 ===
+{
+  "priceFen": 6500,
+  "costFen": 1470,
+  "commissionFen": 390,
+  "promoFen": 0,
+  "netFen": 6110,
+  "profitFen": 4640,
+  "netRatePct": 94,
+  "profitRatePct": 75.94,
+  "dineProfitFen": 0,
+  "vsDineFen": 0,
+  "hasDine": false
+}
+
+=== E judgeComboRef 三种失效 ===
+{
+  "null": {
+    "ok": false,
+    "code": "SUB_CARD_VERSION_INVALID"
+  },
+  "deleted": {
+    "ok": false,
+    "code": "SUB_CARD_VERSION_INVALID"
+  },
+  "nested": {
+    "ok": false,
+    "code": "COMBO_NEST_NOT_ALLOWED"
+  },
+  "ok": {
+    "ok": true,
+    "card": {
+      "is_deleted": false,
+      "card_type": 1,
+      "card_code": "X"
+    }
+  }
+}
+
+=== F comboInsight 有辅料损耗 ===
+{
+  "customerSaveFen": -6500,
+  "merchantLoseFen": 5970,
+  "costShare": [
+    {
+      "name": "宫保鸡丁",
+      "unit_cost_fen": 980,
+      "quantity": 1,
+      "line_cost_fen": 980,
+      "share_pct": 49
+    },
+    {
+      "name": "米饭",
+      "unit_cost_fen": 120,
+      "quantity": 2,
+      "line_cost_fen": 240,
+      "share_pct": 12
+    },
+    {
+      "name": "例汤",
+      "unit_cost_fen": 200,
+      "quantity": 1,
+      "line_cost_fen": 200,
+      "share_pct": 10
+    },
+    {
+      "name": "餐位费",
+      "unit_cost_fen": 0,
+      "quantity": 1,
+      "line_cost_fen": 0,
+      "share_pct": 0
+    },
+    {
+      "name": "茶水",
+      "unit_cost_fen": 50,
+      "quantity": 1,
+      "line_cost_fen": 50,
+      "share_pct": 2.5
+    }
+  ],
+  "otherCostFen": 530,
+  "otherSharePct": 26.5
+}

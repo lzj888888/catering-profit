@@ -6,6 +6,18 @@
 /* 口径提示条（与外卖页同配色，不新增品牌色） */
 .base-note { font-size: 28rpx; color: #b45309; line-height: 1.5; margin: 0 4rpx 16rpx; padding: 10rpx 16rpx; background: #fdf6ec; border-radius: 10rpx; }
 
+/* R893d：字段下方口径注（沿用 base-note 配色但更轻，不抢字段） */
+.field-note { font-size: 26rpx; color: #8a6d3b; line-height: 1.5; margin: 4rpx 4rpx 14rpx; }
+
+/* R893d：费率 % 后缀紧跟输入，消除"标签左输入右"的大片空白 */
+.rate-wrap { flex: 1; display: flex; align-items: center; }
+.rate-wrap .val-input { min-width: 0; }
+.unit { color: #1e3a5f; font-size: 28rpx; padding-left: 8rpx; }
+
+/* R893d：旧结果灰显（输入变化后仅供对比，点算复位） */
+.result-body.stale { opacity: 0.45; }
+.stale-tip { font-size: 28rpx; color: #b45309; line-height: 1.5; margin: 8rpx 4rpx; }
+
 /* 字段标签 */
 .lbl { font-size: 28rpx; color: #1e3a5f; flex-shrink: 0; }
 
