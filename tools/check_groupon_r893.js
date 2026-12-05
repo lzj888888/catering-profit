@@ -128,7 +128,11 @@
     const tb = fs.readFileSync(TERMS_B, 'utf8');
     check('F1 术语双副本逐字节一致', ta === tb, 'A=' + ta.length + ' B=' + tb.length);
     check('F2 推广费标「元」', /grouponPromo:\s*'[^']*元/.test(ta), '');
-    check('F3 佣金率注含「0.06」防误填', /0\.06/.test(ta), '');
+    // R893f（李老师改）：费率框已有 % 后缀 + 软确认弹窗兜底，注只留费率来源句，删掉「填6/不要0.06」解释。
+    // 真防呆在 D1 软确认 + G1 % 后缀，不依赖这句文案。
+    check('F3 佣金率注只留费率来源句', /grouponRateNote:\s*'[^']*合同为准'/.test(ta), '');
+    const rateNoteLine = (ta.match(/grouponRateNote:[^\n]*/) || [''])[0];
+    check('F3b 佣金率注不含填法解释', !/0\.06|填 6|不要填/.test(rateNoteLine), rateNoteLine);
     check('F4 成本快照提示已登记', /grouponCostSnapshot/.test(ta), '');
     check('F5 stale 状态文案已登记', /grouponStaleTip/.test(ta), '');
     // F6 第二批（下线堂食）由 check_groupon_r893b.js 精测；这里只断言"若堂食键仍在，必须双副本一致"。

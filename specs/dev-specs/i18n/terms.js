@@ -2597,7 +2597,7 @@ const TERMS = {
     grouponPricePh: '如 88',
     grouponRate: '平台佣金率',
     grouponRatePh: '行业参考：抖音约2%、美团约6%，以你的合同为准',
-    grouponRateNote: '填 6 表示 6%，填 0.5 表示 0.5%；不要填 0.06 或 6%。费率以你和平台签约的合同为准',
+    grouponRateNote: '费率以你和平台签约的合同为准',
     grouponRateConfirm: '佣金率填的是小数',
     grouponRateConfirmKeep: '确认按原值算',
     grouponRateConfirmFix: '改成 {v}%',
