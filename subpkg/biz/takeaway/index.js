@@ -231,6 +231,12 @@ Page({
       rateLowHint: TK.rateLowHint,
       // M3.17 账单导入（批次 F 阶段① 第二 tab）
       importTab: TK.importTab,
+      // R889：两个 tab 说明卡 —— calc 平铺提示 + import 折叠卡（漏登记=真机静默空白）
+      tabCalcHintLine: TK.tabCalcHintLine,
+      tabDiffTitle: TK.tabDiffTitle,
+      tabDiffCalc: TK.tabDiffCalc,
+      tabDiffImport: TK.tabDiffImport,
+      tabDiffTips: TK.tabDiffTips,
       importPick: TK.importPick,
       // 🔴 R712：点按钮会跳到微信聊天列表（平台唯一能读文件的路），必须**先**说。
       importWechatHint: TERMS.ui.importWechatHint,

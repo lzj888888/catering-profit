@@ -564,8 +564,9 @@ const PAGE_CASES = [
     wxml: 'subpkg/biz/takeaway/index.wxml',
     js: 'subpkg/biz/takeaway/index.js',
     wxss: 'subpkg/biz/takeaway/index.wxss',
-    keys: ['tkPickHint', 'tkShapeCHint', 'tkWhereHint', 'tkColsHint', 'tkFixHint'],
-    keepPlain: 1,   // importPickPlatformHint 17 字（确认按钮紧下方）⇒ 保持平铺
+    keys: ['tkTabDiffHint', 'tkPickHint', 'tkShapeCHint', 'tkWhereHint', 'tkColsHint', 'tkFixHint'],
+    // R889 新增 tabCalcHintLine（12 字平铺，默认落 calc 时唯一能看见的说明入口）⇒ 1→2。
+    keepPlain: 2,   // tabCalcHintLine 12 字（calc 顶部）+ importPickPlatformHint 17 字（确认按钮紧下方）⇒ 保持平铺
     segFolds: 0,
   },
   // ── R234/J4e：**完整清点口径**下新发现的 5 页（此前用 `class="hint"` 精确匹配全部漏掉）──

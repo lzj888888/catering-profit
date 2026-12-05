@@ -7,6 +7,9 @@
 
   <!-- ===== tab 1：单均测算（现有内容）===== -->
   <block wx:if="{{tab === 'calc'}}">
+  <!-- 🔴 R889：默认落点是本 tab，说明卡在另一个 tab 等于没写 ⇒ 本 tab 顶部一行平铺短提示
+       （12 字 <18 分层线，不新增折叠键；「批量导销量，去『销量导入』」双裁采纳豆包版）。 -->
+  <view class="hint">{{t.tabCalcHintLine}}</view>
   <view class="base-note">{{t.commissionBaseNote}}</view>
 
   <!-- 本单菜品 -->
@@ -198,6 +201,21 @@
 
   <!-- ===== tab 2：账单导入（批次 F 阶段①）===== -->
   <block wx:if="{{tab === 'import'}}">
+    <!-- 🔴 R889：两个 tab 各算什么 —— 折叠卡（双裁一致：fold 不常驻、删否定式「数据不互通」）。
+         键 tkTabDiffHint 必须登记进 check_hint_fold.js 的 takeaway.keys，否则 F2 判红。 -->
+    <view class="hint-fold">
+      <view class="hint-fold-head" data-key="tkTabDiffHint" bindtap="onToggleHintFold">
+        <text class="hint-fold-title">{{t.tabDiffTitle}}</text>
+        <text class="hint-fold-guide">{{hintFold.tkTabDiffHint ? t.hintFoldHide : t.hintFoldShow}}</text>
+        <text class="hint-fold-arrow">{{hintFold.tkTabDiffHint ? '▾' : '▸'}}</text>
+      </view>
+      <view class="hint-fold-body" wx:if="{{hintFold.tkTabDiffHint}}">
+        <view>{{t.tabDiffCalc}}</view>
+        <view>{{t.tabDiffImport}}</view>
+        <view>{{t.tabDiffTips}}</view>
+      </view>
+    </view>
+
     <!-- R234/J4d：22 字（≥18）⇒ 折叠。这是「导入」tab 的第一句话，占用首屏最大 ——
          且它说的「支持哪些账单格式」属于**点开文件前看一次就够**的信息。 -->
     <view class="hint-fold">
