@@ -2592,12 +2592,12 @@ const TERMS = {
     //   一个格子装不下；而且它跟套餐团购**互不影响**（实测：改单品团购价，套餐毛利一分不变）。
     //   唯一该填的地方是团购页 ⇒ 这里只留一句指路。
     grouponGoLink: '要算这个上团购到手多少？去团购页算',
-    grouponHint: '佣金按顾客实付的团购价算，不是按原价',
+    grouponHint: '佣金按你填的团购价算，不按堂食原价；佣金率填你和平台签约的数，以平台账单为准',
     grouponPrice: '团购价（顾客实付）',
     grouponPricePh: '如 88',
     grouponRate: '平台佣金率',
-    grouponRatePh: '6',
-    grouponPromo: '推广费（选填）',
+    grouponRatePh: '行业参考：抖音约2%、美团约6%，以你的合同为准',
+    grouponPromo: '推广费（含达人分佣，选填）',
     grouponCalc: '算到手',
     grouponCommission: '平台佣金',
     grouponNet: '到手',
