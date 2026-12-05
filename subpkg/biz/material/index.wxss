@@ -39,3 +39,6 @@
 .mat-brand { color: #5F564C; }
 /* 换算串可能较长（"1 斤 = 500 克 ÷ 出成率 100%"）⇒ 允许换行，不截断 */
 .mat-spec { color: #776C5E; flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.5; }
+
+/* R896j：净料成本单位（元/克·毫升·个）—— 比主数字小一号，避免抢视线 */
+.nc-unit { font-size: 22rpx; color: #776C5E; }

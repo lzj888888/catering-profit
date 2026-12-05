@@ -32,7 +32,8 @@ Page({
       matBrand: TERMS.card.matBrand,
       matUnit: TERMS.card.matUnit,
       matPrice: TERMS.card.matPrice,
-      matNetCost: TERMS.card.matNetCost,
+      // 🔴 R896j：标签不带单位（逐行单位不同），单位跟到值后面
+      matNetCost: TERMS.card.matNetCostShort,
       matPurchase: TERMS.card.matPurchase,
       matConvert: TERMS.card.matConvert,
       matUnitDefault: TERMS.card.matUnitDefault,
@@ -103,6 +104,8 @@ Page({
             ? TERMS.card.matEntrySuffix(m.entry_qty, m.entry_unit, m.convert_factor || 0)
             : '')
           + (m.yield_rate ? ' · ' + TERMS.card.matYield.replace(/（%）$/, '') + ' ' + m.yield_rate + '%' : ''),
+        // 🔴 R896j：净料成本单位词跟着该原料的基准单位（毫升/个/克）—— 列表逐行不同，不能用静态文案
+        net_cost_unit: units.baseWordOf(m.base_unit || m.purchase_unit || TERMS.card.matUnitDefault),
         net_cost: m.net_unit_cost > 0 ? (m.net_unit_cost / 10000).toFixed(4) : '0.0000',
         is_virtual: !!m.is_virtual,
         category: m.category || 'other',

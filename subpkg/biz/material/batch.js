@@ -195,11 +195,13 @@ Page({
       // 回显分两行（豆包/功夫都说一行挤不下 375px）
       const convLine = TERMS.card.matBatchConvLine(
         x.row.purchase_unit, x.row.entry_qty, x.row.entry_unit, x.row.convert_factor, x.row.base_unit);
+      // 🔴 R896j：末尾的净料价单位跟着原料基准单位（毫升/个/克），不再写死「元/克」
       const priceLine = TERMS.card.matBatchPriceLine(
         api.fenToYuan(x.row.purchase_price_fen, 2), x.row.purchase_unit,
         x.row.yield_rate, x.row.convert_factor > 0
           ? (((x.row.purchase_price_fen / 100) / x.row.convert_factor) / (x.row.yield_rate / 100 || 1)).toFixed(4)
-          : '—');
+          : '—',
+        x.row.base_unit || units.baseWordOf(x.row.purchase_unit));
       return {
         index: x.index,
         ok: x.ok,

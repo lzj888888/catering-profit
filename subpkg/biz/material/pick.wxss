@@ -14,3 +14,6 @@
 .pick-item { margin-bottom: 12rpx; }
 /* 分类标签用弱色，避免与「虚拟原料」这种警示性 tag 抢注意力 */
 .tag-soft { background: #F0E9DC; color: #5a6b7f; }
+
+/* R896j：净料成本单位（元/克·毫升·个）小一号 */
+.nc-unit2 { font-size: 22rpx; color: #776C5E; }

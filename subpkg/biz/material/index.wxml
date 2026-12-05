@@ -45,7 +45,8 @@
          信息一个字没删，只是不再"每条信息各占一行"。 -->
     <view class="cell-inline mat-kv">
       <text class="lbl">{{t.matNetCost}}</text>
-      <text class="val mat-strong">{{t.cur}}{{item.net_cost}}</text>
+      <!-- 🔴 R896j：净料成本的单位跟着该原料走（克/毫升/个）—— 改前全行写死「元/克」 -->
+      <text class="val mat-strong">{{t.cur}}{{item.net_cost}}<text class="nc-unit">/{{item.net_cost_unit}}</text></text>
       <!-- 标签必须短；也不要「·」分隔 —— 实测 dot 两侧各 16rpx 边距白占 26px，带它整行必折 -->
       <text class="lbl mat-lb2">{{t.matPurchase}}</text>
       <text class="val">{{item.purchase_unit}} · {{t.cur}}{{item.purchase_price}}</text>

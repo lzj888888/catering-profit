@@ -40,7 +40,8 @@ Page({
       matUnit: TERMS.card.matUnit,
       matUnitDefault: TERMS.card.matUnitDefault,
       matPrice: TERMS.card.matPrice,
-      matNetCost: TERMS.card.matNetCost,
+      // 🔴 R896j：按当前编辑的原料算（毫升原料显示元/毫升）。页面初始化时用 baseWordOf 重算，见 onLoad
+      matNetCost: TERMS.card.matNetCostOf('克'),
       matCategory: TERMS.card.matCategory,
       matAliases: TERMS.card.matAliases,
       matAliasesHint: TERMS.card.matAliasesHint,

@@ -13,6 +13,8 @@
 const api = require('../../../utils/api.js');
 const ui = require('../../../utils/ui.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
+// R896j：净料成本的单位词按原料计量族给出（克/毫升/个），单源 units.js
+const units = require('../../../utils/units.js');
 
 // category 枚举 → 展示名（单源 = TERMS.card.cat*，本处只做键→词的映射，不另立枚举）
 const CATEGORY_LABELS = {
@@ -36,7 +38,8 @@ Page({
       emptyHint: TERMS.card.matPickEmptyHint,
       matUnit: TERMS.card.matUnit,
       matPrice: TERMS.card.matPrice,
-      matNetCost: TERMS.card.matNetCost,
+      // 🔴 R896j：选原料列表逐行单位不同（克/毫升/个）⇒ 标签用短名，单位跟到值后面
+      matNetCost: TERMS.card.matNetCostShort,
       matVirtual: TERMS.card.matVirtual,
       pinTag: TERMS.card.pinTag,
       cur: '¥',
@@ -69,6 +72,8 @@ Page({
         purchase_unit: m.purchase_unit || TERMS.card.matUnitDefault,
         purchase_price: m.purchase_price_fen > 0 ? api.fenToYuan(m.purchase_price_fen, 2) : '—',
         net_cost: m.net_unit_cost > 0 ? (m.net_unit_cost / 10000).toFixed(4) : '0.0000',
+        // 🔴 R896j：净料成本的单位跟着该原料（克/毫升/个）—— 改前列表全写「元/克」
+        net_cost_unit: units.baseWordOf(m.base_unit || m.purchase_unit || '斤'),
         aliases: parseAliases(m.aliases),
       }));
       // 置顶（店铺级偏好）：读失败**不阻断**选原料 —— 它只是排序偏好，不是数据。

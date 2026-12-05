@@ -2245,7 +2245,13 @@ const TERMS = {
     //   与 matConvertOf 同族：同一个「随单位变」的可见文案，页面不自己拼串。
     matPriceOf: (u) => `采购单价（元/${u}）`,
     // round149：把单位写进标签（净料成本恒为「元/克」，与引擎口径一致；不写单位时老板会以为是"元/斤"）
-    matNetCost: '净料单位成本（元/克）',
+        // 🔴 R896j（李老师实测「生抽最终单位是毫升，结果变成克」）：净料成本的单位词必须跟着原料的
+    //   **基准单位**走（重量→克 / 体积→毫升 / 计数→个）。改前硬写「元/克」⇒ 生抽（毫升）、鸡蛋（个）
+    //   全被标成"元/克"，老板按克理解会差几十倍。调用方传 units.baseWordOf(base_unit || purchase_unit)。
+    //   ⚠️ 不传参回落「克」——老调用点不会崩，新调用点必须传。
+    matNetCostOf: (w) => `净料单位成本（元/${w || '克'}）`,
+    // R896j：列表页一行里塞不下长标签 ⇒ 用短标签 + 把单位跟到**值**后面（逐行不同单位）
+    matNetCostShort: '净料',
     matPurchase: '采购',
     matCategory: '分类',
     matAliases: '别名',
@@ -2360,7 +2366,7 @@ const TERMS = {
     matBatchNeedUnitTip: (n) => `${n} 条采购单位是件/箱这类，换算只填了数字没写单位。默认按「个」算、没帮你勾；如果其实是重量，回上面改成「24000克」这种写法，否则数量/成本会对不上。`,
     matBatchNeedUnitBtn: (n, w) => `确认这 ${n} 条按「${w}」导入`,
     matBatchConvLine: (pu, qty, eu, cf, bu) => `1 ${pu} = ${qty || cf} ${eu || bu}${(eu && eu !== bu) ? '（= ' + cf + ' ' + bu + '）' : ''}`,
-    matBatchPriceLine: (price, pu, yr, net) => `${price} 元/${pu} | 出成率 ${yr}% | 净料 ${net} 元/克`,
+    matBatchPriceLine: (price, pu, yr, net, w) => `${price} 元/${pu} | 出成率 ${yr}% | 净料 ${net} 元/${w || '克'}`,
     matBatchTemplateText: (catWord, meatWord, vegWord) =>
       '原料名称\t规格\t采购单位\t单价(元)\t换算\t出成率(%)\t分类\n'
       + '巴沙鱼\t箱装\t件\t195\t24000\t95\t' + meatWord + '\n'
@@ -2514,17 +2520,17 @@ const TERMS = {
     //   R798 李老师拍板改成「数字不变、只换单位」，并有 qtyUnitKeptHint 提示老板核对。
     //   文案必须跟新行为一致，否则老板按旧承诺预期，发现数量没换算会以为算错。
     qtyUnitHint: '按做菜手感选；换单位只改单位，数字不变（会提示你核对）',
-    matSpecHintOf: (p, u, f, yr, net) => `${p} 元/${u} ÷ ${f} ÷ 出成率 ${yr}% ⇒ 净料 ${net} 元/克`,
+    matSpecHintOf: (p, u, f, yr, net, w) => `${p} 元/${u} ÷ ${f} ÷ 出成率 ${yr}% ⇒ 净料 ${net} 元/${w || '克'}`,
     // 🔴 R640（真机）：「36 元/斤」是老板的语言，「0.0783 元/克」是机器的语言。
     //   改前整句以「⇒ 净料 0.0783 元/克」收尾，老板只看见克价 ⇒ 涨价了也看不出来。
     //   ⇒ 拆两段：主显进货价（大字），公式退为副说明。
     priceMainCap: '你进货的价格',
     matPriceMain: (p, u) => `${p} 元/${u}`,
-    matSpecFormulaOf: (f, yr, net) => `÷ ${f} ÷ 出成率 ${yr}% ⇒ 净料 ${net} 元/克`,
-    matSpecHintEmpty: '选好原料后显示：采购价 ÷ 换算系数 ÷ 出成率 = 净料单价（元/克）',
+    matSpecFormulaOf: (f, yr, net, w) => `÷ ${f} ÷ 出成率 ${yr}% ⇒ 净料 ${net} 元/${w || '克'}`,
+    matSpecHintEmpty: '选好原料后显示：采购价 ÷ 换算系数 ÷ 出成率 = 净料单价（元/克·毫升·个，随原料）',
     // 🔴 R798：列表显示老板原始录入「= 20 斤」，后面附折算值（= 10000 克）供复核
     // 🔴 R801：快照价与当前原料价不一致时，成本卡行上直接说破（否则老板永远看到旧价还不知道）
-    matPriceStaleTag: (name, now, was) => name + ' 净料价已变：现在 ' + now + ' 元/克，本卡还是 ' + was + ' 元/克',
+    matPriceStaleTag: (name, now, was, w) => name + ' 净料价已变：现在 ' + now + ' 元/' + (w || '克') + '，本卡还是 ' + was + ' 元/' + (w || '克'),
     matEntrySuffix: (q, u, g) => '（= ' + q + ' ' + u + '，折 ' + g + ' 克）',
     // ===== round150 · M3.14 组件分类 + M3.15 多规格（大小份）=====
     //   ⚠️ 组件类型的**机器键**单源在 `cloudfunctions/common/specDerive.js::LINE_KINDS`；

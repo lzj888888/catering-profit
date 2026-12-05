@@ -149,6 +149,10 @@ const CASES = [
   //   断言数不受守则「把 20 处调用点判据改回 owner.code / 删掉 G2 分支遍历」同样静默通过。
   { key: 'check_auth_guard_shape', rel: 'tools/check_auth_guard_shape.js' }, // 20 条（R835 +3 反短路；R194：G1 扫描面非退化 / G2 分支带 error / G3 无 ok()·fail() / G4 派生同形 / G5 锚点在场 / G6 调用点形状）
   { key: 'check_tabbar', rel: 'tools/check_tabbar.js' },
+  // R896j：净料成本的单位词必须随原料计量族（重量→克 / 体积→毫升 / 计数→个）。
+  //   李老师实测「生抽最终单位是毫升，结果变成克」—— 改前所有文案硬写「元/克」。
+  //   新增套件必须同时登记「声明行」与这里，否则 A5-② 判「声明行含未受守 key」。
+  { key: 'check_unit_display', rel: 'tools/check_unit_display.js' },   // 16 条（D-①~⑦，含反恒真）
   { key: 'check_material_batch', rel: 'tools/check_material_batch.js' }, // 34 条（R204：A 解析行为 9 / B 页面接线 8 / C 护栏 4 / D 正负样本 2；R211 补 3：带分隔符的空行必须按空行跳过——逗号 ⑩ / 分号 ⑪ / 40 行模板压力 ⑫；R443 补 8：菜品卡「粘贴配料表」解析 C2-①~⑧）；R705 补 15：粘错表整表拦（E-③④）/ 三列「名|规格|价」（E-①②）/ 不猜「68元」（E-⑥b）/ 全坏不给死按钮（E-⑨⑨b）/ 定宽类回归（E-⑩）/ disabled 属性选择器（E-⑪⑫）
   { key: 'check_home_ui_v3', rel: 'tools/check_home_ui_v3.js' }, // 32 条（R207：S 护栏 5 / A 头卡 13 / B 口径 4 / C 模块卡与入口保全 7 / D 全局单源 3；A-⑬~⑮=R298 hasProfit 必须以「有账本记录」为前置，否则新用户看到 ¥0.00）
   { key: 'check_shop_lifecycle', rel: 'tools/check_shop_lifecycle.js' }, // 29 条（R208：S 护栏 4 / A 配额语义 5（实跑 decideDelete）/ B 删空不死锁 6 / C 入口不藏 10 / D 文案对齐 4）

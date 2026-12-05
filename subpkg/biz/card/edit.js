@@ -557,6 +557,14 @@ Page({
       input_type: 1,
       material_id: m.id,
       material_name: m.name,
+      // 🔴 R896j（李老师实测「最后都变成克」）：选原料时**用量单位按该原料的基准单位带出**
+      //   （生抽→毫升、鸡蛋→个、巴沙鱼→克）。改前恒为 BASE_UNIT='克' ⇒ 老板在成本卡里
+      //   给毫升原料填用量也只能按克想，跟他手上的瓶子/毫升完全对不上。
+      //   ⚠️ 只在「该行还没填用量、或单位仍是默认克」时才覆盖 ——
+      //      老板自己选过的单位（如手动改成「瓶」）不能被机器改回去（R626 教训）。
+      qty_unit: (!lines[idx].qty || lines[idx].qty_unit === units.BASE_UNIT)
+        ? units.baseWordOf(m.base_unit || m.purchase_unit || '斤')
+        : lines[idx].qty_unit,
       spec_hint: this.specHintOf(m),
       // round151：换原料 ⇒ 跨族提示要跟着换（提示取决于该原料的采购单位）
       unit_warn: this.unitWarnOf(m, lines[idx]),
@@ -1173,6 +1181,11 @@ Page({
   // ===== round149：用量单位 / 原料换算说明 =====
   // 单条原料的换算说明：采购价 ÷ 换算系数 ÷ 出成率 ⇒ 净料单价（元/克）。
   //   这几步都是**原料档案里已存的**，此处只做展示串联，不重算成本、不改任何落库值。
+  // 🔴 R896j（李老师实测）：净料成本的单位词跟着该原料的**基准单位**走（克/毫升/个）。
+  //   改前整句写死「元/克」⇒ 生抽（毫升）、鸡蛋（个）都按克显示，老板按克理解差几十倍。
+  baseWordOfMat(m) {
+    return units.baseWordOf((m && (m.base_unit || m.purchase_unit)) || '斤');
+  },
   specHintOf(m) {
     const f = Number(m.convert_factor) || 0;
     const yr = Number(m.yield_rate) || 0;
@@ -1181,7 +1194,8 @@ Page({
       api.fenToYuan(m.purchase_price_fen || 0, 2),
       m.purchase_unit || TERMS.card.matUnitDefault,
       f, yr,
-      ((Number(m.net_unit_cost) || 0) / 10000).toFixed(4)
+      ((Number(m.net_unit_cost) || 0) / 10000).toFixed(4),
+      this.baseWordOfMat(m)
     );
   },
   refreshSpecHints(lines) {
@@ -1200,7 +1214,7 @@ Page({
           ? TERMS.card.matPriceMain(api.fenToYuan(m.purchase_price_fen || 0, 2), m.purchase_unit || TERMS.card.matUnitDefault)
           : '',
         spec_formula: (m && f && yr2)
-          ? TERMS.card.matSpecFormulaOf(f, yr2, ((Number(m.net_unit_cost) || 0) / 10000).toFixed(4))
+          ? TERMS.card.matSpecFormulaOf(f, yr2, ((Number(m.net_unit_cost) || 0) / 10000).toFixed(4), this.baseWordOfMat(m))
           : '',
         unit_warn: m ? this.unitWarnOf(m, l) : '',
         // 🔴 R801：快照隔离的可见性补丁 —— 老板随时看得到「这张卡还是旧价」，
@@ -1214,7 +1228,8 @@ Page({
           return TERMS.card.matPriceStaleTag(
             (m && m.name) || l.material_name || '',
             (nowWan / 10000).toFixed(4),
-            (snap / 10000).toFixed(4)
+            (snap / 10000).toFixed(4),
+            this.baseWordOfMat(m)
           );
         })(),
       });

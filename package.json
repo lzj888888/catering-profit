@@ -12,6 +12,7 @@
     "dev:mode:ensure": "node tools/dev_mode.js --ensure"
   },
   "devDependencies": {
+    "miniprogram-automator": "^0.13.0",
     "miniprogram-ci": "2.1.31"
   }
 }
