@@ -46,6 +46,8 @@ Page({
       promo: G.grouponPromo,
       promoNote: G.grouponPromoNote,
       costSnapshot: G.grouponCostSnapshot,
+      costBadTip: G.grouponCostBadTip,
+      costBad: G.costBad,   // 「成本待补」——picker 选项后缀，与成本卡列表页同键
       commissionFormula: G.grouponCommissionFormula,
       staleTip: G.grouponStaleTip,
       calc: G.grouponCalc,
@@ -88,7 +90,11 @@ Page({
       const cd = await api.call('getCostCard', {});
       const dishes = (cd.list || []).map((c) => ({
         card_id: c.card_code,
-        name: c.name || '',
+        // 🔴 R894：零价卡在 picker 选项上直接标「（成本待补）」——老板选卡时就知道这张算不了，
+        //   不用等点算才被拦。名字后缀只影响显示，card_id/成本字段不受影响。
+        name: (c.trustworthy === false
+          ? (c.name || '') + '（' + G.costBad + '）'
+          : (c.name || '')),
         card_type: c.card_type,
         // 🔴 成本口径（R443 核验，勿再"修"）：total_cost_fen = 卡引擎 unit_cost_fen
         //   = (Σ原料明细 + 辅料) ÷ (1 − 损耗率)，**不含任何包材/打包费**（见
@@ -96,6 +102,10 @@ Page({
         //   由 takeawayDerive 单独算 pack_cost_fen；到店团购本就无包材（R190）⇒ 此处直接取用即正确。
         unit_cost_fen: c.total_cost_fen || 0,
         price_fen: c.price_fen || 0,
+        // 🔴 R894（缺数≠0 红线）：零价卡（有原料没填价）成本算 0，若不拦会得出「毛利率 100%」。
+        //   与成本卡页 card/index.js:254 同判据（trustworthy===false ⇒ 不给毛利率）；
+        //   这里透传，供 picker 标注与 onCalc 前置拦截。存量卡缺字段 ⇒ undefined ⇒ 按可信处理（fail-soft）。
+        trustworthy: c.trustworthy !== false,
       }));
       // 🔴 R299：列表达上限会被服务端截断 ⇒ 候选卡不全 ⇒ 选卡清单静默缺行，必须可见降级。
       this.setData({ dishes, truncated: dh.isTruncated(cd), loading: false });
@@ -150,6 +160,12 @@ Page({
   async onCalc() {
     const idx = this.data.cardIndex;
     if (idx < 0 || !this.data.dishes[idx]) { wx.showToast({ title: this.data.t.pick, icon: 'none' }); return; }
+    // 🔴 R894（缺数≠0）：零价卡（有原料没填价，trustworthy:false）成本算 0 ⇒ 不拦就会出「毛利率 100%」，
+    //   老板据此定价必亏。与成本卡页 card/index.js:254 同一判据：不可信就不出数，并指明去哪补。
+    if (this.data.dishes[idx].trustworthy === false) {
+      wx.showToast({ title: this.data.t.costBadTip, icon: 'none', duration: 3000 });
+      return;
+    }
     if (!this.data.priceYuan) { wx.showToast({ title: G.grouponNeedPrice, icon: 'none' }); return; }
     // 🔴 R443：先判「读得成吗」——读不成就不出数（否则 0 会被当真实金额算出一份"假结果"）
     if (this.checkAmounts() > 0) return;

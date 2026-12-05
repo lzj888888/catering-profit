@@ -40,9 +40,11 @@
   const WXML_SRC = fs.readFileSync(WXML, 'utf8');
   const WX = () => ({
     cloud: { callFunction: async () => ({ result: { code: 'SUCCESS', data: { list: [
-      { card_code: 'A', name: '套餐A·6菜', card_type: 3, total_cost_fen: 1470, price_fen: 0 },
-      { card_code: 'B', name: '套餐B·8菜', card_type: 3, total_cost_fen: 3200, price_fen: 0 },
-      { card_code: 'C', name: '宫保鸡丁', card_type: 1, total_cost_fen: 980, price_fen: 0 },
+      { card_code: 'A', name: '套餐A·6菜', card_type: 3, total_cost_fen: 1470, price_fen: 0, trustworthy: true },
+      { card_code: 'B', name: '套餐B·8菜', card_type: 3, total_cost_fen: 3200, price_fen: 0, trustworthy: true },
+      { card_code: 'C', name: '宫保鸡丁', card_type: 1, total_cost_fen: 980, price_fen: 0, trustworthy: true },
+      // R894：零价卡（有原料没填价）⇒ trustworthy:false。团购页必须不出数（缺数≠0 红线）。
+      { card_code: 'D', name: '零价卡·宫保鸡丁', card_type: 1, total_cost_fen: 0, price_fen: 0, trustworthy: false },
     ] } } }) },
     setNavigationBarTitle() {},
     showToast(o) { this._toasts = (this._toasts || []).concat(o && o.title); },
@@ -81,7 +83,7 @@
     console.log('\n===== A 装载与初值 =====');
     const { p, w } = loadPage(SRC);
     await p.load();
-    check('A1 三张卡装载成功', p.data.dishes.length === 3, '实际 ' + p.data.dishes.length);
+    check('A1 四张卡装载成功（含零价卡）', p.data.dishes.length === 4, '实际 ' + p.data.dishes.length);
     check('A2 费率无默认值', p.data.ratePct === '', 'ratePct=' + JSON.stringify(p.data.ratePct));
     check('A3 结果初始为空', p.data.result === null, '');
     check('A4 stale 初始 false', !p.data.resultStale, '');
@@ -145,6 +147,26 @@
     check('G4 成本提示仅套餐条件', /showCostSnapshotNote/.test(WXML_SRC), '');
     check('G5 堂食字段已下线（第二批）', !/dineYuan|堂食挂牌价/.test(WXML_SRC), '');
     check('G6 佣金公式展示', /grouponCommission[\s\S]{0,200}×|commissionFormula/.test(WXML_SRC), '');
+
+    console.log('\n===== I 零价卡不出假数（R894 红线：缺数≠0）=====');
+    // 零价卡 trustworthy:false ⇒ 成本算 0 ⇒ 若不拦，毛利率会显示 100%，老板据此定价必亏。
+    // 文档依据：成本卡页 card/index.js:254 同判据（costBad 不给毛利率）；getCostCard/resolve.js:55 assessCardTrust。
+    const q = loadPage(SRC).p;
+    await q.load();
+    await q.onPrice({ detail: { value: '50' } });
+    await q.onRate({ detail: { value: '6' } });
+    q.onPick({ detail: { value: 3 } });   // 下标 3 = 零价卡 D
+    check('I0 load 保留 trustworthy 透传', q.data.dishes[3].trustworthy === false, 'trust=学' + q.data.dishes[3].trustworthy);
+    const toastsBefore = (loadPage(SRC).w._toasts || []).length;
+    await q.onCalc();
+    check('I1 零价卡算不出结果（不出 100% 假数）', q.data.result === null && q.data.view === null,
+      'result=' + JSON.stringify(q.data.result && q.data.result.profitRatePct));
+    check('I2 零价卡给出提示（说明成本待补）', /成本待补|成本/.test(JSON.stringify(q.data.t.costBadTip || '')), 'costBadTip=' + (q.data.t.costBadTip || ''));
+    // 对照：正常卡仍能算（防过度拦截）
+    q.onPick({ detail: { value: 0 } });
+    await q.onCalc();
+    check('I3 正常卡不受影响（防误拦）', !!q.data.result && q.data.view.profit !== '0.00', 'profit=' + (q.data.view && q.data.view.profit));
+    check('I4 源码含 trust 前置判据', /trustworthy/.test(SRC), '');
 
     console.log('\n===== H 变异回灌（证明判据有牙）=====');
     const origPick = `    this.setData({

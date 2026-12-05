@@ -2603,6 +2603,7 @@ const TERMS = {
     grouponRateConfirmFix: '改成 {v}%',
     grouponPromo: '推广费（元，选填）',
     grouponPromoNote: '填这一单实际花的钱，不是百分比；达人分佣若按成交比例结算，请先折算成元再填',
+    grouponCostBadTip: '这张卡有原料还没填价，成本算不全，先回成本卡补齐再算（不然毛利率会显示成 100%）',
     grouponCostSnapshot: '套餐成本锁定为建卡时的快照；子菜之后改价或改配方不会自动更新。若此后改过子菜，请回成本卡查看差额提示并重算，否则此处毛利会失准；未改过可直接使用。',
     grouponCommissionFormula: '佣金算式',
     grouponStaleTip: '旧结果 · 参数已修改，点「算到手」更新',
