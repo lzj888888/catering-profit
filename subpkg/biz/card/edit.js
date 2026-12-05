@@ -640,6 +640,9 @@ Page({
         .filter((x) => x.card_type !== 3)
         .map((x) => ({ card_code: x.card_code, name: x.name, total_cost_fen: x.total_cost_fen, price_fen: x.price_fen }));
       const subCardOptions = subCards.map((x) => ({ card_code: x.card_code, label: x.name }));
+      // 🔴 R895：只有**真的拉过** getCostCard 才算"已装载"。新建单品走 R678 优化时不拉 ⇒ 标 false，
+      //   切套餐时据此补拉（若这里无条件置 true，新建→切套餐就永远补不上，正是本轮 bug）。
+      this._subCardsLoaded = !!(this.data.isEdit || this.data.cardType === '3');
       const init = { materials, subCards, subCardOptions, loading: false };
       if (this.data.isEdit) {
         const c = cardList.find((x) => x.card_code === this.data.card_code);
@@ -848,6 +851,30 @@ Page({
       if (!this.data.comboLines.length) patch.comboLines = [{ sub_card_ref: '', sub_card_name: '', qty: '1' }];
     }
     this.setData(patch);
+    // 🔴 R895（李老师真机：「新建套餐选择不上子菜」）:
+    //   根因 = R678 为提速让新建单品**不拉** getCostCard，但切到套餐时没补拉 ⇒ subCardOptions 恒空 ⇒ picker 无候选。
+    //   load() 里只在「编辑态 或 进来就是套餐」时才拉，而本页进入恒为单品态（入口都不带类型参数）
+    //   ⇒ 新建走「单品→切套餐」这条路，必然命中。
+    //   修：切到套餐且候选从未装载过 ⇒ 补拉一次（失败不阻断，页面照常可填名字）。
+    if (val === '3' && !this._subCardsLoaded) this.loadSubCards();
+  },
+
+  // R895：单独补拉套餐候选子卡（非套餐的最新版本卡）。与 load() 内同一口径（card_type!==3）。
+  async loadSubCards() {
+    try {
+      const cd = await api.call('getCostCard', {});
+      const subCards = ((cd && cd.list) || [])
+        .filter((x) => x.card_type !== 3)
+        .map((x) => ({ card_code: x.card_code, name: x.name, total_cost_fen: x.total_cost_fen, price_fen: x.price_fen }));
+      this._subCardsLoaded = true;
+      this.setData({
+        subCards,
+        subCardOptions: subCards.map((x) => ({ card_code: x.card_code, label: x.name })),
+      });
+    } catch (err) {
+      // 读失败 ⇒ 保持空候选并显示「暂无可选子菜」空态（api.toastError 已由 api 层处理时不再重复弹）
+      this.setData({ subCards: [], subCardOptions: [] });
+    }
   },
 
   // ===== M3.20（批次 B 收尾）菜品模板：一键起行 =====
