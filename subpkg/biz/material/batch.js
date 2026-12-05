@@ -219,9 +219,10 @@ Page({
         yieldText: String(x.row.yield_rate),
         // R896：分类回显（枚举 → 中文）。老板必须看得见"这条会归到哪类"。
         catText: CAT_LABEL[x.row.category] || TERMS.card.catOther,
-        // R896e：计数族纯数字 ⇒ 标黄说明「按 X 算」
-        needsUnit,
-        needsUnitText: needsUnit
+        // R896e：计数族纯数字 ⇒ 标黄说明「按 X 算」。
+        //   ⚠️ 只对**合格行**标黄：判红的行已经在报红字，再叠一条黄提示是双重噪音。
+        needsUnit: needsUnit && x.ok,
+        needsUnitText: (needsUnit && x.ok)
           ? TERMS.card.matBatchNeedUnit(x.row.convert_factor, units.baseWordOf(x.row.purchase_unit))
           : '',
         // R896：本表内同名（多半是粘了两遍）—— 只提示，不删行、不擅自合并
@@ -243,7 +244,9 @@ Page({
     const badCount = rows.length - okCount;
     const checkedCount = rows.filter((x) => x.checked).length;
     const diffCount = rows.filter((x) => x.kind === 'diff').length;
-    const needUnitCount = rows.filter((x) => x.needsUnit).length;
+    // 🔴 R896e：只统计**合格行**里的纯数字行 —— 判红的行已经在报错了，
+    //   再算进"按个算"的提示里是双重噪音（全维度桩测抓到：3 行里 1 坏行，needUnitCount 却报了 2）。
+    const needUnitCount = rows.filter((x) => x.needsUnit && x.ok).length;
     this.setData(Object.assign({}, reset, {
       rows,
       okCount,

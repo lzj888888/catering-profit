@@ -502,5 +502,50 @@ check('G-⑯b 页面不得用 cells[3] 猜换算列（那是单价列）',
   bJs.indexOf('conv_was_plain') >= 0 && bJs.indexOf('cells || [])[3]') < 0,
   bJs.indexOf('conv_was_plain') >= 0 ? '用 conv_was_plain ✅' : '仍在猜列位置 ❌');
 
+// --- H 组 · R896e 全维度桩测新发现（全部是"桩跑出来才看见"的真缺口） ---
+console.log('\n===== H · 全维度桩测新发现 =====');
+
+// H-① 竖线分隔（Markdown 表格 / ERP 导出）—— 改前整行落进"按空白切"，名字变整串垃圾
+const h1 = batch.parsePaste('巴沙鱼|箱装|件|195|20公斤|95', '斤', '').rows[0];
+check('H-① 竖线分隔能切列（Markdown/ERP 导出）',
+  !!h1 && h1.ok && h1.row.name === '巴沙鱼' && h1.row.convert_factor === 20000,
+  h1 ? '名=' + h1.row.name + ' conv=' + h1.row.convert_factor : 'no row');
+
+// H-② 表头词表单源：`进货价` 必须让 isHeaderRow 成立（改前两份词表漂移，直接退回按位置读 = 静默错）
+const h2 = batch.parsePaste('品名\t规格\t单位\t换算\t进货价\t净料率\n巴沙鱼\t箱装\t件\t20000\t195\t95', '斤', '');
+check('H-② 别名表头（进货价/净料率）⇒ 表头被认出且列对齐（价195/换算20000）',
+  h2.headerSkipped && h2.rows.length === 1 && h2.rows[0].row.purchase_price_fen === 19500 && h2.rows[0].row.convert_factor === 20000,
+  'headerSkipped=' + h2.headerSkipped + ' 价=' + (h2.rows[0] ? h2.rows[0].row.purchase_price_fen / 100 : '-') + ' conv=' + (h2.rows[0] ? h2.rows[0].row.convert_factor : '-'));
+
+// H-③ 销售表词不能用原料价格词代替，但表头仍要认（防 E-③ 回归）
+const h3 = batch.parsePaste('菜品名称\t菜品分类\t销售数量\t销售额(元)\t售价\n耙牛肉\t卤味烧腊\t12\t816\t68', '斤', '');
+check('H-③ 销售表表头仍被认出 + 整表拦截（不刷红行）',
+  h3.blocked === 'sales_table' && h3.rows.length === 0,
+  'blocked=' + h3.blocked + ' rows=' + h3.rows.length);
+
+// H-④ 整表只有一行名称 ⇒ 判红（不能静默当分类抬头跳过，否则"点了导入什么都没发生"）
+const h4 = batch.parsePaste('巴沙鱼', '斤', '');
+check('H-④ 整表只有一行名称 ⇒ 判红缺单价（不静默跳过）',
+  h4.rows.length === 1 && !h4.rows[0].ok,
+  'rows=' + h4.rows.length + ' 错误=' + (h4.rows[0] ? h4.rows[0].errors.join('/') : '-'));
+
+// H-⑤ 分类抬头 + 数据行 ⇒ 抬头仍跳过（反恒真：不能因为 H-④ 就把抬头也判红）
+const h5 = batch.parsePaste('水产\n巴沙鱼\t箱装\t件\t195\t20000\t95', '斤', '');
+check('H-⑤ 抬头+数据 ⇒ 抬头跳过、数据保留（反恒真）',
+  h5.rows.length === 1 && h5.rows[0].row.name === '巴沙鱼',
+  'rows=' + h5.rows.length);
+
+// H-⑥ 撞车必须回退（一字段命中两列），且正常表头必须启用（反恒真）
+const h6 = batch.buildColumnMap(['原料名称', '原料分类', '单位', '换算', '单价', '出成率']);
+const h6b = batch.buildColumnMap(['品名', '规格', '单位', '换算', '单价', '出成率']);
+check('H-⑥ 一字段命中两列 ⇒ 回退；正常表头 ⇒ 启用（反恒真）',
+  h6.map === null && h6b.map !== null,
+  '撞车map=' + (h6.map ? '启用' : 'null(' + h6.reason + ')') + ' 正常map=' + (h6b.map ? '启用' : 'null'));
+
+// H-⑦ 纯数字 + 判红行 ⇒ 不算进"需确认单位"（防双重噪音）
+check('H-⑦ 页面 needUnitCount 只数合格行（判红行不重复计数）',
+  /filter\(\(x\) => x\.needsUnit && x\.ok\)/.test(bJs),
+  /filter\(\(x\) => x\.needsUnit && x\.ok\)/.test(bJs) ? '已按 ok 过滤' : '仍全量计数');
+
 console.log('\n===== 原料批量录入守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

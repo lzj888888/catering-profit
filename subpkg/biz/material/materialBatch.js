@@ -36,21 +36,38 @@ function splitRow(line) {
   if (s.indexOf('\t') >= 0) return s.split('\t').map((x) => x.trim());
   if (/[,，]/.test(s)) return s.split(/[,，]/).map((x) => x.trim());
   if (/[;；]/.test(s)) return s.split(/[;；]/).map((x) => x.trim());
+  // 🔴 R896e（全维度桩测发现）：竖线分隔 —— Markdown 表格、部分 ERP/生鲜平台导出都是 `|` 分隔。
+  //   改前不认 ⇒ 整行落进「按空白切」分支 ⇒ 名字变成「巴沙鱼|箱装|件|195|…」整串，导进去是垃圾。
+  //   ⚠️ 只在**真的成表**时切（≥2 根竖线），避免把名称里的单个 `|` 误当分隔。
+  if ((s.match(/\|/g) || []).length >= 2) {
+    return s.split('|').map((x) => x.trim()).filter((x, i, arr) => !(i === 0 && x === '') && !(i === arr.length - 1 && x === ''));
+  }
   const parts = s.trim().split(/\s+/);
   if (parts.length >= 2 && parts.slice(1).every(isNumLike)) return parts;
   const wide = s.trim().split(/\s{2,}/).map((x) => x.trim());
   return wide.length >= 2 ? wide : parts;
 }
 
-// 表头行识别：仅对**首行**判，且必须「名称类 + 价格类」同时在场。
+// 表头行识别：必须「名称类 + 价格类」同时在场。
 //   （只认名称类会把「炸鸡腿 名称待定」误当表头 ⇒ 丢一条真数据，比不识别更坏）
-const HEAD_NAME_RE = /名称|品名|原料名|材料名|原料|材料|商品/i;
-// 🔴 R705：补「售价 / 销售额」—— 菜品销售表的表头原样粘进来时，老正则一条都匹配不上
-//   （「销售额(元)」既没有「单价」也没有「金额」子串），于是表头被当数据行解析。
-const HEAD_PRICE_RE = /单价|价格|金额|进价|采购价|售价|销售额|销量|price/i;
+// 🔴 R896e（全维度桩测发现）：改前这里用**另一套正则** HEAD_NAME_RE / HEAD_PRICE_RE，
+//   与下方 HEAD_KEYS 是**两份词表** ⇒ 已漂移：HEAD_KEYS.price 认「进货价/成本价」，
+//   而 HEAD_PRICE_RE 只认「进价」⇒ 表头写「进货价」时 isHeaderRow 判 false、映射直接不启用，
+//   又退回按固定位置读（正是那个 11000 倍静默错的老路）。
+//   ⇒ 现在单源：直接看 matchField 有没有命中 name 和 price，词表只留一份。
+// 🔴 R896e 补：销售表的「售价/销售额/销量/销售数量」不在原料价格词表里（不该映射成原料单价），
+//   但表头识别必须认它们 —— 否则销售表表头会被当数据行解析（素材守卫 E-③ 就是这条）。
+const HEAD_SALES_RE = /销售额|销量|销售数量|销售金额|份数/i;
 function isHeaderRow(cells) {
-  const joined = (cells || []).join(' ');
-  return HEAD_NAME_RE.test(joined) && HEAD_PRICE_RE.test(joined);
+  const fields = (cells || []).map((c) => matchField(c));
+  const hasName = fields.indexOf('name') >= 0;
+  // 价格侧要分两种：
+  //   · 原料表的价格列（单价/进价/成本价…）⇒ matchField 给 price
+  //   · 销售表的价格/数量列（售价/销售额/销量/销售数量）⇒ 不该映射成原料单价，
+  //     但**必须**让表头被认出来（否则销售表表头会被当一条原料，正是 E-③ 那条回归）。
+  const hasSalesCol = (cells || []).some((c) => HEAD_SALES_RE.test(String(c == null ? '' : c)));
+  const hasPrice = fields.indexOf('price') >= 0 || hasSalesCol;
+  return hasName && hasPrice;
 }
 
 // 🔴 R896e（改动3，本轮最关键）：表头用来**对齐列**，不再只是跳过。
@@ -103,14 +120,15 @@ function matchField(cell) {
  */
 function buildColumnMap(cells) {
   const map = {};
-  const usedCols = {};
   for (let i = 0; i < cells.length; i++) {
     const f = matchField(cells[i]);
     if (!f) continue;
-    if (map[f] != null) return { map: null, reason: '同字段多列：' + f };   // 同一字段命中两列 ⇒ 回退
-    if (usedCols[i]) return { map: null, reason: '同列多字段：第 ' + (i + 1) + ' 列' }; // 同列命中多个 ⇒ 回退
+    // 同一字段命中两列 ⇒ 无法判断哪列是真的 ⇒ 整体回退（认错列比不认更糟）
+    //   实测样本：`原料名称 | 原料分类 | …` 两列都命中 name
+    if (map[f] != null) return { map: null, reason: '同字段多列：' + f };
+    // ⚠️ 「同列多字段」不可能发生：matchField 只返回**优先级最高的一个**字段
+    //   （精确 > 前缀 > 包含，词长倒序），冲突在那一层已消解。故此处不设死分支。
     map[f] = i;
-    usedCols[i] = true;
   }
   // 必填：名称/采购单位/单价/换算/出成率（规格、分类可缺）
   const need = ['name', 'purchase_unit', 'price', 'convert', 'yield_rate'];
@@ -553,6 +571,7 @@ function parsePaste(text, defaultUnit, batchCategory) {
   const rows = [];
   let headerSkipped = false;
   let blankLines = 0;
+  const headSkipped = [];   // 被当分类抬头跳过的行（整表只有它时要回退判红）
   let blocked = null;   // 'sales_table' ⇒ 整表拦（判据见 looksLikeSalesTable）
   let sample = '';      // 拦下来时给老板看「我读到的是什么」，否则他不知道自己粘了啥
   // 🔴 R896e（改动3）：表头映射。扫**前 3 行**找表头（第 1 行常是"XX餐厅采购表"）。
@@ -617,7 +636,10 @@ function parsePaste(text, defaultUnit, batchCategory) {
       : [FIELD.PRICE, FIELD.CONV, FIELD.YIELD, FIELD.UNIT];
     const coreAllEmpty = coreIdx.every((i) => !cellsNorm[i]);
     if (coreAllEmpty && cellsNorm.filter(Boolean).length <= 1) {
-      // 只剩品名一个值（或全空）⇒ 分类抬头 —— 跳过，不产生红行
+      // 只剩品名一个值（或全空）⇒ 分类抬头 —— 跳过，不产生红行。
+      // 🔴 R896e（全维度桩测）：但整张表**只有这一行**时不能跳 —— 那多半是老板真想建一条、
+      //   只是忘了填单价，静默跳过等于"点了导入什么都没发生"。先记下来，末尾兜底判红。
+      headSkipped.push(cells);
       blankLines += 1; continue;
     }
     // 拦判定只看**第一条真数据**：一旦判为销售表，后面不再产出行
@@ -648,6 +670,12 @@ function parsePaste(text, defaultUnit, batchCategory) {
     // 内容指纹：页面用它当幂等键 ⇒ 同一份表重导不会重复建档（见 materialFingerprint 注释）
     r.fingerprint = r.ok ? materialFingerprint(r.row) : '';
   }
+  // 🔴 R896e：整表只有一行且是「单列名称」⇒ 它不是分类抬头，是老板忘填单价的原料 ⇒ 判红
+  if (!rows.length && !blocked && headSkipped.length) {
+    const b = buildRow(headSkipped[0], defaultUnit, batchCategory, colMap, colMapConvSemantic);
+    rows.push({ index: 1, ok: false, errors: b.errors, warns: b.warns || [], row: b.row, cells: headSkipped[0] });
+  }
+
   return { rows, headerSkipped, blankLines, blocked, sample, dupNames: Array.from(nameCount.entries()).filter(([, n]) => n > 1).map(([k]) => k), colMap, colMapNote };
 }
 
