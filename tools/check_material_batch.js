@@ -547,5 +547,38 @@ check('H-⑦ 页面 needUnitCount 只数合格行（判红行不重复计数）'
   /filter\(\(x\) => x\.needsUnit && x\.ok\)/.test(bJs),
   /filter\(\(x\) => x\.needsUnit && x\.ok\)/.test(bJs) ? '已按 ok 过滤' : '仍全量计数');
 
+// H-⑧ 🔴 李老师问「1件=kg / 1桶=g / 1瓶=ml 混在一张表」—— 必须全准
+//   实测踩过两个坑：①「瓶」漏出包装单位白名单 ⇒ 1瓶=500ml 被判「不同类」
+//                  ②「袋/盒/罐」不在 units 单位池 ⇒ 直接判「单位不在可选池」
+const MIX = [
+  '名称\t规格\t采购单位\t单价\t换算\t出成率',
+  '巴沙鱼\t箱装\t件\t195\t20kg\t95',
+  '生抽\t桶装\t桶\t380\t5000g\t100',
+  '料酒\t瓶装\t瓶\t12\t500ml\t98',
+  '面粉\t袋装\t袋\t120\t25kg\t100',
+  '八角\t盒装\t盒\t30\t80g\t100',
+  '食用油\t罐装\t罐\t200\t5L\t100',
+  '鸡蛋\t箱装\t件\t150\t360个\t98',
+  '土豆\t\t斤\t3.5\t\t100',
+].join('\n');
+const mixR = batch.parsePaste(MIX, '斤', '');
+const mixExp = [
+  ['巴沙鱼', '件', 20000, '克'], ['生抽', '桶', 5000, '克'], ['料酒', '瓶', 500, '毫升'],
+  ['面粉', '袋', 25000, '克'], ['八角', '盒', 80, '克'], ['食用油', '罐', 5000, '毫升'],
+  ['鸡蛋', '件', 360, '个'], ['土豆', '斤', 500, '克'],
+];
+check('H-⑧ 八种包装单位混装一张表 ⇒ 全部准确（件/kg·桶/g·瓶/ml·袋·盒·罐·个·斤）',
+  mixR.rows.length === mixExp.length && mixR.rows.every((r, i) => {
+    const e = mixExp[i];
+    return r.ok && r.row.name === e[0] && r.row.purchase_unit === e[1]
+      && r.row.convert_factor === e[2] && r.row.base_unit === e[3];
+  }),
+  mixR.rows.map((r) => r.row.name + ':' + r.row.convert_factor + r.row.base_unit + (r.ok ? '' : '✗')).join(' '));
+
+check('H-⑨ units 单位池含 袋/盒/罐（且在池者必有族+倍率，单源不漂移）',
+  ['袋', '盒', '罐'].every((u) => units.PURCHASE_UNITS.indexOf(u) >= 0
+    && units.familyOf(u) === 'count' && units.factorOf(u) === 1),
+  ['袋', '盒', '罐'].map((u) => u + ':' + units.familyOf(u)).join('/'));
+
 console.log('\n===== 原料批量录入守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);
