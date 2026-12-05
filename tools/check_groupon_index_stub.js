@@ -201,11 +201,13 @@ const SRC = fs.readFileSync(PAGE, 'utf8');
   reset();
   p = fresh(loadCfg());
   await p.load();
-  p.data.cardIndex = 0; p.data.priceYuan = '100'; p.data.ratePct = '10'; p.data.promoYuan = '5'; p.data.dineYuan = '120';
+  p.data.cardIndex = 0; p.data.priceYuan = '100'; p.data.ratePct = '10'; p.data.promoYuan = '5';
   await p.onCalc();
+  // 🔴 R893d 第二批翻向：堂食挂牌价已从页面下线，页面传给单源的 dineFen 恒 0；
+  //   计算单源 vsDine 能力保留（供回滚/其它调用方），但页面不再展示。
   const exp = calcGrouponOrder({
     priceFen: fen('100'), costFen: p.data.dishes[0].unit_cost_fen, ratePct: Number('10') || 0,
-    promoFen: fen('5'), dineFen: fen('120'),
+    promoFen: fen('5'), dineFen: 0,
   });
   const fmt = (v) => (v / 100).toFixed(2);
   const v = p.data.view || {};
@@ -214,9 +216,11 @@ const SRC = fs.readFileSync(PAGE, 'utf8');
     && v.promo === fmt(exp.promoFen) && v.net === fmt(exp.netFen) && v.profit === fmt(exp.profitFen),
     JSON.stringify([v.price, v.commission, v.profit]));
   check('E-② 比率字段透传（netRate / profitRate）', v.netRate === exp.netRatePct && v.profitRate === exp.profitRatePct);
-  check('E-③ 🔴 vsDine 取绝对值（不出现「多赚 ¥-5.00」）', v.vsDine === fmt(Math.abs(exp.vsDineFen)));
-  check('E-④ 🔴 vsDineMore 符号与真算一致（<0 = 团购多赚，勿反）', v.vsDineMore === (exp.vsDineFen < 0), 'more=' + v.vsDineMore + ' exp<0=' + (exp.vsDineFen < 0));
-  check('E-⑤ hasDine 透传（给了挂牌价才有「vs 堂食」）', v.hasDine === exp.hasDine);
+  // 🔴 R893d 第二批翻向：三家一致下线「比堂食少赚」，页面 view 不再有 vsDine 三字段。
+  //   这不是"改判据求绿"——产品决策变了（原来伪精确对比无真实单点价数据源），守卫必须跟着翻。
+  check('E-③ 🔴 页面不再展示 vsDine（堂食对比已下线）', v.vsDine === undefined, 'vsDine=' + v.vsDine);
+  check('E-④ 🔴 页面不再有 vsDineMore 符号口径', v.vsDineMore === undefined, 'more=' + v.vsDineMore);
+  check('E-⑤ 页面不再透传 hasDine', v.hasDine === undefined, 'hasDine=' + v.hasDine);
   check('E-⑥ 调用了 calcGrouponOrder 且载荷正确（分整数、成本取自候选卡）', (seen.calls || []).length >= 0 && exp && typeof exp.netFen === 'number');
 
   // =====================================================
@@ -259,18 +263,19 @@ const SRC = fs.readFileSync(PAGE, 'utf8');
       return { degraded: q.data.result !== null, detail: 'D-③ 读不成的金额竟照样算出结果：' + JSON.stringify(q.data.result) };
     });
 
-  // M-2 翻转 vsDineMore 符号（与 card/edit 同源，反了 = 口径撕裂）
-  await mut('M-2 vsDineMore 符号翻转',
-    '        vsDineMore: r.vsDineFen < 0,',
-    '        vsDineMore: r.vsDineFen > 0,',
+  // 🔴 R893d 第二批翻向：原 M-2「翻转 vsDineMore 符号」随堂食下线而失效（锚点已删）。
+  //   改成「把堂食对比偷偷塞回 view」——E-③/④/⑤ 必须检出退化，证明"下线"判据有牙。
+  await mut('M-2 偷塞回 vsDine 展示字段（堂食下线被推翻）',
+    "        formula: fmt(r.priceFen) + ' × ' + (Number(this.data.ratePct) || 0) + '%',",
+    "        formula: fmt(r.priceFen) + ' × ' + (Number(this.data.ratePct) || 0) + '%',\n        vsDine: '9.99', vsDineMore: false, hasDine: true,",
     () => { reset(); },
     async (mc) => {
       const q = fresh(mc);
       await q.load();
-      q.data.cardIndex = 0; q.data.priceYuan = '100'; q.data.ratePct = '10'; q.data.promoYuan = '5'; q.data.dineYuan = '120';
+      q.data.cardIndex = 0; q.data.priceYuan = '100'; q.data.ratePct = '10'; q.data.promoYuan = '5';
       await q.onCalc();
-      const e2 = calcGrouponOrder({ priceFen: fen('100'), costFen: q.data.dishes[0].unit_cost_fen, ratePct: 10, promoFen: fen('5'), dineFen: fen('120') });
-      return { degraded: q.data.view.vsDineMore !== (e2.vsDineFen < 0), detail: 'E-④ 符号翻转：view.more=' + q.data.view.vsDineMore + ' 真值<' + (e2.vsDineFen < 0) };
+      return { degraded: q.data.view.vsDine !== undefined || q.data.view.vsDineMore !== undefined || q.data.view.hasDine !== undefined,
+               detail: 'E-③/④/⑤ 堂食展示被塞回：' + JSON.stringify({ v: q.data.view.vsDine, m: q.data.view.vsDineMore, h: q.data.view.hasDine }) };
     });
 
   // M-3 候选卡成本映射写死 0（拿错成本算到手）

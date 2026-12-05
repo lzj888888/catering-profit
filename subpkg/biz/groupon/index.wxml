@@ -31,11 +31,6 @@
     <input class="val-input" type="digit" value="{{promoYuan}}" bindinput="onPromo" placeholder="0.00" adjust-position="{{true}}" cursor-spacing="20" />
   </view>
   <view class="field-note">{{t.promoNote}}</view>
-  <!-- 堂食挂牌价（选填，用于"比堂食少赚多少"）—— R893d 第二批下线，第一批先保留 -->
-  <view class="field">
-    <text class="lbl">{{t.dine}}</text>
-    <input class="val-input" type="digit" value="{{dineYuan}}" bindinput="onDine" placeholder="0" adjust-position="{{true}}" cursor-spacing="20" />
-  </view>
 
   <!-- 🔴 R443：读不成就不算（同 M1/M2/成本卡口径），提示挂在这里而不是弹窗 -->
   <view class="warn" wx:if="{{badAmountCount > 0}}">{{t.amountBadTip}}</view>
@@ -58,7 +53,6 @@
       <view class="cell"><text class="lbl">{{t.profitRate}}</text><text class="val">{{view.profitRate}}%</text></view>
       <view class="muted">{{t.twoRateNote}}</view>
       <view class="warn" wx:if="{{result.profitFen < 0}}">{{t.lossHint}}</view>
-      <view class="cell" wx:if="{{view.hasDine}}"><text class="lbl">{{view.vsDineMore ? t.vsDineMore : t.vsDine}}</text><text class="val">{{t.cur}}{{view.vsDine}}</text></view>
     </view>
   </block>
 </view>

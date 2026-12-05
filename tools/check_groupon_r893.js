@@ -131,15 +131,15 @@
     check('F3 佣金率注含「0.06」防误填', /0\.06/.test(ta), '');
     check('F4 成本快照提示已登记', /grouponCostSnapshot/.test(ta), '');
     check('F5 stale 状态文案已登记', /grouponStaleTip/.test(ta), '');
-    // F6/G5 属第二批（下线堂食对比），第一批守卫不测；第二批落地后由 check_groupon_r893b.js 承担。
-    check('F6 第一批不误删堂食术语（留待第二批）', /grouponDine:\s*'/.test(ta), '');
+    // F6 第二批（下线堂食）由 check_groupon_r893b.js 精测；这里只断言"若堂食键仍在，必须双副本一致"。
+    check('F6 堂食术语已下线（第二批，双副本一致）', /grouponDine:\s*'/.test(ta) === /grouponDine:\s*'/.test(tb), '');
 
     console.log('\n===== G WXML 结构 =====');
     check('G1 费率框有 % 后缀', /bindinput="onRate"[\s\S]{0,300}<text class="unit">%<\/text>/.test(WXML_SRC), '');
     check('G2 stale 灰显类绑定', /resultStale/.test(WXML_SRC), '');
     check('G3 结果区带卡名', /dishes\[cardIndex\]\.name|t\.result[\s\S]{0,80}name/.test(WXML_SRC), '');
     check('G4 成本提示仅套餐条件', /showCostSnapshotNote/.test(WXML_SRC), '');
-    check('G5 第一批堂食字段保留（第二批才下线）', /dineYuan|堂食挂牌价/.test(WXML_SRC), '');
+    check('G5 堂食字段已下线（第二批）', !/dineYuan|堂食挂牌价/.test(WXML_SRC), '');
     check('G6 佣金公式展示', /grouponCommission[\s\S]{0,200}×|commissionFormula/.test(WXML_SRC), '');
 
     console.log('\n===== H 变异回灌（证明判据有牙）=====');

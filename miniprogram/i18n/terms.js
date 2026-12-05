@@ -2619,13 +2619,10 @@ const TERMS = {
     //   （同 R451 A 项口径：只讲机制、**不写死任何金额**）。
     grouponProfitRate: '毛利率',
     grouponTwoRateNote: '到手率 = 到手 ÷ 团购价（平台抽走多少）；毛利率 = 到手毛利 ÷ 到手额（扣掉成本还剩多少）。两个数分母不同，不能互相替代。',
-    grouponVsDine: '比堂食少赚',
-    grouponVsDineMore: '比堂食多赚',
     grouponNeedCost: '先点上方算一次成本',
     grouponNeedPrice: '先填团购价',
     grouponPick: '选菜品/套餐',
     grouponPickPh: '请选择',
-    grouponDine: '堂食挂牌价（选填）',
     grouponResult: '到手结果',
     grouponLossHint: '这单团购到手毛利为负，在亏本',
     // ===== M3.20（批次 B 收尾）· 标准原料词库 + 菜品模板 =====

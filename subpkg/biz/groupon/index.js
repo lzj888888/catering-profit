@@ -45,9 +45,6 @@ Page({
       rateConfirmFix: G.grouponRateConfirmFix,
       promo: G.grouponPromo,
       promoNote: G.grouponPromoNote,
-      dine: G.grouponDine,
-      vsDine: G.grouponVsDine,
-      vsDineMore: G.grouponVsDineMore,
       costSnapshot: G.grouponCostSnapshot,
       commissionFormula: G.grouponCommissionFormula,
       staleTip: G.grouponStaleTip,
@@ -72,7 +69,6 @@ Page({
     priceYuan: '',       // 团购价（元，录入）
     ratePct: '',         // 佣金率（%，无默认）
     promoYuan: '',       // 推广费（选填，元）
-    dineYuan: '',        // 堂食挂牌价（选填，元）—— R893d 第二批下线，第一批保留
     result: null,        // calcGrouponOrder 输出
     view: null,          // 展示用（分→元）
     resultStale: false,  // R893d：输入变化后旧结果仅作参考（灰显），点算后复位
@@ -125,7 +121,6 @@ Page({
   onPrice(e) { this.setData({ priceYuan: e.detail.value, resultStale: !!this.data.result }); },
   onRate(e) { this.setData({ ratePct: e.detail.value, resultStale: !!this.data.result }); },
   onPromo(e) { this.setData({ promoYuan: e.detail.value, resultStale: !!this.data.result }); },
-  onDine(e) { this.setData({ dineYuan: e.detail.value, resultStale: !!this.data.result }); },
 
   // 🔴 R893d：费率软确认判据（功夫「小数位≥2」口径，豆包「不弹 0.5」共识）——
   //   0.06（想填 6%）触发；0.5（合法低费率）不触发；6 不触发。
@@ -145,7 +140,7 @@ Page({
   //     · 「-88」⇒ 佣金为负 ⇒ 到手反而高于团购价，**连提示都没有**。
   //   只判定、不改数（不替老板去逗号：`1,5` 可能是欧洲写法 15 或 1.5，猜错比不猜更糟）。
   checkAmounts() {
-    const list = [this.data.priceYuan, this.data.ratePct, this.data.promoYuan, this.data.dineYuan];
+    const list = [this.data.priceYuan, this.data.ratePct, this.data.promoYuan];
     const n = list.filter((v) => !AmountInput.classifyAmount(v).readable).length;
     if (n !== this.data.badAmountCount) this.setData({ badAmountCount: n });
     return n;
@@ -186,7 +181,7 @@ Page({
       costFen: this.data.dishes[idx].unit_cost_fen,
       ratePct: Number(this.data.ratePct) || 0,
       promoFen: fen(this.data.promoYuan),
-      dineFen: fen(this.data.dineYuan), // R893d 第二批才下线，第一批保留
+      dineFen: 0, // R893d 第二批：堂食挂牌价下线，不再传给计算单源（单源 vsDine 能力保留供回滚）
     });
     const fmt = (v) => (v / 100).toFixed(2);
     this.setData({
@@ -202,10 +197,6 @@ Page({
         profitRate: r.profitRatePct,
         // 佣金公式回显（豆包：让老板能反推验证口径）
         formula: fmt(r.priceFen) + ' × ' + (Number(this.data.ratePct) || 0) + '%',
-        // 堂食对比：R893d 第二批下线，第一批保留
-        vsDine: fmt(Math.abs(r.vsDineFen)),
-        vsDineMore: r.vsDineFen < 0,
-        hasDine: r.hasDine,
       },
     });
   },
