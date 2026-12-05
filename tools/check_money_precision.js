@@ -324,8 +324,8 @@ const REGISTRY = {
   'utils/marginAlert.selftest.js': {
     'IDENT|costFen * 100|#1': ['scaled_int', '构造成本引擎对拍夹具：整数分 ×100 → 万分之元（net_unit_cost 单位；1 分 = 100 万分），整数乘精确'],
   },
-  'utils/materialBatch.js': {
-    'PAREN|) * 100|#1': ['money', '批量导原料单价（元）→ 分（Excel 导入，可带三位小数 ⇒ 真风险面）'],
+  'subpkg/biz/material/materialBatch.js': {
+    'IDENT|pv * 100|#1': ['money', 'R896e 批量导原料单价（元）→ 分（抽成局部变量 pv 后同名，Excel 导入可带三位小数 ⇒ 真风险面）'],
   },
   'utils/reconDerive.js': {
     'IDENT|n * 100|#1': ['ratio', 'round2()：标准菜单毛利率等百分数保留 2 位；⚠️ `+1e-9` 容差 >167773 失效'],

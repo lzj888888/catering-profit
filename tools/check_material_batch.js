@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const batch = require(path.join(ROOT, 'utils', 'materialBatch.js'));
+const batch = require(path.join(ROOT, 'subpkg', 'biz', 'material', 'materialBatch.js'));
 const units = require(path.join(ROOT, 'utils', 'units.js'));
 
 let pass = 0;
@@ -422,6 +422,85 @@ check('F-⑪ 页面 onParse 拉 getMaterial 做库内比对',
   /getMaterial/.test(bJs) && /classifyAgainstDb/.test(bJs), '');
 check('F-⑫ 回执分清「新增/更新/跳过」（不再只说成功 N 条）',
   /matBatchDoneSplit/.test(bJs), '');
+
+// ================= G · R896e 三家一致方案（数字+单位 / 表头对齐 / 危险拦 / 幽灵行） =================
+console.log('\n===== G · R896e 三家一致方案 =====');
+
+// --- G-① 第5列支持「数字+单位」---
+const g1 = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t20公斤\t95', '斤', '').rows[0];
+check('G-① 换算写「20公斤」⇒ 折算 20000 克且通过',
+  !!g1 && g1.ok && g1.row.convert_factor === 20000 && g1.row.base_unit === '克',
+  g1 ? 'conv=' + g1.row.convert_factor + ' base=' + g1.row.base_unit : 'no row');
+
+check('G-② 换算写「20kg」⇒ 20000 克', batch.parsePaste('巴沙鱼\t箱装\t件\t195\t20kg\t95', '斤', '').rows[0].row.convert_factor === 20000, '');
+check('G-③ 换算写「0.02吨」⇒ 20000 克', batch.parsePaste('巴沙鱼\t箱装\t件\t195\t0.02吨\t95', '斤', '').rows[0].row.convert_factor === 20000, '');
+check('G-④ 换算写全角「２００００」⇒ 20000', batch.parsePaste('巴沙鱼\t箱装\t件\t195\t２００００\t95', '斤', '').rows[0].row.convert_factor === 20000, '');
+check('G-⑤ 换算写「1件=20公斤」⇒ 20000', batch.parsePaste('巴沙鱼\t箱装\t件\t195\t1件=20公斤\t95', '斤', '').rows[0].row.convert_factor === 20000, '');
+check('G-⑥ 换算写「24000克」⇒ 24000 且 base_unit=克', (() => { const r = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000克\t95', '斤', '').rows[0]; return r.row.convert_factor === 24000 && r.row.base_unit === '克'; })(), '');
+
+// --- G-⑦ 非贪婪：不能把后面的价格吃进来 ---
+check('G-⑦ 非贪婪：「20公斤装 195元」只吃 20公斤，不吃 195',
+  (() => { const r = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t20公斤装 195元\t95', '斤', ''); return !r.rows.length || r.rows[0].row.convert_factor !== 20195; })(),
+  'conv=' + ((batch.parsePaste('巴沙鱼\t箱装\t件\t195\t20公斤装 195元\t95', '斤', '').rows[0] || {}).row || {}).convert_factor);
+
+// --- G-⑧ 有歧义的判红（不猜）---
+['20K', '约20公斤', '20-24公斤'].forEach((v, i) => {
+  const r = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t' + v + '\t95', '斤', '').rows[0];
+  check('G-⑧-' + (i + 1) + ' 有歧义「' + v + '」⇒ 判红', !r.ok, r.errors.join('/'));
+});
+
+// --- G-⑨ 跨字段族校验：公斤 + 20个 ⇒ 判红 ---
+check('G-⑨ 跨族：采购单位「公斤」+ 换算「20个」⇒ 判红',
+  !batch.parsePaste('巴沙鱼\t\t公斤\t9.75\t20个\t95', '斤', '').rows[0].ok,
+  batch.parsePaste('巴沙鱼\t\t公斤\t9.75\t20个\t95', '斤', '').rows[0].errors.join('/'));
+
+// --- G-⑩ 表头对齐列（本轮最关键）---
+const gHdr = batch.parsePaste('品名\t规格\t单位\t每件克重\t单价\t出成率\n巴沙鱼\t箱装\t件\t20000\t195\t95', '斤', '');
+check('G-⑩ 🔴 表头「每件克重」在单价前 ⇒ 正确读成 价195/换算20000（改前读成价20000/换算195，净料差 11000 倍）',
+  gHdr.rows.length === 1 && gHdr.rows[0].row.purchase_price_fen === 19500 && gHdr.rows[0].row.convert_factor === 20000,
+  gHdr.rows.length ? '价=' + (gHdr.rows[0].row.purchase_price_fen / 100) + ' conv=' + gHdr.rows[0].row.convert_factor : 'no row');
+
+// --- G-⑪ 单价空/0/负 ⇒ 判红 ---
+['', '0', '-5'].forEach((v, i) => {
+  const r = batch.parsePaste('巴沙鱼\t箱装\t件\t' + v + '\t24000\t95', '斤', '').rows[0];
+  check('G-⑪-' + (i + 1) + ' 单价「' + (v || '空') + '」⇒ 判红', !r.ok, r.errors.join('/'));
+});
+
+// --- G-⑫ 合计/小计行 ⇒ 判红 ---
+['合计', '小计', '总计'].forEach((v, i) => {
+  const r = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95\n' + v + '\t\t\t195\t24000\t', '斤', '').rows;
+  const last = r[r.length - 1];
+  check('G-⑫-' + (i + 1) + ' 「' + v + '」行 ⇒ 判红', !!last && !last.ok, last ? last.errors.join('/') : 'no row');
+});
+
+// --- G-⑬ 出成率：95% 应正常解析；裸 0.95 应标黄 ---
+const g13a = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95%', '斤', '').rows[0];
+check('G-⑬-1 「95%」正常解析为 95（不再误判红）', g13a.ok && g13a.row.yield_rate === 95, 'ok=' + g13a.ok + ' y=' + g13a.row.yield_rate + ' err=' + g13a.errors.join('/'));
+const g13b = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t0.95', '斤', '').rows[0];
+const g13bWarn = (g13b.warns || []).join('；');
+check('G-⑬-2 裸「0.95」⇒ 标黄提示（不静默按 0.95% 算）', !!g13bWarn && /0\.95|95/.test(g13bWarn), 'warns=' + g13bWarn);
+
+// --- G-⑭ 幽灵行：分类抬头跳过、品名空判红 ---
+const g14 = batch.parsePaste('水产\n巴沙鱼\t箱装\t件\t195\t24000\t95', '斤', '');
+check('G-⑭ 分类抬头「水产」（仅品名、核心列全空）⇒ 跳过不进 rows',
+  g14.rows.length === 1 && g14.rows[0].row.name === '巴沙鱼',
+  'rows=' + g14.rows.length + ' names=' + g14.rows.map((r) => r.row.name).join(','));
+
+// --- G-⑮ 三字段补齐（base_unit/entry_qty/entry_unit）---
+const g15 = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t20公斤\t95', '斤', '').rows[0].row;
+check('G-⑮ 补 base_unit/entry_qty/entry_unit（编辑页才不会显示成「1件=20000个」）',
+  g15.base_unit === '克' && g15.entry_qty === 20 && g15.entry_unit === '公斤',
+  'base=' + g15.base_unit + ' qty=' + g15.entry_qty + ' unit=' + g15.entry_unit);
+
+// --- G-⑯ 纯数字标记（防页面靠列位置猜，踩过 cells[3] 当换算列的坑）---
+const g16a = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t24000\t95', '斤', '').rows[0].row;
+const g16b = batch.parsePaste('巴沙鱼\t箱装\t件\t195\t20公斤\t95', '斤', '').rows[0].row;
+check('G-⑯ 解析层给 conv_was_plain：纯数字=true / 带单位=false',
+  g16a.conv_was_plain === true && g16b.conv_was_plain === false,
+  'plain=' + g16a.conv_was_plain + ' 带单位=' + g16b.conv_was_plain);
+check('G-⑯b 页面不得用 cells[3] 猜换算列（那是单价列）',
+  bJs.indexOf('conv_was_plain') >= 0 && bJs.indexOf('cells || [])[3]') < 0,
+  bJs.indexOf('conv_was_plain') >= 0 ? '用 conv_was_plain ✅' : '仍在猜列位置 ❌');
 
 console.log('\n===== 原料批量录入守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

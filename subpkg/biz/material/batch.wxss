@@ -78,3 +78,8 @@
 .db-txt { font-size: 26rpx; color: #1e3a5f; line-height: 1.5; }
 /* R896b：diff 汇总提示块（不自动勾、不自动改档案） */
 .guard-diff { background: #FFF7E8; border-color: #E8A33D; }
+
+/* R896e：回显第二行（价格/出成率/净料）—— 12px 浅灰，与第一行换算值区分 */
+.price-line { font-size: 24rpx; color: #776C5E; }
+/* R896e：表头映射说明 */
+.map-note { font-size: 24rpx; padding: 8rpx 0 0; color: #776C5E; }

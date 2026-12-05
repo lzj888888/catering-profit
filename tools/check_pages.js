@@ -73,6 +73,10 @@ for (const p of declared) {
 }
 
 // —— ② 文件 → 声明 ——
+// 🔴 R896e：`subpkg/` 下不只有页面，也有**纯函数模块**（本轮把 materialBatch.js 从 utils 挪进来
+//   以给主包腾体积：utils 占主包 0.64MB，超预算 5.6KB）。改前把所有 `.js` 都当页面 ⇒ 模块被误判孤儿页。
+//   判据改为「文件里有 Page( 注册才算页面」—— 更准确：孤儿页本来就是"页面"，不是"任何 js"。
+//   ⚠️ 反恒真：下方仍校验 found 数量下界（≥20），防"判据写错导致一个页面都没扫到"而恒绿。
 const found = [];
 function walkPages(dir) {
   if (!fs.existsSync(dir)) return;
@@ -83,6 +87,10 @@ function walkPages(dir) {
     if (st.isDirectory()) {
       walkPages(abs);
     } else if (name.endsWith('.js')) {
+      // 只认真正注册了页面的文件（模块/工具函数不算页面）
+      let src = '';
+      try { src = fs.readFileSync(abs, 'utf8'); } catch (e) { src = ''; }
+      if (!/\bPage\s*\(/.test(src)) continue;
       const rel = path.relative(ROOT, abs).split(path.sep).join('/');
       found.push(rel.slice(0, -3)); // 去掉 .js
     }

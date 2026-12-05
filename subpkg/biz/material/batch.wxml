@@ -57,6 +57,15 @@
       <button class="btn ghost guard-btn" bindtap="onBackTop">{{t.backTop}}</button>
     </view>
 
+    <!-- 🔴 R896e（改动3）：表头映射说明 —— 认全了/回退了都摆出来，让老板能自查 -->
+    <view class="muted map-note" wx:if="{{colMapNote}}">{{colMapNote}}</view>
+
+    <!-- 🔴 R896e（改动2）：计数族纯数字的批量确认 —— 默认不勾，老板主动点这一下才导 -->
+    <view class="guard guard-diff" wx:if="{{needUnitTip}}">
+      <text class="guard-b">{{needUnitTip}}</text>
+      <button class="btn ghost guard-btn" bindtap="onSelectNeedUnit">{{needUnitBtn}}</button>
+    </view>
+
     <view class="top-row" wx:if="{{okCount > 0}}">
       <button class="btn-small ghost ops-btn" bindtap="onSelectAll">{{t.selectAll}}</button>
       <button class="btn-small ghost ops-btn" bindtap="onUnselect">{{t.unselect}}</button>
@@ -75,8 +84,20 @@
         <text class="val">{{t.cur}}{{item.priceText}}</text>
       </view>
       <view class="cell">
-        <text class="lbl">{{item.specText}}</text>
+        <text class="lbl">{{item.convLine}}</text>
         <text class="val" wx:if="{{item.checked}}">{{t.checked}}</text>
+      </view>
+      <!-- 🔴 R896e（改动6）：回显分两行 —— 375px 一行放不下，豆包/功夫都实测过 -->
+      <view class="cell">
+        <text class="lbl price-line">{{item.priceLine}}</text>
+      </view>
+      <!-- R896e（改动2）：计数族纯数字 ⇒ 标黄说明按什么算 -->
+      <view class="warn-row" wx:if="{{item.needsUnit}}">
+        <text class="warn-txt">{{item.needsUnitText}}</text>
+      </view>
+      <!-- R896e：解析时的提醒（换算格混写备注被忽略 / 出成率歧义） -->
+      <view class="warn-row" wx:if="{{item.warnText}}">
+        <text class="warn-txt">{{item.warnText}}</text>
       </view>
       <!-- R896：分类摆出来（老板要能看见"这条会归到哪类"，而不是导完才发现进了「其他」） -->
       <view class="cell">

@@ -6,7 +6,7 @@
 //   ⚠️ 与 round156 的「连续录入」是**两条并存的路**：连续录入解决零散补 1~3 条，本页解决首建一批。
 //
 // 形态（对齐既有 `importSalesBill` 的 preview/confirm 两段式，不落库直到用户点头）：
-//   粘贴 → 解析（纯函数 `utils/materialBatch.js`，可单测）→ 逐行预览（有问题的行标红且默认不选）
+//   粘贴 → 解析（纯函数 `material/materialBatch.js`，可单测）→ 逐行预览（有问题的行标红且默认不选）
 //   → 勾选 → 导入（分批并发调 `saveMaterial`，单条失败不影响其它条，最后报成功/失败条数）。
 //
 // 🔴🔴 为什么不新增云函数做「批量保存」：新增云函数在本仓牵动四处（A15 白名单 / core-10 全集与契约 /
@@ -17,7 +17,7 @@
 
 const api = require('../../../utils/api.js');
 const units = require('../../../utils/units.js');
-const batch = require('../../../utils/materialBatch.js');
+const batch = require('./materialBatch.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 
 // 并发批次：一次 5 条。太大 ⇒ 云函数并发超限；太小 ⇒ 60 条要等太久
@@ -174,20 +174,43 @@ Page({
     const clsByIndex = {};
     for (const c of cls) clsByIndex[c.index] = c;
     // 展示态在 js 里算好 —— WXML 里不得调方法（check_list_ux 判据）
+    // 🔴 R896e（三家一致 改动2）：计数族 + 纯数字换算 ⇒ 标黄 + **默认不勾**。
+    //   为什么：纯数字无法表达"20 是 20 克还是 20 个"（实测填 20 想表达 20 公斤 ⇒ 错 1000 倍、零报错）。
+    //   为什么不判红：会把存量老表（计数族 + 纯数字）全部卡死。折中 = 不拦但默认不勾，老板点了批量按钮才导。
+    const PACK_LIKE = ['件', '箱', '桶', '包', '份', '个', '只', '条', '瓶'];
     const rows = r.rows.map((x) => {
       const c = clsByIndex[x.index] || { kind: 'new', targetId: '' };
+      // 🔴 R896e：纯数字判据必须由解析层给（`conv_was_plain`）——
+      //   改前我在页面里取 `x.cells[3]` 当换算列，实际那是**单价列** ⇒ 所有行都被标黄（自伤）。
+      const convPlain = !!x.row.conv_was_plain;
+      const puFamily = units.familyOf(x.row.purchase_unit);
+      const needsUnit = convPlain && puFamily === 'count' && PACK_LIKE.indexOf(x.row.purchase_unit) >= 0;
       // 🔴 默认勾选规则（三家一致）：
       //   · new（库里没有）⇒ 勾（这是老板最常见意图）
       //   · diff（同名同规格但价格/换算/出成率变了）⇒ **不勾**（必须老板显式确认）
-      //   · same（完全相同）⇒ **不勾**（幂等会挡，勾了也是白跑，且回执要说清"已存在跳过"）
+      //   · same（完全相同）⇒ **不勾**（幂等会挡，勾了也是白跑）
       //   · dupSpec（同名不同规格）⇒ 勾（合法两条）
-      const defaultChecked = x.ok && (c.kind === 'new' || c.kind === 'dupSpec');
+      //   · needsUnit（计数族纯数字，单位不明）⇒ **不勾**（R896e）
+      const defaultChecked = x.ok && !needsUnit && (c.kind === 'new' || c.kind === 'dupSpec');
+      // 回显分两行（豆包/功夫都说一行挤不下 375px）
+      const convLine = TERMS.card.matBatchConvLine(
+        x.row.purchase_unit, x.row.entry_qty, x.row.entry_unit, x.row.convert_factor, x.row.base_unit);
+      const priceLine = TERMS.card.matBatchPriceLine(
+        api.fenToYuan(x.row.purchase_price_fen, 2), x.row.purchase_unit,
+        x.row.yield_rate, x.row.convert_factor > 0
+          ? (((x.row.purchase_price_fen / 100) / x.row.convert_factor) / (x.row.yield_rate / 100 || 1)).toFixed(4)
+          : '—');
       return {
         index: x.index,
         ok: x.ok,
         errors: x.errors.slice(),
+        warns: (x.warns || []).slice(),
+        warnText: (x.warns || []).join('；'),
         name: x.row.name || TERMS.card.matBatchUnnamed,
         priceText: api.fenToYuan(x.row.purchase_price_fen, 2),
+        // 回显两行（R896e 改动6）
+        convLine,
+        priceLine,
         specText: TERMS.card.matConvertHintOf(
           x.row.purchase_unit,
           x.row.convert_factor,
@@ -196,6 +219,11 @@ Page({
         yieldText: String(x.row.yield_rate),
         // R896：分类回显（枚举 → 中文）。老板必须看得见"这条会归到哪类"。
         catText: CAT_LABEL[x.row.category] || TERMS.card.catOther,
+        // R896e：计数族纯数字 ⇒ 标黄说明「按 X 算」
+        needsUnit,
+        needsUnitText: needsUnit
+          ? TERMS.card.matBatchNeedUnit(x.row.convert_factor, units.baseWordOf(x.row.purchase_unit))
+          : '',
         // R896：本表内同名（多半是粘了两遍）—— 只提示，不删行、不擅自合并
         dupInBatch: !!x.dupInBatch,
         dupText: x.dupInBatch ? TERMS.card.matBatchDupInBatch : '',
@@ -215,6 +243,7 @@ Page({
     const badCount = rows.length - okCount;
     const checkedCount = rows.filter((x) => x.checked).length;
     const diffCount = rows.filter((x) => x.kind === 'diff').length;
+    const needUnitCount = rows.filter((x) => x.needsUnit).length;
     this.setData(Object.assign({}, reset, {
       rows,
       okCount,
@@ -224,6 +253,14 @@ Page({
       // R896：有 diff 就提示"这些是库里已有的，价格不一样，默认没勾"
       diffCount,
       diffTip: diffCount > 0 ? TERMS.card.matBatchDiffTip(diffCount) : '',
+      // 🔴 R896e（改动2）：计数族纯数字 —— 标黄 + 默认不勾 + 一条批量按钮
+      needUnitCount,
+      needUnitTip: needUnitCount > 0 ? TERMS.card.matBatchNeedUnitTip(needUnitCount) : '',
+      needUnitBtn: needUnitCount > 0
+        ? TERMS.card.matBatchNeedUnitBtn(needUnitCount, units.baseWordOf('件'))
+        : '',
+      // R896e（改动3）：表头映射说明
+      colMapNote: r.colMapNote || '',
       // 🔴 R705：一条可导行都没有 ⇒ 界面上不再出现「全选/全不选/导入」，
       //   改为一句话说明 + 一个「回顶部改」的按钮。原来那排按钮点下去毫无反应，
       //   李老师的描述是「都点不动」——那不是按钮坏了，是**没有可操作对象**。
@@ -265,6 +302,21 @@ Page({
     const patch = {};
     this.data.rows.forEach((x, i) => { patch['rows[' + i + '].checked'] = false; });
     patch.checkedCount = 0;
+    this.setData(patch);
+  },
+
+  // 🔴 R896e（三家一致 改动2）：一键勾上「计数族 + 纯数字」的行。
+  //   语义 = 「我知道这几条按『个』算，照原样导」——**默认不勾这条底线不放**，必须老板主动点。
+  //   ⚠️ 不是「强制改成克」：想按重量算的老板要回顶部把原文改成 `24000克`。
+  onSelectNeedUnit() {
+    let n = 0;
+    const patch = {};
+    this.data.rows.forEach((x, i) => {
+      const next = x.checked || (x.ok && x.needsUnit);
+      patch['rows[' + i + '].checked'] = next;
+      if (next) n += 1;
+    });
+    patch.checkedCount = n;
     this.setData(patch);
   },
 

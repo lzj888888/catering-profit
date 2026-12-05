@@ -480,6 +480,51 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
       return { degraded: mp.data.rows[0].checked === true, detail: '第一行 checked=' + mp.data.rows[0].checked };
     });
 
+  // ===== R896e：计数族纯数字 ⇒ 标黄 + 默认不勾 + 批量按钮（三家一致 改动2） =====
+  sec('E · R896e 计数族纯数字（标黄/默认不勾/批量按钮）');
+  reset();
+  let e = fresh(cfg);
+  e.data.text = '巴沙鱼\t箱装\t件\t195\t24000\t95';
+  await e.onParse();
+  const er = (e.data.rows || [])[0] || {};
+  check('E-① 计数族纯数字 ⇒ 标黄（needsUnit=true + 文案）',
+    er.needsUnit === true && !!er.needsUnitText, 'needsUnit=' + er.needsUnit + ' 文案=' + er.needsUnitText);
+  check('E-② 🔴 计数族纯数字 ⇒ **默认不勾**（不点就不导，堵住静默错 1000 倍）',
+    er.checked === false, 'checked=' + er.checked);
+  check('E-③ 页面有批量按钮文案（含条数与基准词）',
+    !!e.data.needUnitBtn && /1/.test(e.data.needUnitBtn), e.data.needUnitBtn);
+  e.onSelectNeedUnit();
+  check('E-④ 点批量按钮 ⇒ 勾上（老板主动确认后才导）',
+    e.data.rows[0].checked === true, 'checked=' + e.data.rows[0].checked);
+
+  reset();
+  e = fresh(cfg);
+  e.data.text = '巴沙鱼\t箱装\t件\t195\t20公斤\t95';
+  await e.onParse();
+  const er2 = (e.data.rows || [])[0] || {};
+  check('E-⑤ 写了单位（20公斤）⇒ 不标黄 + 默认勾',
+    er2.needsUnit === false && er2.checked === true, 'needsUnit=' + er2.needsUnit + ' checked=' + er2.checked);
+  check('E-⑥ 回显分两行（convLine + priceLine 都有内容）',
+    !!er2.convLine && !!er2.priceLine, (er2.convLine || '') + ' || ' + (er2.priceLine || ''));
+
+  reset();
+  e = fresh(cfg);
+  e.data.text = '品名\t规格\t单位\t每件克重\t单价\t出成率\n巴沙鱼\t箱装\t件\t20000\t195\t95';
+  await e.onParse();
+  check('E-⑦ 表头「每件克重」在前 ⇒ 价195/换算20000（不再是价20000/换算195）',
+    e.data.rows[0].material.purchase_price_fen === 19500 && e.data.rows[0].material.convert_factor === 20000,
+    '价=' + (e.data.rows[0].material.purchase_price_fen / 100) + ' conv=' + e.data.rows[0].material.convert_factor);
+  check('E-⑧ 表头映射说明送到页面（老板能自查）',
+    !!e.data.colMapNote, e.data.colMapNote);
+
+  reset();
+  e = fresh(cfg);
+  e.data.text = '巴沙鱼\t箱装\t件\t\t24000\t95';
+  await e.onParse();
+  check('E-⑨ 单价空 ⇒ 判红且默认不勾（缺数≠0）',
+    e.data.rows[0].ok === false && e.data.rows[0].checked === false,
+    'ok=' + e.data.rows[0].ok + ' 错误=' + (e.data.rows[0].errors || []).join('/'));
+
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');
   process.exit(failN ? 1 : 0);
 })().catch((e) => { console.log('ERR', (e && e.stack) || e); process.exit(1); });

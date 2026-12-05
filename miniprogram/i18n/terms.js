@@ -2355,6 +2355,12 @@ const TERMS = {
     matBatchDoneSplit: (nNew, nDiff, nSkip) => `新增 ${nNew} 条 · 更新 ${nDiff} 条 · 跳过 ${nSkip} 条`,
     matBatchSelectDiff: '勾上价格有变的',
     matBatchPriceNote: '价格已更新。注意：已经建好的成本卡用的是建卡时的旧价，不会自动跟着变（这样上月报表不会被这月涨价钱改掉）。要按新价算，请进成本卡「同步最新价」。',
+    // 🔴 R896e（三家一致 改动2/6）：计数族纯数字标黄 + 回显两行
+    matBatchNeedUnit: (n, w) => `按 ${n} ${w} 算（没写单位）`,
+    matBatchNeedUnitTip: (n) => `${n} 条采购单位是件/箱这类，换算只填了数字没写单位。默认按「个」算、没帮你勾；如果其实是重量，回上面改成「24000克」这种写法，否则数量/成本会对不上。`,
+    matBatchNeedUnitBtn: (n, w) => `确认这 ${n} 条按「${w}」导入`,
+    matBatchConvLine: (pu, qty, eu, cf, bu) => `1 ${pu} = ${qty || cf} ${eu || bu}${(eu && eu !== bu) ? '（= ' + cf + ' ' + bu + '）' : ''}`,
+    matBatchPriceLine: (price, pu, yr, net) => `${price} 元/${pu} | 出成率 ${yr}% | 净料 ${net} 元/克`,
     matBatchTemplateText: (catWord, meatWord, vegWord) =>
       '原料名称\t规格\t采购单位\t单价(元)\t换算\t出成率(%)\t分类\n'
       + '巴沙鱼\t箱装\t件\t195\t24000\t95\t' + meatWord + '\n'
