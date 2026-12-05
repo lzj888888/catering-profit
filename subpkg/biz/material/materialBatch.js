@@ -513,7 +513,12 @@ function materialFingerprint(row) {
     Number(r.purchase_price_fen) || 0,
     Number(r.convert_factor) || 0,
     Number(r.yield_rate) || 0,
-    String(r.category == null ? '' : r.category).trim(),
+    // 🔴 R896e（李老师实测「今天导一次明天又导一次」暴露）：**分类不进指纹**。
+    //   原因：分类是老板后来整理的标签（库里可能是「肉类」，导入表里往往没写、落默认 other），
+    //   把它算进指纹 ⇒ 同名同规格同价的两条"指纹不同" ⇒ 每次重导都被判成「改价」，
+    //   老板会看到一片假的"价格有变"提醒（实测：库里 5 元 + 新表 5 元 却判 diff）。
+    //   ⇒ 指纹只保留**决定成本的那几项**：名称/规格/单位/单价/换算/出成率。
+    //   分类变化仍然会落库（走保存），只是不再影响"是不是同一条原料"的判断。
   ].join('|');
 }
 
