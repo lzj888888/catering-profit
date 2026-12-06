@@ -2366,6 +2366,11 @@ const TERMS = {
     comboStaleTag: '成本待同步',
     // 🔴 R896gg（定稿8条·两家确认）：切单位自动换算 + 跨量纲阻断的提示文案。
     matCrossUnitWarn: '这两类单位不是一回事，请确认这个原料按什么单位用',
+    // 🔴 R896gi：改采购单位后无建议值时必须清空换算，不能留着上个单位的数字
+    matPickUnitCleared: (u) => '「' + u + '」没有通用换算，请自己填 1' + u + ' 等于多少',
+    matConvertNeedFill: (u) => '请填：1' + u + ' 等于多少（净料口径）',
+    // 🔴 R896gi：跨族切换直接拒绝（factor 都是1，换过去是无意义的数字）
+    matCrossUnitReject: (u) => '这里不能切到「' + u + '」：两类单位不是一回事。要按它记，请直接改数字',
     matCrossUnitTitle: '单位对不上',
     matCrossUnitBody: '这次换算跨了「计数↔重量/体积」，按 1:1 硬算成本会失真。确实要这样用吗？',
     matCrossUnitGo: '确认这样用',

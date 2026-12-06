@@ -251,10 +251,14 @@ Page({
     // 🔴 R896gg（定稿#3）：跨量纲（计数↔计量）只提示 + **阻断保存**，不静默落库、不弹窗。
     //   「按物料类型判断，不一律拦件→毫升」——件装液体（油/饮料）是真实场景，
     //   故这里只提示并要求老板显式确认「这料按什么单位用」，由 confirmCrossFamily 处理。
+    // 🔴 R896gi：跨族时 factor 全为 1 ⇒ convertQtyText 根本换不动，数字会原样跳过去
+    //   （真机：1袋=30克 切「个」⇒ 显示 1袋=30个，其实什么都没算，最危险）。
+    //   正解：**切换直接拒绝、单位回退**，不把无意义的数字摆给老板看。
+    //   老板如果真要按「个」记，请手填数字 —— 手填是明确的意图，切换不是。
     const cross = units.isCrossFamily(u, oldU);
     if (cross) {
-      this.setData({ crossFamilyPending: true });   // 保存时据此阻断
-      wx.showToast({ title: TERMS.card.matCrossUnitWarn, icon: 'none', duration: 3000 });
+      wx.showToast({ title: TERMS.card.matCrossUnitReject(u), icon: 'none', duration: 3000 });
+      return;   // 单位/数字都不动
     }
 
     // 🔴 R896gg（定稿#1）：切单位 = **换说法，不换物理量**。
@@ -297,23 +301,39 @@ Page({
     //   现在的做法：只要新单位有建议值就重算，并用 toast **明确告知**（不静默改数）。
     //   为什么不连手填的特殊换算一起保护：改采购单位本身就是重大变更，留着旧系数只会让这张
     //     卡的净料成本悄悄错下去（比"要多改一次"严重得多）。
+    // 🔴 R896gi（李老师真机反馈「改采购单位后换算不变」）：**改采购单位 = 买法变了，换算必须重算**。
+    //   旧逻辑（R896bb）只在「系统标准值」或「没手改过」时才重算 ⇒
+    //   手填过 1桶=25公斤 再改成「斤」，会保留 1斤=25公斤（错 50 倍）—— 真机已复现。
+    //   现在：只要有建议值就按新单位重算；无建议值（桶/袋/件）则**清空**，逼老板重填，
+    //     绝不留着上一个单位的数字（留着就是静默错账）。
+    //   同时更新原始留痕 —— 这是老板重新声明了买法，属于「新的手填」，不是纯切单位。
     let recomputed = false;
-    // 🔴 R896bb：只有当现有系数是**系统给的标准值**时才跟着换单位重算；
-    //   老板手填的特殊规格（每箱 20 公斤 ⇒ 20000）**不动** —— 那是 check_unit_family::L4 在守的。
-    //   `!this.data.convertTouched` 仍然保留：从没动过换算的，直接按新单位带出建议值。
-    const cfNow = Number(this.data.convert_factor) || 0;
-    const cfIsStandard = units.isStandardConvert(cfNow);
-    if (sug != null && (!this.data.convertTouched || cfIsStandard)) {
+    let cleared = false;
+    if (sug != null) {
       patch.convert_factor = String(sug);
       patch.convQty = String(sug);
       patch.convUnit = units.baseWordOf(u);
       patch.convUnitIndex = Math.max(0, units.QTY_UNITS.indexOf(patch.convUnit));
+      patch.enteredQty = String(sug);
+      patch.enteredUnit = patch.convUnit;
+      patch.crossFamilyPending = false;
+      patch.crossFamilyOk = false;
       recomputed = true;
+    } else {
+      patch.convQty = '';
+      patch.enteredQty = '';
+      patch.enteredUnit = '';
+      patch.convert_factor = '';
+      patch.crossFamilyPending = false;
+      patch.crossFamilyOk = false;
+      cleared = true;
     }
     this.setData(patch, () => {
       this.refreshUnitHint();
       if (recomputed) {
         wx.showToast({ title: '已按「' + u + '」重算换算：1 ' + u + ' = ' + sug + ' ' + patch.convUnit, icon: 'none', duration: 2500 });
+      } else if (cleared) {
+        wx.showToast({ title: TERMS.card.matPickUnitCleared(u), icon: 'none', duration: 3000 });
       }
     });
   },
@@ -330,12 +350,15 @@ Page({
     //   反例：采购单位「件」、换算填「20 斤」⇒ 实际是 10000 **克**（20×500），
     //   旧代码用 baseWordOf(件)=个 去写，页面显示成「1 件 = 10000 个」——老板以为按个算。
     const w = units.baseWordOf(cu);
+    // 🔴 R896gi：无建议值的包装单位（桶/袋/件）刚选时会清空换算框 ——
+    //   此时**不显示**「1 桶 = 0 克」这种假数字（缺数≠0，本仓红线），改显示「请填写」。
+    const noFactor = !(Number(this.data.convert_factor) > 0);
     this.setData({
       // 🔴 R896（三家一致）：标签改问句式「1 件 = 多少克？」—— 老板看不懂「换算系数」四个字，
       //   哪怕控件形态早就人话了。传采购单位 u + 基准词 w，页面不自己拼串。
       convertLabel: TERMS.card.matConvertOf(u, w),
       // 提示说**归一化后**的口径：1 件 = 20000 克（净料口径 · 可手改）—— 老板据此复核
-      convertHint: TERMS.card.matConvertHintOf(u, f, w),
+      convertHint: noFactor ? TERMS.card.matConvertNeedFill(u) : TERMS.card.matConvertHintOf(u, f, w),
       convertLeft: TERMS.card.matConvertLeftOf(u),
       priceLabel: TERMS.card.matPriceOf(u),
     });

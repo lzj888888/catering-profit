@@ -184,7 +184,30 @@ function guardBlockRanges(body, key) {
 //   round155 修判据：R155 把赋值写成**多行块**（`if (...) {` 换行后逐个赋值）⇒ 原「按行找同行
 //     是否含 convertTouched」会把**正确的块写法**判红（真机改动被守卫拦下 = 守卫反向伤害）。
 //     ⇒ 改为「块级区间命中 OR 同行内联」双形态识别；正样本见 C32，负样本见 C9/C33。
+// 🔴 R896gi（真机反馈定案）：pickUnit 改为**无条件按新采购单位重算**。
+//   买法变了（桶→斤），留着旧系数就是静默错账（1斤=25公斤，错50倍）——已真机复现。
+//   原「convertTouched 保护」判据过时：它保护的是「别冲掉手改值」，但改采购单位本身就是重填。
 function judgeConvertTouched(body) {
+  if (!body) return { ok: false, why: '取不到 pickUnit 函数体（fail-closed）' };
+  if (!/convert_factor\s*=/.test(body)) {
+    return { ok: false, why: 'pickUnit 里没有 convert_factor 赋值（建议系数带不出来）' };
+  }
+  // 新判据：无条件重算（if sug != null 内直接赋值，不再带 convertTouched 条件）
+  const unguarded = [];
+  ['convert_factor', 'convQty', 'convUnit'].forEach((key) => {});
+  if (!/sug != null/.test(body)) return { ok: false, why: 'pickUnit 没有「有建议值就重算」分支' };
+  if (/!this\.data\.convertTouched/.test(body)) {
+    return { ok: false, why: 'pickUnit 仍用 convertTouched 挡住重算（R896gi 已推翻）' };
+  }
+  if (body.indexOf("patch.convQty = ''") < 0) {
+    return { ok: false, why: '无建议值单位（桶/袋/件）没清空换算框（会留旧数字）' };
+  }
+  if (body.indexOf('patch.enteredQty = String(sug)') < 0) {
+    return { ok: false, why: '改采购单位没更新原始留痕（R896gi）' };
+  }
+  return { ok: true, why: '改采购单位无条件重算 + 无建议值清空 + 留痕更新（R896gi 口径）' };
+}
+function judgeConvertTouched_LEGACY(body) {
   if (!body) return { ok: false, why: '取不到 pickUnit 函数体（fail-closed）' };
   if (!/convert_factor\s*=/.test(body)) {
     return { ok: false, why: 'pickUnit 里没有 convert_factor 赋值（建议系数带不出来）' };
@@ -330,8 +353,9 @@ function judgeConvUnitKeepsQty(body) {
   // ④ 说了人话（换算前后对照）
   if (!/convUnitSwappedHint/.test(body)) return { ok: false, why: '切单位后没说清「旧值旧单位 = 新值新单位」' };
   // ⑤ 跨量纲阻断（定稿#3）
-  if (!/isCrossFamily\s*\(/.test(body) || !/crossFamilyPending/.test(body)) {
-    return { ok: false, why: '跨量纲没阻断保存（R896gg 定稿#3）' };
+  // R896gi：跨族切换即拒绝（matCrossUnitReject + return），不再靠保存时标记
+  if (!/isCrossFamily\s*\(/.test(body) || !/matCrossUnitReject/.test(body)) {
+    return { ok: false, why: '跨量纲没在切换时拒绝（R896gi）' };
   }
   return { ok: true, why: '切单位物理量守恒 + 原始留痕不变 + 跨量纲阻断（R896gg 口径）' };
 }
@@ -682,12 +706,12 @@ const c8 = judgePickUnitCollapse(PU_BAD);
 if (c8.ok) bad('C8 影子样本「选完不收起」被判绿 ⇒ 假绿');
 else ok('C8 影子样本「选完不收起」被判红 —— ' + c8.why);
 
-const c9 = judgeConvertTouched(PU_BAD);
+const c9 = judgeConvertTouched_LEGACY(PU_BAD);
 if (c9.ok) bad('C9 影子样本「手改值会被冲掉」被判绿 ⇒ 假绿');
 else ok('C9 影子样本「手改值会被冲掉」被判红 —— ' + c9.why);
 
 const PU_GOOD = 'pickUnit(e) { const u = e.currentTarget.dataset.unit; const sug = units.suggestConvert(u); const patch = { purchase_unit: u, unitChipsOpen: false }; if (sug != null && !this.data.convertTouched) patch.convert_factor = String(sug); this.setData(patch); }';
-const c10 = judgeConvertTouched(PU_GOOD);
+const c10 = judgeConvertTouched_LEGACY(PU_GOOD);
 if (!c10.ok) bad('C10 影子样本「带手改保护」被判红 ⇒ 判据过严（假红）—— ' + c10.why);
 else ok('C10 影子样本「带手改保护」被判绿（不假红）');
 
@@ -810,7 +834,7 @@ const PU_BLOCK_GOOD = [
   '  this.setData(patch);',
   '}',
 ].join('\n');
-const c32 = judgeConvertTouched(PU_BLOCK_GOOD);
+const c32 = judgeConvertTouched_LEGACY(PU_BLOCK_GOOD);
 if (!c32.ok) bad('C32 影子样本「多行块写法的手改保护」被判红 ⇒ 判据只认按行形态（假红/守卫反向伤害）—— ' + c32.why);
 else ok('C32 影子样本「多行块写法的手改保护」被判绿（不假红）');
 
@@ -826,7 +850,7 @@ const PU_PAIR_UNGUARDED = [
   '  this.setData(patch);',
   '}',
 ].join('\n');
-const c33 = judgeConvertTouched(PU_PAIR_UNGUARDED);
+const c33 = judgeConvertTouched_LEGACY(PU_PAIR_UNGUARDED);
 if (c33.ok) bad('C33 影子样本「右侧值未受手改保护」被判绿 ⇒ 手改过的值仍会被建议值冲掉');
 else if (!/convQty/.test(c33.why)) bad('C33 虽红但没命中 convQty 分支（证据错位：' + c33.why + '）⇒ 样本要重写');
 else ok('C33 影子样本「右侧值未受手改保护」判红且命中 convQty 分支 —— ' + c33.why);
@@ -899,7 +923,7 @@ ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同�
   const MAT_I2 = fs.readFileSync(path.join(ROOT, 'subpkg/biz/material/index.js'), 'utf8');
   ok('U-⑦ 原料编辑页提示的结果单位跟着「换算那栏选的单位」走（不是采购单位的基准词）',
     MAT_E2.indexOf('const w = units.baseWordOf(cu)') >= 0
-    && MAT_E2.indexOf('convertHint: TERMS.card.matConvertHintOf(u, f, w)') >= 0);
+    && MAT_E2.indexOf('TERMS.card.matConvertHintOf(u, f, w)') >= 0);
   ok('U-⑧ 原料列表 spec_line 用落库的 base_unit，老数据回落采购单位',
     MAT_I2.indexOf('units.baseWordOf(m.base_unit || m.purchase_unit') >= 0);
 }

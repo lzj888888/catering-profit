@@ -233,7 +233,8 @@ console.log('');
   const usesConvert = !!body8 && /units\.convertQtyText\s*\(/.test(body8);
   const recalcs = !!body8 && /toBase\s*\(/.test(body8);
   const keepsEntry = !!body8 && !/enteredQty\s*:/.test(body8) && !/enteredUnit\s*:/.test(body8);
-  const blocksCross = !!body8 && /isCrossFamily\s*\(/.test(body8) && /crossFamilyPending/.test(body8);
+  // R896gi：跨族改为**切换即拒绝**（不用 crossFamilyPending 等保存）
+  const blocksCross = !!body8 && /isCrossFamily\s*\(/.test(body8) && /matCrossUnitReject/.test(body8);
   const saysBoth = !!body8 && /convUnitSwappedHint/.test(body8);
   if (!body8) bad('L8 解析不到 material/edit.js::onConvUnit（fail-closed）');
   else if (!usesConvert) bad('L8 没调 convertQtyText ⇒ 物理量会漂移（R896gg 定稿#1）');

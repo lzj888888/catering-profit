@@ -114,6 +114,69 @@ ck('A-⑩ 原料按斤存价 ¥8/斤、成本卡用 300g ⇒ 成本 ¥4.80（毛
   Math.abs(netWan / 10000 - 0.016) < 1e-9 && Math.abs(dish.unit_cost_fen / 100 - 4.8) < 0.005,
   '净料 ¥' + (netWan / 10000) + '/克，成本 ¥' + (dish.unit_cost_fen / 100));
 
+// ===== B 组：改「采购单位」与跨族切换（R896gi，李老师三个真机场景）=====
+console.log('\n----- B · 改采购单位 / 跨族切换 -----');
+const ME = fs.readFileSync(path.join(ROOT, 'subpkg', 'biz', 'material', 'edit.js'), 'utf8');
+const pickStart = ME.indexOf('pickUnit(e) {');
+let dd = 0, pk = ME.indexOf('{', pickStart);
+for (; pk < ME.length; pk++) { if (ME[pk] === '{') dd++; else if (ME[pk] === '}') { dd--; if (dd === 0) { pk++; break; } } }
+const fnPick = ME.slice(pickStart, pk);
+ck('B-① 改采购单位**无条件按新单位建议值重算**（不再看 cfIsStandard / convertTouched）',
+  !/cfIsStandard/.test(fnPick) && /sug != null/.test(fnPick)
+    && fnPick.indexOf('patch.enteredQty = String(sug)') >= 0, '');
+ck('B-② 无建议值的单位（桶/袋/件）清空换算框，不留旧数字',
+  fnPick.indexOf("patch.convQty = ''") >= 0 && fnPick.indexOf("patch.convert_factor = ''") >= 0, '');
+ck('B-③ 跨族切换直接拒绝（return），不让 factor=1 的数字原样跳过去',
+  /isCrossFamily\(u, oldU\)/.test(fnConv) && /matCrossUnitReject/.test(fnConv)
+    && /return;/.test(fnConv.slice(fnConv.indexOf('isCrossFamily'))), '');
+ck('B-④ 空换算框不显示「= 0 克」（缺数≠0）',
+  /noFactor/.test(ME) && /matConvertNeedFill/.test(ME), '');
+
+// 真跑三场景（页面桩，与 review/evidence/r896gg/pickunit_probe.js 同逻辑）
+const path2 = require.resolve(path.join(ROOT, 'subpkg/biz/material/edit.js'));
+const savedPage = global.Page;
+const toasts2 = [];
+global.getApp = () => ({ globalData: { shop_id: 'x' } });
+global.wx = {
+  getStorageSync: () => '', setStorageSync: () => {}, removeStorageSync: () => {},
+  showToast: (o) => toasts2.push(o.title), showModal: () => {}, navigateBack: () => {},
+  setNavigationBarTitle: () => {}, pageScrollTo: () => {}, showLoading: () => {}, hideLoading: () => {},
+  cloud: { callFunction: async () => ({ result: { code: 'SUCCESS', data: {} } }) },
+};
+for (const mod of ['utils/api.js', 'utils/ui.js']) {
+  const mp = require.resolve(path.join(ROOT, mod));
+  require.cache[mp] = { id: mp, filename: mp, loaded: true, exports: {
+    ensureShop: async () => {}, call: async () => ({ list: [] }), toastError: () => {},
+    fenToYuan: (n) => String(n / 100), yuanToFen: (y) => Math.round(y * 100), setTitle: () => {},
+  } };
+}
+let cfg2 = null; global.Page = (c) => { cfg2 = c; };
+delete require.cache[path2];
+require(path2);
+global.Page = savedPage;
+const mk2 = () => { const s = Object.assign({}, cfg2, { data: JSON.parse(JSON.stringify(cfg2.data)) });
+  s.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb(); }; return s; };
+const pkU = (s, u) => s.pickUnit({ currentTarget: { dataset: { unit: u } } });
+const cvU = (s, u) => s.onConvUnit({ detail: { value: String(s.data.convUnits.indexOf(u)) } });
+
+const t1 = mk2();
+pkU(t1, '桶'); t1.onConvQty({ detail: { value: '25000' } }); cvU(t1, '公斤'); pkU(t1, '斤');
+ck('B-⑤ 真跑：1桶=25公斤 → 改采购单位成斤 ⇒ 1斤=500克（不再 25000）',
+  t1.data.purchase_unit === '斤' && t1.data.convQty === '500' && Number(t1.data.convert_factor) === 500,
+  '1' + t1.data.purchase_unit + '=' + t1.data.convQty + t1.data.convUnit);
+
+const t2 = mk2();
+pkU(t2, '袋'); t2.onConvQty({ detail: { value: '30' } });
+const beforeU = t2.data.convUnit, beforeQ = t2.data.convQty;
+cvU(t2, '个');
+ck('B-⑥ 真跑：1袋=30克 切「个」被拒，数字单位都不动（不再跳成 30个）',
+  t2.data.convUnit === beforeU && t2.data.convQty === beforeQ, beforeQ + ' ' + beforeU);
+
+const t3 = mk2();
+pkU(t3, '桶');
+ck('B-⑦ 真跑：选「桶」换算框清空且提示「请填」，不显示 0 克',
+  t3.data.convQty === '' && /请填/.test(t3.data.convertHint), t3.data.convertHint);
+
 console.log('\n===== 换算定稿守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 if (failN) { console.log('失败：'); fails.forEach((f) => console.log('  · ' + f)); }
 process.exit(failN ? 1 : 0);
