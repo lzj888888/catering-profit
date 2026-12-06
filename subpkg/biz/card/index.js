@@ -487,17 +487,39 @@ Page({
     // 「编辑」也列出来：卡片主体点了就是进编辑，但**按钮不能凭空消失** ——
     //   老板的肌肉记忆在按钮上（李老师 2026-10-03：「编辑按钮也没有了」）⇒ 菜单里必须还能找到。
     wx.showActionSheet({
-      itemList: [pinLabel, T.editCard, T.copyCard, T.deleteCard],
+      // R896nr：低频操作放「⋯」——不新增按钮拉长页面（李老师"页面别拉长"诉求）
+      itemList: [pinLabel, T.editCard, T.copyCard, TERMS.buttons.exportRecipe, T.deleteCard],
       success: (r) => {
         const ev = { currentTarget: { dataset: { code: cc } } };
         const idx = r.tapIndex;
         if (idx === 0) this.onPin(ev);
         else if (idx === 1) this.goEdit(ev);
         else if (idx === 2) this.onCopy(ev);
-        else if (idx === 3) this.onDelete(ev);
+        else if (idx === 3) this.onExportRecipe(ev);
+        else if (idx === 4) this.onDelete(ev);
       },
       fail: () => { /* 用户取消：不做任何事 */ },
     });
+  },
+
+  // R896nr：标准配方卡导出（只导当前这张卡；未付费也导自录投料数据）
+  async onExportRecipe(e) {
+    const cardCode = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.code) || '').trim();
+    if (!cardCode) return;
+    wx.showLoading({ title: TERMS.exp.exportIng, mask: true });
+    try {
+      // 未付费不拦：云端按 hasFeature 分档（自录数据免费 / 成本毛利付费解锁）
+      const d = await api.call('exportData', {
+        scope: 'm3_recipe_detail', card_code: cardCode, format: 'xlsx',
+        client_request_id: 'exr_' + Date.now(),
+      });
+      wx.hideLoading();
+      exportFile.deliver(d);
+      wx.showToast({ title: TERMS.buttons.exportRecipeDone, icon: 'success' });
+    } catch (err) {
+      wx.hideLoading();
+      api.toastError(err);
+    }
   },
 
   // 新增：先配额预检（免费张数由后端 checkQuota 出参决定；进列表不弹）

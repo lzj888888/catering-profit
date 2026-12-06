@@ -440,7 +440,13 @@ exports.main = async (event) => {
     : (isCompare ? 'm2_compare'
       : (v.scope === 'm3_cards' ? 'm3_cards'
         : (v.scope === 'm3_dishreview' ? 'm3_dishreview'
-          : (v.scope === 'm3_material_tpl' ? 'm3_material_tpl' : 'm1_report'))));
+          : (v.scope === 'm3_material_tpl' ? 'm3_material_tpl'
+            : (v.scope === 'm3_recipe_detail' ? 'm3_recipe_detail' : 'm1_report')))));
+
+  // R896nr：标准配方卡走「按权属分档」——未付费也能导出**自录投料数据**（免费），
+  //   付费列/成本汇总/A4 排版数值**物理不写入**。故本 scope 跳过统一付费墙拦截，
+  //   改为在取数时以 canExport 决定写入档位（见下方 isRecipeCard 分支）。
+  const isRecipeCard = scope === 'm3_recipe_detail';
 
   // 🔴 G4（2026-10-11 李老师拍板·引流豁免）：M2 场景矩阵导出**免费**，不读付费墙。
   //   理由：M2 整体定位「免费 Excel 盈亏平衡/选址测算引流 → 付费 H5 转化」，
@@ -459,6 +465,7 @@ exports.main = async (event) => {
   const isMaterialTplFree = scope === 'm3_material_tpl';
   const isFreeExport = isM2FreeExport || isMaterialTplFree;
 
+  const isRecipeFree = isRecipeCard;   // 标准卡未付费也可导（只给自录数据）——跳过统一付费墙
   // ⚠️ 与上面**必须分开**：只有矩阵是「连店铺都不需要」。
   //   对比表数据虽也来自前端 table，但仍要按 plan_ids 校验方案归属（下方 m2_compare 分支会
   //   `da.list('shop_sandbox')`）—— 若把它并进 isM2NoShop，shopId/da 都不会被赋值，该分支直接崩。
@@ -492,17 +499,43 @@ exports.main = async (event) => {
   // M3.28（批次 Q3）：判定下沉到单源 common/entitlement.js —— 理由见该文件头注。
   //   ⚠️ 不许在本函数里写第二遍 `expireAt > nowUtc()`：付费语义一旦分叉，"导出"与"S1 套餐"就会给出两个答案。
   //   🔴 M2 导出（矩阵 + 对比表，isM2FreeExport）**跳过**此判定（引流免费，见上方 A6 注释）。
-  if (!isM2FreeExport && !isMaterialTplFree) {   // 两个免费 scope 都跳过付费墙（M2 引流件 + 原料模板）
+  if (!isM2FreeExport && !isMaterialTplFree && !isRecipeFree) {   // 免费 scope 跳过付费墙（M2 引流件 + 原料模板 + 标准卡自录档）
     const canExport = await hasFeature(db, userId, 'export');
     if (!canExport) return fail(ERROR_CODES.FEATURE_LOCKED, '导出需开通真实利润');
   }
+  // R896nr：标准卡无论付费与否都到此——付费状态只决定写入档位，不拦截。
+  const recipePaid = isRecipeCard ? await hasFeature(db, userId, 'export') : false;
 
   const stamp = nowUtc();
 
   // ===== 3. 取数并生成 =====
   let header, body, fileBase;
-  let sheets = null;            // R266：多工作表（仅 m1_report；其余 scope 走单表）
-  if (scope === 'm1_report') {
+  let sheets = null;            // R266：多工作表（m1_report / R896nr 标准卡）
+  if (isRecipeCard) {
+    // R896nr：只导当前一张卡 —— card_code 必传，按 shop_id 归属校验（不泄漏他人卡）。
+    const cardCode = String((v.card_code == null ? '' : v.card_code)).trim();
+    if (!cardCode) return fail(ERROR_CODES.INVALID_PARAM, 'm3_recipe_detail 需提供 card_code（只导当前一张卡）');
+    const all = await da.listAll('shop_cost_card', { shop_id: shopId, card_code: cardCode });
+    const versions = ((all && all.data) || []).filter((c) => c && !c.is_deleted);
+    if (!versions.length) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, '未找到该成本卡（或不属于本店）');
+    const card = versions.reduce((a, b) => ((b.version || 0) > (a.version || 0) ? b : a), versions[0]);
+    // 🔴 明细行在独立集合 shop_cost_card_line（卡 doc 本身只存汇总；见 saveCostCard/index.js:402-425），
+    //   按 cost_card_row_id = 最新版本卡的 _id 关联（getCostCard/service.js:81-86 同口径）。
+    const lineRes = await da.listAll('shop_cost_card_line', { shop_id: shopId, cost_card_row_id: card._id });
+    const rawLines = ((lineRes && lineRes.data) || []);
+    const recipe = require('./recipeCard');
+    const dataDate = card.updated_at ? String(card.updated_at).slice(0, 10) : '';
+    const built = recipe.buildRecipeCard({
+      card, lines: rawLines, paid: recipePaid, stamp,
+      dataDate, exportDate: new Date(stamp).toISOString().slice(0, 10),
+    });
+    sheets = recipe.buildRecipeSheets(built, {
+      card, paid: recipePaid, dataDate, exportDate: new Date(stamp).toISOString().slice(0, 10),
+    });
+    header = built.header;
+    body = built.body;
+    fileBase = `${shopName || '店铺'}_标准配方卡_${String(card.name || cardCode).slice(0, 20)}`;
+  } else if (scope === 'm1_report') {
     const r = await da.list('shop_monthly_account', { shop_id: shopId, month });
     // 🔴 R818：查不到账 **fail-closed**。旧版 `|| {}` 把空对象喂给 buildMonthlySheets，
     //   生成一份盖着自家店名、月份正确、但营收/费用/利润全 0 的「真 Excel」并返回 ok ——

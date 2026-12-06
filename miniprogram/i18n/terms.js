@@ -164,6 +164,9 @@ const TERMS = {
     // 🔴 R723（R721 台账 R2-3）：原来叫「导出 / 打印」，实际只产 xlsx、全页没有打印能力
     //   ⇒ 老板以为能出纸质成本卡。点名格式，不提打印。
     export: '导出 Excel', // 免费禁，触发 paywall.export
+    // R896nr：标准配方卡（只导当前一张卡；未付费也可导自录投料数据，成本/毛利付费解锁）
+    exportRecipe: '导出标准配方卡',
+    exportRecipeDone: '标准配方卡已生成',
     unlockPro: '开通真实利润', // ⭐ 主按钮，必须带功能名
     cancel: '取消',
     thinkAgain: '再想想',

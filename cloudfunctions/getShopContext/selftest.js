@@ -111,6 +111,8 @@ const NON_KEY_ALLOW = {
   // R896r（三司会诊 S3）：原料导入模板的导出 scope 名，不是 switch_key 取值。
   //   ⚠️ 这个 scope 是**免费**的（把老板自己的数据还给他），所以不登记进 PAID_FEATURES。
   'm3_material_tpl': 'exportData 的导出 scope 名（原料导入模板，免费），不是 switch_key 取值',
+  // R896nr：标准配方卡导出 scope —— 按数据权属分档（自录数据免费/成本毛利付费），不是 switch_key 取值。
+  'm3_recipe_detail': 'exportData 的导出 scope 名（标准配方卡），不是 switch_key 取值',
 };
 const registered = new Set(Object.keys(REPO_SWITCH_KEYS));
 // 词表 ⊇ 写侧键值（fail-closed：写侧加了新键却没进词表 ⇒ 红）
