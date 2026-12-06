@@ -56,7 +56,7 @@ function fnBody(src, name) {
 //   老板在默认「克」里填 3 再切「斤」，要的是 3 斤；旧规则做等量换算成 0.006 斤，反直觉。
 //   防跑偏的关口从"切换那一刻换数"移到"**提交前 toBase 归一**"（由 L5 守），
 //   这里改守：换单位保留数字 + 明确提示"数量仍是 N，按 N 斤算"。
-function judgeUnitSwitch(body) {
+function judgeUnitSwitch_LEGACY(body) {
   if (!body) return { ok: false, why: '函数体解析不到（fail-closed）' };
   const writesUnit = /qty_unit\s*:/.test(body);
   const keepsQty = /qty\s*:[^,}]*kept|qty\s*:\s*String\s*\(/.test(body);
@@ -66,6 +66,20 @@ function judgeUnitSwitch(body) {
   if (!hints) return { ok: false, why: '数字不变时必须提示"数量仍是 N、按 N 单位算"，否则老板以为自动换算了' };
   return { ok: true, why: 'R798 换标签、保留数字、并提示单位口径（归一由 L5 守）' };
 }
+// 🔴 R896gl（三司终审 A+）：R798「数字不变」已废止 ——
+//   用量单位切换改为「同族物理量守恒 / 跨族拒绝」。旧判据保留为 _LEGACY 仅供影子样本验证守卫机制。
+function judgeUnitSwitch(body) {
+  if (!body) return { ok: false, why: '函数体解析不到（fail-closed）' };
+  if (!/qty_unit\s*:/.test(body)) return { ok: false, why: '没有 qty_unit 赋值（换单位没落数据）' };
+  if (!/isCrossFamily\s*\(/.test(body)) return { ok: false, why: '没有跨族判断（R896gl）' };
+  if (!/units\.convertQtyText\s*\(/.test(body) && !/factorOf\s*\(/.test(body)) {
+    return { ok: false, why: '没做物理量换算（R896gl 要求同族换算）' };
+  }
+  if (!/qtyUnitSwappedHint/.test(body)) return { ok: false, why: '没提示「已换算：旧=新 · 成本不变」' };
+  if (!/qtyFixHint/.test(body) && !/onQtyFix/.test(body)) return { ok: false, why: '没有改正气泡（R798 痛点退路）' };
+  return { ok: true, why: 'R896gl：跨族拒绝 + 同族守恒换算 + 提示 + 改正气泡' };
+}
+
 // 判据 L5：提交前是否归一为基准单位
 function judgeBaseNormalize(body) {
   if (!body) return { ok: false, why: '函数体解析不到（fail-closed）' };
@@ -206,9 +220,9 @@ else bad('S2 归一调用仅 ' + toBaseHits + ' 处（< 2，判据面被写窄�
 const SHADOW_BAD = 'onQtyUnit(e){ const idx=Number(e.currentTarget.dataset.idx); const lines=this.data.lines.slice(); lines[idx]=Object.assign({},lines[idx],{qty_unit:next}); this.setData({lines}); }';
 const SHADOW_GOOD = 'onQtyUnit(e){ const kept=String(cur.qty||""); lines[idx]=Object.assign({},cur,{qty_unit:next, qty:kept}); wx.showToast({title:TERMS.card.qtyUnitKeptHint(kept,next)}); }';
 const SHADOW_EQ = 'onQtyUnit(e){ const kept=String(lines[idx].qty); lines[idx]=Object.assign({},lines[idx],{qty_unit:next,qty:String(kept)}); wx.showToast({title:TERMS.card.qtyUnitKeptHint(kept,next)}); }';
-const c1 = judgeUnitSwitch(SHADOW_BAD);
-const c2 = judgeUnitSwitch(SHADOW_GOOD);
-const c2b = judgeUnitSwitch(SHADOW_EQ);
+const c1 = judgeUnitSwitch_LEGACY(SHADOW_BAD);
+const c2 = judgeUnitSwitch_LEGACY(SHADOW_GOOD);
+const c2b = judgeUnitSwitch_LEGACY(SHADOW_EQ);
 if (c1.ok) bad('C1 影子样本「没保留数字/没提示」被判绿 ⇒ 判据无分辨力（假绿）');
 else ok('C1 影子样本「没保留数字/没提示」被判红（判据有分辨力）—— ' + c1.why);
 if (!c2.ok) bad('C2 影子样本「换标签 + 保留数字 + 提示」被判红 ⇒ 判据过严（假红）—— ' + c2.why);
@@ -221,6 +235,8 @@ if (!sample || sample.length < 40) bad('C3 函数体切分失效（fnBody 拿不
 else ok('C3 函数体切分器自检通过（onQtyUnit 主体 ' + sample.length + ' 字符）');
 
 console.log('');
+// 🔴 R896gl（三司终审 A+）：成本卡用量单位的 R798「数字不变」口径**已废止** ——
+//   用量单位切换改走「同族物理量守恒 / 跨族拒绝」；原料页 R896gg 口径不变。
 // ---------- L8（R896gg 定稿·两家确认，推翻 R799）：切单位 = 物理量守恒 + 留痕不变 ----------
 // 历史：R799 把「数字不变」写进这条守卫，导致正确实现反被判红 —— 修完又坏的隐藏原因。
 // 新判据（定稿8条）：

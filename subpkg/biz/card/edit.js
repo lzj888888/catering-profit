@@ -334,6 +334,8 @@ Page({
     materials: [],
     // 用量单位枚举（单源 utils/units.js；round151 起 = 与采购单位同池，基准单位仍恒为克）
     qtyUnits: units.QTY_UNITS.slice(),
+    // 🔴 R896gl：用量单位换算后的「改为 N 斤」退路气泡（带 idx 防串线）
+    qtyFixHint: null,
     // round153：wxml 兜底用的基准单位词 —— 改前在模板里写死 `'克'`，那等于在页面存了第二份单位口径。
     //   ⚠️ 只作 `|| baseUnit` 兜底，真正的枚举值一律来自 qtyUnits / priceUnits（单源 units.js）。
     baseUnit: units.BASE_UNIT,
@@ -1263,11 +1265,47 @@ Page({
     const cur = lines[idx] || {};
     const from = cur.qty_unit || units.BASE_UNIT;
     if (from === next) return;
+
+    // 🔴 R896gl（三司终审 A+，推翻 R798 数字不变）：**换单位只换说法，不换物理量**。
+    //   R798 当年为「3克切斤变0.006反直觉」改成数字不变，代价是 1斤切克仍是 1 ⇒
+    //   成本 ¥8.00 变 ¥0.02（差 500 倍），直接误导定价。
+    //   现在同族按基准量守恒换算；跨族拒绝（与原料页 R896gi 同口径）。
     const kept = String(cur.qty || '');
-    lines[idx] = Object.assign({}, cur, { qty_unit: next, qty: kept });
+    const cross = units.isCrossFamily(from, next);
+    if (cross) {
+      wx.showToast({ title: TERMS.card.qtyUnitCrossReject(from, next), icon: 'none', duration: 3000 });
+      return;   // 单位和数字都不动
+    }
+
+    const base = units.toBase(kept, from);
+    const newQty = units.convertQtyText(String(base), units.baseWordOf(from), next);
+    lines[idx] = Object.assign({}, cur, { qty_unit: next, qty: newQty });
     this.editLineStripPreset(idx, lines);
-    this.refreshSpecHints(this.data.lines);
-    if (kept) wx.showToast({ title: TERMS.card.qtyUnitKeptHint(kept, next), icon: 'none', duration: 2500 });
+
+    // 🔴 气泡：给 R798 那个痛点一个**显式退路**（3 克 → 0.006 斤，老板本意可能是 3 斤）。
+    //   ⚠️ 必须带 idx 防多行串线；缓存换算前的原始数字，点按钮时用它 + 新单位。
+    //   ⚠️ 常驻到下一次编辑/切换/保存，不用原生 toast（原生不能放可点按钮）。
+    const hint = (kept && newQty !== kept)
+      ? { idx, fromUnit: from, toUnit: next, originalQty: kept,
+          text: TERMS.card.qtyUnitSwappedHint(kept, from, newQty, next),
+          btn: TERMS.card.qtyUnitFixBtn(kept, next) }
+      : null;
+    this.setData({ lines, qtyFixHint: hint }, () => {
+      this.refreshSpecHints(this.data.lines);
+      if (hint) wx.showToast({ title: hint.text, icon: 'none', duration: 5000 });
+    });
+  },
+
+  // 🔴 R896gl：点气泡按钮，把「被换算后的数字」改回老板原本想填的数字（保留新单位）。
+  onQtyFix(e) {
+    const hint = this.data.qtyFixHint;
+    if (!hint) return;
+    const idx = Number(hint.idx);
+    const lines = this.data.lines.slice();
+    if (!lines[idx]) return;
+    lines[idx] = Object.assign({}, lines[idx], { qty: hint.originalQty, qty_unit: hint.toUnit });
+    this.editLineStripPreset(idx, lines);
+    this.setData({ lines, qtyFixHint: null }, () => this.refreshSpecHints(this.data.lines));
   },
 
   // ===== 明细行 =====

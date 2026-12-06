@@ -239,21 +239,25 @@ console.log('\n===== K 组件类型收起（不再每行摊 5 个）=====');
     registered && /goPromo\(/.test(hub) && /\/subpkg\/tools\/promo\/index/.test(hub));
 }());
 
-// ===== R828：用量单位提示必须与 R798 的行为一致（换单位 = 数字不变，只换单位）=====
-//   旧文案「自动换算数量、成本不变」是 R798 之前的行为，正好说反。
+// ===== R828（R896gl 翻版）：用量单位提示必须与行为同向 =====
+//   立意不变：文案↔行为必须同向，否则又是一句说反的承诺。
+//   R896gl 三司终审推翻 R798，行为改成「同族守恒换算」⇒ 文案同步改为「自动换算数量、成本不变」。
 (function () {
   const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card;
   const hint = String(T.qtyUnitHint || '');
-  ok('R828 用量单位提示不承诺「自动换算数量」（R798 已改为数字不变）',
-    !/自动换算数量/.test(hint) && /数字不变/.test(hint), hint.slice(0, 60));
-  // 代码侧必须真的是「数字不变」：onQtyUnit 保留原 qty 字符串，不做 convertQtyText
+  ok('R828 用量单位提示承诺「自动换算数量、成本不变」（R896gl 行为）',
+    /自动换算数量/.test(hint) && /成本不变/.test(hint), hint.slice(0, 60));
+  ok('R828 文案不再残留 R798 的「数字不变」承诺',
+    !/数字不变/.test(hint), '');
+  // 代码侧必须真做换算（与文案同向）
   const j = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
-  const seg = j.slice(j.indexOf('onQtyUnit('), j.indexOf('onQtyUnit(') + 700);
-  ok('R828 🔴 代码侧确实是「数字不变」（qty: kept，未调 convertQtyText）',
-    /qty:\s*kept/.test(seg) && !/convertQtyText\(/.test(seg),
+  const seg = j.slice(j.indexOf('onQtyUnit('), j.indexOf('onQtyUnit(') + 1400);
+  ok('R828 🔴 代码侧确实做「物理量守恒换算」（convertQtyText + 成本不变提示）',
+    /convertQtyText\(/.test(seg) && /qtyUnitSwappedHint/.test(seg)
+      && /成本不变/.test(String(T.qtyUnitSwappedHint(1, '斤', 500, '克'))),
     '文案↔行为必须同向，否则又是一句说反的承诺');
-  ok('R828 反恒真：旧虚标会被判红',
-    /自动换算数量/.test('换单位会自动换算数量，成本不变') && !/自动换算数量/.test(hint));
+  ok('R828 反恒真：旧文案（数字不变）会被判红',
+    !/自动换算数量/.test('换单位只改单位，数字不变'));
 }());
 
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');

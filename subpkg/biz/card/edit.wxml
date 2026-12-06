@@ -197,6 +197,12 @@
           </picker>
         </view>
       </view>
+      <!-- 🔴 R896gl：换算后给「本来想填 N 斤」的显式退路。带 idx 防多行串线；
+           常驻到下次编辑/切换/保存，不用原生 toast（原生不能放可点按钮）。 -->
+      <view class="qty-fix-hint" wx:if="{{qtyFixHint && qtyFixHint.idx === index}}">
+        <text class="qty-fix-msg">{{qtyFixHint.text}}</text>
+        <text class="qty-fix-btn" bindtap="onQtyFix">{{qtyFixHint.btn}}</text>
+      </view>
     </block>
 
     <!-- 临时手工录入行（仅本卡生效） -->
@@ -242,6 +248,11 @@
               <view class="picker unit-pick">{{lines[index].qty_unit || baseUnit}}</view>
             </picker>
           </view>
+        </view>
+        <!-- 🔴 R896gl：手工行的换算退路气泡（与第一处同口径，带 idx 防串线） -->
+        <view class="qty-fix-hint" wx:if="{{qtyFixHint && qtyFixHint.idx === index}}">
+          <text class="qty-fix-msg">{{qtyFixHint.text}}</text>
+          <text class="qty-fix-btn" bindtap="onQtyFix">{{qtyFixHint.btn}}</text>
         </view>
       </view>
     </block>

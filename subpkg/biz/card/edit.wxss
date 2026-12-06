@@ -64,6 +64,11 @@
 /* 用量 / 单价的数值框：定宽留出右侧单位格的位置（不再独占整行） */
 .qty-input, .price-input { width: 200rpx; }
 .qty-wrap { display: flex; align-items: center; }
+/* 🔴 R896gl：用量单位换算后的退路气泡 —— 常驻到下次编辑/切换/保存。
+   文字与按钮视觉分开：前者说明"数字变了但成本没变"，后者是明确的改正动作。 */
+.qty-fix-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx; margin: 8rpx 0 4rpx; padding: 12rpx 16rpx; background: #FDF6E8; border-left: 6rpx solid #D98C00; border-radius: 8rpx; }
+.qty-fix-msg { font-size: 24rpx; color: #7A5A13; flex: 1 1 auto; }
+.qty-fix-btn { font-size: 24rpx; color: #A85600; text-decoration: underline; padding: 8rpx 4rpx; }
 /* round153：删行按钮 —— 挪到整行末尾、写成四个字的危险色文字。
    色沿用原本红叉按钮的 #e74c3c（不新增品牌色）；高度≥88rpx 满足 AD 下界。 */
 .del-row { margin-top: 8rpx; padding: 0 4rpx; text-align: right;
