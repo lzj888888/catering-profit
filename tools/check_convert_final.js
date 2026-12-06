@@ -177,6 +177,35 @@ pkU(t3, '桶');
 ck('B-⑦ 真跑：选「桶」换算框清空且提示「请填」，不显示 0 克',
   t3.data.convQty === '' && /请填/.test(t3.data.convertHint), t3.data.convertHint);
 
+// ===== C 组：两个入口一致（R896gj，上次只测 chips 导致真机问题漏网）=====
+console.log('\n----- C · 输入框入口与 toast -----');
+ck('C-① onUnit（输入框）复用 pickUnit 重算逻辑，不是只换标签',
+  /onUnit\(e\)/.test(ME)
+    && ME.slice(ME.indexOf('onUnit(e)'), ME.indexOf('onUnit(e)') + 400).indexOf('this.pickUnit(') >= 0, '');
+ck('C-② toast 用切换前原值 kept（不是 setData 后的新值）',
+  /const kept = String\(this\.data\.convQty/.test(ME)
+    && /convUnitSwappedHint\(kept, oldU, newQty, u\)/.test(ME), '');
+
+// 真跑：输入框入口的完整顺序
+const savedPage2 = global.Page;
+let cfg3 = null; global.Page = (c) => { cfg3 = c; };
+delete require.cache[path2];
+require(path2);
+global.Page = savedPage2;
+const mk3 = () => { const s = Object.assign({}, cfg3, { data: JSON.parse(JSON.stringify(cfg3.data)) });
+  s.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb(); }; return s; };
+const c = mk3();
+c.onUnit({ detail: { value: '桶' } });
+c.onConvQty({ detail: { value: '25' } });
+c.onConvUnit({ detail: { value: String(c.data.convUnits.indexOf('公斤')) } });
+c.onUnit({ detail: { value: '斤' } });
+ck('C-③ 真跑：输入框 桶→填25→切公斤→改斤 ⇒ 1斤=500克（不再 25克）',
+  c.data.purchase_unit === '斤' && c.data.convQty === '500' && Number(c.data.convert_factor) === 500,
+  '1' + c.data.purchase_unit + '=' + c.data.convQty + c.data.convUnit);
+ck('C-④ 真跑：toast 原文用旧值 25 克（不说谎）',
+  toasts2.some((t) => t && t.indexOf('25 克 = 0.025 公斤') >= 0),
+  toasts2.filter((t) => t && t.indexOf('已换算') >= 0).join(' | '));
+
 console.log('\n===== 换算定稿守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 if (failN) { console.log('失败：'); fails.forEach((f) => console.log('  · ' + f)); }
 process.exit(failN ? 1 : 0);

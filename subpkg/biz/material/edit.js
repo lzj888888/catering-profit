@@ -221,7 +221,14 @@ Page({
     this.setData({ name: ds.name, std_key: ds.key || '', lexiconSuggests: [] });
   },
   onBrand(e) { this.setData({ brand_spec: e.detail.value }); },
-  onUnit(e) { this.setData({ purchase_unit: e.detail.value }, () => this.refreshUnitHint()); },
+  // 🔴 R896gj（李老师真机反馈「问题依旧」）：输入框改采购单位与 chips 走**同一套**重算逻辑。
+  //   上一版只改了 pickUnit（chips），漏了这个高频入口 ⇒ 输入框把「桶」改成「斤」时
+  //   只换标签不重算，出现 1斤=25公斤（错 50 倍）。真机已复现。
+  onUnit(e) {
+    const u = String((e && e.detail && e.detail.value) || '').trim();
+    if (!u || u === this.data.purchase_unit) return;
+    this.pickUnit({ currentTarget: { dataset: { unit: u } } });
+  },
   onPrice(e) { this.setData({ priceYuan: e.detail.value }); this.checkAmounts(); },
   // round152/155：手改右侧的**值** ⇒ 立 `convertTouched`（此后换采购单位也不再被建议值覆盖），
   //   并把「值 × 单位」折算回 `convert_factor`（引擎口径仍是克数）。
@@ -265,7 +272,8 @@ Page({
     //   接上 R149 就写好的 units.convertQtyText：从底层基准量换算，不是拿显示文本连乘
     //   （连乘会在「克→两→克」反复切时累积误差）。
     //   🔴 定稿#2：**纯切单位绝不更新 enteredQty/enteredUnit** —— 老板的原始留痕保住。
-    const baseQty = units.toBase(this.data.convQty, oldU);
+    const kept = String(this.data.convQty || '');   // 切换前的原值（toast 要用，不能用 setData 后的新值）
+    const baseQty = units.toBase(kept, oldU);
     const newQty = units.convertQtyText(String(baseQty), units.baseWordOf(oldU), u);
     const cf = String(baseQty);   // convert_factor 恒为基准单位量（定稿 I3）
     this.setData({
@@ -275,8 +283,10 @@ Page({
       convertTouched: true,
       // enteredQty / enteredUnit **不动**
     }, () => this.refreshUnitHint());
+    // 🔴 R896gj：toast 必须用**切换前**的原值 —— setData 后 this.data.convQty 已是新值，
+    //   旧代码打出「已换算：0.025 克 = 0.025 公斤」（旧侧也写成新值）= 提示说谎。
     wx.showToast({
-      title: TERMS.card.convUnitSwappedHint(this.data.convQty, oldU, newQty, u),
+      title: TERMS.card.convUnitSwappedHint(kept, oldU, newQty, u),
       icon: 'none', duration: 2500,
     });
   },
