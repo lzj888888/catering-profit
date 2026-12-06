@@ -130,6 +130,8 @@ Page({
       unpinAction: TERMS.card.unpinAction,
       // M3.16（批次 C）套餐标记
       cardTypeCombo: TERMS.card.cardTypeCombo,
+      // R896v（三司会诊 R896u）：成本卡「旧价」标记（WXML 用到即须注册，缺键=真机静默空白）
+      staleTag: TERMS.card.staleTag,
       comboInsightLoseWarn: TERMS.card.comboInsightLoseWarn,
       // R191：原料库 / 外卖 / 对账 的入口已从本页顶部撤走 —— 改由 pages/m3/hub 枢纽页承接
       //   （「找东西」与「去别处」混在同一行、还共用同一个 .tool-btn 样式 ⇒ 分类说不明白）。

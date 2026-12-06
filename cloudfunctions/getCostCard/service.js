@@ -91,4 +91,40 @@ function groupLinesByCard(rows) {
   return byRow;
 }
 
-module.exports = { cardToOutput, lineToOutput, groupLinesByCard, ERROR_CODES };
+/**
+ * 🔴 R896v（三司会诊 R896u 定案）：这张卡是不是「按旧价算的」。
+ *
+ * 为什么要有（实测后果）：巴沙鱼 10 元 → 100 元，成本卡里的酸菜鱼还是 0.15 元，
+ *   实际该是 1.50 元。老板在**列表**上扫一眼看到 0.15，按它定价 ⇒ 每份亏 1.35 元，且零提示。
+ *   列表是决策界面，显示旧数据不标注 = 误导性决策依据。
+ *
+ * 判据（刻意 fail-closed，宁可少标不可误标）：
+ *   · 只比 **net_unit_cost 快照 vs 原料当前净料单位成本** —— 不比 purchase_price：
+ *     换算率/出成率变了但净料价没变时，对菜品成本毫无影响，标「旧价」就是误报。
+ *   · 手工行（input_type=2）没有原料档案 ⇒ 跳过
+ *   · 套餐子卡行（line_type=2）成本来自子卡 ⇒ 跳过（子卡自己有独立提示）
+ *   · 原料已软删 / 查不到当前净料价 ⇒ **不标**（无法比较时不能瞎标）
+ *   · 空卡 / 无行 ⇒ 不标
+ *
+ * @param {Array} lines 该卡明细行（含 material_id / net_unit_cost / input_type / line_type）
+ * @param {Map<string, number>} curNetByMat material_id → 当前 net_unit_cost（万分之元）
+ * @returns {{stale: boolean, names: string[]}} names 最多 3 个，供提示用
+ */
+function isPriceStale(lines, curNetByMat) {
+  const out = { stale: false, names: [] };
+  if (!Array.isArray(lines) || !curNetByMat) return out;
+  for (const l of lines) {
+    if (Number(l.input_type) === 2 || Number(l.line_type) === 2) continue;
+    const mid = String(l.material_id || '');
+    if (!mid || !curNetByMat.has(mid)) continue;
+    const cur = Number(curNetByMat.get(mid));
+    const snap = Number(l.net_unit_cost);
+    if (Number.isFinite(cur) && Number.isFinite(snap) && cur !== snap) {
+      out.stale = true;
+      if (out.names.length < 3) out.names.push(String(l.material_name || ''));
+    }
+  }
+  return out;
+}
+
+module.exports = { cardToOutput, lineToOutput, groupLinesByCard, isPriceStale, ERROR_CODES };

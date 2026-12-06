@@ -12,7 +12,7 @@ const { resolveAuth, assertShopOwner } = common;
 const { ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { comboInsight } = common.comboDerive;         // M3.16 套餐（派生层单源）
-const { cardToOutput, groupLinesByCard } = require('./service');
+const { cardToOutput, groupLinesByCard, isPriceStale } = require('./service');
 const { validateInput } = require('./validate');
 const { resolveEffectiveCards, assessCardTrust } = require('./resolve'); // P0-0 护栏：所有成本计算经此取「生效卡」
 
@@ -69,8 +69,20 @@ exports.main = async (event) => {
   }
 
   // 🔴 R547（M6）：**一次**取全店明细行（见 groupLinesByCard 头注）。空店也要能过（返回空 Map）。
-  const linesRes = await da.listAll('shop_cost_card_line', { shop_id: shopId });
+  // 🔴 R896v：**与原料表并行取**（不串行加一次往返）——「这卡是不是旧价」要在列表页算出来。
+  const [linesRes, matsRes] = await Promise.all([
+    da.listAll('shop_cost_card_line', { shop_id: shopId }),
+    da.listAll('shop_material', { shop_id: shopId }),
+  ]);
   const linesByRow = groupLinesByCard((linesRes && linesRes.data) || []);
+  // 🔴 R896v（三司会诊 R896u 定案）：原料**当前**净料单位成本表（万分之元）。
+  //   判「旧价」只能比 **净料单位成本**，不能比采购价 —— 换算率/出成率变了但净料价没变的，
+  //   对菜品成本没有影响，标「旧价」就是误报（豆包判据）。
+  const curNetByMat = new Map();
+  for (const m of ((matsRes && matsRes.data) || [])) {
+    const mid = String(m.id || m._id || '');
+    if (mid) curNetByMat.set(mid, Number(m.net_unit_cost));
+  }
 
   const list = [];
   for (const card of targets) {
@@ -99,6 +111,20 @@ exports.main = async (event) => {
     const trust = assessCardTrust(card, out.lines);
     out.trustworthy = trust.trustworthy;
     out.missing = trust.missing;
+    // 🔴 R896v（三司会诊 R896u 定案）：**列表页要告诉老板「这张卡是按旧价算的」**。
+    //   为什么必须有：列表是老板的**决策界面**（扫一眼判断要不要调价），
+    //   显示一个按旧价算的成本却不标注 = 给出误导性决策依据（功夫判据）。
+    //   实测后果：巴沙鱼 10→100，卡上还是 0.15 元，实际该是 1.50 元 ⇒ 老板按 0.15 定价，亏 1.35/份。
+    //   判据（fail-closed，宁可少标不可误标）：
+    //     · 只比 **net_unit_cost 快照 vs 原料当前 net_unit_cost**（不比采购价，避免换算率变化误报）
+    //     · 手工行（input_type=2）无原料档案 ⇒ 跳过
+    //     · 套餐子卡行（line_type=2）成本来自子卡 ⇒ 跳过
+    //     · 原料已软删/查不到当前净料价 ⇒ **不标**（无法比较时不能瞎标）
+    //   性能：原料表与明细行**并行**取，不增加往返次数；不是 N 张卡各查一次。
+    //   判断本体在 service.js::isPriceStale（纯函数，本机自测可覆盖；此处只取数喂它）。
+    const staleOut = isPriceStale(out.lines, curNetByMat);
+    out.price_stale = staleOut.stale;
+    out.stale_names = staleOut.names;
     // M3.16 套餐：装配三个显示信息（顾客省 / 我少赚 / 成本结构）。
     //   子卡单份成本与挂牌价取**锁定版本**（sub_version）的子卡 doc；子卡已软删 ⇒ 回退明细行快照。
     if (out.card_type === 3) {

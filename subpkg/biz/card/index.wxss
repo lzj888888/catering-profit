@@ -38,3 +38,12 @@
  * 原来只有一个 link 时靠 .meta-row 的 space-between 分成两端；
  * 加第二个后必须包一层 flex，否则两个 link 被推到两侧、中间空一大片。*/
 .meta-links { display: flex; align-items: center; flex: none; }
+
+/* 🔴 R896v（三司会诊 R896u）：成本卡「旧价」标记。
+   琥珀色而非红色 —— 这是「价格过期」（提醒），不是「数据损坏/算错」（警报）。
+   尺寸沿用 .tag，不额外放大：它是状态标签，不是操作按钮。 */
+.tag-stale {
+  color: #925100;
+  background: #fdf0cd;
+  border: 1rpx solid #f0c46a;
+}
