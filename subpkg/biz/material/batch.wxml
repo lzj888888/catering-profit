@@ -9,6 +9,9 @@
          老板"不知道怎么排列"是最大的录入门槛，示例行是最低成本的教程。 -->
     <view class="top-row">
       <button class="btn-small ghost ops-btn" bindtap="onCopyTemplate">{{t.tplCopy}}</button>
+      <!-- 🔴 R896r（S3）：导出 Excel 模板（带现有原料）—— 改价 → Excel 里批量改 → 粘回本页。
+           与「复制文字模板」并列：文字模板给新手照格式，Excel 模板给已有原料的店批量改价。 -->
+      <button class="btn-small ghost ops-btn" bindtap="onExportTpl">{{t.tplExport}}</button>
     </view>
     <!-- 🔴 R896（三家一致 C）：本批默认分类 —— 整批同一类（如全是冷冻品）时选一次即可。
          仅对**没写分类列**的行生效；行级写了分类就以行为准。 -->

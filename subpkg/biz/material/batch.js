@@ -18,6 +18,8 @@
 const api = require('../../../utils/api.js');
 const units = require('../../../utils/units.js');
 const batch = require('./materialBatch.js');
+// R896r（三司会诊 S3）：导出投递单源（落盘 + 打开 + 打不开时转发兜底）
+const exportFile = require('../../../utils/exportFile.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 
 // 并发批次：一次 5 条。太大 ⇒ 云函数并发超限；太小 ⇒ 60 条要等太久
@@ -68,6 +70,8 @@ Page({
       batchCatLabel: TERMS.card.matBatchDefaultCat,
       catHint: TERMS.card.matBatchCatHint,
       tplCopy: TERMS.card.matBatchTplCopy,
+      // R896r（S3）：导出 Excel 模板（WXML 用到即须注册，缺键 = 真机静默空白）
+      tplExport: TERMS.card.matBatchTplExport,
       // R896b：WXML 用到即须在 t 里注册（check_page_terms 判据：缺键 = 真机静默空白）
       selectDiff: TERMS.card.matBatchSelectDiff,
       priceNote: TERMS.card.matBatchPriceNote,
@@ -124,6 +128,71 @@ Page({
       data: tpl,
       success: () => wx.showToast({ title: this.data.t.tplCopied, icon: 'none', duration: 3000 }),
     });
+  },
+
+  // 🔴 R896r（三司会诊 S3 定案）：**导出 Excel 模板**（带现有原料 + 测试示例 + 填写说明）。
+  //   为什么必须有：现状「改价」只能在小程序里一条条点（50 条原料 = 点 50 次）。
+  //   导出 → Excel 里改价/加新品 → 粘回这个页面（onParse→onSave）= 批量改价闭环。
+  //   设计要点（两家审过）：
+  //     · 表 1「原料导入」= 老板**真实原料**（含原料ID，仅供核对/追溯；导入不依赖它，
+  //       现有导入靠「名称+规格+单价」指纹匹配，已能正确识别改价/新增/异规格）
+  //     · 表 2「填写说明」= 2 条 `测试-` 前缀示例 + 填写规则。**示例放说明页、不混进数据表**
+  //       —— 豆包反对「按 `测试-` 前缀跳过」：老板真有一条原料叫「测试-牛肉」会被静默漏导。
+  //     · 换算拆三列（每采购单位数量 / 规格单位 / 出成率），不写自然语言单元格，
+  //       从格式上杜绝「20公斤」vs「20kg」vs「20斤」的歧义。
+  //     · 免费（这是把老板自己的数据还给他；锁住等于数据绑架，也断了批量改价的路）
+  async onExportTpl() {
+    wx.showLoading({ title: TERMS.exp.exportIng, mask: true });   // 转圈标题必须走 terms（S6 判据）
+    try {
+      const r = await api.call('getMaterial', {});
+      const list = (r && (r.list || (r.data && r.data.list))) || [];
+      const HEAD = [
+        '原料ID（勿改）', '原料名称', '规格', '采购单位', '单价(元/采购单位)',
+        '每采购单位数量', '规格单位', '出成率(%)', '净料成本(元/规格单位)',
+      ];
+      const rows = list.map((m) => {
+        const net = (m.net_unit_cost || 0) / 10000;
+        return [
+          m.id || m._id || '',
+          m.name || '',
+          m.brand_spec || '',
+          m.purchase_unit || '',
+          ((m.purchase_price_fen || 0) / 100).toFixed(2),
+          m.convert_factor || '',
+          m.base_unit || units.baseWordOf(m.purchase_unit || '斤'),
+          m.yield_rate || 100,
+          net > 0 ? net.toFixed(6) : '',
+        ];
+      });
+      const sheets = [{
+        name: '原料导入',
+        header: HEAD,
+        rows,
+      }, {
+        name: '填写说明',
+        header: ['项目', '怎么填', '说明'],
+        rows: [
+          ['测试-巴沙鱼', '件 | 195 | 20 | kg | 95', '示例行（请照这个格式填你的原料，示例本身不用导入）'],
+          ['测试-生抽', '桶 | 380 | 5000 | ml | 100', '示例行（液体按毫升，秤重按克，按个数就选「个」）'],
+          ['原料ID（勿改）', '留空=新建；有值=改这条', '改价时这一列别动，系统靠它和「名称+规格」一起认'],
+          ['每采购单位数量 + 规格单位', '例：20 + kg = 一件20公斤', '⚠️ 只填数字和下拉单位，别写「20公斤」这种句子（会被判红）'],
+          ['出成率', '填 95 表示 95%', '⚠️ 别填 0.95（那是 0.95%，会差 100 倍，系统会拦你确认）'],
+          ['单价', '元/采购单位', '例：一件 195 元 → 填 195；一桶 380 元 → 填 380'],
+          ['导回方法', '改完保存 → 全选复制 → 粘到批量录入页', '小程序：原料 → 批量录入 → 粘贴 → 解析 → 导入'],
+        ],
+      }];
+      const d = await api.call('exportData', {
+        scope: 'm3_material_tpl',
+        format: 'xlsx',
+        sheets,
+        client_request_id: 'mtpl_' + Date.now(),
+      });
+      wx.hideLoading();
+      exportFile.deliver(d);
+    } catch (e) {
+      wx.hideLoading();
+      api.toastError(e);
+    }
   },
 
   async onParse() {

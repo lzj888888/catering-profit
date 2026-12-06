@@ -492,7 +492,7 @@ exports.main = async (event) => {
   // M3.28（批次 Q3）：判定下沉到单源 common/entitlement.js —— 理由见该文件头注。
   //   ⚠️ 不许在本函数里写第二遍 `expireAt > nowUtc()`：付费语义一旦分叉，"导出"与"S1 套餐"就会给出两个答案。
   //   🔴 M2 导出（矩阵 + 对比表，isM2FreeExport）**跳过**此判定（引流免费，见上方 A6 注释）。
-  if (!isFreeExport) {
+  if (!isM2FreeExport && !isMaterialTplFree) {   // 两个免费 scope 都跳过付费墙（M2 引流件 + 原料模板）
     const canExport = await hasFeature(db, userId, 'export');
     if (!canExport) return fail(ERROR_CODES.FEATURE_LOCKED, '导出需开通真实利润');
   }

@@ -437,8 +437,12 @@
     });
   }
   const nameKeys = Object.keys(nameMap).sort();
-  check('D1 SHEET_NAME 四键齐且对号（m1_report / m3_cards / m2_compare / m2_matrix）',
-    nameKeys.length === 4 && nameMap.m3_cards === '菜品成本卡' && nameMap.m2_compare === '方案对比' && nameMap.m2_matrix === '场景矩阵',
+  // 🔴 R896r：判据从「恰好四键」放宽为「这四个 scope 必须都在且对号」——
+  //   新增合法 scope（本轮 m3_material_tpl 原料导入模板）不该被判红。
+  //   ⚠️ 仍然守「对号」：改错表名（比如 m3_cards 写成别的）照样红，只放开"多出来"。
+  check('D1 SHEET_NAME 四 scope 齐且对号（m1_report / m3_cards / m2_compare / m2_matrix 均在场，允许多出合法 scope）',
+    nameKeys.length >= 4 && !!nameMap.m1_report && nameMap.m3_cards === '菜品成本卡'
+      && nameMap.m2_compare === '方案对比' && nameMap.m2_matrix === '场景矩阵',
     JSON.stringify(nameMap));
   // m3_cards 单表形态（表头与列序照 exportData 的真实实现）
   const M3_HEADER = ['card_code', '菜品名称', '版本', '单份成本(元)', '建议售价(元)', '毛利率%', '核算模式'];

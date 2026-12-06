@@ -79,8 +79,11 @@ chk(/validateClean\(/.test(mxBody),
 const exp = read('cloudfunctions/exportData/index.js');
 chk(/scope\s*===\s*'m2_matrix'/.test(exp), 'exportData 缺少 m2_matrix scope');
 chk(/isM2FreeExport/.test(exp), 'exportData 缺少 M2 免费导出豁免标记 isM2FreeExport');
-chk(/if\s*\(\s*!isM2FreeExport\s*\)\s*\{[\s\S]*hasFeature/.test(exp),
-  'exportData 未对 m2_matrix 显式跳过付费墙判定（hasFeature 必须包在 if(!isM2FreeExport) 内）');
+// 🔴 R896r：判据从「if(!isM2FreeExport) 单独一行」放宽为「该条件参与付费墙判定」——
+//   新增免费 scope（原料导入模板）后会写成 `if (!isM2FreeExport && !isMaterialTplFree)`，
+//   那同样是正确实现，不该判红。仍守核心：hasFeature 必须被这个条件包住。
+chk(/if\s*\(\s*!isM2FreeExport[\s\S]{0,120}\{[\s\S]{0,400}hasFeature/.test(exp),
+  'exportData 未对 m2_matrix 显式跳过付费墙判定（hasFeature 必须被 !isM2FreeExport 条件包住）');
 
 // ===== 3. 术语双副本一致 =====
 const t1 = read('miniprogram/i18n/terms.js');

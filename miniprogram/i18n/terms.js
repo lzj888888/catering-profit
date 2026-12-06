@@ -2353,6 +2353,9 @@ const TERMS = {
     matBatchCatNone: '不设（未写的行归「其他」）',
     matBatchCatHint: '第 7 列可写分类（肉类/蔬菜/干货/调味/包材/其他）；不写就按「本批默认分类」算',
     matBatchTplCopy: '复制空表模板',
+    // 🔴 R896r（S3）：导出 Excel 模板（带现有原料 + 测试示例 + 填写说明）——
+    //   与「复制空表模板」并列：文字版教格式，Excel 版供批量改价后粘回。
+    matBatchTplExport: '导出 Excel 模板',
     matBatchTplCopied: '已复制，粘到备忘录或 Excel 里照着改',
     matBatchDupInBatch: '本表内同名 —— 多半是粘了两遍，请只勾一条（同名不同规格可两条都建）',
     // 🔴 R896b（三家一致）：跨月/多次导入 —— 库里已有同规格但价格变了，默认不勾，让老板显式选
