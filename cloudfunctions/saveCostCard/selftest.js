@@ -21,12 +21,15 @@ function check(name, cond, detail) {
 }
 
 // ===================== 原料台账（可用本次保存） =====================
+// 🔴 R896q：mock 必须带 convert_factor —— 云端 saveMaterial/validate 强制 cf>0，
+//   真实档案不可能缺这个字段。改前 mock 只给 net_unit_cost，被 S2「缺换算不许进卡」打挂，
+//   那不是拦截过严，是脚手架不真实（补字段，不放松业务红线）。
 const mats = new Map([
-  ['ji',    { id: 'ji',    name: '鸡胸肉', is_virtual: false, net_unit_cost: netUnitCostWan(1500, 500, 90) }], // 333
-  ['hua',   { id: 'hua',   name: '花生米', is_virtual: false, net_unit_cost: netUnitCostWan(1000, 500, 100) }],
-  ['gan',   { id: 'gan',   name: '干辣椒', is_virtual: false, net_unit_cost: netUnitCostWan(2000, 500, 100) }],
-  ['cong',  { id: 'cong',  name: '葱姜蒜', is_virtual: false, net_unit_cost: netUnitCostWan(500, 500, 100) }],
-  ['you',   { id: 'you',   name: '调料油', is_virtual: false, net_unit_cost: netUnitCostWan(1000, 500, 100) }],
+  ['ji',    { id: 'ji',    name: '鸡胸肉', is_virtual: false, convert_factor: 500, net_unit_cost: netUnitCostWan(1500, 500, 90) }], // 333
+  ['hua',   { id: 'hua',   name: '花生米', is_virtual: false, convert_factor: 500, net_unit_cost: netUnitCostWan(1000, 500, 100) }],
+  ['gan',   { id: 'gan',   name: '干辣椒', is_virtual: false, convert_factor: 500, net_unit_cost: netUnitCostWan(2000, 500, 100) }],
+  ['cong',  { id: 'cong',  name: '葱姜蒜', is_virtual: false, convert_factor: 500, net_unit_cost: netUnitCostWan(500, 500, 100) }],
+  ['you',   { id: 'you',   name: '调料油', is_virtual: false, convert_factor: 500, net_unit_cost: netUnitCostWan(1000, 500, 100) }],
 ]);
 
 // ===== ① 快照构建 + 成本计算（落库整数分）=====

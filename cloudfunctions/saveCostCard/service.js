@@ -39,6 +39,15 @@ function buildSnapshotLines(cardLines, materialsById) {
   const lines = [];
   const childVirtualIds = [];
   for (const ln of (cardLines || [])) {
+    // 🔴 R896q（三司会诊定案·S2）：**缺换算的原料不许进成本卡**。
+    //   实测后果：convert_factor<=0 时 netUnitCostWan 按 1 算 ⇒ 若原料档案里 net 是 0，
+    //   菜品该项成本算成 **0 分**（不是虚高，是虚低）⇒ 毛利虚高、零报错。
+    //   口径（两家审过的精确分支，不用 `!== 2` 那种会把未来新类型静默放过的写法）：
+    //     · 原料行(input_type=1)：cf 必须 >0 且有限；否则整卡拒收（原子性：一行非法全卡不存）
+    //     · 手工行(input_type=2)：**不受本校验约束**（它没有原料档案，正常路径已被
+    //       index.js:195 的 .filter(l => l.input_type !== 2) 挡在外面；此处 continue 是防御未来直调）
+    //     · 虚拟原料(is_virtual)：不受 cf 约束（成本来自子卡汇总，本身不是采购原料）
+    if (Number(ln.input_type || 1) === 2) continue;
     const mat = materialsById.get(String(ln.material_id));
     if (!mat) {
       const e = new Error(`原料 ${ln.material_id} 不存在或已软删`);
@@ -46,6 +55,14 @@ function buildSnapshotLines(cardLines, materialsById) {
       throw e;
     }
     if (mat.is_virtual) childVirtualIds.push(String(ln.material_id));
+    if (!mat.is_virtual) {
+      const cf = Number(mat.convert_factor);
+      if (!Number.isFinite(cf) || cf <= 0) {
+        const e = new Error(`原料「${mat.name || ln.material_id}」缺少换算（1 个采购单位等于多少克/毫升/个），无法算成本。请先去原料档案补全，再建这张成本卡。`);
+        e.code = 'MATERIAL_CONVERT_MISSING';
+        throw e;
+      }
+    }
     lines.push({
       material_id: String(ln.material_id),
       material_name: mat.name || '',
