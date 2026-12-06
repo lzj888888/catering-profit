@@ -155,7 +155,7 @@ const CASES = [
   { key: 'check_unit_display', rel: 'tools/check_unit_display.js' },
   { key: 'check_material_convert_guard', rel: 'tools/check_material_convert_guard.js' },   // 10 条（Q-①~⑩）
   { key: 'check_material_tpl_export', rel: 'tools/check_material_tpl_export.js' },   // 17 条（S-①~⑥）
-  { key: 'check_card_stale_tag', rel: 'tools/check_card_stale_tag.js' },   // 33 条（V-①~⑫ 单品 + C-①~⑪ 套餐 + D-①~⑨ 按当前价）
+  { key: 'check_card_stale_tag', rel: 'tools/check_card_stale_tag.js' },   // 39 条（V-①~⑫ 单品 + C-①~⑪ 套餐 + D-①~⑨ 当前价 + E-①~⑥ 口径用词）
   { key: 'check_material_convert_display', rel: 'tools/check_material_convert_display.js' },   // 9 条（C-①~⑥）   // 16 条（D-①~⑦，含反恒真）
   { key: 'check_material_batch', rel: 'tools/check_material_batch.js' }, // 34 条（R204：A 解析行为 9 / B 页面接线 8 / C 护栏 4 / D 正负样本 2；R211 补 3：带分隔符的空行必须按空行跳过——逗号 ⑩ / 分号 ⑪ / 40 行模板压力 ⑫；R443 补 8：菜品卡「粘贴配料表」解析 C2-①~⑧）；R705 补 15：粘错表整表拦（E-③④）/ 三列「名|规格|价」（E-①②）/ 不猜「68元」（E-⑥b）/ 全坏不给死按钮（E-⑨⑨b）/ 定宽类回归（E-⑩）/ disabled 属性选择器（E-⑪⑫）
   { key: 'check_home_ui_v3', rel: 'tools/check_home_ui_v3.js' }, // 32 条（R207：S 护栏 5 / A 头卡 13 / B 口径 4 / C 模块卡与入口保全 7 / D 全局单源 3；A-⑬~⑮=R298 hasProfit 必须以「有账本记录」为前置，否则新用户看到 ¥0.00）

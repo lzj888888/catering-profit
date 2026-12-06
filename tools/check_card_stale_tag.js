@@ -184,6 +184,25 @@ ck('D-⑨ 前端渲染 current_cost，且成本不可信时不给百分比',
   /current_cost/.test(wxml) && /costBad\) \? null : c\.current_margin_pct/.test(fs.readFileSync(path.join(ROOT, 'subpkg', 'biz', 'card', 'index.js'), 'utf8')),
   '');
 
+// ===== E 组：口径与用词（R896cc 全链路走查 P1）=====
+console.log('\n----- E 口径分开说（单品=原料价 / 套餐=子卡成本） -----');
+const termsSrc2 = fs.readFileSync(path.join(ROOT, 'miniprogram', 'i18n', 'terms.js'), 'utf8');
+ck('E-① 套餐有独立的「应为」前缀（不复用单品的"按当前原料价"）',
+  termsSrc2.indexOf('comboCurCostHint:') >= 0, '');
+const mSingle = /curCostHint: '([^']+)'/.exec(termsSrc2);
+const mCombo = /comboCurCostHint: '([^']+)'/.exec(termsSrc2);
+ck('E-② 两个前缀**必须不同**（口径不同却用同一句话 = 误导定价）',
+  !!(mSingle && mCombo) && mSingle[1] !== mCombo[1],
+  (mSingle ? mSingle[1] : '?') + ' / ' + (mCombo ? mCombo[1] : '?'));
+ck('E-③ 套餐前缀明确说「子卡」（而不是含糊说成本）',
+  !!(mCombo && mCombo[1].indexOf('子卡') >= 0), mCombo ? mCombo[1] : '?');
+ck('E-④ 前端按 card_type 分开用两个前缀',
+  /item\.card_type === 3 \? t\.comboCurCostHint : t\.curCostHint/.test(wxml), '');
+ck('E-⑤ 用词不含「子菜」（老板不懂内部术语，统一叫「菜品」）',
+  termsSrc2.indexOf('子菜') < 0, termsSrc2.indexOf('子菜') < 0 ? '已无' : '仍有「子菜」');
+ck('E-⑥ 毛利率数字与前缀之间有空格（拼接不粘连）',
+  /\{\{t\.grossMargin\}\} \{\{item\.current_margin\}\}/.test(wxml), '');
+
 console.log('\n===== 成本卡旧价标记守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 if (failN) { console.log('失败：'); fails.forEach((f) => console.log('  · ' + f)); }
 process.exit(failN ? 1 : 0);

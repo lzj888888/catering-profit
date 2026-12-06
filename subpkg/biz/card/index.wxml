@@ -128,7 +128,7 @@
            ⇒ 不顺畅、结果也不放心（李老师原话：「不可能拿半年前的成本去做这个价格」）。
          为什么只在本卡有标记时出现：没变的卡这两个数和上面一样，多一行就是噪音。 -->
     <view class="muted cur-cost" wx:if="{{item.current_cost_fen !== null && item.current_cost_fen >= 0}}">
-      {{t.curCostHint}}{{t.cur}}{{item.current_cost}}<text wx:if="{{item.current_margin !== null}}">（{{t.grossMargin}}{{item.current_margin}}%）</text>
+      {{item.card_type === 3 ? t.comboCurCostHint : t.curCostHint}}{{t.cur}}{{item.current_cost}}<text wx:if="{{item.current_margin !== null}}">（{{t.grossMargin}} {{item.current_margin}}%）</text>
     </view>
 
     <!-- 🔴 R192：操作行 —— 「历史版本」「同步最新价」**必须看得见**。

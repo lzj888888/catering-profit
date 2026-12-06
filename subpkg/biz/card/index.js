@@ -136,6 +136,8 @@ Page({
       comboStaleTag: TERMS.card.comboStaleTag,
       // R896aa：按当前原料价应为多少（WXML 用到即须注册，缺键=真机静默空白）
       curCostHint: TERMS.card.curCostHint,
+      // R896cc：套餐的「应为」口径不同（按子卡最新成本，不是原料价）
+      comboCurCostHint: TERMS.card.comboCurCostHint,
       comboInsightLoseWarn: TERMS.card.comboInsightLoseWarn,
       // R191：原料库 / 外卖 / 对账 的入口已从本页顶部撤走 —— 改由 pages/m3/hub 枢纽页承接
       //   （「找东西」与「去别处」混在同一行、还共用同一个 .tool-btn 样式 ⇒ 分类说不明白）。

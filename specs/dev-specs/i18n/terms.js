@@ -2367,6 +2367,11 @@ const TERMS = {
     // 🔴 R896aa（李老师拍板）：成本卡上直接给「按当前原料价应为多少」——只算不写库。
     //   李老师原话：「团购定价要的是此刻的真实成本，不可能拿半年前的成本去做这个价格」。
     curCostHint: '按当前原料价应为 ',
+    // 🔴 R896cc（全链路走查 P1）：**套餐的「应为」口径与单品不同，必须分开说**。
+    //   单品 = 用当前原料净料价重算（真的是「按当前原料价」）；
+    //   套餐 = 用子卡最新已发布版本的成本重算（子卡自己可能还是旧价）。
+    //   混用一句「按当前原料价应为」会让老板以为套餐也直接跟着原料价走 —— 口径不符。
+    comboCurCostHint: '按子卡最新成本应为 ',
     matBatchTplCopied: '已复制，粘到备忘录或 Excel 里照着改',
     matBatchDupInBatch: '本表内同名 —— 多半是粘了两遍，请只勾一条（同名不同规格可两条都建）',
     // 🔴 R896b（三家一致）：跨月/多次导入 —— 库里已有同规格但价格变了，默认不勾，让老板显式选
@@ -2590,11 +2595,11 @@ const TERMS = {
     cardTypeDish: '单品菜品',
     cardTypeCombo: '套餐',
     cardTypeHint: '选「套餐」后，内容从下面「菜品库」里已有的菜添加',
-    comboSubCardTitle: '套餐包含的子菜',
-    comboSubCardPh: '选择子菜',
+    comboSubCardTitle: '套餐包含的菜品',
+    comboSubCardPh: '选择菜品',
     comboSubCardQty: '份数',
-    comboAddSubCard: '+ 添加子菜',
-    comboPickEmpty: '暂无可用子菜（先建单品菜品）',
+    comboAddSubCard: '+ 添加菜品',
+    comboPickEmpty: '暂无可用菜品（先建一道单品菜）',
     // 🔴 R443：菜品卡「批量粘贴配料」——老板手上是 Excel/微信里的配方，别逼他一格一格敲
     pasteTitle: '批量粘贴配料',
     // 🔴 R570（李老师：「在那个空格长按就能粘贴嘛」）：控件本来就是 textarea（长按天然出粘贴、
@@ -2624,7 +2629,7 @@ const TERMS = {
     comboInsightMerchantLose: '我少赚了',
     comboInsightLoseWarn: '这个套餐在拉低你的毛利',
     comboInsightCostShare: '成本结构',
-    // R822：套餐真实成本含辅料/损耗时，各子菜占比加不满 100% —— 把差额单独列出来，
+    // R822：套餐真实成本含辅料/损耗时，各菜品占比加不满 100% —— 把差额单独列出来，
     //   否则老板照着加一遍对不上，会以为系统算错（静默骗人比报错更伤）。
     comboOtherCost: '辅料和损耗',
     // P1 · 套餐本身毛利（售价 − 套餐成本）
@@ -2649,7 +2654,7 @@ const TERMS = {
     grouponPromo: '推广费（元，选填）',
     grouponPromoNote: '填这一单实际花的钱，不是百分比；达人分佣若按成交比例结算，请先折算成元再填',
     grouponCostBadTip: '这张卡有原料还没填价，成本算不全，先回成本卡补齐再算（不然毛利率会显示成 100%）',
-    grouponCostSnapshot: '套餐成本锁定为建卡时的快照；子菜之后改价或改配方不会自动更新。若此后改过子菜，请回成本卡查看差额提示并重算，否则此处毛利会失准；未改过可直接使用。',
+    grouponCostSnapshot: '套餐成本锁定为建卡时的快照；菜品之后改价或改配方不会自动更新。若此后改过菜品，请回成本卡查看差额提示并重算，否则此处毛利会失准；未改过可直接使用。',
     grouponCommissionFormula: '佣金算式',
     grouponStaleTip: '旧结果 · 参数已修改，点「算到手」更新',
     grouponCalc: '算到手',
