@@ -225,6 +225,15 @@ const REGISTRY = {
     'IDENT|detailSumYuan * 100|#1': ['money', '成本引擎：明细高精度合计（元）→ 整数分'],
     'IDENT|rawTotalYuan * 100|#1': ['money', '成本引擎：原辅料合计（元）→ 整数分（落库值）'],
   },
+  // 🔴 R896aa：getCostCard 为算「按当前原料价应为多少」新增了成本引擎第四份扁平派生副本
+  //   （逐字复制自 saveCostCard/service.js）。这 4 处 `* 100` 与那份**同源同口径**，
+  //   已由 m3-engine-parity（各副本行为等价，实测不一致=0）兜底，此处按同一语义登记。
+  'cloudfunctions/getCostCard/service.js': {
+    'PAREN|) * 100|#1': ['ratio', 'calcCostCard：毛利率 毛利÷售价 → 百分数（与三副本同源）'],
+    'IDENT|yuan * 100|#1': ['money', '成本引擎副本：行净料成本（元）→ 整数分'],
+    'IDENT|detailSumYuan * 100|#1': ['money', '成本引擎副本：明细高精度合计（元）→ 整数分'],
+    'IDENT|rawTotalYuan * 100|#1': ['money', '成本引擎副本：原辅料合计（元）→ 整数分'],
+  },
   'cloudfunctions/saveCostCard/validate.js': {
     'IDENT|card.auxYuan * 100|#1': ['money', '入参宽松通道：辅料（元）→ 分'],
     'IDENT|card.priceYuan * 100|#1': ['money', '入参宽松通道：售价（元）→ 分'],

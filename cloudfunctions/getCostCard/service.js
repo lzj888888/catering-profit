@@ -171,4 +171,117 @@ function isComboStale(lines, latestCardByCode) {
   return out;
 }
 
-module.exports = { cardToOutput, lineToOutput, groupLinesByCard, isPriceStale, isComboStale, ERROR_CODES };
+/**
+ * 🔴 R896aa（李老师拍板：「团购定价要的是此刻的真实成本，不是半年前的快照」）：
+ * 按**当前**原料净料价重算这张卡的成本与毛利 —— 只算给你看，**不落库、不动任何数据**。
+ *
+ * 为什么必须有（这是标记的另一半）：标记只说「这卡旧了」，但没给「现在应该是多少」。
+ *   老板拿它做团购定价时，仍然要自己去点同步、再回来看 ⇒ 不顺畅、结果也不放心。
+ *   有了这个数，他一眼就能判断"要不要调价、要不要同步"。
+ *   这同时满足豆包的条件：「批量同步前要看得到成本、毛利前后差异」。
+ *
+ * 口径（必须与 saveCostCard / syncCostCard 完全一致，否则会算出一个"第三个真相"）：
+ *   · 走同一个 calcCostCard 引擎，入参字段与主表同源（loss_rate / aux_fen / price_fen / batch_output）
+ *   · 原料行换成当前 net_unit_cost；手工行(input_type=2)与子卡行(line_type=2)保持原值
+ *   · **套餐**的「当前」= 用子卡**最新已发布版本**的成本重算（与 syncCostCard 的套餐分支同口径；
+ *     子卡自己若也是旧价，那是子卡的问题，套餐同步后拿到的就是这个数）
+ *   · 算不出来（引擎抛错）⇒ 返回 null，**不编数**（fail-closed）
+ *
+ * @param {object} cardDoc   卡的主表 doc（含 loss_rate/aux_cost/price_list/batch_output/calc_mode）
+ * @param {Array}  lines     该卡明细行
+ * @param {Map}    curNetByMat      material_id → 当前 net_unit_cost
+ * @param {Map}    latestCardByCode card_code → 子卡最新版本 doc
+ * @returns {{cost_fen:number, margin_pct:number}|null}
+ */
+function calcCurrentCost(cardDoc, lines, curNetByMat, latestCardByCode) {
+  if (!cardDoc || !Array.isArray(lines) || lines.length === 0) return null;
+  try {
+    const fresh = lines.map((l) => {
+      if (Number(l.input_type) === 2) return l;                 // 手工行：没有原料档案，保持原值
+      if (Number(l.line_type) === 2) {                           // 套餐子卡行：换子卡最新版成本
+        const sub = latestCardByCode && latestCardByCode.get(String(l.sub_card_ref || ''));
+        if (!sub || sub.total_cost == null) return l;             // 找不到就不换（不编数）
+        // 子卡成本(分) × 100 → 万分之元（与 syncCostCard::buildComboLines 同口径）
+        return Object.assign({}, l, { net_unit_cost: Number(sub.total_cost) * 100 });
+      }
+      const cur = curNetByMat && curNetByMat.get(String(l.material_id || ''));
+      return (cur == null) ? l : Object.assign({}, l, { net_unit_cost: Number(cur) });
+    });
+    const out = calcCostCard({
+      mode: cardDoc.calc_mode === 2 ? 'B' : 'A',
+      lines: fresh,
+      auxFen: cardDoc.aux_cost != null ? cardDoc.aux_cost : 0,
+      lossPct: cardDoc.loss_rate != null ? cardDoc.loss_rate : 0,
+      batchOutput: cardDoc.batch_output != null ? cardDoc.batch_output : 0,
+      priceFen: cardDoc.price_list != null ? cardDoc.price_list : 0,
+    });
+    return { cost_fen: out.unit_cost_fen, margin_pct: out.gross_margin_pct };
+  } catch (e) {
+    return null;   // 引擎拒算 ⇒ 不编数
+  }
+}
+
+// 🔴 R896aa：成本引擎**第四份扁平派生副本**（本仓不允许跨云函数共享代码，规范 v1.1 §2 定的是扁平派生）。
+//   ⚠️ 必须与 calcBom / saveCostCard / syncCostCard 三份**行为等价** —— 由 tools/check_m3_engine_parity.js 守。
+//   逐字复制自 saveCostCard/service.js（R298 B2 十进制安全修复已含），未做任何改动。
+function calcCostCard(p) {
+  const lines = (p && Array.isArray(p.lines)) ? p.lines : [];
+  // R81：mode 白名单（断言式）—— 非法值**抛错**，不再静默兜底 A。
+  //   与 validate.js 构成双保险：validate 守入口，这里守引擎（syncCostCard 等旁路也会经过）。
+  //   历史兜底会把 'b' / 2 / 'C' / '' / 缺失 静默当 A ⇒ 成本语义悄悄变错且无报错。
+  //   'INVALID_PARAM' 与 common/errors.js::ERROR_CODES.INVALID_PARAM 同值（Service 层保持零依赖）。
+  if (!p || (p.mode !== 'A' && p.mode !== 'B')) {
+    throw { code: 'INVALID_PARAM', msg: 'card.mode 必须是 "A" 或 "B"（当前值：' + JSON.stringify(p && p.mode !== undefined ? p.mode : null) + '）' };
+  }
+  const mode = p.mode;
+  const lossPct = p && Number.isFinite(p.lossPct) ? p.lossPct : 0;
+  const auxFen = (p && Number.isFinite(p.auxFen)) ? p.auxFen : 0;
+
+  let detailSumYuan = 0;
+  const lineOut = [];
+  for (const ln of lines) {
+    const qty = Number(ln.quantity) || 0;
+    const wan = Number(ln.net_unit_cost) || 0;
+    const yuan = qty * (wan / 10000);
+    detailSumYuan += yuan;
+    // 🔴 R298（B2）：**十进制安全** —— 原式 `Math.round(<元> * 100)` 在半步（真值恰为 x.xx5）会
+    //   **少进 1 分**（实测 qty=0.1 × 净料 14500 万分之元 ⇒ 真值 14.5 分，原式取 14）。根因与
+    //   `money.yuanToFen` 同一处浮点：`toFixed(10)` 只消 1e-13 量级噪声、不动真实半步。
+    //   成本引擎三副本（calcBom / saveCostCard / syncCostCard）**必须同源同口径**。
+    lineOut.push({ quantity: qty, net_unit_cost: wan, line_net_cost_fen: Math.round(Number((yuan * 100).toFixed(10))) });
+  }
+  const materialTotalFen = Math.round(Number((detailSumYuan * 100).toFixed(10)));
+
+  const divisor = 1 - lossPct / 100;
+  const rawTotalYuan = (detailSumYuan + auxFen / 100) / divisor;
+  let unitCostFen = Math.round(Number((rawTotalYuan * 100).toFixed(10)));
+
+  let batchTotalFen = null;
+  if (mode === 'B') {
+    batchTotalFen = unitCostFen;
+    const out = p.batchOutput && p.batchOutput > 0 ? p.batchOutput : 1;
+    unitCostFen = Math.round(batchTotalFen / out);
+  }
+
+  const priceFen = p && Number.isFinite(p.priceFen) ? p.priceFen : 0;
+  let grossProfitFen = 0, grossMarginPct = 0;
+  if (priceFen > 0) {
+    grossProfitFen = priceFen - unitCostFen;
+    grossMarginPct = Math.round((grossProfitFen / priceFen) * 10000) / 100;
+  }
+  let reversePriceFen = 0;
+  if (p && Number.isFinite(p.targetMarginPct) && p.targetMarginPct > 0 && p.targetMarginPct < 100) {
+    reversePriceFen = Math.round(unitCostFen / (1 - p.targetMarginPct / 100));
+  }
+  return {
+    material_total_fen: materialTotalFen,
+    lines: lineOut,
+    unit_cost_fen: unitCostFen,
+    batch_total_fen: batchTotalFen,
+    gross_profit_fen: grossProfitFen,
+    gross_margin_pct: grossMarginPct,
+    reverse_price_fen: reversePriceFen,
+  };
+}
+
+module.exports = { cardToOutput, lineToOutput, groupLinesByCard, isPriceStale, isComboStale, calcCurrentCost, calcCostCard, ERROR_CODES };

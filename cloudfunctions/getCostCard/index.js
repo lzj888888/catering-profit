@@ -12,7 +12,7 @@ const { resolveAuth, assertShopOwner } = common;
 const { ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { comboInsight } = common.comboDerive;         // M3.16 套餐（派生层单源）
-const { cardToOutput, groupLinesByCard, isPriceStale, isComboStale } = require('./service');
+const { cardToOutput, groupLinesByCard, isPriceStale, isComboStale, calcCurrentCost } = require('./service');
 const { validateInput } = require('./validate');
 const { resolveEffectiveCards, assessCardTrust } = require('./resolve'); // P0-0 护栏：所有成本计算经此取「生效卡」
 
@@ -134,6 +134,20 @@ exports.main = async (event) => {
     const comboOut = isComboStale(out.lines, latestByCode);
     out.combo_stale = comboOut.stale;
     out.combo_stale_refs = comboOut.names;
+    // 🔴 R896aa（李老师拍板「团购定价要的是此刻的真实成本，不是半年前的快照」）：
+    //   有标记时**顺手把「按当前原料价应该是多少」算出来**——只算不落库。
+    //   为什么必须给这个数：标记只说「旧了」，老板仍要自己去点同步再回来看 ⇒ 不顺畅、也不放心。
+    //   给了两个数（现在 / 应为）+ 两个毛利，他一眼就能判断要不要调价、要不要同步。
+    //   这同时满足豆包的条件：「批量同步前要看得到成本、毛利前后差异」。
+    //   只在有标记时算（没变的卡不显示，避免列表多一行噪音）。
+    if (out.price_stale || out.combo_stale) {
+      const cur = calcCurrentCost(card, out.lines, curNetByMat, latestByCode);
+      out.current_cost_fen = cur ? cur.cost_fen : null;
+      out.current_margin_pct = cur ? cur.margin_pct : null;
+    } else {
+      out.current_cost_fen = null;
+      out.current_margin_pct = null;
+    }
     // M3.16 套餐：装配三个显示信息（顾客省 / 我少赚 / 成本结构）。
     //   子卡单份成本与挂牌价取**锁定版本**（sub_version）的子卡 doc；子卡已软删 ⇒ 回退明细行快照。
     if (out.card_type === 3) {

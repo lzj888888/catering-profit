@@ -134,6 +134,8 @@ Page({
       staleTag: TERMS.card.staleTag,
       // R896z：套餐「成本待同步」（与单品「旧价」分开，豆包判据）
       comboStaleTag: TERMS.card.comboStaleTag,
+      // R896aa：按当前原料价应为多少（WXML 用到即须注册，缺键=真机静默空白）
+      curCostHint: TERMS.card.curCostHint,
       comboInsightLoseWarn: TERMS.card.comboInsightLoseWarn,
       // R191：原料库 / 外卖 / 对账 的入口已从本页顶部撤走 —— 改由 pages/m3/hub 枢纽页承接
       //   （「找东西」与「去别处」混在同一行、还共用同一个 .tool-btn 样式 ⇒ 分类说不明白）。
@@ -281,6 +283,16 @@ Page({
           //   ⚠️ 上一版为 `null`（第一次建卡）或 上一版成本 ≤0（数据不全）⇒ **不显示**，
           //      绝不能用 0 当分母算出"涨了无穷多"或"涨了 100%"。
           driftText: costDriftText(c),
+          // 🔴 R896aa（李老师拍板）：原料价变了、卡还是旧价 ⇒ 把「按当前原料价应为多少」也摆出来。
+          //   为什么给数而不只给标签：老板拿它做团购定价，只看「旧价」两个字定不了价
+          //   （李老师原话：不可能拿半年前的成本去做这个价格）。
+          //   后端已算好（只算不落库）；没标记的卡这里是 null，wxml 据此不渲染。
+          price_stale: !!c.price_stale,
+          combo_stale: !!c.combo_stale,
+          current_cost_fen: (c.current_cost_fen == null) ? null : c.current_cost_fen,
+          current_cost: (c.current_cost_fen == null) ? null : api.fenToYuan(c.current_cost_fen, 2),
+          // 成本不可信时同样不给百分比（与上面 margin 同口径，绝不编数）
+          current_margin: (c.current_margin_pct == null || costBad) ? null : c.current_margin_pct,
         };
       });
       // S0（任务 3）：分类/标签筛选选项 —— 从数据去重（不写死枚举；tag 按逗号分隔后取单项去重）

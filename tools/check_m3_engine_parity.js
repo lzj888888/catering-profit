@@ -63,11 +63,21 @@ check('A-非退化：三份副本全部载入（0 份 = 判据没跑起来）',
   COPIES.every((c) => mods[c] && typeof mods[c].calcCostCard === 'function'));
 
 // 另两份副本存在但**不含计算函数**（如实登记其角色，防止后人以为漏了）
-for (const c of ['getCostCard', 'getCardVersions']) {
+// 🔴 R896aa：getCostCard 不再是「纯映射层」—— 它为了算「按当前原料价应为多少」
+//   新增了第四份引擎副本（本仓不允许跨云函数共享代码，规范 v1.1 §2 走扁平派生）。
+//   ⇒ 登记从「纯映射层」移到「引擎副本」，**必须参与对拍**（否则就是第四个真相源）。
+//   仍在纯映射层的只剩 getCardVersions。
+for (const c of ['getCardVersions']) {
   let m = null;
   try { m = require(path.join(CF, c, 'service.js')); } catch (e) { m = null; }
   check('A-登记：' + c + '/service.js 为纯映射层（不含 calcCostCard，故不参与对拍）',
     !!m && typeof m.calcCostCard !== 'function');
+}
+{
+  let m = null;
+  try { m = require(path.join(CF, 'getCostCard', 'service.js')); } catch (e) { m = null; }
+  check('A-登记：getCostCard/service.js 含 calcCostCard（第四份引擎副本，必须参与对拍）',
+    !!m && typeof m.calcCostCard === 'function');
 }
 
 // ===================== 确定性输入 =====================

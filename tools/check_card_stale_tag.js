@@ -25,7 +25,7 @@
 const path = require('path');
 const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
-const { isPriceStale, isComboStale } = require(path.join(ROOT, 'cloudfunctions', 'getCostCard', 'service.js'));
+const { isPriceStale, isComboStale, calcCurrentCost } = require(path.join(ROOT, 'cloudfunctions', 'getCostCard', 'service.js'));
 
 let pass = 0, failN = 0;
 const fails = [];
@@ -142,6 +142,47 @@ ck('C-⑪ 套餐标签也是 <text> 且点不动（重算要先看差异）',
   /^<text[^\n]*combo_stale[^\n]*$/.test((wxml.match(/<[^\n]*combo_stale[^\n]*/) || [''])[0].trim())
   || !/catchtap|bindtap/.test((wxml.match(/<[^\n]*combo_stale[^\n]*/) || [''])[0]),
   (wxml.match(/<[^\n]*combo_stale[^\n]*/) || [''])[0].trim().slice(0, 80));
+
+// ===== D 组：按当前原料价应为多少（R896aa，李老师拍板）=====
+console.log('\n----- D 按当前价应为多少（只算不落库） -----');
+const D_M = (o) => new Map(Object.entries(o));
+const CARD = { calc_mode: 1, loss_rate: 0, aux_cost: 0, price_list: 800, batch_output: 0 };
+
+// 单品：旧净料 100（0.01 元/克）→ 当前 300（0.03），300g
+const d1 = calcCurrentCost(CARD, [{ line_type: 1, input_type: 1, material_id: 'a', net_unit_cost: 100, quantity: 300 }], D_M({ a: 300 }), D_M({}));
+ck('D-① 单品按当前价重算：成本 900 分（9 元）、毛利 -12.5%',
+  d1 && d1.cost_fen === 900 && d1.margin_pct === -12.5, JSON.stringify(d1));
+
+// 反恒真：当前价没变 ⇒ 应与落库值一致（不是瞎算）
+const d2 = calcCurrentCost(CARD, [{ line_type: 1, input_type: 1, material_id: 'a', net_unit_cost: 100, quantity: 300 }], D_M({ a: 100 }), D_M({}));
+ck('D-② 反恒真：原料没变时，重算结果 = 原卡成本（300 分），不会算出第三个真相',
+  d2 && d2.cost_fen === 300, JSON.stringify(d2));
+
+// 套餐：子卡最新 900
+const COMBO = { calc_mode: 1, loss_rate: 0, aux_cost: 0, price_list: 2000, batch_output: 0 };
+const d3 = calcCurrentCost(COMBO, [{ line_type: 2, input_type: 1, sub_card_ref: 'cc1', net_unit_cost: 30000, quantity: 1 }], D_M({}), D_M({ cc1: { total_cost: 900 } }));
+ck('D-③ 套餐按子卡最新版重算：成本 900 分、毛利 55%',
+  d3 && d3.cost_fen === 900 && d3.margin_pct === 55, JSON.stringify(d3));
+
+// 子卡找不到 ⇒ 用原值（不编数）
+const d4 = calcCurrentCost(COMBO, [{ line_type: 2, input_type: 1, sub_card_ref: 'gone', net_unit_cost: 30000, quantity: 1 }], D_M({}), D_M({}));
+ck('D-④ 子卡查不到 ⇒ 按原值算（fail-closed，不编数）', d4 && d4.cost_fen === 300, JSON.stringify(d4));
+
+// 手工行不动
+const d5 = calcCurrentCost(CARD, [{ line_type: 1, input_type: 2, net_unit_cost: 500, quantity: 2 }], D_M({}), D_M({}));
+ck('D-⑤ 手工行保持原值（无原料档案）', d5 && d5.cost_fen === 10, JSON.stringify(d5));
+
+// 空行/异常 ⇒ null
+ck('D-⑥ 空行 ⇒ null（不编数）', calcCurrentCost(CARD, [], D_M({}), D_M({})) === null, 'null');
+
+// 接线：只算不落库（源码级）
+ck('D-⑦ 云函数只在有标记时算（没变的卡不出这一行，防列表噪音）',
+  /if \(out\.price_stale \|\| out\.combo_stale\) \{[\s\S]{0,120}calcCurrentCost/.test(idxSrc), '');
+ck('D-⑧ 结果只进出参、**没有**任何 db 写操作（只算不落库）',
+  !/current_cost_fen[\s\S]{0,200}(update|add|set)\(/.test(idxSrc), '无写库');
+ck('D-⑨ 前端渲染 current_cost，且成本不可信时不给百分比',
+  /current_cost/.test(wxml) && /costBad\) \? null : c\.current_margin_pct/.test(fs.readFileSync(path.join(ROOT, 'subpkg', 'biz', 'card', 'index.js'), 'utf8')),
+  '');
 
 console.log('\n===== 成本卡旧价标记守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 if (failN) { console.log('失败：'); fails.forEach((f) => console.log('  · ' + f)); }
