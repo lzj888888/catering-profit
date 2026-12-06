@@ -902,8 +902,17 @@ ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同�
     (SI.match(/entry_qty: m\.entry_qty/g) || []).length >= 2 && SV.indexOf('entry_unit:') >= 0);
   ok('U-⑩ getMaterial 出参透传原始录入（存了读不出＝白存）',
     GM.indexOf('entry_qty: doc.entry_qty') >= 0 && GM.indexOf("entry_unit: doc.entry_unit") >= 0);
-  ok('U-⑪ 原料页提交带原始录入、列表显示「= 20 斤，折 10000 克」',
-    ME.indexOf('entry_qty: Number(this.data.convQty)') >= 0 && MI.indexOf('matEntrySuffix(m.entry_qty') >= 0);
+  // 🔴 R896bb（李老师真机反馈「这好乱」）：U-⑪ 原判据要求列表**必须**拼 `matEntrySuffix`
+  //   渲染成「（= 20 斤，折 10000 克）」。真机实测这句话三宗罪：
+  //     ① 与前半句「1 斤 = 500 克」重复 ② 「折 X 克」写死克 ⇒ 毫升被说成克
+  //     ③ entry_qty(基准单位数量) 拼 entry_unit(老板选的单位) ⇒ 把 500 克说成「500 斤」
+  //   ⇒ 列表侧**不再渲染**那个括号；"原始录入要留痕"由 U-⑨/U-⑩（写库 + 出参透传）+ 编辑页承担，
+  //     列表侧只负责说清「1 采购单位 = N 基准单位」这一件事。
+  //   仍然守住的：提交必须带原始录入（否则留痕从源头就丢了）+ 列表换算行必须用基准单位词。
+  ok('U-⑪ 原料页提交带原始录入、列表换算行用基准单位词（不再拼易错的「折 X 克」括号）',
+    ME.indexOf('entry_qty: Number(this.data.convQty)') >= 0
+      && MI.indexOf('matEntrySuffix(') < 0
+      && /baseWordOf\(m\.base_unit/.test(MI));
 }
 
 // U-⑫（R798 · 用户报的误报）：成本卡页取原料必须带 base_unit

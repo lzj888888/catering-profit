@@ -99,10 +99,15 @@ Page({
         yield_rate: m.yield_rate || 0,
         // round151：基准单位词随计量族走（重量→克 / 体积→毫升 / 计数→个）—— 由 units.baseWordOf 单源给出。
         //   改前写死「克」⇒ 按「箱/个」采购的原料会显示成「1 箱 = 24 克」，纯误导。
+        // 🔴 R896bb（李老师真机反馈「这好乱」）：**删掉 `（= 500 斤，折 500 克）` 那个括号**。
+        //   R798 的原意是「留痕老板当时填的是 20 斤还是 2 斤」，但实际效果是三宗罪：
+        //     ① 与前半句**说的是同一件事**（`1 斤 = 500 克` 已经把换算说完了）
+        //     ② 单位写死「克」⇒ 生抽那行变成「（= 650 毫升，折 650 克）」，毫升被说成克
+        //     ③ `entry_unit` 是老板选的单位、`entry_qty` 是基准单位数量 ⇒ 两者相乘才成立，
+        //        拼成「= 500 斤」就是把 500 克说成 500 斤（实测截图：巴沙鱼那行）
+        //   仓库纪律「缺数 ≠ 0、不许编数」同理适用：**说不清的信息不要硬说**。
+        //   换算这件事，`1 斤 = 500 克` + `可用 100%` 已经完整。
         spec_line: '1 ' + (m.purchase_unit || TERMS.card.matUnitDefault) + ' = ' + (m.convert_factor || 0) + ' ' + units.baseWordOf(m.base_unit || m.purchase_unit || TERMS.card.matUnitDefault)
-          + ((m.entry_qty > 0 && m.entry_unit)
-            ? TERMS.card.matEntrySuffix(m.entry_qty, m.entry_unit, m.convert_factor || 0)
-            : '')
           + (m.yield_rate ? ' · ' + TERMS.card.matYield.replace(/（%）$/, '') + ' ' + m.yield_rate + '%' : ''),
         // 🔴 R896j：净料成本单位词跟着该原料的基准单位（毫升/个/克）—— 列表逐行不同，不能用静态文案
         net_cost_unit: units.baseWordOf(m.base_unit || m.purchase_unit || TERMS.card.matUnitDefault),

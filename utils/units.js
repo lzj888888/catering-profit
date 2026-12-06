@@ -126,6 +126,28 @@ function suggestConvert(unit) {
 }
 
 /**
+ * 🔴 R896bb（李老师真机反馈「改单位不自动算」）：这个换算系数是不是**系统给的标准值**。
+ *
+ * 为什么需要它：改采购单位时要不要重算换算，取决于这个系数是谁给的 ——
+ *   · 系统按单位建议带出来的（斤=500 / 千克=1000 / 克=1 …）⇒ 老板换了买法，它就该跟着变；
+ *   · 老板手填的特殊规格（每箱 20 公斤 ⇒ 20000）⇒ 那是他的真实规格，**绝不能冲掉**
+ *     （这条保护是 round155 立的守卫 check_unit_family::L4 在守的）。
+ * 只有分得清这两种，才能既"改单位自动算"又不"冲掉老板填的 20 公斤"。
+ *
+ * ⚠️ 已知边界：如果老板手填的数恰好等于某个建议值（比如手填 500 克，而 500 也是「斤」的建议值），
+ *   改采购单位时会被当成标准值重算。这是刻意的取舍 —— 改了采购单位本来就该重算，
+ *   且结果会 toast 告知，不是静默改。
+ */
+function isStandardConvert(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return false;
+  for (const k of Object.keys(CONVERT_SUGGEST)) {
+    if (CONVERT_SUGGEST[k] === n) return true;
+  }
+  return false;
+}
+
+/**
  * 🔴🔴 R297（第一轮查缺补漏抓出的 M3 真漏洞）：**出成率归一**（前端唯一入口）。
  *
  * 背景：`subpkg/biz/card/edit.js` 的手工行用「单价 ÷ 出成率」算净料单位成本，原写法是
@@ -189,6 +211,7 @@ module.exports = {
   factorOf,
   toBase,
   suggestConvert,
+  isStandardConvert,
   convertQtyText,
   // round151
   familyOf,

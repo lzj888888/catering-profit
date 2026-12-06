@@ -247,14 +247,32 @@ Page({
     if (!u) return;
     const sug = units.suggestConvert(u);
     const patch = { purchase_unit: u, unitChipsOpen: false };
-    if (sug != null && !this.data.convertTouched) {
-      // round155：带出建议值的同时，右侧二元组一并归位（值 = 建议克数、单位 = 该族基准词）
+    // 🔴 R896bb（李老师真机反馈）：改采购单位时**必须重算换算系数**。
+    //   改前逻辑：`if (sug != null && !convertTouched)` —— 只要老板动过一次换算单位，
+    //     这里就静默跳过 ⇒ 出现「1 千克 = 500 克」这种自相矛盾的口径（旧注释称它是"刻意的
+    //     可见信号"，但真机实测：老板读到的只有"乱"，不会把它当提示）。
+    //   现在的做法：只要新单位有建议值就重算，并用 toast **明确告知**（不静默改数）。
+    //   为什么不连手填的特殊换算一起保护：改采购单位本身就是重大变更，留着旧系数只会让这张
+    //     卡的净料成本悄悄错下去（比"要多改一次"严重得多）。
+    let recomputed = false;
+    // 🔴 R896bb：只有当现有系数是**系统给的标准值**时才跟着换单位重算；
+    //   老板手填的特殊规格（每箱 20 公斤 ⇒ 20000）**不动** —— 那是 check_unit_family::L4 在守的。
+    //   `!this.data.convertTouched` 仍然保留：从没动过换算的，直接按新单位带出建议值。
+    const cfNow = Number(this.data.convert_factor) || 0;
+    const cfIsStandard = units.isStandardConvert(cfNow);
+    if (sug != null && (!this.data.convertTouched || cfIsStandard)) {
       patch.convert_factor = String(sug);
       patch.convQty = String(sug);
       patch.convUnit = units.baseWordOf(u);
       patch.convUnitIndex = Math.max(0, units.QTY_UNITS.indexOf(patch.convUnit));
+      recomputed = true;
     }
-    this.setData(patch, () => this.refreshUnitHint());
+    this.setData(patch, () => {
+      this.refreshUnitHint();
+      if (recomputed) {
+        wx.showToast({ title: '已按「' + u + '」重算换算：1 ' + u + ' = ' + sug + ' ' + patch.convUnit, icon: 'none', duration: 2500 });
+      }
+    });
   },
   // round151：▾ 展开/收起建议池。与 pickUnit 分开两件事 —— 点单位是选中，点箭头是收放。
   toggleUnitChips() { this.setData({ unitChipsOpen: !this.data.unitChipsOpen }); },
