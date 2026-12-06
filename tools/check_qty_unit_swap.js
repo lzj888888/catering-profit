@@ -38,6 +38,25 @@ function swap(qty, from, to) {
   return { qty: q, qtyUnit: to, base: units.toBase(q, to) };
 }
 
+// 🔴 变异测试抓到的假守卫：下面 1-9 测的是**自己复刻的 swap**，不是页面真代码。
+//   把页面改回「数字不变」时守卫仍绿 ⇒ 必须加源码级断言，直接验 onQtyUnit 函数体。
+{
+  const i = JS.indexOf('onQtyUnit(e) {');
+  let d = 0, j = JS.indexOf('{', i);
+  for (; j < JS.length; j++) {
+    if (JS[j] === '{') d++;
+    else if (JS[j] === '}') { d--; if (d === 0) { j++; break; } }
+  }
+  const body = JS.slice(i, j);
+  ck('源码级①：onQtyUnit 把**换算结果 newQty** 写进 qty（不是 kept）',
+    body.indexOf('qty: newQty') >= 0 && /const newQty\s*=\s*units\.convertQtyText\(/.test(body), '');
+  ck('源码级②：跨族拒绝后**真的 return**（不让单位继续换）',
+    /qtyUnitCrossReject[\s\S]{0,120}\breturn;/.test(body), '');
+  ck('源码级③：newQty 来自基准量 base（不是拿显示文本连乘）',
+    /const base\s*=\s*units\.toBase\(/.test(body)
+      && /convertQtyText\(String\(base\)/.test(body), '');
+}
+
 // 1-3 同族换算
 const cases = [
   [1, '斤', '克', '500'],

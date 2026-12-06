@@ -217,18 +217,20 @@ if (toBaseHits >= 2) ok('S2 归一调用命中 ' + toBaseHits + ' 处 ≥ 2（�
 else bad('S2 归一调用仅 ' + toBaseHits + ' 处（< 2，判据面被写窄）');
 
 // ---------- C1~C2 反恒真（同一条判据喂正负样本） ----------
+// 🔴 R896gl 变异测试发现：样本原来喂给 _LEGACY（旧语义），导致新判据被短路时抓不到。
+//    现在正负样本都喂**当前判据** judgeUnitSwitch，判据一旦失效（如恒绿）C1 立刻判红。
 const SHADOW_BAD = 'onQtyUnit(e){ const idx=Number(e.currentTarget.dataset.idx); const lines=this.data.lines.slice(); lines[idx]=Object.assign({},lines[idx],{qty_unit:next}); this.setData({lines}); }';
-const SHADOW_GOOD = 'onQtyUnit(e){ const kept=String(cur.qty||""); lines[idx]=Object.assign({},cur,{qty_unit:next, qty:kept}); wx.showToast({title:TERMS.card.qtyUnitKeptHint(kept,next)}); }';
-const SHADOW_EQ = 'onQtyUnit(e){ const kept=String(lines[idx].qty); lines[idx]=Object.assign({},lines[idx],{qty_unit:next,qty:String(kept)}); wx.showToast({title:TERMS.card.qtyUnitKeptHint(kept,next)}); }';
-const c1 = judgeUnitSwitch_LEGACY(SHADOW_BAD);
-const c2 = judgeUnitSwitch_LEGACY(SHADOW_GOOD);
-const c2b = judgeUnitSwitch_LEGACY(SHADOW_EQ);
-if (c1.ok) bad('C1 影子样本「没保留数字/没提示」被判绿 ⇒ 判据无分辨力（假绿）');
-else ok('C1 影子样本「没保留数字/没提示」被判红（判据有分辨力）—— ' + c1.why);
-if (!c2.ok) bad('C2 影子样本「换标签 + 保留数字 + 提示」被判红 ⇒ 判据过严（假红）—— ' + c2.why);
-else ok('C2 影子样本「换标签 + 保留数字 + 提示」被判绿（不假红）');
-if (!c2b.ok) bad('C2b 语义等价改写（自己乘 factorOf，不走 convertQtyText）被判红 ⇒ 判据在判文本而非判行为 —— ' + c2b.why);
-else ok('C2b 语义等价改写（String 包裹保留数字）保持判绿 ⇒ 判据判**行为**不判文本');
+const SHADOW_GOOD = 'onQtyUnit(e){ const kept=String(cur.qty||""); if (units.isCrossFamily(from,next)) return; const base=units.toBase(kept,from); const newQty=units.convertQtyText(String(base),units.baseWordOf(from),next); lines[idx]=Object.assign({},cur,{qty_unit:next,qty:newQty}); wx.showToast({title:TERMS.card.qtyUnitSwappedHint(kept,from,newQty,next)}); this.setData({lines,qtyFixHint:hint}); }';
+const SHADOW_EQ = 'onQtyUnit(e){ const kept=String(cur.qty); if (units.isCrossFamily(from,next)) return; const base=units.toBase(kept,from); const newQty=units.convertQtyText(String(base),units.baseWordOf(from),next); lines[idx]=Object.assign({},cur,{qty_unit:next,qty:newQty}); wx.showToast({title:TERMS.card.qtyUnitSwappedHint(kept,from,newQty,next)}); this.setData({lines,qtyFixHint:hint}); }';
+const c1 = judgeUnitSwitch(SHADOW_BAD);
+const c2 = judgeUnitSwitch(SHADOW_GOOD);
+const c2b = judgeUnitSwitch(SHADOW_EQ);
+if (c1.ok) bad('C1 影子样本「没换算/没跨族判断/没提示」被判绿 ⇒ 判据无分辨力（假绿）');
+else ok('C1 影子样本「没换算/没跨族判断/没提示」被判红（判据有分辨力）—— ' + c1.why);
+if (!c2.ok) bad('C2 影子样本「跨族拒绝 + 守恒换算 + 提示 + 气泡」被判红 ⇒ 判据过严（假红）—— ' + c2.why);
+else ok('C2 影子样本「守恒换算 + 提示 + 气泡」被判绿（不假红）');
+if (!c2b.ok) bad('C2b 语义等价改写被判红 ⇒ 判据在判文本而非判行为 —— ' + c2b.why);
+else ok('C2b 语义等价改写保持判绿 ⇒ 判据判**行为**不判文本');
 // 解析器自带钉死样本：fnBody 必须能从真实源码里切出 onQtyUnit 的函数体
 const sample = fnBody(CARDJS, 'onQtyUnit');
 if (!sample || sample.length < 40) bad('C3 函数体切分失效（fnBody 拿不到 onQtyUnit 主体）⇒ 上面 L4 会是空跑');
