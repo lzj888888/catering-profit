@@ -98,6 +98,15 @@ Page({
     //   ⚠️ 落库口径**一字不改**：convert_factor 仍是「1 个采购单位 = ? 克」那个数（引擎不动）。
     convQty: String(units.suggestConvert(TERMS.card.matUnitDefault) || 1),
     convUnit: units.baseWordOf(TERMS.card.matUnitDefault),
+    // 🔴 R896gg（定稿8条·两家确认）：**原始留痕**与**当前显示值**分开。
+    //   convQty/convUnit = 当前输入框（切单位会跟着变）；
+    //   enteredQty/enteredUnit = 老板手填的那一句（或系统建议值固化），**纯切单位永不更新**。
+    //   老板复核「我当初录的是不是 230 斤」看的是后者。
+    enteredQty: String(units.suggestConvert(TERMS.card.matUnitDefault) || 1),
+    enteredUnit: units.baseWordOf(TERMS.card.matUnitDefault),
+    // 🔴 R896gg：跨量纲提示状态（切单位时置位，保存时阻断或显式放行）
+    crossFamilyPending: false,
+    crossFamilyOk: false,
     convUnits: units.QTY_UNITS.slice(),
     // ⚠️ picker 的 `value` 只决定**展开时的选中项**，显示的字仍是 {{convUnit}}
     //   ⇒ 索引必须与 convUnit **同源派生**；写死 0 时格子显示「克」而展开高亮「斤」（round155 自查抓到的自伤）。
@@ -178,6 +187,10 @@ Page({
             convert_factor: cf,
             convUnit: eu,
             convQty: eq,
+            // 🔴 R896gg：编辑回显 = 完整原始句子（采购单位 + entry_qty + entry_unit），
+            //   不是裸的换算后数字 —— 老板要能复核「我当初录的是不是 230 斤」。
+            enteredQty: eq,
+            enteredUnit: eu,
             convUnitIndex: Math.max(0, units.QTY_UNITS.indexOf(eu)),
             priceLabel: TERMS.card.matPriceOf(pu),
             yield_rate: yr0,
@@ -214,8 +227,14 @@ Page({
   //   并把「值 × 单位」折算回 `convert_factor`（引擎口径仍是克数）。
   onConvQty(e) {
     const q = e.detail.value;
-    this.setData({ convQty: q, convertTouched: true, convert_factor: String(units.toBase(q, this.data.convUnit)) },
-      () => this.refreshUnitHint());
+    // 🔴 R896gg（定稿#2）：**只有手填数字才更新原始留痕**。
+    this.setData({
+      convQty: q,
+      enteredQty: q,                 // 留痕 = 这次手填的数
+      enteredUnit: this.data.convUnit,
+      convertTouched: true,
+      convert_factor: String(units.toBase(q, this.data.convUnit)),
+    }, () => this.refreshUnitHint());
   },
   // 🔴 R799（李老师真机反馈，与 R798 成本卡用量同一条规则）：切换算单位 = **数字不变、只换单位**。
   //   现象（改前）：默认「克」，老板输 20 想表达「20 公斤」，切到公斤后被等量换算成 0.02 ——
@@ -226,12 +245,36 @@ Page({
   onConvUnit(e) {
     const i = Number(e.detail.value);
     const u = this.data.convUnits[i] || this.data.convUnit;
-    if (u === this.data.convUnit) return;
-    const kept = String(this.data.convQty || '');
-    const cf = kept ? String(units.toBase(kept, u)) : String(this.data.convert_factor || '');
-    this.setData({ convUnit: u, convUnitIndex: i, convQty: kept, convertTouched: true,
-      convert_factor: cf }, () => this.refreshUnitHint());
-    if (kept) wx.showToast({ title: TERMS.card.convUnitKeptHint(kept, u, cf), icon: 'none', duration: 3000 });
+    const oldU = this.data.convUnit;
+    if (u === oldU) return;
+
+    // 🔴 R896gg（定稿#3）：跨量纲（计数↔计量）只提示 + **阻断保存**，不静默落库、不弹窗。
+    //   「按物料类型判断，不一律拦件→毫升」——件装液体（油/饮料）是真实场景，
+    //   故这里只提示并要求老板显式确认「这料按什么单位用」，由 confirmCrossFamily 处理。
+    const cross = units.isCrossFamily(u, oldU);
+    if (cross) {
+      this.setData({ crossFamilyPending: true });   // 保存时据此阻断
+      wx.showToast({ title: TERMS.card.matCrossUnitWarn, icon: 'none', duration: 3000 });
+    }
+
+    // 🔴 R896gg（定稿#1）：切单位 = **换说法，不换物理量**。
+    //   接上 R149 就写好的 units.convertQtyText：从底层基准量换算，不是拿显示文本连乘
+    //   （连乘会在「克→两→克」反复切时累积误差）。
+    //   🔴 定稿#2：**纯切单位绝不更新 enteredQty/enteredUnit** —— 老板的原始留痕保住。
+    const baseQty = units.toBase(this.data.convQty, oldU);
+    const newQty = units.convertQtyText(String(baseQty), units.baseWordOf(oldU), u);
+    const cf = String(baseQty);   // convert_factor 恒为基准单位量（定稿 I3）
+    this.setData({
+      convUnit: u, convUnitIndex: i,
+      convQty: newQty,
+      convert_factor: cf,
+      convertTouched: true,
+      // enteredQty / enteredUnit **不动**
+    }, () => this.refreshUnitHint());
+    wx.showToast({
+      title: TERMS.card.convUnitSwappedHint(this.data.convQty, oldU, newQty, u),
+      icon: 'none', duration: 2500,
+    });
   },
 
   // 采购单位 chips（round149）：点一下填入 + **自动带出建议换算系数**（斤→500 / 千克→1000 / 克→1）。
@@ -325,6 +368,26 @@ Page({
     //   清空的系数悄悄换回 500，正是「不许静默改掉老板敲的数」要禁的行为）。
     const cf = Number(this.data.convert_factor) || 0;
     if (!(cf > 0)) { wx.showToast({ title: TERMS.card.matConvert, icon: 'none' }); return; }
+    // 🔴 R896gg（定稿#3）：跨量纲**阻断保存** —— 只 toast 不够，脏值会落库。
+    //   不弹窗（两家一致：弹窗会被点成肌肉记忆）；改单位或把单位切回同族即可继续。
+    //   ⚠️ 「件装液体」（油/饮料）是真实场景 ⇒ 老板可在提示里选「这个料按毫升用」显式放行，
+    //   点放行后本轮存库记 crossFamilyOk=true，不作为默认行为。
+    if (this.data.crossFamilyPending && !this.data.crossFamilyOk) {
+      wx.showModal({
+        title: TERMS.card.matCrossUnitTitle,
+        content: TERMS.card.matCrossUnitBody,
+        confirmText: TERMS.card.matCrossUnitGo,
+        cancelText: TERMS.card.matCrossUnitBack,
+        success: (r) => {
+          if (r.confirm) {
+            this.setData({ crossFamilyOk: true }, () => this.onSave());   // 显式放行后重进
+          } else {
+            this.setData({ crossFamilyPending: false });
+          }
+        },
+      });
+      return;
+    }
     // 🔴 R297：出成率**上界**也在这里前置拦（与菜品卡手工行同一入口 `units.yieldRateOf`）。
     //   云端 `saveMaterial/validate.js` 有 (0,100] 校验 ⇒ 不会静默算错；但它的 msg 到不了用户眼前
     //   （R271：`utils/api.js` 把 fail 的 msg 覆盖成通用文案）⇒ 老板只会看到一句"出错了"、
@@ -345,8 +408,10 @@ Page({
       //   存成老板选的那个单位（斤）会和 convert_factor（25000 克）对不上 ⇒ 列表显示「1 件 = 25000 斤」。
       base_unit: units.baseWordOf(String(this.data.convUnit || '').trim()),
       // 🔴 R798：原始录入留痕（20 斤），供原料库列表显示、供老板复核是否输错
-      entry_qty: Number(this.data.convQty) || 0,
-      entry_unit: String(this.data.convUnit || '').trim(),
+      // 🔴 R896gg（定稿#2）：存**原始留痕**，不存切单位后那一行显示值。
+      //   纯切单位时 entered* 不动 ⇒ 老板下次打开看到的还是他当初填的那一句。
+      entry_qty: Number(this.data.enteredQty) || 0,
+      entry_unit: String(this.data.enteredUnit || '').trim(),
       purchase_price_fen: purchasePriceFen,
       convert_factor: cf,
       yield_rate: yr,

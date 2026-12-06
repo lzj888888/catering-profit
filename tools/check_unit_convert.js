@@ -221,19 +221,27 @@ if (!sample || sample.length < 40) bad('C3 函数体切分失效（fnBody 拿不
 else ok('C3 函数体切分器自检通过（onQtyUnit 主体 ' + sample.length + ' 字符）');
 
 console.log('');
-// ---------- L8（R799）：原料换算栏切单位 = 数字不变、只换单位、并把克数说出来 ----------
-// 现场：老板输 20 想表达「20 公斤」，单位还停在默认「克」，一切到公斤就被等量换算成 0.02。
-//   与成本卡用量（L4）同一条规则，两侧不一致本身就是缺陷。
+// ---------- L8（R896gg 定稿·两家确认，推翻 R799）：切单位 = 物理量守恒 + 留痕不变 ----------
+// 历史：R799 把「数字不变」写进这条守卫，导致正确实现反被判红 —— 修完又坏的隐藏原因。
+// 新判据（定稿8条）：
+//   ① 接 R149 现成的 convertQtyText（基于底层数值，防反复切换累积误差）
+//   ② convert_factor 恒为基准单位量（I3）
+//   ③ 纯切单位**不更新** enteredQty/enteredUnit（I1 原始留痕）
+//   ④ 跨量纲阻断保存（不再静默落库）
 {
   const body8 = fnBody(MATE, 'onConvUnit');
-  const keepsQty8 = !!body8 && /convQty\s*:\s*kept/.test(body8);
-  const saysGrams = !!body8 && /convUnitKeptHint/.test(body8);
+  const usesConvert = !!body8 && /units\.convertQtyText\s*\(/.test(body8);
   const recalcs = !!body8 && /toBase\s*\(/.test(body8);
+  const keepsEntry = !!body8 && !/enteredQty\s*:/.test(body8) && !/enteredUnit\s*:/.test(body8);
+  const blocksCross = !!body8 && /isCrossFamily\s*\(/.test(body8) && /crossFamilyPending/.test(body8);
+  const saysBoth = !!body8 && /convUnitSwappedHint/.test(body8);
   if (!body8) bad('L8 解析不到 material/edit.js::onConvUnit（fail-closed）');
-  else if (!keepsQty8) bad('L8 换算栏切单位没保留数字 —— 老板输 20 会被换成 0.02');
-  else if (!recalcs) bad('L8 切单位后没重算克数（convert_factor 会停在旧值）');
-  else if (!saysGrams) bad('L8 切单位后没说清折算成多少克 —— 老板正困惑的就是这个数');
-  else ok('L8 换算栏切单位：保留数字 + 重算克数 + 提示克数（' + body8.length + ' 字符）');
+  else if (!usesConvert) bad('L8 没调 convertQtyText ⇒ 物理量会漂移（R896gg 定稿#1）');
+  else if (!recalcs) bad('L8 没按基准单位重算 convert_factor（I3）');
+  else if (!keepsEntry) bad('L8 切单位改了 entered* ⇒ 原始留痕丢失（定稿#2）');
+  else if (!blocksCross) bad('L8 跨量纲没阻断保存（定稿#3）');
+  else if (!saysBoth) bad('L8 没说清「旧值旧单位 = 新值新单位」');
+  else ok('L8 切单位：物理量守恒 + 留痕不变 + 跨量纲阻断（R896gg 口径，' + body8.length + ' 字符）');
 }
 
 console.log('===== 单位换算守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');

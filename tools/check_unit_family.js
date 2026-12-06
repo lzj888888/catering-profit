@@ -314,13 +314,26 @@ function judgeConfShort(src) {
 // 🔴 R799（李老师拍板，与成本卡用量同一条规则）：换算栏切单位 = **数字不变、只换单位**。
 //   改前是"保住物理量"（20 克切公斤 → 0.02），老板要的是"20 公斤"，顺序反了就出错、也看不出折算成多少克。
 //   这条判据改守：保留数字 + 按新单位重算克数 + 把克数说给老板听。
+// 🔴 R896gg（定稿8条·两家确认，推翻 R799）：判据从「数字不变」改为「物理量守恒 + 留痕不变」。
+//   历史教训：R799 把「数字不变」写进守卫，导致正确实现反被判红 —— 这就是修完又坏的隐藏原因。
 function judgeConvUnitKeepsQty(body) {
   if (!body) return { ok: false, why: '取不到 onConvUnit 函数体（fail-closed）' };
-  if (!/convQty\s*:\s*kept/.test(body)) return { ok: false, why: 'onConvUnit 没保留数字（kept）⇒ 老板输 20 会被换成 0.02' };
-  if (!/units\.toBase\s*\(/.test(body)) return { ok: false, why: 'onConvUnit 没按新单位重算克数（convert_factor 会停在旧值）' };
-  if (!/convert_factor\s*:/.test(body)) return { ok: false, why: 'onConvUnit 没写 convert_factor（引擎拿到的还是旧系数）' };
-  if (!/convUnitKeptHint/.test(body)) return { ok: false, why: '切单位后没把折算克数说出来（老板正困惑的就是这个数）' };
-  return { ok: true, why: '切单位保留数字 + 重算克数 + 提示克数（R799 口径）' };
+  // ① 接上 R149 现成的 convertQtyText（基于底层数值，不拿显示文本连乘）
+  if (!/units\.convertQtyText\s*\(/.test(body)) return { ok: false, why: 'onConvUnit 没调 convertQtyText ⇒ 物理量会漂移（R896gg）' };
+  // ② convert_factor 恒为基准单位量（I3）
+  if (!/units\.toBase\s*\(/.test(body)) return { ok: false, why: 'onConvUnit 没按基准单位重算 convert_factor' };
+  if (!/convert_factor\s*:/.test(body)) return { ok: false, why: 'onConvUnit 没写 convert_factor（引擎拿到旧系数）' };
+  // ③ 定稿#2：纯切单位**不碰** entered*（原始留痕）
+  if (/enteredQty\s*:/.test(body) || /enteredUnit\s*:/.test(body)) {
+    return { ok: false, why: 'onConvUnit 改了 entered* ⇒ 原始留痕被切单位覆盖（R896gg 定稿#2）' };
+  }
+  // ④ 说了人话（换算前后对照）
+  if (!/convUnitSwappedHint/.test(body)) return { ok: false, why: '切单位后没说清「旧值旧单位 = 新值新单位」' };
+  // ⑤ 跨量纲阻断（定稿#3）
+  if (!/isCrossFamily\s*\(/.test(body) || !/crossFamilyPending/.test(body)) {
+    return { ok: false, why: '跨量纲没阻断保存（R896gg 定稿#3）' };
+  }
+  return { ok: true, why: '切单位物理量守恒 + 原始留痕不变 + 跨量纲阻断（R896gg 口径）' };
 }
 // F18 右侧「值」改动必须折算回 convert_factor（引擎口径恒为「1 采购单位 = ? 克」）
 function judgeConvQtyNormalize(body) {
@@ -909,8 +922,10 @@ ok('U-⑥ 🔴 getMaterial 出参必须透传 base_unit（写侧改了必须同�
   //   ⇒ 列表侧**不再渲染**那个括号；"原始录入要留痕"由 U-⑨/U-⑩（写库 + 出参透传）+ 编辑页承担，
   //     列表侧只负责说清「1 采购单位 = N 基准单位」这一件事。
   //   仍然守住的：提交必须带原始录入（否则留痕从源头就丢了）+ 列表换算行必须用基准单位词。
-  ok('U-⑪ 原料页提交带原始录入、列表换算行用基准单位词（不再拼易错的「折 X 克」括号）',
-    ME.indexOf('entry_qty: Number(this.data.convQty)') >= 0
+  // 🔴 R896gg：entry 必须取独立留痕字段，不能取当前输入框（切单位会覆盖）
+  ok('U-⑪ 原料页提交**原始留痕字段**、列表换算行用基准单位词（不再拼「折 X 克」括号）',
+    ME.indexOf('entry_qty: Number(this.data.enteredQty)') >= 0
+      && ME.indexOf('entry_unit: String(this.data.enteredUnit') >= 0
       && MI.indexOf('matEntrySuffix(') < 0
       && /baseWordOf\(m\.base_unit/.test(MI));
 }
