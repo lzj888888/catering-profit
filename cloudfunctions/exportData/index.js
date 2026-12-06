@@ -87,7 +87,9 @@ function xlsxBase64(header, rows, sheetName) {
 }
 // 工作表名（≤31 字符，Excel 硬限）
 // 🔴 R877：m3_dishreview 走 sheets 多表分支（表名由前端 sheets[].name 给出），不占这里四键。
-const SHEET_NAME = { m1_report: '月度报表', m3_cards: '菜品成本卡', m2_compare: '方案对比', m2_matrix: '场景矩阵' };
+const SHEET_NAME = { m1_report: '月度报表', m3_cards: '菜品成本卡', m2_compare: '方案对比', m2_matrix: '场景矩阵',
+  // 🔴 R896r（三司会诊 S3）：原料导入模板 —— 导出的表老板改完可直接粘回批量导入页
+  m3_material_tpl: '原料导入' };
 
 // ===== A7（2026-11-05 · 规范 v1.1 §1）：M2 免费导出的署名页 =====
 //   免费导出是为了**传播**（老板拿去跟合伙人商量、跟房东谈租、给加盟商看、去银行谈贷），
@@ -437,7 +439,8 @@ exports.main = async (event) => {
   const scope = isMatrix ? 'm2_matrix'
     : (isCompare ? 'm2_compare'
       : (v.scope === 'm3_cards' ? 'm3_cards'
-        : (v.scope === 'm3_dishreview' ? 'm3_dishreview' : 'm1_report')));
+        : (v.scope === 'm3_dishreview' ? 'm3_dishreview'
+          : (v.scope === 'm3_material_tpl' ? 'm3_material_tpl' : 'm1_report'))));
 
   // 🔴 G4（2026-10-11 李老师拍板·引流豁免）：M2 场景矩阵导出**免费**，不读付费墙。
   //   理由：M2 整体定位「免费 Excel 盈亏平衡/选址测算引流 → 付费 H5 转化」，
@@ -449,6 +452,12 @@ exports.main = async (event) => {
   //   判据是「拿走的东西用来传播还是用来留档」：对比表是拿去跟合伙人/房东/银行谈的传单，
   //   锁住它等于锁住唯一的口碑路径；M1 月报（留档）与 M3 成本卡（核心资产）仍收费。
   const isM2FreeExport = scope === 'm2_matrix' || scope === 'm2_compare';
+  // 🔴 R896r（三司会诊 S3 定案）：**原料导入模板免费**。判据与 M2 免费导出同源 ——
+  //   这份表是「把老板自己的数据还给他」，锁住它等于数据绑架；且它是批量改价的前置
+  //   （不让他导出，就只能在小程序里一条条点）。免费不会损失收入：真正的付费价值在
+  //   成本卡/月报（留档件），原料表只是它的输入。
+  const isMaterialTplFree = scope === 'm3_material_tpl';
+  const isFreeExport = isM2FreeExport || isMaterialTplFree;
 
   // ⚠️ 与上面**必须分开**：只有矩阵是「连店铺都不需要」。
   //   对比表数据虽也来自前端 table，但仍要按 plan_ids 校验方案归属（下方 m2_compare 分支会
@@ -483,7 +492,7 @@ exports.main = async (event) => {
   // M3.28（批次 Q3）：判定下沉到单源 common/entitlement.js —— 理由见该文件头注。
   //   ⚠️ 不许在本函数里写第二遍 `expireAt > nowUtc()`：付费语义一旦分叉，"导出"与"S1 套餐"就会给出两个答案。
   //   🔴 M2 导出（矩阵 + 对比表，isM2FreeExport）**跳过**此判定（引流免费，见上方 A6 注释）。
-  if (!isM2FreeExport) {
+  if (!isFreeExport) {
     const canExport = await hasFeature(db, userId, 'export');
     if (!canExport) return fail(ERROR_CODES.FEATURE_LOCKED, '导出需开通真实利润');
   }
@@ -563,6 +572,31 @@ exports.main = async (event) => {
     header = s1.header;
     body = s1.rows;
     fileBase = `${shopName || '店铺'}_堂食四象限_${month || '全部'}`;
+  } else if (scope === 'm3_material_tpl') {
+    // 🔴 R896r（三司会诊 S3 定案）：**原料导入模板导出** —— 老板拿到表 → Excel 里批量改价/加新品 → 粘回批量导入页。
+    //   为什么必须有：现状「改价」只能在小程序里一条条点；导出+导回才是批量维护的正解。
+    //   设计（两家审过）：
+    //     · 前端拼好 sheets（含现有原料 + 2 条示例行 + 说明页），本函数只做**归属校验 + 序列化**
+    //     · 第 1 列「原料ID（勿改）」仅作核对/追溯，导入侧不依赖它（现有导入靠「名称+规格+单价」指纹
+    //       匹配，已能正确识别改价/新增/异规格，不需要 ID 才成立）—— 文档里要明说，别让老板以为改了 ID 会怎样
+    //     · 单元格长度/列数限死（与 m3_dishreview 同口径），拒绝把任意大对象塞进 Excel
+    //   付费：**免费**。判据同 M2：这份表是「把老板自己的数据还给他」，锁住它等于数据绑架；
+    //     且它是导入的前置（不让导出，老板永远只能用小程序逐条改）。
+    const raw = Array.isArray(v.sheets) ? v.sheets.slice(0, 3) : [];
+    const normSheet = (sc, name) => {
+      if (!sc || typeof sc !== 'object' || !Array.isArray(sc.header) || !Array.isArray(sc.rows)) return null;
+      const hdr = sc.header.slice(0, 16).map((h) => String(h == null ? '' : h).slice(0, 40));
+      const rows = sc.rows.slice(0, 600).map((r) => (Array.isArray(r) ? r : [])
+        .slice(0, 16).map((cell) => String(cell == null ? '' : cell).slice(0, 200)));
+      return { name, header: hdr, rows };
+    };
+    const t1 = normSheet(raw[0], '原料导入');
+    const t2 = normSheet(raw[1], '填写说明');
+    if (!t1) return fail(ERROR_CODES.INVALID_PARAM, '缺少原料表结构（sheets[0].header/rows）');
+    sheets = [t1].concat(t2 ? [t2] : []);
+    header = t1.header;
+    body = t1.rows;
+    fileBase = `${shopName || '店铺'}_原料导入模板_${month || '全部'}`;
   } else {
     // 🔴 R297-⑥（审计 M3-B6）：**必须是 listAll（分页取全）** —— `shop_cost_card` 是版本模型
     //   （只 INSERT 不 UPDATE），行数 = Σ(各 card_code 的版本数)；`list()` 单页硬上限 1000
