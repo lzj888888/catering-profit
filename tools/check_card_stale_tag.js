@@ -25,7 +25,7 @@
 const path = require('path');
 const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
-const { isPriceStale } = require(path.join(ROOT, 'cloudfunctions', 'getCostCard', 'service.js'));
+const { isPriceStale, isComboStale } = require(path.join(ROOT, 'cloudfunctions', 'getCostCard', 'service.js'));
 
 let pass = 0, failN = 0;
 const fails = [];
@@ -97,6 +97,51 @@ const many = [
 ];
 const r12 = isPriceStale(many, M({ a: 9, b: 9, c: 9, d: 9 }));
 ck('V-⑫ 多个原料变价 ⇒ names 最多 3 个（防提示过长）', r12.stale && r12.names.length === 3, 'names=' + r12.names.join(','));
+
+// ===== C 组：套餐「成本待同步」（R896z，三司会诊 R896x/R896y 两家认可）=====
+console.log('\n----- C 套餐成本待同步 -----');
+const CM = (obj) => new Map(Object.entries(obj));
+
+// 套餐行 net_unit_cost = 子卡单份成本(分) × 100
+const c1 = isComboStale([{ line_type: 2, sub_card_ref: 'cc1', net_unit_cost: 30000 }], CM({ cc1: { total_cost: 900 } }));
+ck('C-① 子卡 3.00 → 9.00（差 6 元）⇒ 标成本待同步', c1.stale === true, 'stale=' + c1.stale);
+
+// 反恒真
+const c2 = isComboStale([{ line_type: 2, sub_card_ref: 'cc1', net_unit_cost: 30000 }], CM({ cc1: { total_cost: 300 } }));
+ck('C-② 反恒真：子卡成本没变 ⇒ 不标（防"一律标"也判绿）', c2.stale === false, 'stale=' + c2.stale);
+
+// 舍入尾差（两家都要求防噪音）
+const c3 = isComboStale([{ line_type: 2, sub_card_ref: 'cc1', net_unit_cost: 30000 }], CM({ cc1: { total_cost: 301 } }));
+ck('C-③ 舍入尾差 1 分 ⇒ 不标（防噪音，功夫/豆包都提）', c3.stale === false, 'stale=' + c3.stale);
+
+// 阈值：0.5 元 / 5%
+const c4 = isComboStale([{ line_type: 2, sub_card_ref: 'cc1', net_unit_cost: 30000 }], CM({ cc1: { total_cost: 350 } }));
+ck('C-④ 差 0.5 元 ⇒ 标（阈值下限）', c4.stale === true, 'stale=' + c4.stale);
+const c5 = isComboStale([{ line_type: 2, sub_card_ref: 'cc1', net_unit_cost: 20000 }], CM({ cc1: { total_cost: 210 } }));
+ck('C-⑤ 相对 5% ⇒ 标（另一条阈值）', c5.stale === true, 'stale=' + c5.stale);
+
+// fail-closed
+const c6 = isComboStale([{ line_type: 2, sub_card_ref: 'gone', net_unit_cost: 30000 }], CM({}));
+ck('C-⑥ 子卡已删/查不到 ⇒ 不标（fail-closed）', c6.stale === false, 'stale=' + c6.stale);
+
+// 只认子卡行
+const c7 = isComboStale([{ line_type: 1, material_id: 'a', net_unit_cost: 30000 }], CM({ cc1: { total_cost: 900 } }));
+ck('C-⑦ 非子卡行（line_type≠2）⇒ 不标', c7.stale === false, 'stale=' + c7.stale);
+
+// 文档/接线
+ck('C-⑧ 云函数调用 isComboStale 且用 latestByCode（取最新版本，不是任意版本）',
+  /isComboStale\(out\.lines, latestByCode\)/.test(idxSrc), '');
+ck('C-⑨ 前端渲染 comboStaleTag 且绑在 combo_stale 上，且**不**混用 staleTag',
+  /wx:if="\{\{item\.combo_stale\}\}"[\s\S]{0,60}\{\{t\.comboStaleTag\}\}/.test(wxml),
+  '');
+const termsSrc = fs.readFileSync(path.join(ROOT, 'miniprogram', 'i18n', 'terms.js'), 'utf8');
+ck('C-⑩ 套餐文案与单品文案**不同**（豆包反对混用，否则会被读成"售价过时"）',
+  termsSrc.indexOf("staleTag: '旧价'") >= 0 && termsSrc.indexOf("comboStaleTag: '成本待同步'") >= 0,
+  '单品=旧价 / 套餐=成本待同步');
+ck('C-⑪ 套餐标签也是 <text> 且点不动（重算要先看差异）',
+  /^<text[^\n]*combo_stale[^\n]*$/.test((wxml.match(/<[^\n]*combo_stale[^\n]*/) || [''])[0].trim())
+  || !/catchtap|bindtap/.test((wxml.match(/<[^\n]*combo_stale[^\n]*/) || [''])[0]),
+  (wxml.match(/<[^\n]*combo_stale[^\n]*/) || [''])[0].trim().slice(0, 80));
 
 console.log('\n===== 成本卡旧价标记守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 if (failN) { console.log('失败：'); fails.forEach((f) => console.log('  · ' + f)); }

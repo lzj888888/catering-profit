@@ -12,7 +12,7 @@ const { resolveAuth, assertShopOwner } = common;
 const { ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { comboInsight } = common.comboDerive;         // M3.16 套餐（派生层单源）
-const { cardToOutput, groupLinesByCard, isPriceStale } = require('./service');
+const { cardToOutput, groupLinesByCard, isPriceStale, isComboStale } = require('./service');
 const { validateInput } = require('./validate');
 const { resolveEffectiveCards, assessCardTrust } = require('./resolve'); // P0-0 护栏：所有成本计算经此取「生效卡」
 
@@ -125,6 +125,15 @@ exports.main = async (event) => {
     const staleOut = isPriceStale(out.lines, curNetByMat);
     out.price_stale = staleOut.stale;
     out.stale_names = staleOut.names;
+    // 🔴 R896z（三司会诊 R896x/R896y 定案·两家认可）：**套餐卡的子卡成本已变、套餐快照还锁在旧版本**。
+    //   与 price_stale 分开：单品是「原料涨了卡没同步」，套餐是「子卡变了套餐没重算」——
+    //     性质不同、文案也不同（单品「旧价」/ 套餐「成本待同步」），豆包明确反对混用。
+    //   判据比「子卡最新已发布版本的成本」，不比版本号（子卡改名/只升版但成本没变不标），
+    //     且舍入尾差不提醒（≥0.5 元 或 ≥5% 才算），防噪音（两家都要求）。
+    //   出口：列表顶部「批量同步」入口已可见（card/index.wxml:54，与「导入」并列），不是死指路。
+    const comboOut = isComboStale(out.lines, latestByCode);
+    out.combo_stale = comboOut.stale;
+    out.combo_stale_refs = comboOut.names;
     // M3.16 套餐：装配三个显示信息（顾客省 / 我少赚 / 成本结构）。
     //   子卡单份成本与挂牌价取**锁定版本**（sub_version）的子卡 doc；子卡已软删 ⇒ 回退明细行快照。
     if (out.card_type === 3) {

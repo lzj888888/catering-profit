@@ -127,4 +127,48 @@ function isPriceStale(lines, curNetByMat) {
   return out;
 }
 
-module.exports = { cardToOutput, lineToOutput, groupLinesByCard, isPriceStale, ERROR_CODES };
+/**
+ * 🔴 R896z（三司会诊 R896x/R896y 定案）：套餐卡是不是「成本待同步」。
+ *
+ * 与 isPriceStale 分开：单品的中间态是「原料涨了、卡没同步」（该消除）；
+ *   套餐的中间态是「子卡成本变了、套餐快照还锁在旧版本」（快照隔离的设计特性）。
+ *   ⇒ 两者是**不同性质**的事，文案也不同（单品「旧价」/ 套餐「成本待同步」），不能混用一个函数。
+ *   （豆包原话：套餐标「旧价」会被读成"售价过时了"；功夫也反对混用。）
+ *
+ * 判据（豆包给的精确口径，两家认可）：
+ *   · 比「套餐行存的子卡成本」vs「该子卡**最新已发布版本**的成本」——不比版本号
+ *     （子卡改名/只升版但成本没变 ⇒ 不标）
+ *   · 套餐行的 net_unit_cost = 子卡单份成本(分) × 100 ⇒ 还原成分再比（整数比较，不用浮点）
+ *   · **舍入尾差不强提醒**（两家都提）：差异 ≥0.5 元 或 相对 ≥5% 才算
+ *     —— 四舍五入差 1 分就亮标签是噪音（功夫：「1 分钱变化也算太敏感」）
+ *   · 子卡已删 / 查不到最新版 ⇒ 不标（fail-closed）
+ *   · 只返回一个布尔（卡级聚合，一个套餐一个标签，不逐行标）
+ *
+ * @param {Array} lines 该卡的明细行
+ * @param {Map<string, {total_cost:number}>} latestCardByCode card_code → 该卡最新版本 doc
+ * @returns {{stale: boolean, names: string[]}}
+ */
+function isComboStale(lines, latestCardByCode) {
+  const out = { stale: false, names: [] };
+  if (!Array.isArray(lines) || !latestCardByCode) return out;
+  for (const l of lines) {
+    if (Number(l.line_type) !== 2) continue;          // 只看子卡行
+    const ref = String(l.sub_card_ref || '');
+    if (!ref) continue;
+    const latest = latestCardByCode.get(ref);
+    if (!latest) continue;                             // 子卡已删/找不到 ⇒ 不标（fail-closed）
+    const snapFen = Number(l.net_unit_cost) / 100;      // 行里存的是 分×100
+    const curFen = Number(latest.total_cost);           // 子卡最新版本成本（分）
+    if (!Number.isFinite(snapFen) || !Number.isFinite(curFen)) continue;
+    const diffFen = Math.abs(curFen - snapFen);
+    const pct = snapFen > 0 ? diffFen / snapFen : 1;
+    // 舍入尾差不提醒：差异 ≥0.5 元 或 相对 ≥5%（两家都要求，防噪音）
+    if (diffFen >= 50 || pct >= 0.05) {
+      out.stale = true;
+      if (out.names.length < 3) out.names.push(String(l.sub_card_ref || ''));
+    }
+  }
+  return out;
+}
+
+module.exports = { cardToOutput, lineToOutput, groupLinesByCard, isPriceStale, isComboStale, ERROR_CODES };
