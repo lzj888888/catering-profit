@@ -122,5 +122,16 @@ const before3 = modals.length;
 pageDef.onCatChipLongPress.call(makeCtx({}), { currentTarget: { dataset: {} } });
 chk('① 空 dataset 不崩、不弹窗', modals.length === before3);
 
+// ===== ⑥ 顶部模式说明不得描述"已删/已改名的字段" =====
+// 🔴 R896nx（模拟器走查抓到）：`noviceTip` 还写着「辅料 / 活动价」——
+//   活动价输入框本轮已删、辅料标签已改「调料」⇒ 老板展开后会照着找、找不到。
+//   同族前例 R660：文案描述「团购到手」，而那块 R626 就删了。
+console.log('\n=== ⑥ 顶部说明与真实专业项一致 ===');
+chk('⑥ noviceTip 不再提「活动价」（该字段已删）', T.noviceTip.indexOf('活动价') < 0, T.noviceTip);
+chk('⑥ noviceTip 不再提「辅料」（标签已改「调料」）', T.noviceTip.indexOf('辅料') < 0, T.noviceTip);
+chk('⑥ noviceTip 提到了真实存在的专业项（调料）', T.noviceTip.indexOf('调料') >= 0, T.noviceTip);
+// 同族：右上「专业」模式的说明也不能提已移走的团购
+chk('⑥ inputModeProDesc 不再提「团购」（入口已移出编辑页）', T.inputModeProDesc.indexOf('团购') < 0, T.inputModeProDesc);
+
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

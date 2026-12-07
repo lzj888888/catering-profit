@@ -117,8 +117,10 @@ ok('P-⑪ 🔴 移除的是「入口」不是「数据」：js 仍回填 price_p
 console.log('\n===== P 文案说的是真实字段 =====');
 ok('P-⑫ 🔴 noviceTip 不再提「团购到手」（该字段 R626 已整块删除）',
   !/团购到手/.test(T.noviceTip), T.noviceTip);
+// 🔴 R896nx：原来这条要求文案里必须有「活动价」——而活动价输入框本轮已删（只存不算）。
+//   现在点名的是真实还在的项：分类 + 调料（标签已由「辅料」改「调料」）。
 ok('P-⑬ noviceTip 点名了实际收起的项（新手才知道里面有什么）',
-  /分类/.test(T.noviceTip) && /活动价/.test(T.noviceTip), T.noviceTip);
+  /分类/.test(T.noviceTip) && /调料/.test(T.noviceTip), T.noviceTip);
 ok('P-⑭ noviceTip 有「展开」指路（只说要展开、不说怎么展开＝白说）',
   /展开/.test(T.noviceTip));
 

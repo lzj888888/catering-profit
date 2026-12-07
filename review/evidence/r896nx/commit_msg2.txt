@@ -1,0 +1,28 @@
+R896nx-b 模拟器走查抓到两处过期文案（真跑才发现）
+
+李老师要求「先自己跑一下测试」⇒ 用 miniprogram-automator 真跑模拟器，
+不只跑断言，而是读运行时 state + 截图。
+
+拿到的好证据（截图 01_top.png + state）：
+- route = subpkg/biz/card/edit，loading=false，loadMissing=false
+- auxGuideText = 「酱油醋盐、葱姜蒜辣椒，总共花多少心里有数就填这，上面不用一条条录」✓
+- catChipsCount = 11（热菜/凉菜/荤菜/素菜/锅底/蘸料…）✓
+- 截图确认「展开专业项」按钮在「从模板新建」之后、「成本明细」之前 ✓
+
+抓到两处真问题（都是「文案在描述已删/已改名的字段」，同 R660 那类）：
+① noviceTip 还写着「辅料 / 活动价」——活动价输入框已删、辅料标签已改「调料」
+   ⇒ 改为「专业项（分类 / 标签 / 调料 / 核算模式）已收起」
+② inputModeProDesc 还写着「团购到手」——团购入口已移出编辑页（归 M3 枢纽页）
+   ⇒ 改为「显示全部项（核算模式、分类、调料、规格）」
+
+守卫：
+- check_card_layout_order 增 ⑥ 组（4 条）：noviceTip 不得提活动价/辅料、必须提调料；
+  inputModeProDesc 不得提团购
+- check_card_field_gating P-⑬ 由「必须含活动价」改为「必须含调料」（反映新决策）
+
+模拟器通道经验（已记入记忆）：
+- cli auto 后必须预热 70s；同一通道跑第二次必污染 ⇒ 每轮重跑 cli auto
+- 写操作（evaluate 调页面方法）之后的 screenshot 必 timeout（技能已登记）
+- 加载要等 12s，4.5s 只会截到「加载中…」
+
+门禁 372/372
