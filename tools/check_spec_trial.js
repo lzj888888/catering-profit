@@ -102,6 +102,17 @@ Promise.resolve(pageDef.calcSpecs.call(c4)).then(() => {
   chk('⑤ calcSpecs 里有空明细提示（needLineForCalc）',
     /async calcSpecs[\s\S]{0,600}?needLineForCalc/.test(SRC));
 
+// ===== ⑦ R896nzb 文案口径（豆包+功夫一致）=====
+console.log('\n=== ⑦ 两个毛利率 / 克重说明 / 元后缀 ===');
+chk('⑦ 标签不再叫容易误解的「规格毛利率」', /当前毛利率/.test(TERMS.card.specMarginLabel || ''), TERMS.card.specMarginLabel);
+chk('⑦ 标签点名口径「按…售价」', /售价/.test(TERMS.card.specMarginLabel || ''), TERMS.card.specMarginLabel);
+chk('⑦ 建议价改名「目标价」并点名按目标毛利率反推', /目标价/.test(TERMS.card.specSuggestLabel || '') && /反推/.test(TERMS.card.specSuggestLabel || ''), TERMS.card.specSuggestLabel);
+chk('⑦ 说明「填进去就相等」（消除两个毛利率的困惑）', /填入规格售价/.test(TERMS.card.specSuggestNote || '') && /目标值/.test(TERMS.card.specSuggestNote || ''), TERMS.card.specSuggestNote);
+chk('⑦ 克重提示说清任意克数都能填（102/230/580）', /230/.test(TERMS.card.specPortionHint || '') && /580/.test(TERMS.card.specPortionHint || ''), TERMS.card.specPortionHint);
+const WXMLZ = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.wxml'), 'utf8');
+chk('⑦ 调料分摊输入框后带静态「元」（在 input 标签外面）',
+  /bindinput="onAux"[\s\S]{0,120}?\/>\s*<text class="unit-suffix">元<\/text>/.test(WXMLZ));
+
   console.log('\n===== 规格试算守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
   process.exit(fail ? 1 : 0);
 });

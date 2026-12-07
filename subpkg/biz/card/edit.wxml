@@ -409,7 +409,13 @@
          三种情况：没调料→填这省事 / 有调料→填 0 / 有调料且已填钱→会算两遍（橙字）。
          ⚠️ 金额单位锁死（元），不可百分比：见 tools/check_aux_money_only.js。 -->
     <text class="aux-guide {{auxGuideTone === 'warn' ? 'aux-guide-warn' : ''}}" wx:if="{{auxGuideText}}">{{auxGuideText}}</text>
-    <input class="val-input" type="digit" value="{{auxYuan}}" bindinput="onAux"  adjust-position="{{true}}" cursor-spacing="20" />
+    <!-- 🔴 R896nzb（豆包+功夫一致）：标签虽写「（元）」，输入框后仍加一个静态「元」——
+         数字键盘已过滤非数字，但后缀是**语义明确性**：老板扫一眼就知道填的是钱，不是克数/百分比。
+         ⚠️ 放在 input 外面（wrap 内），不塞进 input 内部，避免干扰光标。 -->
+    <view class="unit-wrap">
+      <input class="val-input" type="digit" value="{{auxYuan}}" bindinput="onAux"  adjust-position="{{true}}" cursor-spacing="20" />
+      <text class="unit-suffix">元</text>
+    </view>
     <!-- 细节放折叠（次要信息：只有要给厨师出配方时才关心） -->
     <view class="hint-fold">
       <view class="hint-fold-head" data-key="ceAuxHint" bindtap="onToggleHintFold">
@@ -534,6 +540,8 @@
                换成「填入规格售价」，一眼知道抄到哪一格。 -->
           <text class="spec-apply" data-spec="{{sp.spec_key}}" bindtap="useSpecSuggest">（{{t.specApplyBtn}}）</text>
         </view>
+        <!-- R896nzb：说明两个毛利率的关系，防老板以为"算错了" -->
+        <view class="muted" style="font-size:22rpx;">{{t.specSuggestNote}}</view>
         </block>
       </view>
     </block>

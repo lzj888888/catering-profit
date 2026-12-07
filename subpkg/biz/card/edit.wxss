@@ -88,6 +88,11 @@
 /* 🔴 R896nv：辅料分摊输入框上方的**一行动态提示**（李老师：放填写前面、不能看不见、不能篇幅长）。
  *   灰字 = 常规说明；橙字 = 只有「上面有调料 + 这格又填了钱」时才变色（会算两遍）。
  *   字号 26rpx 与既有序号提示一致；不套白卡、不加边框 —— 它是一句注解，不是一块面板。 */
+
+/* R896nzb：调料分摊输入框右侧的静态「元」——不是输入限制，是语义明确（两家评审一致）。
+ * 放在 input 外层 wrap，不塞进 input 内部，避免干扰光标；灰色 0.9em 不抢焦点。 */
+.unit-wrap { display: flex; align-items: center; }
+.unit-suffix { color: #999; font-size: 27rpx; margin-left: 6rpx; flex-shrink: 0; }
 .aux-guide { display: block; font-size: 26rpx; color: #8a6d3b; line-height: 1.5;
   margin: -4rpx 0 10rpx 4rpx; }
 .aux-guide-warn { color: #c0392b; font-weight: 600; }

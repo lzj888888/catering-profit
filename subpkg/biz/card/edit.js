@@ -269,6 +269,7 @@ Page({
       // R896ny：规格区的毛利率来源说明 + 回填按钮专属文案
       specMarginSourceTip: TERMS.card.specMarginSourceTip,
       specApplyBtn: TERMS.card.specApplyBtn,
+      specSuggestNote: TERMS.card.specSuggestNote,
       specEnable: TERMS.card.specEnable,
       specPriceLabel: TERMS.card.specPriceLabel,
       specCostLabel: TERMS.card.specCostLabel,
