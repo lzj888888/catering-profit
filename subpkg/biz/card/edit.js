@@ -162,6 +162,9 @@ Page({
       grossMargin: TERMS.card.grossMargin,
       // R786：模式 B 的辅料是整批口径（模板里按 calcMode 二选一）
       auxAmountBatch: TERMS.card.auxAmountBatch,
+      // R896nu：辅料分摊的说明 + 例子（改前只有标签，老板不知道填什么）。
+      auxHint: TERMS.card.auxHint,
+      auxHintBatch: TERMS.card.auxHintBatch,
       // R788：规格区「复制成独立卡」入口（半份/小份是估算，要准就走这条路）
       lineKind: TERMS.card.lineKind,
       specCopyToCard: TERMS.card.specCopyToCard,
@@ -229,6 +232,8 @@ Page({
       inputModePro: TERMS.card.inputModePro,
       inputModeProDesc: TERMS.card.inputModeProDesc,
       expandProBtn: TERMS.card.expandProBtn,
+      // R896nu：展开后同一按钮改文案为「收起专业项」（改前点完就没入口了）。
+      collapseProBtn: TERMS.card.collapseProBtn,
       leanTitle: TERMS.card.leanTitle,
       leanDesc: TERMS.card.leanDesc,
       leanFullBtn: TERMS.card.leanFullBtn,
@@ -535,7 +540,16 @@ Page({
     this.setData({ inputMode: val, showMore: false });
     this.saveInputMode(val);
   },
-  onExpandPro() { this.setData({ showMore: true }); },
+  // 🔴 R896nu（李老师 2026-12-07 实测）：**点开就收不回去** —— 改前只有 `showMore: true`，
+  //   wxml 的按钮又是 `wx:if="!showMore"` ⇒ 点完按钮消失、页面没有任何收起入口，
+  //   老板展开看一眼专业项后就再也回不到精简视图（只能退出重进）。
+  //   ⇒ 改成**开关**：同一个按钮展开/收起，文案随状态变（`expandProBtn` ↔ `collapseProBtn`）。
+  onExpandPro() {
+    const next = !this.data.showMore;
+    // 收起时顺手把「分类展开态」也关掉：那排 chips 是展开态里的临时 UI，
+    //   留着会占位（kindOpenIdx 指向的行若被收起，chips 会悬空）。
+    this.setData({ showMore: next, kindOpenIdx: next ? this.data.kindOpenIdx : -1 });
+  },
 
   // 🔴 R708：补价模式的**逃生口**。
   //   为什么必须有：走到精简态，老板偶尔仍要改分类/损耗、看规格试算、或发现草稿的

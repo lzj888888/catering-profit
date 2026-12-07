@@ -29,12 +29,19 @@
   <!-- round156：连续录入 —— 保存成功后**留在本页**，这条横幅是"存到哪了"的凭证 + 显式返回出口。
        改前每存一道菜就 navigateBack 回列表，录 30 道菜要来回 60 次。 -->
   <view class="saved-bar" wx:if="{{savedName}}">
-    <text class="saved-txt">{{t.savedOk}}「{{savedName}}」· {{t.savedHint}}</text>
-    <!-- 🔴 R643：还能建几张 —— 第 18 条就要说，不能等第 21 条被拒才让老板知道 -->
-    <text class="quota-tip" wx:if="{{quotaTip}}">{{quotaTip}}</text>
-    <!-- 🔴 R644（会审 R637）：金额化 —— 「毛利率 18%」是会计语言，
-         「每卖一份亏 1.2 元」是他口袋里的语言。看一眼就会停下来。 -->
-    <text class="money-tip" wx:if="{{moneyTip}}">{{moneyTip}}</text>
+    <!-- 🔴 R896nu（李老师实测「这块排版有问题」）：改前 .saved-bar 是 `flex` 横排，
+         而 quota-tip / money-tip 是 `display:block` —— 在 flex 容器里 block 失效，
+         结果「已保存「X」· 可以接着录入下一道」+「还能建 X 张」+「每卖一份赚 X 元」+「返回列表」
+         **全挤在同一行**，字一多就糊成一团。
+         ⇒ 左边包一层竖排容器（.saved-main），右边按钮固定 —— 文字再多也只往下长，不横向挤。 -->
+    <view class="saved-main">
+      <text class="saved-txt">{{t.savedOk}}「{{savedName}}」· {{t.savedHint}}</text>
+      <!-- 🔴 R643：还能建几张 —— 第 18 条就要说，不能等第 21 条被拒才让老板知道 -->
+      <text class="quota-tip" wx:if="{{quotaTip}}">{{quotaTip}}</text>
+      <!-- 🔴 R644（会审 R637）：金额化 —— 「毛利率 18%」是会计语言，
+           「每卖一份亏 1.2 元」是他口袋里的语言。看一眼就会停下来。 -->
+      <text class="money-tip" wx:if="{{moneyTip}}">{{moneyTip}}</text>
+    </view>
     <view class="saved-go" bindtap="backToList">{{backLabel}}</view>
   </view>
 
@@ -73,7 +80,10 @@
       <label class="mode-item"><radio value="1" checked="{{cardType === '1'}}" color="#1e3a5f"/>{{t.cardTypeDish}}</label>
       <label class="mode-item"><radio value="3" checked="{{cardType === '3'}}" color="#1e3a5f"/>{{t.cardTypeCombo}}</label>
     </radio-group>
-    <text class="muted">{{t.cardTypeHint}}</text>
+    <!-- R896nu（李老师）：这行原来是**无条件显示**的 ⇒ 选「单品菜品」时也在说「选套餐后…」，
+         等于用套餐的说明去解释单品，白占一行还让人以为漏选了套餐。
+         现在只在**真的选了套餐**时出现。 -->
+    <text class="muted" wx:if="{{cardType === '3'}}">{{t.cardTypeHint}}</text>
   </view>
 
   <!-- M3.20（批次 B 收尾）从模板新建：一键预填行名/用量/单位，价格全部留空。仅新建态 + 单品。 -->
@@ -387,6 +397,8 @@
          三元表达式写在模板里（不在 js 里存一份 auxLabel）—— 少一份 state 就少一处能漂的地方。 -->
     <text class="lbl">{{calcMode === 'B' ? t.auxAmountBatch : t.auxAmount}}</text>
     <input class="val-input" type="digit" value="{{auxYuan}}" bindinput="onAux"  adjust-position="{{true}}" cursor-spacing="20" />
+    <!-- R896nu：补一句说明 + 例子（改前只有标签，老板不知道这格填什么、要不要填）。 -->
+    <text class="muted" style="display:block;margin-top:4rpx;">{{calcMode === 'B' ? t.auxHintBatch : t.auxHint}}</text>
   </view>
   <view class="sec-lite">{{t.secPrice}}</view>
   <view class="field">
@@ -433,8 +445,9 @@
   <!-- 🔴 P0#7：新手模式「展开专业项」入口（点一下全部专业项都显示；切模式会重置） -->
   <!-- 🔴 R708：补价模式不显示 —— 顶部横幅已有「展开完整设置」，两个展开入口是同一件事的
        两个说法，摆在一页里只会让老板挑（李老师 R706 已就这一点提过一次）。 -->
-  <view class="im-expand" wx:if="{{inputMode === 'novice' && !showMore && !lean}}">
-    <button class="btn ghost btn-block" bindtap="onExpandPro">{{t.expandProBtn}}</button>
+  <!-- 🔴 R896nu：改成**开关**（文案随 showMore 变）。改前点完按钮就消失，展开后无路可收。 -->
+  <view class="im-expand" wx:if="{{inputMode === 'novice' && !lean}}">
+    <button class="btn ghost btn-block" bindtap="onExpandPro">{{showMore ? t.collapseProBtn : t.expandProBtn}}</button>
   </view>
 
   <!-- 🔴 R626：这里原来是一整块「团购价 / 佣金率 / 推广费 + 算到手」的输入。

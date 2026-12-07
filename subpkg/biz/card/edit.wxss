@@ -83,8 +83,10 @@
    触摸下界 88rpx —— 「返回列表」是唯一出口，必须够大够好点。 */
 .saved-bar { display: flex; align-items: center; justify-content: space-between;
   background: #F5EBD8; border-radius: 12rpx; padding: 8rpx 24rpx; margin-bottom: 16rpx; }
-.saved-txt { flex: 1; font-size: 28rpx; color: #1e3a5f; line-height: 1.5; padding: 12rpx 0; }
-.saved-go { font-size: 28rpx; color: #1a5eb8; min-height: 88rpx; line-height: 88rpx; padding-left: 16rpx; }
+/* 🔴 R896nu：左侧文字列（竖排）。改前三块文字和按钮挤在同一行（flex 里 block 失效）。 */
+.saved-main { flex: 1; min-width: 0; }
+.saved-txt { display: block; font-size: 28rpx; color: #1e3a5f; line-height: 1.5; padding: 12rpx 0 4rpx; }
+.saved-go { flex: 0 0 auto; display: flex; align-items: center; font-size: 28rpx; color: #1a5eb8; min-height: 88rpx; line-height: 88rpx; padding-left: 16rpx; }
 
 /* M3.16（批次 C）套餐：子卡选择行 + 三个显示数。色/字号沿用既有 spec-box / del-row / unit-pick 风格，不新增品牌色。 */
 .combo-box { margin: 8rpx 0 4rpx; padding: 16rpx 20rpx 20rpx; background: #FBF6EC; border-radius: 12rpx; }
