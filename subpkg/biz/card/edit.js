@@ -1657,11 +1657,21 @@ Page({
   refreshAuxGuide() {
     const T = TERMS.card;
     const lines = this.data.lines || [];
+    // 🔴 R896nw（李老师查证 + 自测发现）：提示层的判定要**比 line_kind 宽一点**。
+    //   为什么：`utils/lineKind.js` 把**葱/姜/蒜**归为 `aux`（辅料）—— 那边的理由是
+    //   「它们是实体食材、会吃进嘴」，对**规格缩放**是对的（半份时辅料按 0.7 缩）。
+    //   但从**成本归类**看，行业把鲜菜类调味品（葱姜蒜辣椒）算调料 ⇒ 这一格本来就该覆盖它们。
+    //   ⇒ 若只认 `season`，老板在原料行录了「葱段」，这里却还说「填这」⇒ 他会再填一遍、算两遍。
+    //   ⚠️ 只放宽**提示**，不动 `line_kind`：它影响规格缩放系数，改它等于改计算口径（红线）。
+    //     葱姜蒜本来就是**计入成本**的（只是缩放系数不同），老板不必担心"漏算"。
+    const AUX_AS_SEASON_RE = /葱|姜|蒜|香菜/;
     const hasSeason = lines.some((l) => {
       const name = String((l && l.material_name) || '').trim();
       if (!name) return false;
       const k = (l && l.line_kind) || inferLineKind(name);
-      return k === 'season';
+      if (k === 'season') return true;
+      // 旧卡里葱姜蒜存的是 `aux`；新卡会被 lineKind 判 aux ⇒ 两条路都要命中提示
+      return k === 'aux' && AUX_AS_SEASON_RE.test(name);
     });
     const filled = Number(this.data.auxYuan) > 0;
     // 顺序：⚠️重复警示 > 整批口径说明 > 有调料/无调料。撞车时先说最该管的。
