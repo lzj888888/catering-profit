@@ -487,6 +487,8 @@
   <view class="spec-box" wx:if="{{cardType === '1' && inputMode === 'pro'}}">
     <view class="spec-title">{{t.specTitle}}</view>
     <view class="muted">{{t.specHint}}</view>
+    <!-- 🔴 R896ny（李老师问「目标毛利率是从哪块填的」）：规格区没有一句话说清来源。 -->
+    <view class="muted" style="margin-top:4rpx;">{{t.specMarginSourceTip}}</view>
     <!-- R896nt：老卡含已下线规格（半份/小份）时告知一句，防"数据丢了"恐慌。数据仍在库里，未删除。 -->
     <view class="warn-note" wx:if="{{legacySpecNote}}">{{legacySpecNote}}</view>
     <block wx:for="{{specRows}}" wx:for-item="sp" wx:for-index="si" wx:key="spec_key">
@@ -528,7 +530,9 @@
         <view class="muted">{{t.specCostLabel}}：<text style="color:#1e3a5f;">{{t.cur}}{{sp.result.costYuan}}</text><text wx:if="{{sp.spec_key !== 'per100g'}}" style="color:#8a6d3b;">（{{t.specEstimateTag}}）</text></view>
         <view class="muted" wx:if="{{sp.result.price_fen > 0}}">{{t.specMarginLabel}}：{{sp.result.marginPct}}%</view>
         <view class="muted" wx:if="{{sp.result.suggestYuan}}">{{t.specSuggestLabel}}：{{t.cur}}{{sp.result.suggestYuan}}
-          <text class="spec-apply" data-spec="{{sp.spec_key}}" bindtap="useSpecSuggest">（{{t.reverseApply}}）</text>
+          <!-- R896ny：这格叫「规格售价」，按钮旧文案是「填入建议售价」⇒ 两套名字，老板对不上。
+               换成「填入规格售价」，一眼知道抄到哪一格。 -->
+          <text class="spec-apply" data-spec="{{sp.spec_key}}" bindtap="useSpecSuggest">（{{t.specApplyBtn}}）</text>
         </view>
         </block>
       </view>

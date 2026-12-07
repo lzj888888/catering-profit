@@ -266,6 +266,9 @@ Page({
       lineKindHint: TERMS.card.lineKindHint,
       specTitle: TERMS.card.specTitle,
       specHint: TERMS.card.specHint,
+      // R896ny：规格区的毛利率来源说明 + 回填按钮专属文案
+      specMarginSourceTip: TERMS.card.specMarginSourceTip,
+      specApplyBtn: TERMS.card.specApplyBtn,
       specEnable: TERMS.card.specEnable,
       specPriceLabel: TERMS.card.specPriceLabel,
       specCostLabel: TERMS.card.specCostLabel,
@@ -1293,7 +1296,18 @@ Page({
     return seen.slice(0, 14);
   },
   onTags(e) { this.setData({ tags: e.detail.value }); },
-  onTargetMargin(e) { this.setData({ targetMargin: e.detail.value }); },
+  onTargetMargin(e) {
+    // 🔴 R896ny（李老师：把目标毛利率改成 20%，规格试算那块不跟着变）：
+    //   规格的「建议价 / 毛利率」是**点「规格试算」那一刻**按当时的目标毛利率算出来的，
+    //   之后改毛利率**不会自动重算**（云端往返，不做隐式请求）。
+    //   改前只更新 targetMargin、旧结果原样留着 ⇒ 界面上是**按旧毛利率算的数**，
+    //   看着正常、实际已过期（同族病见 R298Y：改售价清结果，改毛利率却漏了）。
+    //   ⇒ 清掉各规格的 result：宁可让老板看到"要重新试算"，也不给过期数。
+    this.setData({
+      targetMargin: e.detail.value,
+      specRows: (this.data.specRows || []).map((r) => (r.result ? Object.assign({}, r, { result: null }) : r)),
+    });
+  },
   // 真机反馈：改第 N 道菜的原料必须回列表页最顶部 ⇒ 编辑页给直达入口
   goMaterial() { wx.navigateTo({ url: '/subpkg/biz/material/index' }); },
   // R626：团购价移到团购页填 —— 这里只负责把他送过去（路由与 hub 完全一致）
@@ -2054,6 +2068,13 @@ Page({
   async calcSpecs() {
     const linesInput = this.buildCalcLines();
     if (!linesInput) return;
+    // 🔴 R896ny：与「反算售价」对齐 —— 空明细不许试算，且**必须给提示**。
+    //   改前这里直接往下走 ⇒ 送空 lines 给云端 ⇒ 结果区什么都不出 ⇒ 老板看到的是
+    //   「点了按钮没反应」（真机上最难查的一类：不是报错，是静默）。
+    if (linesInput.length === 0) {
+      wx.showToast({ title: TERMS.card.needLineForCalc, icon: 'none' });
+      return;
+    }
     const rows = this.data.specRows.filter((r) => r.enabled);
     if (rows.length === 0) { wx.showToast({ title: TERMS.card.specEmpty, icon: 'none' }); return; }
     const specPrices = {};
@@ -2098,6 +2119,12 @@ Page({
           costYuan: s.need_portion ? '' : api.fenToYuan(s.unit_cost_fen || 0, 2),
           marginPct: s.need_portion ? null : s.gross_margin_pct,
           suggestYuan: (!s.need_portion && s.reverse_price_fen > 0) ? api.fenToYuan(s.reverse_price_fen, 2) : '',
+          // 🔴 R896ny（李老师真机：「点填入建议售价那个蓝字点不进去」）：
+          //   这里原来只拷了**格式化后的字符串** suggestYuan，没拷原始 `reverse_price_fen`，
+          //   而 useSpecSuggest 读的正是 `r.result.reverse_price_fen` ⇒ 恒 undefined
+          //   ⇒ `!(undefined > 0)` 成立 ⇒ 直接 return，**一个字段没回填、零提示**。
+          //   同一份数据用了两个名字、只搬了一个 —— 典型「映射漏字段」。
+          reverse_price_fen: s.reverse_price_fen || 0,
         };
       }
       this.setData({
