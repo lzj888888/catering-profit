@@ -247,6 +247,12 @@ Page({
       category: TERMS.card.category,
       categoryPh: TERMS.card.categoryPh,
       categoryHint: TERMS.card.categoryHint,
+      // R896nx：分类长按删除的提示与确认文案
+      categoryLongPressTip: TERMS.card.categoryLongPressTip,
+      catDelTitle: TERMS.card.catDelTitle,
+      catDelMsg: TERMS.card.catDelMsg,
+      catDelOk: TERMS.card.catDelOk,
+      catCantDelete: TERMS.card.catCantDelete,
       tagsPh: TERMS.card.tagsPh,
       tagsHint: TERMS.card.tagsHint,
       materialArchive: TERMS.card.materialListTitle,
@@ -1218,6 +1224,45 @@ Page({
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
     if (!ds.cat) return;
     this.setData({ category: ds.cat });
+  },
+  // 🔴 R896nx（李老师 2026-12-07）：「一直加、输错、用不到的，应该能删，不然会爆炸」。
+  //   长按候选删除。**只删本地历史**（`m3_dish_cats`）：
+  //     ① 内置建议池（dishCats）是产品词表，删了下次还会回来，删它等于骗人；
+  //     ② 本店已有分类来自真实卡片数据，删它需要改卡，不在这一格的处理范围。
+  //   ⇒ 不属于这两类的、又出现在历史里的，才允许删（那才是"自己打错的"）。
+  //   顺带：如果删的正是当前填的值，把输入框也清掉 —— 否则界面上"删了却还在"。
+  onCatChipLongPress(e) {
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const cat = String(ds.cat || '').trim();
+    if (!cat) return;
+    const builtin = (TERMS.card.dishCats || []).indexOf(cat) >= 0;
+    const fromCards = (this.data.categoryOptions || []).indexOf(cat) >= 0 && !builtin;
+    // 内置或来自本店卡片的，不删（给一句解释，不静默无反应）
+    if (builtin || fromCards) {
+      wx.showToast({ title: TERMS.card.catCantDelete, icon: 'none' });
+      return;
+    }
+    wx.showModal({
+      title: TERMS.card.catDelTitle,
+      content: TERMS.card.catDelMsg.replace('{c}', cat),
+      confirmText: TERMS.card.catDelOk,
+      confirmColor: '#c0392b',
+      success: (r) => {
+        if (!r.confirm) return;
+        try {
+          // ⚠️ 这里**直接内联** `ss.shopKey(EDIT_CATS_KEY)`，不先赋给局部变量 ——
+          //   `check_m3_storage_isolation` 是按参数文本扫 storage key 的，
+          //   先赋给局部变量再传进去，会被当成一个未登记的裸 key（实测判红）。
+          const hist = wx.getStorageSync(ss.shopKey(EDIT_CATS_KEY)) || [];
+          if (Array.isArray(hist)) {
+            wx.setStorageSync(ss.shopKey(EDIT_CATS_KEY), hist.filter((v) => String(v || '').trim() !== cat));
+          }
+        } catch (err) { /* 读不到历史就没得删，不阻断 */ }
+        const patch = { catChips: this.buildCatChips(this.data.category).filter((v) => v !== cat) };
+        if (String(this.data.category || '').trim() === cat) patch.category = '';
+        this.setData(patch);
+      },
+    });
   },
   // 候选分类 = 当前值 + **本店填过的**（记住即复用，火锅店不会每次重打"锅底"）+ 建议池补齐。
   // 上限 14：再多会刷屏，且老板实际用的分类就那么几个。

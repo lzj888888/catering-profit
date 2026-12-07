@@ -181,8 +181,14 @@ ok('F-① 🔴 菜品卡不再有团购价/佣金率/推广费输入（渠道属
   !/bindinput="onGrouponPrice"|bindinput="onGrouponRate"|bindinput="onGrouponPromo"/.test(WXML),
   '残留=' + /bindinput="onGroupon(Price|Rate|Promo)"/.test(WXML));
 
-ok('F-② 菜品卡给出指路（删了入口不给出路 = 把人堵死）',
-  /bindtap="goGrouponPage"/.test(WXML) && typeof CARD.grouponGoLink === 'string' && CARD.grouponGoLink.length > 8);
+// 🔴 R896nx（李老师 2026-12-07「团购入口位置不对」）：入口从菜品卡**移走**了。
+//   原来这条断言要求"菜品卡里必须有指路"——那是假设"路只能在编辑页给"。
+//   实际承接方是 M3 枢纽页（`pages/m3/hub.js::goGroupon`，同一个 URL）。
+//   ⇒ 判据改成：**路没堵**（hub 有入口 + 路由一致），且菜品卡里**不再**有入口
+//      （防止有人只删一半、把渠道属性又塞回菜品页）。
+ok('F-② 团购的「路」仍在（hub 有入口），且菜品卡里已无团购入口（R896nx 移走）',
+  /goGroupon\s*\(\s*\)/.test(HUB) && HUB.indexOf('/subpkg/biz/groupon/index') >= 0
+  && !/bindtap="goGrouponPage"/.test(WXML));
 
 ok('F-③ 跳转路由与 hub 完全一致（不另造第二条路径）',
   (() => {

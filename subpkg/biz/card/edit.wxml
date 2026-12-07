@@ -133,6 +133,15 @@
        出净率改由模板行自带（R674 YIELD_RULES 按原料给），不再依赖品类。
        category 字段保留为**纯标签**（列表筛选仍在用），入口在「更多设置」里。 -->
 
+  <!-- 🔴 P0#7 + R896nx：新手模式「展开专业项」开关。
+       位置在**核心信息之后、第一个专业项之前**（R896nx 从原来的 451 行移上来）。
+       为什么：它控制的专业项都在下面，触发器必须在内容**前面**，否则要往回滚。
+       R896nu：是**开关**（文案随 showMore 变），改前点完按钮就消失、展开后无路可收。
+       R708：补价模式不显示（顶部横幅已有「展开完整设置」，两个入口是同一件事）。 -->
+  <view class="im-expand" wx:if="{{inputMode === 'novice' && !lean}}">
+    <button class="btn ghost btn-block" bindtap="onExpandPro">{{showMore ? t.collapseProBtn : t.expandProBtn}}</button>
+  </view>
+
   <!-- 核算模式（仅单品）· 🔴 P0#7：新手模式默认收起，展开专业项才显示 -->
   <view class="field" wx:if="{{cardType === '1' && (inputMode === 'pro' || showMore)}}">
     <text class="lbl">{{t.calcMode}}</text>
@@ -294,17 +303,13 @@
   <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="addLine">{{t.addLine}}</button>
 
   <!-- 🔴 R637（真机二次实测）：老板「输的时候弹键盘，要看结果得先把键盘收起再滑到底」。
-       底部那条是 fixed 的，键盘一弹就被盖住 ⇒ 在明细正下方再放一条**同一份数据**的结果条，
-       边填边能看到，不用滑到底、也不用收键盘。 -->
-  <view class="inline-cost">
-    <block wx:if="{{previewCostFen > 0}}">
-      <text class="ic-l">{{t.stickyLast}}</text>
-      <text class="ic-v">{{t.cur}}{{previewCost}}</text>
-      <text class="ic-m" wx:if="{{stickyMargin}}">{{t.grossMargin}} {{stickyMargin}}</text>
-    </block>
-    <text class="ic-empty" wx:else>{{stickyHint || t.stickyEmpty}}</text>
-    <text class="ic-hint" wx:if="{{stickyHint && previewCostFen > 0}}">{{stickyHint}}</text>
-  </view>
+       底部那条是 fixed 的，键盘一弹就被盖住 ⇒ 页内再放一条**同一份数据**的结果条。
+       🔴 R896nx（李老师 2026-12-07）：「配料齐了、填上售价就看到毛利，但调料在下面，
+         这个数字**提前出了**」—— 这条原来在原料行正下方，而调料分摊在更下面 ⇒
+         老板看到的是一个**还没算调料**的数，会拿它去定价。
+         ⇒ 整条移到**调料分摊之后、售价之前**：填完所有成本项 → 看到合计 → 再定售价。
+         ⚠️ 数字本身一直含调料（试算 payload 带 auxYuan），问题只在**出现的位置**。 -->
+
   <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="goMaterial" wx:if="{{!lean}}">{{t.materialArchive}}</button>
   <!-- 🔴 R443：批量粘贴配料（解析在 utils/cardPaste.js；只在本页暂存，点「导入」才进 lines） -->
   <!-- 🔴 R708：补价模式隐藏 —— 草稿里的原料行**已经**是解析好的，本页再粘一次是另一件事
@@ -372,11 +377,14 @@
     <text class="lbl">{{t.category}}</text>
     <input class="cat-input" value="{{category}}" placeholder="{{t.categoryPh}}" bindinput="onCategoryInput" adjust-position="{{true}}" cursor-spacing="20" />
     <view class="chip-row" wx:if="{{catChips.length}}">
+      <!-- 🔴 R896nx（李老师）：候选只能加不能删 ⇒ 输错一个（"凉菜"打成"凉蔡"）会永久占位，
+           还会把正确分类挤出显示位。⇒ **长按删除**（只删自己填过的，内置/本店公共不响应）。 -->
       <block wx:for="{{catChips}}" wx:key="*this">
-        <view class="chip {{item === category ? 'chip-on' : ''}}" data-cat="{{item}}" bindtap="pickCat">{{item}}</view>
+        <view class="chip {{item === category ? 'chip-on' : ''}}" data-cat="{{item}}" bindtap="pickCat" bindlongpress="onCatChipLongPress">{{item}}</view>
       </block>
     </view>
     <text class="muted">{{t.categoryHint}}</text>
+    <text class="muted" style="display:block;font-size:22rpx;">{{t.categoryLongPressTip}}</text>
   </view>
   <view class="field" wx:if="{{inputMode === 'pro' || showMore}}">
     <text class="lbl">{{t.tags}}</text>
@@ -411,6 +419,17 @@
       <view class="hint-fold-body" wx:if="{{hintFold.ceAuxHint}}">{{calcMode === 'B' ? t.auxFoldBatch : t.auxFold}}</view>
     </view>
   </view>
+  <!-- 🔴 R896nx：成本合计条（原在原料行下方，见上文注释）—— 位置改到**所有成本项之后**。
+       老板填完调料正好看到这个数，再往下填售价，顺序才顺。 -->
+  <view class="inline-cost">
+    <block wx:if="{{previewCostFen > 0}}">
+      <text class="ic-l">{{t.stickyLast}}</text>
+      <text class="ic-v">{{t.cur}}{{previewCost}}</text>
+      <text class="ic-m" wx:if="{{stickyMargin}}">{{t.grossMargin}} {{stickyMargin}}</text>
+    </block>
+    <text class="ic-empty" wx:else>{{stickyHint || t.stickyEmpty}}</text>
+    <text class="ic-hint" wx:if="{{stickyHint && previewCostFen > 0}}">{{stickyHint}}</text>
+  </view>
   <view class="sec-lite">{{t.secPrice}}</view>
   <view class="field">
     <text class="lbl">{{t.price}}</text>
@@ -444,13 +463,10 @@
     <view class="muted" style="font-size:22rpx;margin-top:-4rpx;" wx:if="{{previewCostFen > 0}}">{{t.costNote}}</view>
   </view>
 
-  <!-- 🔴 P0#7：新手模式「展开专业项」入口（点一下全部专业项都显示；切模式会重置） -->
-  <!-- 🔴 R708：补价模式不显示 —— 顶部横幅已有「展开完整设置」，两个展开入口是同一件事的
-       两个说法，摆在一页里只会让老板挑（李老师 R706 已就这一点提过一次）。 -->
-  <!-- 🔴 R896nu：改成**开关**（文案随 showMore 变）。改前点完按钮就消失，展开后无路可收。 -->
-  <view class="im-expand" wx:if="{{inputMode === 'novice' && !lean}}">
-    <button class="btn ghost btn-block" bindtap="onExpandPro">{{showMore ? t.collapseProBtn : t.expandProBtn}}</button>
-  </view>
+  <!-- 🔴 R896nx（李老师 2026-12-07）：「通常是点开发现没有填的价值就会点收起，
+       现在不知道的会填，填完发现还有收起」—— 改前这个按钮在 wxml:451，
+       而它控制的专业项散在 138~412 ⇒ **触发器在被控内容的下方**，要展开得往回滚。
+       ⇒ 移到「从模板新建」之后、「核算模式」之前：核心信息与专业项的分界点，一开始就能选。 -->
 
   <!-- 🔴 R626：这里原来是一整块「团购价 / 佣金率 / 推广费 + 算到手」的输入。
        为什么删：团购价是**渠道属性**，不是菜品属性 ——
@@ -458,11 +474,11 @@
          ② 实测（真实引擎）：把单品团购价从 19.9 改成 9.9，套餐团购毛利**一分不动**（都是 10.75），
             它只多出"这个菜团购到底多少钱"的第二个答案，让老板按单品价加总算套餐，估高 2.90 元；
          ③ 它本来就不入库（只是页面临时输入），删掉不动任何已存数据。
-       ⇒ 唯一该填的地方是团购页（能选卡、填价、填佣金、出到手）。这里只留一句指路。
-       ⚠️ js 里的 onGrouponPrice / calcGroupon 暂留未删（不再有任何 wxml 绑定），下一轮清理。 -->
-  <view class="cell" bindtap="goGrouponPage" wx:if="{{(cardType === '1' || cardType === '3') && !lean}}">
-    <text class="lbl" style="color:#2b6cd4;">{{t.grouponGoLink}}</text>
-  </view>
+       ⇒ 唯一该填的地方是团购页（能选卡、填价、填佣金、出到手）。
+       🔴 R896nx（李老师 2026-12-07）：连「去团购算」这个**入口也移走**了 ——
+         它原来摆在售价正下方，老板刚填完售价就看到，会以为成本卡售价要按团购价填，
+         等于把 R626 已经删掉的混念又请回来。现移到卡列表的「⋯」菜单（填完卡再算渠道）。
+       ⚠️ js 里的 onGrouponPrice / calcGroupon / goGrouponPage 暂留未删，下一轮清理。 -->
 
   <!-- round150（M3.15）规格（大小份）：成本按组件类型缩放后**单独试算**。
        ⚠️ 页面**不抄系数**（系数单源在服务端 SPEC_PRESETS）—— 只送规格键 + 售价，
