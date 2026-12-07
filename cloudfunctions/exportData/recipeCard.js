@@ -180,8 +180,166 @@ function buildRecipeSheets(result, p) {
   return [{ name: name.slice(0, 31), header: FREE_HEADER, rows }];
 }
 
+// ===================== R896ns：克数表（不露价） =====================
+//
+// 三家（豆包+功夫+我方）两轮会诊定案（review/PLAN_2026-12-07_R896ns_克数表三司裁定.md）：
+//   · 与含价成本卡**并存**：成本卡走 template='cost'（付费），克数表走 template='gram'（免费）。
+//   · 克数表**零价格**：不得出现采购单价/净料单价/行成本/毛利率/净料率。
+//   · 列 = 原料名称（规格/品牌）｜用量｜单位，按【主料】【辅料】【调料】三段分组。
+//   · 🔴 口径必须标注：单份模式标「每份用量」；整锅模式标「整锅投料量（一锅出 N 份）」。
+//     引擎只把**成本**除以份数、**克数不除**（saveCostCard/service.js:112-121）——
+//     不标口径会让厨房把整锅量当成一份量（真跑证据：review/evidence/r896ns/batch_semantics_probe.js）。
+//   · 单位按族（utils/units.js:71-78）：重量→克、体积→毫升、计数→个；
+//     表头不得硬写 (g/ml)，否则「鸡蛋 3 个」会被印成「3 g」。
+
+const GRAM_HEADER = ['原料名称（规格/品牌）', '用量', '单位'];
+
+// 与 utils/units.js::UNIT_FAMILY / FAMILY_BASE_WORD 同源（守卫逐项比对；云函数不能 require 前端 utils）
+const UNIT_FAMILY = {
+  '克': 'weight', '千克': 'weight', '公斤': 'weight', '斤': 'weight', '两': 'weight',
+  '毫升': 'volume', '升': 'volume',
+  '个': 'count', '只': 'count', '条': 'count', '瓶': 'count',
+  '包': 'count', '份': 'count', '箱': 'count', '桶': 'count', '件': 'count',
+  '袋': 'count', '盒': 'count', '罐': 'count',
+};
+const FAMILY_BASE_WORD = { weight: '克', volume: '毫升', count: '个' };
+
+/**
+ * 该行的基准单位词（克/毫升/个）。
+ * 优先用快照里的 base_unit（R896ns 起落库）；老数据无此字段 ⇒ 按采购单位的族回落
+ * （与前端 edit.js:1189 `units.baseWordOf(m.base_unit || m.purchase_unit)` 同口径）。
+ * ⚠️ 回落不完美：「瓶/箱」的族是 count，会让毫升原料印成「个」。
+ *    所以新卡一律走 base_unit，回落只用于存量兼容，不追求精确。
+ */
+function baseUnitOf(unit) {
+  const u = String(unit == null ? '' : unit).trim();
+  // base_unit 直接是「克/毫升/个」这种词，命中就直接返回
+  if (u === '克' || u === '毫升' || u === '个') return u;
+  return FAMILY_BASE_WORD[UNIT_FAMILY[u] || 'weight'];
+}
+
+/** 取某行的显示单位：base_unit 优先，其次按采购单位推。 */
+function unitOfLine(line) {
+  const ln = line || {};
+  const bu = String(ln.base_unit || '').trim();
+  if (bu) return baseUnitOf(bu);
+  return baseUnitOf(ln.purchase_unit);
+}
+
+/**
+ * 解析某行的组件类型：**手选优先，未选才按原料名推断**。
+ *
+ * 历史缺陷（R896ns 一并修）：
+ *   · `emptyLine()` 出厂值恒为 'main'（subpkg/biz/card/edit.js:42），自动推断只认 undefined ⇒ 从未生效；
+ *   · 旧导出**无条件** inferKind(name)，老板手选「调料」会被覆盖（R626 教训：「我明明填了却变了」）。
+ * 兼容规则（豆包方案，两家一致）：
+ *   · line_kind_source === 'manual' 且是合法值 ⇒ 用手选；
+ *   · line_kind_source === 'auto' ⇒ 用 line_kind（推断结果）或现推；
+ *   · 旧数据（无 source）：line_kind !== 'main' ⇒ 视为手选（因为历史上恒为 main，非 main 必是手点）；
+ *                    line_kind === 'main' ⇒ 按名称推断（无法区分"手选主料"与"出厂默认"，如实按推断处理）。
+ */
+function resolveKind(line) {
+  const ln = line || {};
+  const k = String(ln.line_kind || '').trim();
+  const src = String(ln.line_kind_source || '').trim();
+  const valid = (v) => LINE_KINDS_OK.indexOf(v) >= 0;
+  if (src === 'manual' && valid(k)) return k;
+  if (src === 'auto') return valid(k) ? k : inferKind(ln.material_name);
+  if (k && k !== 'main' && valid(k)) return k;
+  return inferKind(ln.material_name);
+}
+const LINE_KINDS_OK = ['main', 'aux', 'season', 'semi', 'pack'];
+
+/**
+ * 构造克数表（无任何价格）。
+ * @param {object} p
+ *   p.card   {object} 卡 doc（name/card_code/version/calc_mode/batch_output/updated_at）
+ *   p.lines  {Array}  明细行（material_name/brand_spec/quantity/purchase_unit/line_kind/line_kind_source）
+ *   p.exportDate {string}
+ *   p.dataDate   {string}
+ * @returns {object} { header, body, sections, scopeLabel, batchOutput, mode }
+ */
+function buildGramCard(p) {
+  const card = (p && p.card && typeof p.card === 'object') ? p.card : {};
+  const lines = Array.isArray(p && p.lines) ? p.lines : [];
+  // calc_mode: 1=单份（A）/ 2=整锅（B）；存量缺字段按单份兜底（与 getCostCard 同口径）
+  const mode = card.calc_mode === 2 || card.calc_mode === '2' ? 'B' : 'A';
+  const out = Number(card.batch_output) > 0 ? Number(card.batch_output) : null;
+  const scopeLabel = mode === 'B'
+    ? ('整锅投料量（一锅出 ' + (out || 1) + ' 份）')
+    : '每份用量';
+
+  const grouped = { main: [], aux: [], season: [], semi: [], pack: [] };
+  for (const ln of lines) {
+    const name = String((ln && ln.material_name) || '').trim();
+    if (!name) continue;
+    const spec = String((ln && ln.brand_spec) || '').trim();
+    const qty = Number(ln && ln.quantity) || 0;
+    grouped[resolveKind(ln)].push({
+      name: spec ? (name + '（' + spec + '）') : name,
+      qty,
+      unit: unitOfLine(ln),
+    });
+  }
+
+  // 三段：主辅料（main/aux/semi）+ 调料 + 包装其他；段内保留原顺序
+  const body = [];
+  const sec = (title, arr) => {
+    if (!arr.length) return;
+    body.push([title, '', '']);
+    for (const r of arr) body.push([r.name, r.qty, r.unit]);
+  };
+  sec('【主料】', grouped.main);
+  sec('【辅料】', grouped.aux);
+  if (grouped.semi.length) sec('【半成品】', grouped.semi);
+  sec('【调料】', grouped.season);
+  if (grouped.pack.length) sec('【包装/其他】', grouped.pack);
+
+  return {
+    header: GRAM_HEADER.slice(),
+    body,
+    scopeLabel,
+    mode,
+    batchOutput: out,
+    sections: {
+      main: grouped.main.length, aux: grouped.aux.length, semi: grouped.semi.length,
+      season: grouped.season.length, pack: grouped.pack.length,
+    },
+    totals: {
+      rows: body.filter((r) => String(r[0]).charAt(0) !== '【').length,
+    },
+  };
+}
+
+function buildGramSheets(result, p) {
+  const card = (p && p.card) || {};
+  const dataDate = (p && p.dataDate) || '';
+  const exportDate = (p && p.exportDate) || '';
+  const title = String(card.name || '').slice(0, 24) || '菜品';
+  const name = (title + '·克数表').slice(0, 31);
+  const W = GRAM_HEADER.length;
+  const line = (cells) => {
+    const r = cells.slice(0, W);
+    while (r.length < W) r.push('');
+    return r;
+  };
+  const rows = [];
+  rows.push(line(['标准配方卡（克数表）· ' + title]));
+  rows.push(line(['菜品编码', card.card_code || '', '版本 ' + (card.version || 1)]));
+  // 🔴 口径行：说清这张纸上的数字是「一份」还是「一锅」
+  rows.push(line(['用量口径', result.scopeLabel]));
+  rows.push(line(['数据更新', dataDate || '未知', '导出 ' + exportDate]));
+  rows.push(line([]));
+  for (const r of result.body) rows.push(line(r));
+  rows.push(line([]));
+  rows.push(line(['说明：本表只写投料克数，不含任何价格与成本。']));
+  return [{ name: name, header: GRAM_HEADER, rows }];
+}
+
 module.exports = {
   SEASON_RE, AUX_RE, SEMI_RE, PACK_RE, FOOD_CORE_RE,
   inferKind, sectionOf, wanToYuan, fenToYuan,
   buildRecipeCard, buildRecipeSheets, FREE_HEADER, PAID_COLS,
+  GRAM_HEADER, UNIT_FAMILY, FAMILY_BASE_WORD, baseUnitOf, unitOfLine, resolveKind,
+  buildGramCard, buildGramSheets,
 };

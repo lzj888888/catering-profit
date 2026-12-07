@@ -488,21 +488,43 @@ Page({
     //   老板的肌肉记忆在按钮上（李老师 2026-10-03：「编辑按钮也没有了」）⇒ 菜单里必须还能找到。
     wx.showActionSheet({
       // R896nr：低频操作放「⋯」——不新增按钮拉长页面（李老师"页面别拉长"诉求）
-      itemList: [pinLabel, T.editCard, T.copyCard, TERMS.buttons.exportRecipe, T.deleteCard],
+      // R896ns：拆成两个导出 —— 克数表（厨房用、免费、不露价）为主，成本卡（含价格）为次。
+      itemList: [pinLabel, T.editCard, T.copyCard, TERMS.buttons.exportGram, TERMS.buttons.exportRecipe, T.deleteCard],
       success: (r) => {
         const ev = { currentTarget: { dataset: { code: cc } } };
         const idx = r.tapIndex;
         if (idx === 0) this.onPin(ev);
         else if (idx === 1) this.goEdit(ev);
         else if (idx === 2) this.onCopy(ev);
-        else if (idx === 3) this.onExportRecipe(ev);
-        else if (idx === 4) this.onDelete(ev);
+        else if (idx === 3) this.onExportGram(ev);
+        else if (idx === 4) this.onExportRecipe(ev);
+        else if (idx === 5) this.onDelete(ev);
       },
       fail: () => { /* 用户取消：不做任何事 */ },
     });
   },
 
-  // R896nr：标准配方卡导出（只导当前这张卡；未付费也导自录投料数据）
+  // R896ns：克数表导出（厨房用 · 不含价格 · 免费）
+  //   与含价成本卡共用同一个云函数，仅 template 不同（少一个 scope，少一处白名单/文案连带）。
+  async onExportGram(e) {
+    const cardCode = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.code) || '').trim();
+    if (!cardCode) return;
+    wx.showLoading({ title: TERMS.exp.exportIng, mask: true });
+    try {
+      const d = await api.call('exportData', {
+        scope: 'm3_recipe_detail', card_code: cardCode, format: 'xlsx', template: 'gram',
+        client_request_id: 'exg_' + Date.now(),
+      });
+      wx.hideLoading();
+      exportFile.deliver(d);
+      wx.showToast({ title: TERMS.buttons.exportGramDone, icon: 'success' });
+    } catch (err) {
+      wx.hideLoading();
+      api.toastError(err);
+    }
+  },
+
+  // R896nr：成本卡导出（含价格；未付费导自录投料数据，成本/毛利付费解锁）
   async onExportRecipe(e) {
     const cardCode = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.code) || '').trim();
     if (!cardCode) return;

@@ -119,5 +119,106 @@ ck('index.js 引入了 recipeCard 模块', /require\(['"]\.\/recipeCard['"]\)/.t
 ck('付费档位靠 recipePaid 决定写入', /paid:\s*recipePaid/.test(IDX), 'paid=recipePaid');
 ck('recipePaid 来自 hasFeature', /recipePaid\s*=\s*isRecipeCard\s*\?\s*await hasFeature/.test(IDX));
 
+console.log('\n=== V-⑪ 克数表（R896ns）：零价格 + 口径 + 单位按族 ===');
+// 克数表是给厨房看的纸：只写放多少，一分钱都不能有。
+const gramBase = {
+  card: { name: '鱼香肉丝', calc_mode: 1 },
+  lines: [
+    { material_name: '猪里脊', brand_spec: '冷鲜', quantity: 150, purchase_unit: '斤', base_unit: '克' },
+    { material_name: '生抽', brand_spec: '500ml', quantity: 15, purchase_unit: '瓶', base_unit: '毫升' },
+    { material_name: '鸡蛋', quantity: 2, purchase_unit: '个', base_unit: '个' },
+    { material_name: '盐', quantity: 3, purchase_unit: '克', base_unit: '克' },
+  ],
+};
+const gA = R.buildGramCard(gramBase);
+const gFlat = JSON.stringify(gA.body.concat(gA.header));
+ck('⑪-1 克数表表头只有 3 列（原料名/用量/单位）', R.GRAM_HEADER.length === 3, R.GRAM_HEADER.join('|'));
+ck('⑪-2 零价格：表头与行内无「采购单价/净料单价/该行成本/毛利率/净料率」',
+  !/采购单价|净料单价|该行成本|毛利率|净料率/.test(gFlat));
+ck('⑪-3 零金额：不出现 4 位以上小数（万分快照痕迹）', !/\d\.\d{4,}/.test(gFlat));
+ck('⑪-4 单份卡口径 =「每份用量」', gA.scopeLabel === '每份用量', gA.scopeLabel);
+ck('⑪-5 生抽 15 毫升（base_unit 优先，不因采购单位「瓶」印成「个」）',
+  gA.body.some((r) => r[0] === '生抽（500ml）' && r[1] === 15 && r[2] === '毫升'),
+  JSON.stringify(gA.body.find((r) => String(r[0]).indexOf('生抽') === 0)));
+ck('⑪-6 鸡蛋 2 个（不被印成「克」）',
+  gA.body.some((r) => r[0] === '鸡蛋' && r[1] === 2 && r[2] === '个'));
+ck('⑪-7 盐归【调料】段（词表推断生效）', (() => {
+  const i = gA.body.findIndex((r) => String(r[0]) === '【调料】');
+  const j = gA.body.findIndex((r) => r[0] === '盐');
+  return i >= 0 && j > i;
+})());
+ck('⑪-8 分段标题行存在（主料/调料）', /【主料】/.test(gFlat) && /【调料】/.test(gFlat));
+
+console.log('\n=== V-⑫ 整锅口径（防厨房按一份量投料） ===');
+const gB = R.buildGramCard({
+  card: { name: '卤味', calc_mode: 2, batch_output: 40 },
+  lines: [{ material_name: '盐', quantity: 500, purchase_unit: '克', base_unit: '克' }],
+});
+ck('⑫-1 整锅卡口径含「一锅出 40 份」', /整锅投料量（一锅出 40 份）/.test(gB.scopeLabel), gB.scopeLabel);
+ck('⑫-2 整锅卡**不**标「每份用量」', gB.scopeLabel.indexOf('每份') < 0);
+ck('⑫-3 盐仍是 500（**未**被除以 40 摊成单份 12.5）', gB.body.some((r) => r[0] === '盐' && r[1] === 500),
+  JSON.stringify(gB.body));
+ck('⑫-4 缺 batch_output 时按 1 兜底不崩', (() => {
+  const t = R.buildGramCard({ card: { name: 'x', calc_mode: 2 }, lines: [{ material_name: '盐', quantity: 5, base_unit: '克' }] });
+  return /一锅出 1 份/.test(t.scopeLabel);
+})());
+
+console.log('\n=== V-⑬ 分类：手选优先（R626 防覆盖） ===');
+// 🔴 为什么必须用「手选 main + 名字是调料」这个样本：
+//   若只测「手选 season」，legacy 分支（k!=='main' ⇒ 返回 k）也会给出 season ——
+//   两条路径同答案，**manual 分支被禁用也测不出来**（变异测试实测：禁掉 manual 后守卫仍全绿）。
+//   只有「手选 main」能区分：manual ⇒ main；legacy/猜 ⇒ season。
+const kManualMain = R.resolveKind({ material_name: '生抽', line_kind: 'main', line_kind_source: 'manual' });
+ck('⑬-1 手选「生抽=主料」被尊重（legacy 会猜成 season ⇒ 必须返回 main）',
+  kManualMain === 'main', kManualMain);
+const kManualSeason = R.resolveKind({ material_name: '葱', line_kind: 'season', line_kind_source: 'manual' });
+ck('⑬-1b 手选「葱=调料」被尊重（不按名猜成辅料）', kManualSeason === 'season', kManualSeason);
+const kAuto = R.resolveKind({ material_name: '葱', line_kind: '', line_kind_source: 'auto' });
+ck('⑬-2 未分类+auto ⇒ 按名推断（葱→aux）', kAuto === 'aux', kAuto);
+const kLegacy = R.resolveKind({ material_name: '生抽', line_kind: 'season' });
+ck('⑬-3 旧数据非 main ⇒ 视为手选', kLegacy === 'season', kLegacy);
+const kLegacyMain = R.resolveKind({ material_name: '生抽', line_kind: 'main' });
+ck('⑬-4 旧数据 main ⇒ 按名推断（生抽→season，历史默认值不可信）', kLegacyMain === 'season', kLegacyMain);
+ck('⑬-5 历史缺陷已修：出厂值不再是 main（源码级）', (() => {
+  const src = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+  const fn = (src.match(/function emptyLine\(\)[^\n]*/) || [''])[0];
+  return fn.indexOf("line_kind: ''") >= 0 && fn.indexOf('line_kind_source') >= 0 && fn.indexOf("line_kind: 'main'") < 0;
+})());
+ck('⑬-6 手选写 manual（源码级：pickKind 打标记）', (() => {
+  const src = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+  return /line_kind_source:\s*'manual'/.test(src);
+})());
+
+console.log('\n=== V-⑭ 词表/单位与前端单源一致（防漂移） ===');
+const unitsSrc = fs.readFileSync(path.join(ROOT, 'utils/units.js'), 'utf8');
+ck('⑭-1 FAMILY_BASE_WORD 三族与 utils/units.js 同源',
+  /weight:\s*'克'/.test(unitsSrc) && /volume:\s*'毫升'/.test(unitsSrc) && /count:\s*'个'/.test(unitsSrc)
+  && R.FAMILY_BASE_WORD.weight === '克' && R.FAMILY_BASE_WORD.volume === '毫升' && R.FAMILY_BASE_WORD.count === '个');
+ck('⑭-2 UNIT_FAMILY 逐键同源', (() => {
+  const m = unitsSrc.match(/const UNIT_FAMILY = \{[\s\S]*?\};/);
+  if (!m) return false;
+  const keys = Object.keys(R.UNIT_FAMILY);
+  return keys.every((k) => new RegExp("'" + k + "':\\s*'" + R.UNIT_FAMILY[k] + "'").test(m[0]));
+})(), Object.keys(R.UNIT_FAMILY).join(','));
+
+console.log('\n=== V-⑮ 源码契约：template 分流 + 不破坏旧入口 ===');
+ck('⑮-1 index.js 解析 template 且缺省为 cost',
+  /recipeTemplate\s*=.*===\s*'gram'.*:\s*'cost'/.test(IDX), 'recipeTemplate = ... === gram ? gram : cost');
+ck('⑮-2 gram 分支走 buildGramCard（不是复用含价卡）', /buildGramCard/.test(IDX));
+ck('⑮-3 cost 分支仍走 buildRecipeCard（含价卡不回归）', /buildRecipeCard/.test(IDX));
+ck('⑮-4 saveCostCard 快照落 base_unit（克数表单位正确的前提）', (() => {
+  const svc = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveCostCard/service.js'), 'utf8');
+  return /base_unit:\s*mat\.base_unit/.test(svc);
+})());
+ck('⑮-5 落库不再把空 line_kind 兜成 main（否则推断永远失效）', (() => {
+  const idxSrc = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveCostCard/index.js'), 'utf8');
+  const valSrc = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveCostCard/validate.js'), 'utf8');
+  // 全仓该链四层（validate → buildSnapshotLines → 手工行拼装 → 落库）都不许再有 `|| 'main'`
+  return !/line_kind:\s*ln\.line_kind\s*\|\|\s*'main'/.test(idxSrc)
+    && !/lineKind\s*=\s*rawKind\s*\|\|\s*'main'/.test(valSrc);
+})(), '四层接缝都查');
+ck('⑮-6 前端两个导出入口都在（克数表 + 成本卡）',
+  /onExportGram/.test(fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/index.js'), 'utf8')));
+
 console.log('\n结果：' + pass + ' 通过 / ' + failN + ' 失败');
 process.exit(failN ? 1 : 0);

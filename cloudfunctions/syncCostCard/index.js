@@ -111,7 +111,7 @@ exports.main = async (event) => {
           brand_spec: l.brand_spec || '', purchase_unit: l.purchase_unit || '',
           purchase_price: l.purchase_price || 0, convert_factor: l.convert_factor || 0,
           yield_rate: l.yield_rate || 0,
-          line_kind: l.line_kind || 'main', group_name: l.group_name || '',
+          line_kind: l.line_kind || '', line_kind_source: l.line_kind_source || '', base_unit: l.base_unit || '', group_name: l.group_name || '',
           price_unit: l.price_unit || '', manual_price_fen: l.manual_price_fen || 0,
           manual_yield: l.manual_yield || 0,
         }));
@@ -281,7 +281,9 @@ exports.main = async (event) => {
       convert_factor: l.convert_factor || 0,
       yield_rate: l.yield_rate || 0,
       // M3.14（R150）：组件分类 + 分组名（引擎不算成本，但 specDerive 靠它决定缩放系数）
-      line_kind: l.line_kind || 'main',
+      line_kind: l.line_kind || '',
+      line_kind_source: l.line_kind_source || '',
+      base_unit: l.base_unit || '',
       group_name: l.group_name || '',
       // R639/R640：老板填的原单位口径（只供回显还原，引擎不读）
       price_unit: l.price_unit || '',
@@ -423,7 +425,9 @@ exports.main = async (event) => {
         //   漏这两列 ⇒ sync 重建的 line_kind 落不了库，规格缩放照旧失效。
         // 🔴 R786：H2 当时只对齐了 line_kind/group_name，**price_unit / manual_price_fen / manual_yield 三列仍缺**
         //   ⇒ 同步后手工行的原单位口径落不了库 ⇒ 二次打开回落克价。字段集守卫见 S 组。
-        line_kind: ln.line_kind || 'main',
+        line_kind: ln.line_kind || '',
+        line_kind_source: ln.line_kind_source || '',
+        base_unit: ln.base_unit || '',
         group_name: ln.group_name || '',
         price_unit: ln.price_unit || '',
         manual_price_fen: ln.manual_price_fen || 0,

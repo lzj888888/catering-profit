@@ -36,7 +36,11 @@ function rebuildSnapshotLines(existingLines, materialsById) {
       // 🔴 H2（2026-10-27 审计）：line_kind / group_name 是「规格缩放」与「分组」的唯一依据。
       //   原实现只搬 8 个字段 ⇒ 同步一次后全部兜底成 'main' ⇒ 半份/小份成本静默算错且不可逆
       //   （specDerive.kindOf 只认 line_kind：调料/耗材/半成品「不减半」规则全部失效）。
-      line_kind: ln.line_kind || 'main',
+      line_kind: ln.line_kind || '',
+      // R896ns：来源标记与基准单位必须与 saveCostCard.buildSnapshotLines **同字段集**
+      //   （check_card_unit_roundtrip S-①/S-③ 专钉这条：两条路径列集不同 = 同步一次就静默降级）。
+      line_kind_source: ln.line_kind_source || '',
+      base_unit: mat.base_unit || '',
       group_name: ln.group_name || '',
       // 任务1（S0）：快照补 5 字段（与 saveCostCard.buildSnapshotLines 同字段集）
       brand_spec: mat.brand_spec || '',

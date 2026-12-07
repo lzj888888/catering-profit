@@ -74,6 +74,15 @@ function buildSnapshotLines(cardLines, materialsById) {
       purchase_price: mat.purchase_price != null ? mat.purchase_price : 0, // 整数分，直接取不换算
       convert_factor: mat.convert_factor != null ? mat.convert_factor : 0,
       yield_rate: mat.yield_rate != null ? mat.yield_rate : 0,
+      // R896ns：基准单位随快照落库（克/毫升/个）。克数表要用它写「用量｜单位」。
+      //   不落就会重蹈 R798 的坑：只能从采购单位推族，「瓶」→个、「箱」→个，
+      //   而实际基准是毫升/克 ⇒ 印出「生抽 15 个」这种错行。
+      //   老数据无此字段 ⇒ 导出侧回落 baseWordOf(purchase_unit)（与改前行为一致，不回归）。
+      base_unit: mat.base_unit || '',
+      // R896ns：组件分类来源（manual=老板手选 / auto=按名推断）。
+      //   历史缺陷：出厂值恒为 main 且导出无条件按名猜 ⇒ 手选被覆盖（R626）。
+      line_kind: ln.line_kind || '',
+      line_kind_source: ln.line_kind_source || '',
     });
   }
   return { lines, childVirtualIds };

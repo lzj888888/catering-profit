@@ -218,7 +218,10 @@ exports.main = async (event) => {
         convert_factor: 0,
         yield_rate: Number(ln.yield_rate) || 0,
         // M3.14（R150）：组件分类 + 分组名（引擎不认识 ⇒ 对成本零影响；在此**只做搬运**）
-        line_kind: ln.line_kind || 'main',
+        // R896ns：**保留空值**，不再兜 main —— 兜了就会让「未分类」与「明确主料」不可区分，
+        //   自动推断/R626 手选语义全部失效（本层是「前端 → 快照 → 落库」三段链的中间接缝）。
+        line_kind: ln.line_kind || '',
+        line_kind_source: ln.line_kind_source || '',
         group_name: ln.group_name || '',
         // 🔴 R640b（真机复测扒出来的）：原单位口径必须**在快照拼装这一层**就带上。
         //   R639 只改了下面「落库」那一层 ⇒ 这里不带 ⇒ `ln.price_unit` 恒 undefined
@@ -238,9 +241,11 @@ exports.main = async (event) => {
       } else {
         // M3.14：档案行的 line_kind/group_name 由**入参**带过来（buildSnapshotLines 是引擎段，一字不改
         //   ⇒ 与手工行同样在本层"搬运"，不在引擎里加字段）
+        // R896ns：同样保留空值 + 带上来源标记（见上）。
         mergedLines.push(Object.assign({}, snap.lines[archiveCursor++], {
           input_type: 1,
-          line_kind: ln.line_kind || 'main',
+          line_kind: ln.line_kind || '',
+          line_kind_source: ln.line_kind_source || '',
           group_name: ln.group_name || '',
         }));
       }
@@ -424,7 +429,13 @@ exports.main = async (event) => {
         sub_card_ref: ln.sub_card_ref || '',
         sub_version: ln.sub_version || 0,
         // M3.14（R150）：组件分类 + 分组名（**引擎不读**；成本合计一分不变，分组只是视图）
-        line_kind: ln.line_kind || 'main',
+        // 🔴 R896ns：保留空值（不再 `|| 'main'`）。空 = 未分类，导出侧按原料名推断；
+        //   兜成 main 会让「未分类」与「明确主料」永久不可区分，自动推断也就永远没机会生效。
+        line_kind: ln.line_kind || '',
+        line_kind_source: ln.line_kind_source || '',
+        // R896ns：基准单位（克/毫升/个）随快照落库 —— 克数表要写「用量｜单位」，
+        //   没有它只能从采购单位推族（「瓶」→个），会把「生抽 15 毫升」印成「15 个」。
+        base_unit: ln.base_unit || '',
         group_name: ln.group_name || '',
         // 🔴 R639：老板填的原单位口径（只供二次打开时还原显示，**引擎不读**）。
         //   net_unit_cost 仍是唯一计算依据 ⇒ 成本一分不变。

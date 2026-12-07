@@ -165,8 +165,11 @@ const TERMS = {
     //   ⇒ 老板以为能出纸质成本卡。点名格式，不提打印。
     export: '导出 Excel', // 免费禁，触发 paywall.export
     // R896nr：标准配方卡（只导当前一张卡；未付费也可导自录投料数据，成本/毛利付费解锁）
-    exportRecipe: '导出标准配方卡',
-    exportRecipeDone: '标准配方卡已生成',
+    // R896ns：两个导出入口 —— 克数表（厨房用·免费·不露价）为主，成本卡（含价格）为次
+    exportGram: '导出克数表（不含价格）',
+    exportGramDone: '克数表已生成',
+    exportRecipe: '导出成本卡（含价格）',
+    exportRecipeDone: '成本卡已生成',
     unlockPro: '开通真实利润', // ⭐ 主按钮，必须带功能名
     cancel: '取消',
     thinkAgain: '再想想',

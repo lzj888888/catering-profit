@@ -447,6 +447,11 @@ exports.main = async (event) => {
   //   付费列/成本汇总/A4 排版数值**物理不写入**。故本 scope 跳过统一付费墙拦截，
   //   改为在取数时以 canExport 决定写入档位（见下方 isRecipeCard 分支）。
   const isRecipeCard = scope === 'm3_recipe_detail';
+  // R896ns：同一 scope 内按模板分流（不新增 scope —— 少一个 scope 就少一处白名单/selftest/文案连带）：
+  //   template='gram' ⇒ 克数表（不露价，免费）；其余（含缺省）⇒ 含价成本卡（付费分档），**旧入口行为不变**。
+  //   为什么缺省走 cost：R896nr 已上线 dev 的调用方不传 template，默认必须与改前一致。
+  const recipeTemplate = (String(v.template || '').trim() === 'gram') ? 'gram' : 'cost';
+  const isGramCard = isRecipeCard && recipeTemplate === 'gram';
 
   // 🔴 G4（2026-10-11 李老师拍板·引流豁免）：M2 场景矩阵导出**免费**，不读付费墙。
   //   理由：M2 整体定位「免费 Excel 盈亏平衡/选址测算引流 → 付费 H5 转化」，
@@ -525,16 +530,26 @@ exports.main = async (event) => {
     const rawLines = ((lineRes && lineRes.data) || []);
     const recipe = require('./recipeCard');
     const dataDate = card.updated_at ? String(card.updated_at).slice(0, 10) : '';
-    const built = recipe.buildRecipeCard({
-      card, lines: rawLines, paid: recipePaid, stamp,
-      dataDate, exportDate: new Date(stamp).toISOString().slice(0, 10),
-    });
-    sheets = recipe.buildRecipeSheets(built, {
-      card, paid: recipePaid, dataDate, exportDate: new Date(stamp).toISOString().slice(0, 10),
-    });
-    header = built.header;
-    body = built.body;
-    fileBase = `${shopName || '店铺'}_标准配方卡_${String(card.name || cardCode).slice(0, 20)}`;
+    const exportDate = new Date(stamp).toISOString().slice(0, 10);
+    if (isGramCard) {
+      // R896ns：克数表——**零价格**，不读付费状态（免费），不写任何金额列。
+      const grams = recipe.buildGramCard({ card, lines: rawLines, dataDate, exportDate });
+      sheets = recipe.buildGramSheets(grams, { card, dataDate, exportDate });
+      header = grams.header;
+      body = grams.body;
+      fileBase = `${shopName || '店铺'}_克数表_${String(card.name || cardCode).slice(0, 20)}`;
+    } else {
+      const built = recipe.buildRecipeCard({
+        card, lines: rawLines, paid: recipePaid, stamp,
+        dataDate, exportDate,
+      });
+      sheets = recipe.buildRecipeSheets(built, {
+        card, paid: recipePaid, dataDate, exportDate,
+      });
+      header = built.header;
+      body = built.body;
+      fileBase = `${shopName || '店铺'}_标准配方卡_${String(card.name || cardCode).slice(0, 20)}`;
+    }
   } else if (scope === 'm1_report') {
     const r = await da.list('shop_monthly_account', { shop_id: shopId, month });
     // 🔴 R818：查不到账 **fail-closed**。旧版 `|| {}` 把空对象喂给 buildMonthlySheets，

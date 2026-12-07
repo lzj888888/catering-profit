@@ -62,7 +62,17 @@ function validateInput(event) {
     if (rawKind && LINE_KINDS.indexOf(rawKind) < 0) {
       return err(`明细行 line_kind 非法（当前值：${JSON.stringify(rawKind)}；合法值：${LINE_KINDS.join('/')}）`);
     }
-    const lineKind = rawKind || 'main';
+    // 🔴 R896ns：**不再把空值兜成 main**。
+    //   改前 `rawKind || 'main'` 让「未分类」与「明确主料」在库里不可区分，
+    //   而前端出厂值又恒为 main ⇒ 自动推断永远没机会生效（R678 的意图被两层默认值堵死）。
+    //   现在：空串 = 未分类（导出侧按原料名推断），显式值 = 尊重（含老板手选）。
+    //   对引擎零影响 —— 成本计算与 line_kind 无关，只有规格缩放（cx_specDerive）读它，
+    //   而那边的默认系数本就是 1（kindOf 未命中按 main 处理），行为不变。
+    const lineKind = rawKind;
+    // R896ns：来源标记（manual=老板手选 / auto=按名推断）。只影响导出分区，
+    //   不进任何成本计算。非法值一律当 auto（fail-soft，不因装饰字段拒整卡）。
+    const rawSrc = (ln.line_kind_source === undefined || ln.line_kind_source === null) ? '' : String(ln.line_kind_source);
+    const kindSource = (rawSrc === 'manual' || rawSrc === 'auto') ? rawSrc : '';
     const groupName = (typeof ln.group_name === 'string') ? ln.group_name.trim().slice(0, 20) : '';
     if (inputType === 2) {
       // 临时手工录入：material_id 为空、不存原料档案；须填名称。
@@ -86,7 +96,7 @@ function validateInput(event) {
       cLines.push({
         material_id: '', input_type: 2, name: ln.name.trim(), quantity: qty,
         unit_price_fen: hasInput ? upf : undefined, yield_rate: hasInput ? yr : undefined,
-        net_unit_cost: hasSnapshot ? nuc : undefined, line_kind: lineKind, group_name: groupName,
+        net_unit_cost: hasSnapshot ? nuc : undefined, line_kind: lineKind, line_kind_source: kindSource, group_name: groupName,
         // 🔴 R639：老板填的**原单位口径**（只用于回显还原，不进任何计算）。
         //   改前手工行只留折算后的 net_unit_cost（元/克）⇒ 二次打开显示「0.003 元/克」，
         //   而老板按「3 元/公斤」进货，对克价无感、也看不出涨价。引擎仍只读 net_unit_cost。
@@ -98,7 +108,7 @@ function validateInput(event) {
       if (typeof ln.material_id !== 'string' || !ln.material_id) {
         return err('明细行 material_id 必须是非空字符串');
       }
-      cLines.push({ material_id: ln.material_id, input_type: 1, quantity: qty, line_kind: lineKind, group_name: groupName });
+      cLines.push({ material_id: ln.material_id, input_type: 1, quantity: qty, line_kind: lineKind, line_kind_source: kindSource, group_name: groupName });
     }
   }
 

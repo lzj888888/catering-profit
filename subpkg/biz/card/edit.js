@@ -41,12 +41,16 @@ const INPUT_MODE_KEY = 'card_input_mode_';
 //   两者都是**本页展示/录入层**的东西 —— 提交给云端时 qty 一律换算成基准单位(克)，
 //   ⚠️ 不新增云函数字段、不改快照契约、不碰引擎（红线段）。
 // round150：新增 `line_kind`（组件类型，M3.14）—— 它**要**上云（是规格缩放的唯一依据）。
-function emptyLine() { return ensureRid({ input_type: 1, material_id: '', material_name: '', qty: '', qty_unit: units.BASE_UNIT, spec_hint: '', line_kind: 'main' }); }
+// 🔴 R896ns：出厂值从 'main' 改为 '' + source='auto'。
+//   改前恒为 'main'，而自动推断只在 undefined/空 时触发 ⇒ **自动推断从未生效过**
+//   （追根：R678 定的是「自动推断 + 想改才点」，被这个默认值整个堵死）。
+//   '' 会被 isUnset 认作「没设过」⇒ 推断能真正跑起来；老板点过则写 manual，永不被覆盖（R626）。
+function emptyLine() { return ensureRid({ input_type: 1, material_id: '', material_name: '', qty: '', qty_unit: units.BASE_UNIT, spec_hint: '', line_kind: '', line_kind_source: 'auto' }); }
 // 手工行工厂
 // round151：新增 `price_unit`（**单价单位**，读作「元/X」）。改前单价恒被读作「元/克」——
 //   老板买 6 元/斤的肉，得自己心算成 0.012 才敢填。现在选「斤」直接填 6，
 //   提交前由 `units.priceToBase` 折算回元/克（折算只发生在录入层）。
-function emptyManualLine() { return ensureRid({ input_type: 2, material_id: '', material_name: '', qty: '', qty_unit: units.BASE_UNIT, price_unit: units.BASE_UNIT, spec_hint: '', unit_warn: '', unit_price_yuan: '', yield_rate: '100', line_kind: 'main' }); }
+function emptyManualLine() { return ensureRid({ input_type: 2, material_id: '', material_name: '', qty: '', qty_unit: units.BASE_UNIT, price_unit: units.BASE_UNIT, spec_hint: '', unit_warn: '', unit_price_yuan: '', yield_rate: '100', line_kind: '', line_kind_source: 'auto' }); }
 
 // round156：规格行的「全新空态」工厂。抽成函数是为了让 data 初始化与「连续录入重置」共用**同一份**定义
 //   —— 否则第二处手抄一遍，将来加一个规格键就会漏掉一处（抄一份必漂）。
@@ -109,6 +113,22 @@ const manualNetUnitWan = units.netUnitWanOf;
 function normalizeKind(k) {
   const KINDS = ['main', 'aux', 'season', 'semi', 'pack'];
   return (typeof k === 'string' && KINDS.indexOf(k) >= 0) ? k : 'main';
+}
+
+// R896ns：解析某行的组件类型 + 来源（决定导出侧是否尊重手选）。
+//   手选（source='manual'）⇒ 原样用手选值，永不覆盖（R626）。
+//   自动（source='auto' / 空）⇒ 空就按原料名推断（真正把 R678 的「自动推断」跑起来）。
+//   ⚠️ 与 cloudfunctions/exportData/recipeCard.js::resolveKind 同口径（守卫比对）。
+const _KIND_OK = ['main', 'aux', 'season', 'semi', 'pack'];
+function kindOfLine(l) {
+  const name = String((l && (l.material_name || l.line_name)) || '').trim();
+  const k = String((l && l.line_kind) || '').trim();
+  const src = String((l && l.line_kind_source) || '').trim();
+  const valid = (v) => _KIND_OK.indexOf(v) >= 0;
+  if (src === 'manual') return { kind: valid(k) ? k : inferLineKind(name), source: 'manual' };
+  // 自动/旧数据：空 ⇒ 推断；有值 ⇒ 认（旧数据的 'main' 出厂值也在此被保留，
+  //   导出侧另有 legacy 规则按名兜底，不影响成本计算）
+  return { kind: valid(k) ? k : inferLineKind(name), source: 'auto' };
 }
 
 Page({
@@ -579,7 +599,10 @@ Page({
         ? String(yieldOf(m.name)) : lines[idx].yield_rate,
       // 🔴 R678：组件类型同理 —— **只在没设过时推断**。
       //   老板明确选过「主料/辅料/调料」就不许改（R626 教训：「我明明填了却变了」）。
+      // R896ns：出厂值已从 'main' 改为 ''，故 isUnset 现在会真触发（改前恒为 main，推断从未生效）。
+      //   推断出来的是「自动结果」，打 auto 标记；老板手点过的保持 manual 不动。
       line_kind: isUnset(lines[idx].line_kind) ? inferLineKind(m.name) : lines[idx].line_kind,
+      line_kind_source: isUnset(lines[idx].line_kind) ? 'auto' : (lines[idx].line_kind_source || ''),
     });
     this.editLineStripPreset(idx, lines);
   },
@@ -711,7 +734,7 @@ Page({
             //   故回填一律按「克」显示 —— 这是**确定**的，不做"猜你原来填的是千克"（猜错会显示错数）。
             init.lines = renumber((c.lines || []).map((l) => {
               if (l.material_id) {
-                return { input_type: 1, material_id: l.material_id, material_name: l.material_name, qty: String(l.quantity), qty_unit: units.BASE_UNIT, line_kind: l.line_kind || 'main' };
+                return { input_type: 1, material_id: l.material_id, material_name: l.material_name, qty: String(l.quantity), qty_unit: units.BASE_UNIT, line_kind: l.line_kind || '', line_kind_source: l.line_kind_source || '' };
               }
               // 手工行（material_id 空）：从快照反推净料单价（元/克），出成率固定 100（快照已是净料）
               const unitPriceYuan = l.net_unit_cost ? (l.net_unit_cost / 10000).toFixed(4) : '';
@@ -725,10 +748,11 @@ Page({
                   price_unit: l.price_unit,
                   unit_price_yuan: (l.manual_price_fen / 100).toFixed(2),
                   yield_rate: String(l.manual_yield || 100),
-                  line_kind: l.line_kind || 'main',
+                  line_kind: l.line_kind || '',
+                  line_kind_source: l.line_kind_source || '',
                 };
               }
-              return { input_type: 2, material_id: '', material_name: l.material_name, qty: String(l.quantity), qty_unit: units.BASE_UNIT, unit_price_yuan: unitPriceYuan, yield_rate: '100', line_kind: l.line_kind || 'main' };
+              return { input_type: 2, material_id: '', material_name: l.material_name, qty: String(l.quantity), qty_unit: units.BASE_UNIT, unit_price_yuan: unitPriceYuan, yield_rate: '100', line_kind: l.line_kind || '', line_kind_source: l.line_kind_source || '' };
             }));
             // round150：规格快照回填（specs_json ⇒ 数组）。存量卡无此字段 ⇒ []。
             init.specRows = this.data.specRows.map((r) => {
@@ -1806,12 +1830,14 @@ Page({
         // 手工行：前端算净料单位成本（录入换算），反算与保存用同一值（单源）
         const wan = manualNetUnitWan(l.unit_price_yuan, l.yield_rate, l.price_unit);
         if (wan <= 0) continue;      // 🔴 R297：出成率越界已在 `badYieldOf` 前置拦下并提示，此处兜底
-        out.push({ quantity: qtyBase, net_unit_cost: wan, line_kind: normalizeKind(l.line_kind) });
+        const kk = kindOfLine(l);
+        out.push({ quantity: qtyBase, net_unit_cost: wan, line_kind: kk.kind, line_kind_source: kk.source });
       } else {
         if (!l.material_id) continue;
         const m = this.data.materials.find((x) => x.id === l.material_id);
         if (!m) continue;
-        out.push({ quantity: qtyBase, net_unit_cost: m.net_unit_cost, line_kind: normalizeKind(l.line_kind) });
+        const kk = kindOfLine(l);
+        out.push({ quantity: qtyBase, net_unit_cost: m.net_unit_cost, line_kind: kk.kind, line_kind_source: kk.source });
       }
     }
     if (out.length === 0) { warn(TERMS.card.qty); return null; }
@@ -1829,8 +1855,8 @@ Page({
     const key = e.currentTarget.dataset.kind;
     if (!key) return;
     const lines = this.data.lines.slice();
-    lines[idx] = Object.assign({}, lines[idx], { line_kind: key });
-    // 选完立即收起（否则选完还摊着 5 个，等于没改）
+    // R896ns：手点即 manual，导出侧据 source 优先尊重手选（R626）。
+    lines[idx] = Object.assign({}, lines[idx], { line_kind: key, line_kind_source: 'manual' });
     this.setData({ kindOpenIdx: -1 });
     this.editLineStripPreset(idx, lines);
   },
@@ -2078,7 +2104,9 @@ Page({
         const qtyBase = units.toBase(l.qty, l.qty_unit);
         if (!(qtyBase > 0)) continue;
         // round150：组件类型随行上云（规格缩放的唯一依据）；缺省 main（服务端同样兜底）
-        const kind = normalizeKind(l.line_kind);
+        // R896ns：空值/auto 时按原料名推断并标 auto；老板手选的标 manual —— 导出侧据此尊重手选。
+        const kk = kindOfLine(l);
+        const kind = kk.kind;
         if (l.input_type === 2) {
           const wan = manualNetUnitWan(l.unit_price_yuan, l.yield_rate, l.price_unit);
           if (wan <= 0) {
@@ -2090,6 +2118,7 @@ Page({
           }
           lines.push({
             input_type: 2, name: (l.material_name || '').trim(), qty: qtyBase, net_unit_cost: wan, line_kind: kind,
+            line_kind_source: kk.source,
             // 🔴 R639（真机实测）：把**老板填的原单位**一起送上去。
             //   改前只送 net_unit_cost（折算成元/克）⇒ 二次打开只剩「0.003 元/克」，
             //   而老板是按「3 元/公斤」进货的，对克价完全无感（涨价也看不出来）。
@@ -2100,7 +2129,7 @@ Page({
           });
         } else {
           if (!l.material_id) continue;
-          lines.push({ material_id: l.material_id, qty: qtyBase, line_kind: kind });
+          lines.push({ material_id: l.material_id, qty: qtyBase, line_kind: kind, line_kind_source: kk.source });
         }
       }
       if (lines.length === 0) { wx.showToast({ title: TERMS.card.material, icon: 'none' }); return; }
