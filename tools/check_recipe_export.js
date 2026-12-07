@@ -219,6 +219,27 @@ ck('⑮-5 落库不再把空 line_kind 兜成 main（否则推断永远失效）
 })(), '四层接缝都查');
 ck('⑮-6 前端两个导出入口都在（克数表 + 成本卡）',
   /onExportGram/.test(fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/index.js'), 'utf8')));
+// R896ns 审计补：老卡（无 base_unit 快照）必须现查原料档案补齐，否则「瓶装酱油→15个」。
+ck('⑮-7 老卡缺 base_unit 时现查 shop_material 补齐（源码级）', (() => {
+  const missing = IDX.match(/const missing = rawLines\.filter\([\s\S]{0,200}?base_unit/);
+  const query = IDX.match(/da\.listAll\('shop_material'/);
+  const fill = IDX.match(/l\.base_unit = m\.base_unit/);
+  return !!(missing && query && fill);
+})(), 'missing → listAll(shop_material) → 回填');
+ck('⑮-8 含价成本卡也标口径（两家定案"同一渲染逻辑"，首版只做了克数表）', (() => {
+  const src = fs.readFileSync(path.join(ROOT, 'cloudfunctions/exportData/recipeCard.js'), 'utf8');
+  // 🔴 必须把范围**限定在 buildRecipeSheets 函数体内**到下一个顶层 function 为止。
+  //   首版写成 slice(indexOf('function buildRecipeSheets')) ⇒ 一直读到文件末尾，
+  //   把 buildGramCard/buildGramSheets 里的字样也算进来 ⇒ 删掉成本卡口径行守卫仍全绿（实测假守卫）。
+  const start = src.indexOf('function buildRecipeSheets');
+  if (start < 0) return false;
+  const rest = src.slice(start + 10);
+  const nextFn = rest.indexOf('\nfunction ');
+  const body = nextFn >= 0 ? rest.slice(0, nextFn) : rest;
+  return body.indexOf('用量口径') >= 0
+    && /整锅投料量（一锅出/.test(body)
+    && /每份用量/.test(body);
+})(), '限定函数体');
 
 console.log('\n结果：' + pass + ' 通过 / ' + failN + ' 失败');
 process.exit(failN ? 1 : 0);

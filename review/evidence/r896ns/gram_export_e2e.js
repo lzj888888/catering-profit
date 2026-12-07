@@ -29,6 +29,11 @@
         total_cost: 900, price_list: 3800, gross_margin_pct: 76.3, updated_at: '2026-11-01T00:00:00Z' },
       { _id: 'B1', shop_id: 's1', card_code: 'GC002', name: '卤味一锅', version: 1, calc_mode: 2, batch_output: 40,
         total_cost: 163, price_list: 1000, gross_margin_pct: 83.7, updated_at: '2026-11-01T00:00:00Z' },
+          { _id: 'L1', shop_id: 's1', card_code: 'LEGACY', name: '老卡', version: 1, calc_mode: 1,
+        total_cost: 100, price_list: 500, gross_margin_pct: 80, updated_at: '2026-11-01T00:00:00Z' },
+    ],
+    shop_material: [
+      { _id: 'mat_soy', shop_id: 's1', name: '老生抽', base_unit: '毫升', purchase_unit: '瓶' },
     ],
     shop_cost_card_line: [
       { _id: 'l1', shop_id: 's1', cost_card_row_id: 'A1', material_name: '猪里脊', brand_spec: '冷鲜',
@@ -43,6 +48,9 @@
       { _id: 'l4', shop_id: 's1', cost_card_row_id: 'A1', material_name: '葱',
         quantity: 5, purchase_unit: '克', base_unit: '克', purchase_price: 800, yield_rate: 100, net_unit_cost: 8,
         line_kind: 'season', line_kind_source: 'manual' },
+      { _id: 'l6', shop_id: 's1', cost_card_row_id: 'L1', material_id: 'mat_soy', material_name: '老生抽',
+        quantity: 15, purchase_unit: '瓶', base_unit: '', purchase_price: 1200, yield_rate: 100, net_unit_cost: 240,
+        line_kind: 'season', line_kind_source: 'auto' },
       { _id: 'l5', shop_id: 's1', cost_card_row_id: 'B1', material_name: '盐',
         quantity: 500, purchase_unit: '克', base_unit: '克', purchase_price: 200, yield_rate: 100, net_unit_cost: 2,
         line_kind: 'season', line_kind_source: 'auto' },
@@ -154,6 +162,15 @@
         /猪里脊/.test(t3) && /150/.test(t3) && !/付费解锁/.test(t3));
     }
     FEATURE_ON = true;
+
+    console.log('\n===== ⑤b 老卡缺 base_unit 现查档案补齐（审计发现） =====');
+    const gLegacy = readSheet(await run({ scope: 'm3_recipe_detail', card_code: 'LEGACY', format: 'xlsx', template: 'gram' }));
+    check('老卡导出成功', !!gLegacy);
+    if (gLegacy) {
+      const tl = flat(gLegacy.aoa);
+      console.log(gLegacy.aoa.map((r) => r.slice(0, 3).join(' | ')).join('\n'));
+      check('⑤b 老生抽 15 毫升（现查档案补齐，不回落成「个」）', /老生抽\|\s*15\|\s*毫升/.test(tl), '');
+    }
 
     console.log('\n===== ⑥ 跨店 fail-closed（不泄漏他人卡） =====');
     const denied = await run({ scope: 'm3_recipe_detail', card_code: 'GC001', format: 'xlsx', template: 'gram' }, 's_other');

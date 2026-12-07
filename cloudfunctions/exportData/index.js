@@ -529,6 +529,30 @@ exports.main = async (event) => {
     const lineRes = await da.listAll('shop_cost_card_line', { shop_id: shopId, cost_card_row_id: card._id });
     const rawLines = ((lineRes && lineRes.data) || []);
     const recipe = require('./recipeCard');
+    // 🔴 R896ns 审计补（真跑发现）：R896ns 之前保存的卡，行快照**没有 base_unit**
+    //   （该字段 R896ns 才加进快照）。这类行若按采购单位族回落，会印错单位：
+    //   老板采购「瓶」、换算填「1瓶=500毫升」⇒ 真实基准是毫升，回落成「个」⇒「生抽 15 个」。
+    //   这里对缺 base_unit 的行**批量现查原料档案**补齐（一次查完，不按行发请求）。
+    //   查不到（料已删）就保持空 ⇒ 回落逻辑兜底，不因缺料整张卡失败（fail-soft）。
+    if (isGramCard) {
+      const missing = rawLines.filter((l) => l && l.input_type !== 2 && l.material_id && !l.base_unit);
+      if (missing.length) {
+        try {
+          const ids = Array.from(new Set(missing.map((l) => String(l.material_id))));
+          const matRes = await da.listAll('shop_material', { shop_id: shopId });
+          const matList = ((matRes && matRes.data) || []);
+          const byId = new Map();
+          for (const m of matList) if (m && m._id) byId.set(String(m._id), m);
+          for (const l of missing) {
+            const m = byId.get(String(l.material_id));
+            if (m && m.base_unit) l.base_unit = m.base_unit;
+          }
+        } catch (e) {
+          // 查询失败不阻塞导出：保持空 base_unit，回落到采购单位族（与改前行为一致）
+          console.error('[exportData] 补齐 base_unit 失败（不影响导出）:', e && e.message);
+        }
+      }
+    }
     const dataDate = card.updated_at ? String(card.updated_at).slice(0, 10) : '';
     const exportDate = new Date(stamp).toISOString().slice(0, 10);
     if (isGramCard) {

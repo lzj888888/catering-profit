@@ -164,6 +164,12 @@ function buildRecipeSheets(result, p) {
   const rows = [];
   rows.push(line(['标准配方卡：' + name]));
   rows.push(line(['菜品编码', card.card_code || '', '版本', String(card.version || 1), '数据更新日期', dataDate || '未知', '导出日期', exportDate]));
+  // 🔴 R896ns 补做（R896ns 首版只在克数表加了口径，含价卡漏了 —— 两家定案原文要求「同一渲染逻辑」一并修）：
+  //   整锅模式（calc_mode=2）的用量是**整锅量**，成本却已摊成单份；不标口径 ⇒ 老板核对时
+  //   会把「盐 500g」当成一份的量（与厨房同样会误读）。
+  const cMode = card.calc_mode === 2 || card.calc_mode === '2' ? 'B' : 'A';
+  const cOut = Number(card.batch_output) > 0 ? Number(card.batch_output) : 1;
+  rows.push(line(['用量口径', cMode === 'B' ? ('整锅投料量（一锅出 ' + cOut + ' 份）；成本与毛利按单份计') : '每份用量']));
   rows.push(line(['自填售价(元)', fenToYuan(card.price_list)]));
   if (!paid) rows.push(line(['提示：当前为免费版，仅含自录投料数据；成本/毛利/标准排版需付费解锁']));
   const stale = result && result.staleDays;
