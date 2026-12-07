@@ -59,7 +59,9 @@ function inlineGated(key) {
 }
 
 console.log('\n===== P 该收的都收了（专业项）=====');
-const SHOULD_HIDE = ['category', 'tags', 'auxAmount', 'activityPrice', 'batchOutput'];
+// 🔴 R896nv：`activityPrice` 已按李老师要求**整体移除**（只存不算），故移出本清单 ——
+//   它的守卫改为 P-⑩/P-⑪ 的**反向断言**（入口必须不存在、但数据回填必须在）。
+const SHOULD_HIDE = ['category', 'tags', 'auxAmount', 'batchOutput'];
 SHOULD_HIDE.forEach((k, i) => {
   ok('P-' + (i + 1) + ' `' + k + '` 收进更多设置', hasGate(k), openTagOf(k) || '未找到字段');
 });
@@ -97,16 +99,20 @@ ok('P-⑨b 反恒真：reverse 若被 showMore / inputMode 门控 ⇒ 判据必�
   && revFirstScreen('<view class="reverse" wx:if="{{!lean}}">') === true);
 
 console.log('\n===== P 成对断言：活动价 ⨯ 它的提示折叠块 =====');
-// 活动价一收，它下面那句「活动价怎么填」必须一起收，否则出现「有提示、没输入框」
+// 🔴 R896nv（李老师 2026-12-07「删除活动特价」）：该字段**只存不参与任何计算**
+//   （calcBom / 四象限 / 报表全不读它），留着就是让老板白填一格还以为能算活动毛利。
+//   ⇒ 前端入口已整体移除。这里断言**反向**：两样都不许再出现（防有人只删了一半，
+//     留下「有提示、没输入框」的老毛病）。后端字段 price_promo 与历史数据保留，见 C 组断言。
 const actIdx = WXML.indexOf('{{t.activityPrice}}');
 const foldIdx = WXML.indexOf('data-key="ceActPriceHint"');
-ok('P-⑩ 活动价与 ceActPriceHint 折叠块都存在', actIdx > 0 && foldIdx > 0);
-if (actIdx > 0 && foldIdx > 0) {
-  const foldOpen = WXML.slice(Math.max(0, foldIdx - 400), foldIdx).match(/<view class="hint-fold"[^>]*>/g);
-  const foldTag = foldOpen ? foldOpen[foldOpen.length - 1] : '';
-  ok('P-⑪ 🔴 活动价收起时，它的提示折叠块**同条件**收起（防「有提示没输入框」）',
-    foldTag.indexOf('showMore') >= 0, foldTag || '未找到 hint-fold 开始标签');
-}
+ok('P-⑩ 活动特价入口与它的提示折叠块**都已移除**（反向断言：值为 -1 才通过）',
+  actIdx < 0 && foldIdx < 0, 'activityPrice=' + actIdx + ' / ceActPriceHint=' + foldIdx);
+ok('P-⑪ 🔴 移除的是「入口」不是「数据」：js 仍回填 price_promo 并在提交时原样带回',
+  (() => {
+    const JS = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+    return /init\.activityPriceYuan\s*=\s*c\.price_promo_fen/.test(JS)
+      && /activity_price_yuan:\s*Number\(this\.data\.activityPriceYuan\)/.test(JS);
+  })());
 
 console.log('\n===== P 文案说的是真实字段 =====');
 ok('P-⑫ 🔴 noviceTip 不再提「团购到手」（该字段 R626 已整块删除）',

@@ -101,7 +101,9 @@ sec('D 接线（改料就走这条路）');
 ok('D-① commitLines 末尾挂 scheduleLive（所有行编辑都经它）',
   /scheduleLive\(\)/.test(COMMIT));
 ok('D-② R802：第三层损耗率输入口已删，onLoss 不再存在（无需实时重算）', SRC.indexOf('onLoss(') < 0);
-ok('D-③ 辅料金额变更挂 scheduleLive', /onAux\(e\)\s*\{[^\n]*scheduleLive/.test(SRC));
+// R896nv：onAux 从单行展开成多行（加了 refreshAuxGuide）⇒ 判据允许多行，
+//   但**实质不变**：辅料金额一变仍必须触发实时重算。
+ok('D-③ 辅料金额变更挂 scheduleLive', /onAux\(e\)\s*\{[\s\S]{0,300}?scheduleLive/.test(SRC));
 ok('D-④ 套餐卡暂不走这条链路（子卡聚合另算，避免半成品）',
   /cardType === '3'\)\s*return/.test(SCHED));
 ok('D-⑤ 既有"改售价即时算毛利率"未被破坏（onPrice 仍用 marginTextOf）',

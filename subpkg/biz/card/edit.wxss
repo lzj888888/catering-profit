@@ -85,6 +85,12 @@
   background: #F5EBD8; border-radius: 12rpx; padding: 8rpx 24rpx; margin-bottom: 16rpx; }
 /* 🔴 R896nu：左侧文字列（竖排）。改前三块文字和按钮挤在同一行（flex 里 block 失效）。 */
 .saved-main { flex: 1; min-width: 0; }
+/* 🔴 R896nv：辅料分摊输入框上方的**一行动态提示**（李老师：放填写前面、不能看不见、不能篇幅长）。
+ *   灰字 = 常规说明；橙字 = 只有「上面有调料 + 这格又填了钱」时才变色（会算两遍）。
+ *   字号 26rpx 与既有序号提示一致；不套白卡、不加边框 —— 它是一句注解，不是一块面板。 */
+.aux-guide { display: block; font-size: 26rpx; color: #8a6d3b; line-height: 1.5;
+  margin: -4rpx 0 10rpx 4rpx; }
+.aux-guide-warn { color: #c0392b; font-weight: 600; }
 .saved-txt { display: block; font-size: 28rpx; color: #1e3a5f; line-height: 1.5; padding: 12rpx 0 4rpx; }
 .saved-go { flex: 0 0 auto; display: flex; align-items: center; font-size: 28rpx; color: #1a5eb8; min-height: 88rpx; line-height: 88rpx; padding-left: 16rpx; }
 

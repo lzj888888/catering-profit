@@ -162,9 +162,14 @@ Page({
       grossMargin: TERMS.card.grossMargin,
       // R786：模式 B 的辅料是整批口径（模板里按 calcMode 二选一）
       auxAmountBatch: TERMS.card.auxAmountBatch,
-      // R896nu：辅料分摊的说明 + 例子（改前只有标签，老板不知道填什么）。
-      auxHint: TERMS.card.auxHint,
-      auxHintBatch: TERMS.card.auxHintBatch,
+      // R896nv：辅料分摊的动态提示 + 折叠详情（改前只有标签，老板不知道填什么、要不要填）。
+      auxGuideNoSeason: TERMS.card.auxGuideNoSeason,
+      auxGuideHasSeason: TERMS.card.auxGuideHasSeason,
+      auxGuideDup: TERMS.card.auxGuideDup,
+      auxGuideBatch: TERMS.card.auxGuideBatch,
+      auxFoldTitle: TERMS.card.auxFoldTitle,
+      auxFold: TERMS.card.auxFold,
+      auxFoldBatch: TERMS.card.auxFoldBatch,
       // R788：规格区「复制成独立卡」入口（半份/小份是估算，要准就走这条路）
       lineKind: TERMS.card.lineKind,
       specCopyToCard: TERMS.card.specCopyToCard,
@@ -341,6 +346,9 @@ Page({
     batchOutput: '',
     lossRate: 0,
     auxYuan: 0,
+    // R896nv：辅料分摊上方的动态提示（见 refreshAuxGuide）
+    auxGuideText: '',
+    auxGuideTone: '',
     priceYuan: 0,
     activityPriceYuan: '',
     category: '',
@@ -814,6 +822,8 @@ Page({
       init.catChips = this.buildCatChips(init.category);
       this.setData(init);
       if (init.cardType === '3') this.refreshComboStale();
+      // R896nv：进页面就要有那句提示（否则要等老板动一下行才出现 = "看不见"）。
+      this.refreshAuxGuide();
       // 🔴 R566：导入草稿在此落盘（必须在 init 之后 —— 见 loadDraftPrefill 的覆盖坑说明）
       if (this._draftPrefill) {
         const p = this._draftPrefill;
@@ -1186,7 +1196,12 @@ Page({
     this.setData({ comboLines: rest.length ? rest : [ensureRid({ sub_card_ref: '', sub_card_name: '', qty: '1' })] });
   },
 
-  onAux(e) { this.setData({ auxYuan: e.detail.value }); this.checkAmounts(); this.scheduleLive(); },
+  onAux(e) {
+    this.setData({ auxYuan: e.detail.value });
+    this.checkAmounts();
+    this.scheduleLive();
+    this.refreshAuxGuide();   // R896nv：金额一变，提示可能从「填0」变成「会算两遍」
+  },
   onPrice(e) {
     const patch = { priceYuan: e.detail.value, stickyMargin: this.marginTextOf(this.data.previewCostFen, e.detail.value) };
     // P1 · 套餐本身毛利：售价变动即时重算（仅套餐卡）
@@ -1195,7 +1210,9 @@ Page({
     this.checkAmounts();
     this.refreshHint();
   },
-  onActivityPrice(e) { this.setData({ activityPriceYuan: e.detail.value }); this.checkAmounts(); },
+  // 🔴 R896nv：活动特价输入框已按李老师要求移除（该字段只存不参与任何计算）。
+  //   这里**只删输入 handler**，保留 data 回填(:733)与提交(:2221) ——
+  //   老卡里已有的 price_promo 才能原样带回去，不会因为删入口把历史值清零。
   onCategoryInput(e) { this.setData({ category: e.detail.value }); },
   pickCat(e) {
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
@@ -1626,7 +1643,34 @@ Page({
     this.setData({ lines: rn, hasFilledLine: hasFilled });
     this.scheduleLive();          // R624：料一变，成本与毛利率自己跟着变
     this.refreshHint();           // R625：同时更新「还差哪个数」
+    this.refreshAuxGuide();       // R896nv：辅料分摊那行提示（有没有调料行决定说什么）
     return rn;
+  },
+
+  // 🔴 R896nv（李老师定：提示放填写前面、不能看不见、不能篇幅长）：
+  //   辅料分摊那格上方**常显一行**，内容随「上面的原料行里有没有调料」变：
+  //     ① 没有调料行   ⇒ 告诉他填这格就不用一条条录（省事路线）
+  //     ② 有调料行     ⇒ 告诉他这格填 0 就行（防重复）
+  //     ③ 有调料行且已填钱 ⇒ 橙字警示会算两遍（唯一会变色的一种）
+  //   为什么用 `inferLineKind` 而不是只看 `line_kind`：普通模式下老板不手选分类，
+  //   字段是空的；引擎落库时才按名字推断（utils/lineKind 与云端同算法）⇒ 这里必须同样推断。
+  refreshAuxGuide() {
+    const T = TERMS.card;
+    const lines = this.data.lines || [];
+    const hasSeason = lines.some((l) => {
+      const name = String((l && l.material_name) || '').trim();
+      if (!name) return false;
+      const k = (l && l.line_kind) || inferLineKind(name);
+      return k === 'season';
+    });
+    const filled = Number(this.data.auxYuan) > 0;
+    // 顺序：⚠️重复警示 > 整批口径说明 > 有调料/无调料。撞车时先说最该管的。
+    let text = T.auxGuideNoSeason;
+    let tone = '';
+    if (hasSeason && filled) { text = T.auxGuideDup; tone = 'warn'; }
+    else if (this.data.calcMode === 'B') { text = T.auxGuideBatch; }
+    else if (hasSeason) { text = T.auxGuideHasSeason; }
+    this.setData({ auxGuideText: text, auxGuideTone: tone });
   },
   // 用户动了某行 → 该行不再是「系统估」（自校正：系统估标记只认未被人碰过的行）
   editLineStripPreset(idx, lines) {

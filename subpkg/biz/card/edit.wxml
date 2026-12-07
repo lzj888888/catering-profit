@@ -396,9 +396,20 @@
          共用「辅料分摊（元）」时，老板按每份填 1.5 元会被当整批 ⇒ 成本少算 (出货量−1) 倍、毛利虚高。
          三元表达式写在模板里（不在 js 里存一份 auxLabel）—— 少一份 state 就少一处能漂的地方。 -->
     <text class="lbl">{{calcMode === 'B' ? t.auxAmountBatch : t.auxAmount}}</text>
+    <!-- 🔴 R896nv（李老师设计要求：提示放**填写前面**、不能看不见、不能篇幅长）：
+         一行常显、内容随"上面的原料行里有没有调料"变 —— 老板不用读说明书，看自己的情况就知道填不填。
+         三种情况：没调料→填这省事 / 有调料→填 0 / 有调料且已填钱→会算两遍（橙字）。
+         ⚠️ 金额单位锁死（元），不可百分比：见 tools/check_aux_money_only.js。 -->
+    <text class="aux-guide {{auxGuideTone === 'warn' ? 'aux-guide-warn' : ''}}" wx:if="{{auxGuideText}}">{{auxGuideText}}</text>
     <input class="val-input" type="digit" value="{{auxYuan}}" bindinput="onAux"  adjust-position="{{true}}" cursor-spacing="20" />
-    <!-- R896nu：补一句说明 + 例子（改前只有标签，老板不知道这格填什么、要不要填）。 -->
-    <text class="muted" style="display:block;margin-top:4rpx;">{{calcMode === 'B' ? t.auxHintBatch : t.auxHint}}</text>
+    <!-- 细节放折叠（次要信息：只有要给厨师出配方时才关心） -->
+    <view class="hint-fold">
+      <view class="hint-fold-head" data-key="ceAuxHint" bindtap="onToggleHintFold">
+        <text class="hint-fold-guide">{{t.auxFoldTitle}}</text>
+        <text class="hint-fold-arrow">{{hintFold.ceAuxHint ? '▾' : '▸'}}</text>
+      </view>
+      <view class="hint-fold-body" wx:if="{{hintFold.ceAuxHint}}">{{calcMode === 'B' ? t.auxFoldBatch : t.auxFold}}</view>
+    </view>
   </view>
   <view class="sec-lite">{{t.secPrice}}</view>
   <view class="field">
@@ -408,20 +419,11 @@
   <!-- R692（易填性）：售价是预填来的（销量表均价）时给一句来源说明 ——
        不说这句，老板会以为系统知道门市价；而团购/满减会把均价拉低，需要他核对。 -->
   <view class="prefill-note" wx:if="{{prefillPriceNote}}">{{prefillPriceNote}}</view>
-  <view class="field" wx:if="{{inputMode === 'pro' || showMore}}">
-    <text class="lbl">{{t.activityPrice}}</text>
-    <input class="val-input" type="digit" value="{{activityPriceYuan}}" bindinput="onActivityPrice"  adjust-position="{{true}}" cursor-spacing="20" />
-  </view>
-  <!-- R234/J4f：本句 ≥18 字 ⇒ 折叠（完整清点口径下补漏）。
-       🔴 R660：本折叠块属于「活动价」，活动价已收进更多设置 ⇒ 这里必须同步收，
-       否则新手会看到一句「活动价怎么填」的提示，却找不到活动价输入框。 -->
-  <view class="hint-fold" wx:if="{{inputMode === 'pro' || showMore}}">
-    <view class="hint-fold-head" data-key="ceActPriceHint" bindtap="onToggleHintFold">
-      <text class="hint-fold-guide">{{hintFold.ceActPriceHint ? t.hintFoldHide : t.hintFoldShow}}</text>
-      <text class="hint-fold-arrow">{{hintFold.ceActPriceHint ? '▾' : '▸'}}</text>
-    </view>
-    <view class="hint-fold-body" wx:if="{{hintFold.ceActPriceHint}}">{{t.activityPriceHint}}</view>
-  </view>
+  <!-- 🔴 R896nv（李老师 2026-12-07 定「删除活动特价」）：
+       这个字段**只存不参与任何计算**（calcBom / 四象限 / 报表全都不读它），
+       文案写着「只作记录」，实际就是让老板白填一格、还以为能算活动毛利。
+       ⇒ 前端入口整体移除。**后端字段 price_promo 与已存数据一律保留**
+         （老卡的历史版本对比仍读得到），只是不再收集新值，提交恒 0。 -->
 
   <!-- 反算售价（R190：单品 / 套餐**都能用** —— 此前套餐点了没反应，规范 v1.2 早定了套餐反算口径） -->
   <!-- 🔴 R708：补价模式隐藏反算售价 —— 反算的前提是「成本已经对了」，

@@ -632,7 +632,9 @@ const PAGE_CASES = [
     wxml: 'subpkg/biz/card/edit.wxml',
     js: 'subpkg/biz/card/edit.js',
     wxss: 'subpkg/biz/card/edit.wxss',
-    keys: ['ceActPriceHint'],
+    // 🔴 R896nv：活动特价入口整体移除（只存不算）⇒ 它的折叠块随之消失；
+    //   辅料分摊新增一个折叠块（什么时候该逐项录调料），接管这个位置。
+    keys: ['ceAuxHint'],
     keepPlain: 0,   // 本页仅此一处 hint
     segFolds: 0,
   },
