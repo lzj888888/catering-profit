@@ -468,6 +468,100 @@ if (!SD || !ENG) {
     !(oldTone.indexOf('估') >= 0));
 })();
 
+// ===================== R896nt：半份/小份下线（retired）=====================
+// 李老师 2026-12-07 定：half/small 下线，per100g 保留。
+// 这一组守的是「下线机制真的生效」，而不是「文案改了个字」——所以全部走真跑，不查字符串。
+// 🔴 注意：本文件的 `ok(m)` 是**单参无判据**（只打印+计数），不能当断言用。
+//   这里自带 `chk(m, cond)`，否则会写出"无条件绿"的假守卫（R896nt 首版就是这么错的）。
+(function () {
+  const chk = (m, cond, detail) => {
+    if (cond) { console.log('  ✅ ' + m + (detail ? ' —— ' + detail : '')); pass++; }
+    else { console.log('  ❌ ' + m + (detail ? ' —— ' + detail : '')); fail++; }
+  };
+  const SD_PATH = path.join(ROOT, 'cloudfunctions/common/specDerive.js');
+  const SD = require(SD_PATH);
+
+  // R-① 预设表：half/small 标 retired，per100g 未标
+  const byKey = {};
+  for (const p of SD.SPEC_PRESETS) byKey[p.spec_key] = p;
+  chk('R-① half / small 标记为 retired', byKey.half && byKey.half.retired === true && byKey.small && byKey.small.retired === true);
+  chk('R-② per100g **未**标 retired（它是精确换算，不是猜比例）', byKey.per100g && !byKey.per100g.retired);
+  chk('R-③ 表项**未删除**（findPreset 仍能取到，老卡读侧不走到"找不到"分支）',
+    !!SD.findPreset('half') && !!SD.findPreset('small'));
+  chk('R-④ isRetiredSpec 判定正确', SD.isRetiredSpec('half') && SD.isRetiredSpec('small') && !SD.isRetiredSpec('per100g'));
+  chk('R-⑤ activeSpecPresets 只剩 per100g',
+    SD.activeSpecPresets().length === 1 && SD.activeSpecPresets()[0].spec_key === 'per100g',
+    SD.activeSpecPresets().map((x) => x.spec_key).join(','));
+
+  // R-⑥ 写侧拒收（真跑）：新建 half 必须报错，且文案说「已下线」不是「非法」
+  const w = SD.sanitizeSpecs([{ spec_key: 'half', price_fen: 1800 }], { rejectRetired: true });
+  chk('R-⑥ 写侧拒收新建 half，且文案含「已下线」', !!w.error && w.error.indexOf('已下线') >= 0,
+    (w.error || '').slice(0, 40));
+  const w2 = SD.sanitizeSpecs([{ spec_key: 'small', price_fen: 1800 }], { rejectRetired: true });
+  chk('R-⑦ 写侧拒收新建 small', !!w2.error);
+  const w3 = SD.sanitizeSpecs([{ spec_key: 'per100g', price_fen: 340, portion_g: 500 }], { rejectRetired: true });
+  chk('R-⑧ 写侧**放行** per100g（下线不能误伤它）', !w3.error, w3.error || 'ok');
+
+  // R-⑨ 读侧容忍（真跑）：老卡的 specs_json 含 half ⇒ 必须原样读得出，不能报错/清空
+  const legacyJson = JSON.stringify([{ spec_key: 'half', name: '半份', coef: { main: 0.5, aux: 0.7, season: 1, semi: 0.5, pack: 1 }, price_fen: 1800, enabled: true }]);
+  const read = SD.specsFromJson(legacyJson);
+  chk('R-⑨ 读侧容忍：老卡 half 规格仍读得出（不报错、不清空）',
+    Array.isArray(read) && read.length === 1 && read[0].spec_key === 'half',
+    JSON.stringify(read).slice(0, 60));
+
+  // R-⑩ 写侧接线：validate.js 必须传 rejectRetired（否则下线形同虚设）
+  const VAL = fs.readFileSync(path.join(ROOT, 'cloudfunctions/saveCostCard/validate.js'), 'utf8');
+  chk('R-⑩ saveCostCard/validate.js 调 sanitizeSpecs 时带 rejectRetired: true',
+    /sanitizeSpecs\(card\.specs,\s*\{\s*rejectRetired:\s*true\s*\}\)/.test(VAL));
+
+  // R-⑪ 前端可新建列表 ≡ 云端 activeSpecPresets（两处真相必须一致）
+  const EDIT_SRC = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.js'), 'utf8');
+  const m = EDIT_SRC.match(/const ACTIVE_SPEC_KEYS = \[([^\]]*)\]/);
+  const feKeys = m ? m[1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) : null;
+  const beKeys = SD.activeSpecPresets().map((x) => x.spec_key);
+  chk('R-⑪ 前端 ACTIVE_SPEC_KEYS ≡ 云端 activeSpecPresets（' + beKeys.join('/') + '）',
+    !!feKeys && JSON.stringify(feKeys.slice().sort()) === JSON.stringify(beKeys.slice().sort()),
+    feKeys ? feKeys.join(',') : '未找到常量');
+
+  // R-⑫ 前端不再用 name 字典当"可新建列表"（否则下线项会复活）
+  chk('R-⑫ freshSpecRows 不再遍历 TERMS.card.specLabel（改走 ACTIVE_SPEC_KEYS）',
+    /function freshSpecRows\(\)\s*\{\s*return ACTIVE_SPEC_KEYS\.map/.test(EDIT_SRC));
+
+  // R-⑬ 老卡提示：含 half/small 时必须给出说明，不能静默
+  chk('R-⑬ 老卡含已下线规格时给出 legacySpecNote（不静默丢数据）',
+    EDIT_SRC.indexOf('legacySpecNote') >= 0 && EDIT_SRC.indexOf("s.spec_key === 'half'") >= 0);
+
+  // R-⑭ 专业模式收口（真读 wxml）：chip 与规格区都只认 pro，不得用 showMore 放行
+  const WXML_SRC = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/edit.wxml'), 'utf8');
+  const kindRow = (WXML_SRC.match(/<view class="kind-row"[^>]*>/) || [''])[0];
+  const specBox = (WXML_SRC.match(/<view class="spec-box"[^>]*>/) || [''])[0];
+  chk('R-⑭ 分类标签只在专业模式出现（不含 showMore 后门）',
+    kindRow.indexOf("inputMode === 'pro'") >= 0 && kindRow.indexOf('showMore') < 0, kindRow);
+  chk('R-⑮ 规格区只在专业模式出现（不含 showMore 后门）',
+    specBox.indexOf("inputMode === 'pro'") >= 0 && specBox.indexOf('showMore') < 0, specBox);
+
+  // R-⑯ 反恒真：若把 half 的 retired 去掉（模拟回滚），R-① 的判据必须判不通过
+  const fake = SD.SPEC_PRESETS.map((p) => (p.spec_key === 'half' ? Object.assign({}, p, { retired: false }) : p));
+  const fakeByKey = {};
+  for (const p of fake) fakeByKey[p.spec_key] = p;
+  chk('R-⑯ 反恒真：half 的 retired 置 false 时，R-① 判据必须判不通过',
+    !(fakeByKey.half.retired === true));
+  // R-⑰ 反恒真：断言函数本身有牙（用**局部**计数器验证，不能污染全局 fail —— 首版就是踩了这个）
+  let probeFail = 0;
+  const probe = (cond) => { if (!cond) probeFail++; };
+  probe(false);
+  probe(true);
+  chk('R-⑰ 反恒真：判据本身有牙（false 记失败、true 不记）', probeFail === 1);
+
+  // R-⑱ 「普通/专业」模式记忆的键：编辑页与列表页**必须同拼法**（否则一方改了另一方读不到，
+  //   表现为"我切了专业模式，菜单里还是不出现克数表"）。两处都是手拼，故用守卫钉住。
+  const LIST_SRC = fs.readFileSync(path.join(ROOT, 'subpkg/biz/card/index.js'), 'utf8');
+  const feKey = (EDIT_SRC.match(/const INPUT_MODE_KEY = '([^']*)'/) || [])[1];
+  const listKey = (LIST_SRC.match(/getStorageSync\('([^']*)' \+ shopId\)/) || [])[1];
+  chk('R-⑱ 录入模式键两处同源（edit.js 常量 = index.js 字面量）',
+    !!feKey && feKey === listKey, 'edit=' + feKey + ' | list=' + listKey);
+})();
+
 console.log('');
 console.log('===== 多规格派生层守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

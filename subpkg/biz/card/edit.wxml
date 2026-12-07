@@ -262,7 +262,12 @@
          🔴 R790：不再把 5 个选项摊在每一行下面（R678 李老师就说过「每行都要选，填起来容易疲劳」，
            当时只做到"自动推断、不必手选"，噪音还在）。现在收起成**一个当前值**，点它才展开、选完自动收回。
          10 行的卡从 50 个选项变成 10 个标签。 -->
-    <view class="kind-row" wx:if="{{!lean}}">
+    <!-- R896nt（李老师 2026-12-07 定）：**普通录入不显示分类标签**，只有专业模式才出现。
+         为什么：每行挂一个「主料」标签，老板会以为必填、页面也被拉长；它的真实用途只有
+         「规格缩放分类」与「克数表分段」，日常录卡用不到。
+         🔴 不能用 `showMore` 放行（豆包 R896nt 指出）：普通模式也能点「展开更多」⇒ 等于没藏干净。
+         故条件**只认** inputMode==='pro'；`!lean` 保留（patchMode 精简态连专业也不显示）。 -->
+    <view class="kind-row" wx:if="{{!lean && inputMode === 'pro'}}">
       <text class="kind-lbl">{{t.lineKindTitle}}</text>
       <text class="kind-chip kind-on kind-cur" data-idx="{{index}}" bindtap="toggleKind">{{t.lineKind[lines[index].line_kind] || t.lineKind.main}}</text>
       <block wx:if="{{kindOpenIdx === index}}">
@@ -448,9 +453,11 @@
        ⚠️ 页面**不抄系数**（系数单源在服务端 SPEC_PRESETS）—— 只送规格键 + 售价，
        试算结果由云端返回（含它是用哪套系数算的）。主成本口径完全不受影响。
        ⚠️ 套餐（引用型卡）无规格概念 ⇒ 仅单品显示。 -->
-  <view class="spec-box" wx:if="{{cardType === '1' && (inputMode === 'pro' || showMore)}}">
+  <view class="spec-box" wx:if="{{cardType === '1' && inputMode === 'pro'}}">
     <view class="spec-title">{{t.specTitle}}</view>
     <view class="muted">{{t.specHint}}</view>
+    <!-- R896nt：老卡含已下线规格（半份/小份）时告知一句，防"数据丢了"恐慌。数据仍在库里，未删除。 -->
+    <view class="warn-note" wx:if="{{legacySpecNote}}">{{legacySpecNote}}</view>
     <block wx:for="{{specRows}}" wx:for-item="sp" wx:for-index="si" wx:key="spec_key">
       <view class="spec-row">
         <view class="spec-head">

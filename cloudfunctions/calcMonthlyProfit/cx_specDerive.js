@@ -24,10 +24,21 @@ const LINE_KIND_DEFAULT = 'main';
 // 规格系数**预设**（老板可覆盖；此处数值只是**预填**，不参与任何金额计算）。
 //   ⚠️ 系数合法域 = **[0, 1]**（规范 §M3.26 错误表：`INVALID_PARAM` = 「系数非 0~1 的数」）
 //     ⇒ **「大份」（>1）在本版规格口径下不可表达**，属已登记的边界（要放大份须先改规范）。
-//   半份：调料 ×1（不减半，否则没味）、耗材 ×1（包装不减）—— 这是 65% 定价的成因。
+//
+// 🔴 R896nt（2026-12-07 李老师定）：**半份 / 小份 下线，'retired' 标记保留表项**。
+//   理由（李老师 2026-11-29 原话，terms 里也记着）：「大小份换算不是按几折算的 ——
+//   小份的豆腐少放，但葱姜蒜和调料几乎不减（锅底那点油跟着锅走，不跟着份量走）⇒ 单一系数原理上就不准。」
+//   ⇒ 既然是**猜**一个 0.5/0.7，给出的数就是错的，留着只会误导定价。
+//   ⚠️ 为什么**不删表项**而用 retired（两家裁判一致）：
+//     · 存量卡的 `specs_json` 里存着 coef **快照**，但 `findPreset` / 规格名 / 某些校验仍会查表，
+//       删表项会让老卡读侧走到「找不到预设」的分支（各家实现兜底不一，风险大于收益）；
+//     · retired 能让读侧显式区分「历史遗留」与「从未存在」，也便于将来做使用统计。
+//   ⇒ 写侧必须**拒收** retired（见 saveCostCard/validate.js），读侧**容忍**（老卡不报错）。
+//   每100g（per100g）**不动**：它不是猜比例，是 `整份成本 × 100 ÷ 老板填的出餐克重`（精确除法），
+//   R547 记录过删掉换算会让「真值 82.35% 算成 11.76%」。
 const SPEC_PRESETS = [
-  { spec_key: 'half', name: '半份', coef: { main: 0.5, aux: 0.7, season: 1, semi: 0.5, pack: 1 } },
-  { spec_key: 'small', name: '小份', coef: { main: 0.7, aux: 0.85, season: 1, semi: 0.7, pack: 1 } },
+  { spec_key: 'half', name: '半份', retired: true, coef: { main: 0.5, aux: 0.7, season: 1, semi: 0.5, pack: 1 } },
+  { spec_key: 'small', name: '小份', retired: true, coef: { main: 0.7, aux: 0.85, season: 1, semi: 0.7, pack: 1 } },
   // M3v1.2_B（D21/M3.31）：每 100g 计价（麻辣烫/卤味/凉菜按重量卖）。
   //   🔴 系数组**仍是全 1** —— 它描述的只是「本规格与整份之间**没有按组件类型**的差别」
   //     （不像半份那样"调料不减半"）。**份量换算不写在这里**：100g 成本 = 整份成本 × 100 ÷ 克重，
@@ -49,6 +60,17 @@ const MAX_PORTION_G = 100000; // 一份克重上界（100kg；超过必是填错
 function findPreset(specKey) {
   const k = String(specKey == null ? '' : specKey).trim();
   return SPEC_PRESETS.find((p) => p.spec_key === k) || null;
+}
+
+// R896nt：该规格是否已下线（半份/小份）。写侧据此拒收；读侧据此**容忍**（老卡不报错）。
+function isRetiredSpec(specKey) {
+  const p = findPreset(specKey);
+  return !!(p && p.retired);
+}
+
+// R896nt：当前**可用于新建**的规格预设（= 未 retired 的）。前端只渲染这些。
+function activeSpecPresets() {
+  return SPEC_PRESETS.filter((p) => !p.retired);
 }
 
 // 行的组件类型：缺字段 / 非法值一律按 `main` 兜底（**fail-soft**：存量行没有这个字段）。
@@ -152,7 +174,18 @@ function sanitizeCoef(raw) {
  * 系数与可读名缺省从 `SPEC_PRESETS` 补（单源）；**快照**落库（与成本卡快照哲学一致）。
  * @returns {{error:string|null, value:Array}}
  */
-function sanitizeSpecs(raw) {
+/**
+ * 清洗规格数组。
+ * @param {*} raw 入参（数组 / JSON 串 / 空）
+ * @param {{rejectRetired?: boolean}} [opts]
+ *   `rejectRetired: true` ⇒ **写侧**：遇到已下线规格（half/small）直接报错（不许再新建）；
+ *   不传 ⇒ **读侧**：容忍历史数据（老卡照样读得出，不因下线而打不开）。
+ *   🔴 R896nt：读/写必须分开（两家裁判共同要求）——若读侧也拒收，老卡打开会报错/丢规格；
+ *   若写侧也容忍，等于没下线（旧客户端仍能提交）。
+ * @returns {{error: string|null, value?: Array}}
+ */
+function sanitizeSpecs(raw, opts) {
+  const rejectRetired = !!(opts && opts.rejectRetired);
   if (raw == null || raw === '') return { error: null, value: [] };
   let arr = raw;
   if (typeof raw === 'string') {
@@ -165,6 +198,10 @@ function sanitizeSpecs(raw) {
   for (const s of arr) {
     if (!s || typeof s !== 'object' || Array.isArray(s)) return { error: '规格条目必须是对象' };
     const key = String(s.spec_key == null ? '' : s.spec_key).trim();
+    // R896nt：写侧拒收已下线规格。文案说清「已下线」而不是「非法」，老板才不会以为填错。
+    if (rejectRetired && isRetiredSpec(key)) {
+      return { error: `「${findPreset(key).name}」规格已下线，不再支持新建。要按份量定价，请把这张卡复制成独立卡（复制后改用量即可）。` };
+    }
     if (!key) return { error: '规格 spec_key 不能为空' };
     if (seen.has(key)) return { error: `规格 spec_key 重复：${key}` };
     seen.add(key);
@@ -212,6 +249,8 @@ module.exports = {
   PER100G_UNIT_G,
   MAX_PORTION_G,
   findPreset,
+  isRetiredSpec,
+  activeSpecPresets,
   kindOf,
   coefOf,
   isIdentityCoef,

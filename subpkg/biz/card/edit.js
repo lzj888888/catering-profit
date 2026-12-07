@@ -52,11 +52,19 @@ function emptyLine() { return ensureRid({ input_type: 1, material_id: '', materi
 //   提交前由 `units.priceToBase` 折算回元/克（折算只发生在录入层）。
 function emptyManualLine() { return ensureRid({ input_type: 2, material_id: '', material_name: '', qty: '', qty_unit: units.BASE_UNIT, price_unit: units.BASE_UNIT, spec_hint: '', unit_warn: '', unit_price_yuan: '', yield_rate: '100', line_kind: '', line_kind_source: 'auto' }); }
 
+// R896nt（李老师 2026-12-07 定）：**半份 / 小份 已下线**，页面上只保留「每100g」。
+//   ⚠️ 为什么不用 `Object.keys(TERMS.card.specLabel)`：那是**名称字典**，仍含历史项（half/small），
+//      不能直接当"可新建列表"用（否则下线的规格又冒出来）。
+//   ⚠️ 与云端 `common/specDerive.js::activeSpecPresets()` **必须一致**（守卫 check_spec_derive 比对）。
+//   为什么下线：李老师 2026-11-29「大小份换算不是按几折算的……单一系数原理上就不准」⇒ 是**猜**的，
+//      给出的数必然误导定价。要做份量请走「复制成独立卡 + 改实际称重的用量」。
+const ACTIVE_SPEC_KEYS = ['per100g'];
+
 // round156：规格行的「全新空态」工厂。抽成函数是为了让 data 初始化与「连续录入重置」共用**同一份**定义
 //   —— 否则第二处手抄一遍，将来加一个规格键就会漏掉一处（抄一份必漂）。
 function freshSpecRows() {
-  return Object.keys(TERMS.card.specLabel).map((k) => ({
-    spec_key: k, name: TERMS.card.specLabel[k], enabled: false, priceYuan: '', result: null,
+  return ACTIVE_SPEC_KEYS.map((k) => ({
+    spec_key: k, name: TERMS.card.specLabel[k] || k, enabled: false, priceYuan: '', result: null,
     // 🔴 R547（M1）：「每100g」的**这一份多少克**（只有这个规格用；其它规格恒空）。
     //   没有它就算不出 100g 的成本 —— 而按"整份算"正是本缺陷（毛利率 11.76% vs 真值 82.35%）。
     portionG: '',
@@ -366,7 +374,10 @@ Page({
     // 🔴 R790：哪一行的组件类型选择器是展开的（-1 = 全收起）。同一时间只开一行，避免整页都是选项。
     kindOpenIdx: -1,
     // round150（M3.15）规格行：**只有键 + 中文名**（系数单源在服务端 ⇒ 页面只送 spec_key + 售价）。
+    // R896nt：目前只有「每100g」（半份/小份已下线，见 ACTIVE_SPEC_KEYS 注释）。
     specRows: freshSpecRows(),
+    // R896nt：老卡含已下线规格时的一句话说明（空串 = 不显示）。
+    legacySpecNote: '',
     lines: [],
     loading: true,
     // 🔴 R547（M5）：编辑态读不到卡 ⇒ 真（显式错误页；此时**禁止保存**，见 onSave）
@@ -766,6 +777,14 @@ Page({
                 portionG: hit.portion_g > 0 ? String(hit.portion_g) : '',
               });
             });
+            // 🔴 R896nt：老卡若含**已下线规格**（半份/小份），页面上不渲染，但**必须告诉老板**——
+            //   否则他会以为"我的半份数据丢了"（两家裁判共同要求：不能静默）。
+            //   数据仍原样留在库里（不重写、不清空），只是不再参与试算与编辑。
+            const _legacy = (c.specs || []).filter((s) => s && (s.spec_key === 'half' || s.spec_key === 'small'));
+            init.legacySpecNote = _legacy.length
+              ? ('这张卡有已停用的规格：' + _legacy.map((s) => (s.name || s.spec_key)).join('、')
+                + '。历史数据已保留，但不再试算；要做半份/小份请复制这张卡再改用量。')
+              : '';
           }
         } else {
           // 🔴 R547（M5）：编辑态读不到卡 ⇒ 显式报错，绝不渲染空白表单。

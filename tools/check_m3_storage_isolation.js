@@ -154,6 +154,12 @@ const CLASSES = {
   SHOP_KEY_MATINV: ['ss.shopKey(\'matinv_\' + month)'],
   // R757 T1：云同步水位线（记录本地已同步到的云端 updatedAt，防把刚填的覆盖成旧的）。按店按月隔离。
   SHOP_KEY_SYNC_AT: ['ss.shopKey(\'consume_sync_at_\' + month)'],
+  // R896nt：卡编辑页的「普通/专业」录入模式记忆（按店隔离）。
+  //   🔴 为什么不用 `ss.shopKey()`：编辑页从 R566 起就用 `'card_input_mode_' + shopId` 这个键，
+  //      改成 shopKey 的 `_shop_` 格式会让**老用户已选的专业模式偏好失效**（升级后回到普通）。
+  //      ⇒ 保持原键不变，两处（subpkg/biz/card/edit.js::inputModeKey、index.js::isProMode）**必须同拼法**，
+  //      由 tools/check_spec_derive.js R-⑱ 逐字比对防漂移。
+  SHOP_KEY_INPUT_MODE: ["card_input_mode_' + shopId"],
   // T1 诊断痕迹：上传失败时留一条原因（便于排查本地有、云端没有）。按店隔离。
   SHOP_KEY_UPLOAD_ERR: ['ss.shopKey(\'consume_upload_err\')'],   // R754 第二期：原料盘点（按店按月，已走单源 shopKey）
   SHOP_KEY_CONSUME: ['ss.shopKey(\'nonsales_\' + month)',

@@ -484,12 +484,17 @@ Page({
     const T = TERMS.card;
     // 置顶是**开关**，文案必须按当前状态走（否则点了像没反应）
     const pinLabel = item && item.pinned ? T.pinOff : T.pinOn;
+    // 🔴 R896nt（李老师定）：克数表是**专业能力**，普通录入不露出；但也不能藏到没人知道 ——
+    //   菜单项照常列出，普通模式加后缀「（专业版）」，点了给一句怎么切专业模式。
+    //   key 与 `subpkg/biz/card/edit.js:37` `INPUT_MODE_KEY` 同源（同为 'card_input_mode_'+shopId）。
+    const isPro = this.isProMode();
+    const gramLabel = isPro ? TERMS.buttons.exportGram : (TERMS.buttons.exportGramPro || TERMS.buttons.exportGram);
     // 「编辑」也列出来：卡片主体点了就是进编辑，但**按钮不能凭空消失** ——
     //   老板的肌肉记忆在按钮上（李老师 2026-10-03：「编辑按钮也没有了」）⇒ 菜单里必须还能找到。
     wx.showActionSheet({
       // R896nr：低频操作放「⋯」——不新增按钮拉长页面（李老师"页面别拉长"诉求）
       // R896ns：拆成两个导出 —— 克数表（厨房用、免费、不露价）为主，成本卡（含价格）为次。
-      itemList: [pinLabel, T.editCard, T.copyCard, TERMS.buttons.exportGram, TERMS.buttons.exportRecipe, T.deleteCard],
+      itemList: [pinLabel, T.editCard, T.copyCard, gramLabel, TERMS.buttons.exportRecipe, T.deleteCard],
       success: (r) => {
         const ev = { currentTarget: { dataset: { code: cc } } };
         const idx = r.tapIndex;
@@ -504,11 +509,31 @@ Page({
     });
   },
 
+  // R896nt：本页是否处于专业模式（与编辑页同一份本地记忆，按店隔离）。
+  //   读不到就按普通模式处理（fail-soft：不会因为读不到记忆就把专业功能敞开）。
+  isProMode() {
+    try {
+      const app = getApp();
+      const shopId = (app && app.globalData && app.globalData.shop_id) || '';
+      return wx.getStorageSync('card_input_mode_' + shopId) === 'pro';
+    } catch (e) { return false; }
+  },
+
   // R896ns：克数表导出（厨房用 · 不含价格 · 免费）
   //   与含价成本卡共用同一个云函数，仅 template 不同（少一个 scope，少一处白名单/文案连带）。
+  // R896nt：仅专业模式可用（李老师：「配方卡只给专用的用」）；普通模式点 → 引导切专业，不静默失败。
   async onExportGram(e) {
     const cardCode = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.code) || '').trim();
     if (!cardCode) return;
+    if (!this.isProMode()) {
+      wx.showModal({
+        title: TERMS.buttons.exportGramProTipTitle || '专业模式可用',
+        content: TERMS.buttons.exportGramProTip || '克数表是给厨房看的专业件。到任意一张卡的编辑页，把录入模式切成「专业」后即可导出。',
+        showCancel: false,
+        confirmText: TERMS.buttons.gotIt || '知道了',
+      });
+      return;
+    }
     wx.showLoading({ title: TERMS.exp.exportIng, mask: true });
     try {
       const d = await api.call('exportData', {

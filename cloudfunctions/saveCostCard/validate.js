@@ -153,7 +153,9 @@ function validateInput(event) {
   // M3.15（R150）多规格：`card.specs` = [{spec_key, price_fen?, name?, coef?, enabled?}]。
   //   系数与可读名缺省由 common/specDerive.js::SPEC_PRESETS 补齐（**单源**），落库**快照**。
   //   ⚠️ 合法域见规范 §M3.26 错误表（系数 0~1；spec_key 非空且不重复）。
-  const specsCheck = sanitizeSpecs(card.specs);
+  // 🔴 R896nt：这是**写侧**（新建版本）⇒ `rejectRetired: true`，半份/小份一律拒收。
+  //   读侧（getCostCard/getCardVersions 用 specsFromJson）不传此参数 ⇒ 老卡照样读得出、不报错。
+  const specsCheck = sanitizeSpecs(card.specs, { rejectRetired: true });
   if (specsCheck.error) return err(specsCheck.error);
 
   return {
