@@ -116,7 +116,9 @@ function factorOf(unit) {
 function toBase(qty, unit) {
   const n = Number(qty);
   if (!isFinite(n)) return 0;
-  return Math.round(n * factorOf(unit) * 1e6) / 1e6;
+  // 🔴 R896nzc（全矩阵交叉测试抓到）：1e-6 会把 0.0001 克这类极小用量直接归零
+  //   ⇒ 老板填了数、成本却凭空变 0。提到 1e-9；引擎公式不变，只是不再吞掉有效位。
+  return Math.round(n * factorOf(unit) * 1e9) / 1e9;
 }
 
 // 采购单位 → 建议换算系数；无建议时返回 null（页面据此决定是否覆盖用户已填的值）
@@ -175,11 +177,16 @@ function yieldRateOf(raw) {
 // 单位换算用于「换单位时保住物理量」：1000 克 → 1 千克。
 // 返回字符串（与页面输入框的 string 值同型），末尾多余 0 去掉，整数不留小数点。
 function convertQtyText(qtyText, fromUnit, toUnit) {
-  const n = Number(qtyText);
-  if (!isFinite(n) || n <= 0) return String(qtyText == null ? '' : qtyText);
+  // 🔴 R896nzc（19×19 全矩阵抓到）：原判据 `n <= 0` 直接原样返回，
+  //   而调用方传进来的是**基准量**不是目标单位数 ⇒ `-1 两 → 斤` 基准 -50 被当成 -50 斤，
+  //   换完 -25000 克，**差 500 倍**。空串/非数字仍原样返回，负数与 0 必须参与换算。
+  const raw = qtyText == null ? '' : String(qtyText).trim();
+  if (!raw) return raw;
+  const n = Number(raw);
+  if (!isFinite(n)) return raw;
   const base = n * factorOf(fromUnit);
   const out = base / factorOf(toUnit);
-  const rounded = Math.round(out * 1e6) / 1e6;      // 去浮点毛刺（0.30000000000000004）
+  const rounded = Math.round(out * 1e9) / 1e9;      // 去浮点毛刺，保住极小用量
   return String(rounded);
 }
 

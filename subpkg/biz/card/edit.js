@@ -92,8 +92,9 @@ function renumber(lines) {
     //   本页三个单位 picker 原先都没绑 `value`，而 `<picker mode="selector">` 缺省 value=0
     //   ⇒ 打开时高亮**永远停在第一项「克」**，与行上真正的单位不符。
     //   用户为了"看一眼当前值"点开、再直接按确定 ⇒ `detail.value = 0` ⇒ 单位被静默改成「克」。
-    //   单价那条尤其危险：`onManualPriceUnit` **故意不做数值换算**（保住老板敲的那个数，见其注释），
-    //   于是「6 元/斤」摇身变成「6 元/克」⇒ **成本放大 1000 倍、零提示**。
+    //   单价那条尤其危险：早年的 `onManualPriceUnit` **故意不换算**，
+    //   于是「6 元/斤」摇身变成「6 元/克」⇒ 成本放大 500 倍、零提示。
+    //   🔴 R650 已改成**按倍率换算 + toast**（见 onManualPriceUnit）——本注释说的是历史坑，不是现状。
     //   ⚠️ 不能写在 WXML 里：WXML 表达式**不支持方法调用**（`subpkg/biz/material/index.js:139` 已有同款注释），
     //      故下标在 js 侧算好。挂 `renumber` 是因为它是**所有行变更的公共出口** ⇒
     //      新增 / 回填 / 换单位三条路径自动全覆盖，不必在 6 处调用点各补一次（抄多份必漂）。
@@ -815,7 +816,7 @@ Page({
             const _legacy = (c.specs || []).filter((s) => s && (s.spec_key === 'half' || s.spec_key === 'small'));
             init.legacySpecNote = _legacy.length
               ? ('这张卡有已停用的规格：' + _legacy.map((s) => (s.name || s.spec_key)).join('、')
-                + '。历史数据已保留，但不再试算；要做半份/小份请复制这张卡再改用量。')
+                + '。历史数据已保留，只是不再试算。')
               : '';
           }
         } else {
@@ -1476,10 +1477,11 @@ Page({
     this.checkAmounts();
   },
   // round151：手工行的**单价单位**（元/X）。
-  //   ⚠️ 与「用量单位」是两件事，且**故意不做数值换算**（与 onQtyUnit 相反）：
-  //     用量单位变了必须换数（否则同一个菜成本差 1000 倍）；单价单位变了则是
-  //     「我报的价本来就按这个单位」—— 老板要的是保住他敲的那个数字
-  //     （6 元/斤 改成 6 元/千克 = 我报的就是 6，别替我算成 12）。
+  //   ⚠️ 与「用量单位」是两件事：**两者都要换算**，只是换算的对象不同：
+  //     · 用量单位变 ⇒ 数量换算（基准量守恒：1 斤 → 500 克）
+  //     · 单价单位变 ⇒ 单价换算（物理量守恒：6 元/斤 → 0.012 元/克）
+  //   🔴 R650 推翻了早期「单价故意不换算」的设计：那时 6 元/斤 切到克仍是 6
+  //      ⇒ 6 元/克 = 3000 元/斤，成本放大 500 倍且零提示。现在换完还会 toast 一句。
   onManualPriceUnit(e) {
     const idx = Number(e.currentTarget.dataset.idx);
     const next = this.data.priceUnits[Number(e.detail.value)] || units.BASE_UNIT;
