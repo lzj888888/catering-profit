@@ -61,6 +61,8 @@ Page({
       promoEquivBelow: t.promoEquivBelow,
       promoEquivNote: t.promoEquivNote,
       promoGoStress: t.promoGoStress,
+      promoMoreCalc: t.promoMoreCalc,
+      promoMoreHide: t.promoMoreHide,
       promoNoAvgPrefix: t.promoNoAvgPrefix,
       promoNoAvgSuffix: t.promoNoAvgSuffix,
       promoBelowThreshold: t.promoBelowThreshold,
@@ -179,6 +181,7 @@ Page({
     days: '',
     oneTimeCostYuan: '',
     // 各段结果彼此独立
+    showMore: false, // R896nzi：首屏只留速算窗；回本/倒推/赔赚默认折叠
     conv: null,     // 第一段：折扣换算（不依赖毛利率）
     // 🔴 R896nzf4：代金券真实等效折扣（算账主结果），与 conv 券面口径并存
     equiv: null,
@@ -222,6 +225,9 @@ Page({
   },
 
   goStress() { wx.navigateTo({ url: '/subpkg/tools/promo/stress' }); },
+
+  // R896nzi：首屏瘦身——折叠/展开「回本 / 倒推 / 赔赚」，不影响任何重算
+  toggleMore() { this.setData({ showMore: !this.data.showMore }); },
 
   onModeChange(e) {
     const i = Number(e.detail.value) || 0;

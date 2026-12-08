@@ -49,7 +49,7 @@
       <input class="pw-in" type="digit" data-f="cap" value="{{rule.cap}}" bindinput="onInput" placeholder="60" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
-    <view class="pw-hint">{{t.promoParamCapHint}}</view>
+    <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamCapHint}}</view>
   </block>
   <!-- 🔴 R763（R762 审计 P0）：满减的实际折扣随客单价变；不填则按门槛保守估算，并在结果区明说
        🔴 R896nzf4：券类此框提为主参数（真实等效折扣的依据），口径统一为「每单金额，不是人均」 -->
@@ -59,7 +59,7 @@
       <input class="pw-in" type="digit" data-f="avgPrice" value="{{rule.avgPrice}}" bindinput="onInput" placeholder="150" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
-    <view class="pw-hint">{{t.promoParamAvgPriceHint}}</view>
+    <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamAvgPriceHint}}</view>
   </block>
   <!-- R764：赠品标价 + 赠品成本率（真实让利看成本，不看标价） -->
   <block wx:if="{{show.giftValue}}">
@@ -68,7 +68,7 @@
       <input class="pw-in" type="digit" data-f="giftValue" value="{{rule.giftValue}}" bindinput="onInput" placeholder="30" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
-    <view class="pw-hint">{{t.promoParamGiftValueHint}}</view>
+    <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamGiftValueHint}}</view>
   </block>
   <block wx:if="{{show.giftCostPct}}">
     <view class="pw-row">
@@ -76,7 +76,7 @@
       <input class="pw-in" type="digit" data-f="giftCostPct" value="{{rule.giftCostPct}}" bindinput="onInput" placeholder="30" />
       <text class="pw-unit">%</text>
     </view>
-    <view class="pw-hint">{{t.promoParamGiftCostPctHint}}</view>
+    <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamGiftCostPctHint}}</view>
   </block>
   <block wx:if="{{show.buy}}">
     <view class="pw-row">
@@ -102,7 +102,7 @@
       <input class="pw-in" type="digit" data-f="face" value="{{rule.face}}" bindinput="onInput" placeholder="80" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
-    <view class="pw-hint">{{t.promoParamFaceHint}}</view>
+    <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamFaceHint}}</view>
   </block>
   <block wx:if="{{show.limit}}">
     <view class="pw-row">
@@ -189,6 +189,13 @@
   <!-- 🔴 R896nzf4：两个工具互达（宫格守卫钉死 6 卡，不新增 hub 卡） -->
   <view class="pw-gostress" bindtap="goStress" hover-class="pw-gostress-tap">{{t.promoGoStress}} ›</view>
 
+  <!-- 🔴 R896nzi：首屏瘦身——回本/倒推/赔赚三段默认折叠，点开才显示。
+       守卫要找的字段/recalc 全在 JS 里，折叠只动展示，不动算账。 -->
+  <view class="pw-more-toggle" bindtap="toggleMore" hover-class="pw-more-toggle-tap">
+    {{showMore ? t.promoMoreHide : t.promoMoreCalc}} {{showMore ? '⌃' : '⌄'}}
+  </view>
+
+  <block wx:if="{{showMore}}">
   <!-- ================= 第二段（次）：要多少才回到原来的利润 ================= -->
   <view class="pw-sec">{{t.promoSecBack}}</view>
   <view class="pw-back-intro">{{t.promoBackIntro}}</view>
@@ -373,6 +380,7 @@
       </view>
     </view>
   </block>
+  </block><!-- /R896nzi 折叠段 -->
 
   <view class="pw-foot">{{t.promoFoot}}</view>
 </view>

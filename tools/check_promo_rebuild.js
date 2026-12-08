@@ -225,6 +225,30 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   ok('B-⑭ 变异回灌：4折假 ok + 负流水不满足 B-⑤ 断言（断言有牙）',
     !(mutant.impossible === true && mutant.beRev === undefined && mutant.orders === undefined),
     'mutant be=' + mutant.beRev);
+
+  // 🔴 R896nzi 首屏瘦身（李老师真机反馈「满屏字、和以前没区别」）：
+  //   首屏只留速算窗；回本/倒推/赔赚默认折叠。守卫钉死形态，防止下轮又摊开。
+  const pgLean = stubPage('subpkg/tools/promo/index.js');
+  ok('B-⑮ 首屏默认折叠（showMore=false），toggleMore 是真开关',
+    pgLean.data.showMore === false && typeof pgLean.toggleMore === 'function',
+    'showMore=' + pgLean.data.showMore);
+  pgLean.toggleMore();
+  ok('B-⑯ toggleMore 翻转 showMore（false→true）', pgLean.data.showMore === true);
+  const secBackPos = idxWxml.indexOf('{{t.promoSecBack}}');
+  const foldStart = idxWxml.indexOf('wx:if="{{showMore}}"');
+  const foldEnd = idxWxml.indexOf('/R896nzi 折叠段');
+  ok('B-⑰ 回本段被包进 showMore 折叠块（首屏不再满屏字）',
+    foldStart >= 0 && foldEnd > foldStart && secBackPos > foldStart && secBackPos < foldEnd,
+    'foldStart=' + foldStart + ' secBack=' + secBackPos + ' foldEnd=' + foldEnd);
+  const introNow = fs.readFileSync(path.join(__dirname, '..', 'miniprogram', 'i18n', 'terms.js'), 'utf8');
+  // 只钉 promoIntro 这一行——promoDiscountNote 里的「往下填完『是赚还是赔』」是结果区防误导，不在本断言范围
+  const introLine = (introNow.match(/promoIntro:\s*'([^']*)'/) || [])[1] || '';
+  ok('B-⑱ intro 不再诱导「往下填」（首屏即出结果）',
+    introLine.indexOf('往下填') < 0 && introLine.indexOf('立刻算出这一单相当于几折') >= 0,
+    introLine);
+  // 变异回灌：若把回本段移出折叠块（secBack 在 foldStart 之前），B-⑰ 必须转红
+  ok('B-⑲ 变异回灌：回本段摆在折叠块之外 ⇒ B-⑰ 判据不成立（断言有牙）',
+    !(secBackPos < foldStart));
 }
 
 console.log('\n==== 活动重构守卫：' + pass + ' 通过 / ' + failN + ' 失败 ====');

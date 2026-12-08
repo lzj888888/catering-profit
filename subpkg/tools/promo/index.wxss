@@ -157,6 +157,18 @@
 }
 .pw-gostress-tap { opacity: 0.6; }
 
+/* 🔴 R896nzi：首屏瘦身折叠开关——一级入口，88rpx 可点高度 */
+.pw-more-toggle {
+  text-align: center;
+  color: #5b6472;
+  font-size: 28rpx;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  margin-top: 16rpx;
+  border-top: 1rpx solid #eef1f5;
+}
+.pw-more-toggle-tap { opacity: 0.6; }
+
 /* R761 第三段「填毛利率反算」的折扣块：比主换算块小一档，保持主次 */
 .pw-convert-sm {
   padding: 20rpx 24rpx;
