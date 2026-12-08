@@ -2,7 +2,8 @@
      主次：① 活动→几折（不依赖毛利率，进来就会）② 要多少才回到原利润（才要毛利率）
            ③ 填活动后毛利率反算 ④ 填预计流水+天数 → 预计赔/赚多少钱。
      ⚠️ 文案一律走 terms 单源，本文件不写字面量。 -->
-<view class="pw">
+<!-- 🔴 R896nzn：根节点 bindtap 收键盘 —— 数字键盘没有「完成」按钮，只能点空白收 -->
+<view class="pw" bindtap="onTapBlank">
 
   <view class="pw-intro">{{t.promoIntro}}</view>
 
@@ -22,12 +23,12 @@
   <block wx:if="{{show.origPrice}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamOrigPrice}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" type="digit" data-f="origPrice" value="{{rule.origPrice}}" bindinput="onInput" placeholder="例：100" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" type="digit" data-f="origPrice" value="{{rule.origPrice}}" bindinput="onInput" placeholder="例：100" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamFinalPrice}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" type="digit" data-f="finalPrice" value="{{rule.finalPrice}}" bindinput="onInput" placeholder="例：70" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" type="digit" data-f="finalPrice" value="{{rule.finalPrice}}" bindinput="onInput" placeholder="例：70" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-direct-toggle" bindtap="toggleDirectDiscount" hover-class="pw-more-toggle-tap">
@@ -36,20 +37,20 @@
     <block wx:if="{{showDirectDiscount}}">
       <view class="pw-row">
         <text class="pw-lbl">{{t.promoParamDiscount}}</text>
-        <input class="pw-in" placeholder-class="pw-ph" type="digit" data-f="discount" value="{{rule.discount}}" bindinput="onInput" placeholder="例：8" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" type="digit" data-f="discount" value="{{rule.discount}}" bindinput="onInput" placeholder="例：8" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
       </view>
     </block>
   </block>
   <block wx:if="{{show.threshold}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamThreshold}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="threshold" value="{{rule.threshold}}" bindinput="onInput" placeholder="例：100" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="threshold" value="{{rule.threshold}}" bindinput="onInput" placeholder="例：100" />
     </view>
   </block>
   <block wx:if="{{show.cut}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamCut}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="cut" value="{{rule.cut}}" bindinput="onInput" placeholder="例：30" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="cut" value="{{rule.cut}}" bindinput="onInput" placeholder="例：30" />
     </view>
   </block>
   <!-- R764：单档 / 每满（每满才封顶） -->
@@ -64,7 +65,7 @@
   <block wx:if="{{show.cap && modeIndex === 1}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamCap}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="cap" value="{{rule.cap}}" bindinput="onInput" placeholder="例：60" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="cap" value="{{rule.cap}}" bindinput="onInput" placeholder="例：60" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint">{{t.promoParamCapHint}}</view>
@@ -74,7 +75,7 @@
   <block wx:if="{{show.avgPrice}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamAvgPrice}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="avgPrice" value="{{rule.avgPrice}}" bindinput="onInput" placeholder="例：150" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="avgPrice" value="{{rule.avgPrice}}" bindinput="onInput" placeholder="例：150" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint">{{t.promoParamAvgPriceHint}}</view>
@@ -83,7 +84,7 @@
   <block wx:if="{{show.giftValue}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamGiftValue}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="giftValue" value="{{rule.giftValue}}" bindinput="onInput" placeholder="例：30" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="giftValue" value="{{rule.giftValue}}" bindinput="onInput" placeholder="例：30" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint">{{t.promoParamGiftValueHint}}</view>
@@ -91,7 +92,7 @@
   <block wx:if="{{show.giftCostPct}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamGiftCostPct}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="giftCostPct" value="{{rule.giftCostPct}}" bindinput="onInput" placeholder="例：30" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="giftCostPct" value="{{rule.giftCostPct}}" bindinput="onInput" placeholder="例：30" />
       <text class="pw-unit">%</text>
     </view>
     <view class="pw-hint">{{t.promoParamGiftCostPctHint}}</view>
@@ -99,25 +100,25 @@
   <block wx:if="{{show.buy}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamBuy}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="buy" value="{{rule.buy}}" bindinput="onInput" placeholder="例：2" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="buy" value="{{rule.buy}}" bindinput="onInput" placeholder="例：2" />
     </view>
   </block>
   <block wx:if="{{show.free}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamFree}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="free" value="{{rule.free}}" bindinput="onInput" placeholder="例：1" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="free" value="{{rule.free}}" bindinput="onInput" placeholder="例：1" />
     </view>
   </block>
   <block wx:if="{{show.n}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamN}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="n" value="{{rule.n}}" bindinput="onInput" placeholder="例：2" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="n" value="{{rule.n}}" bindinput="onInput" placeholder="例：2" />
     </view>
   </block>
   <block wx:if="{{show.face}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamFace}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="face" value="{{rule.face}}" bindinput="onInput" placeholder="例：80" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="face" value="{{rule.face}}" bindinput="onInput" placeholder="例：80" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint">{{t.promoParamFaceHint}}</view>
@@ -125,37 +126,37 @@
   <block wx:if="{{show.limit}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamLimit}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="limit" value="{{rule.limit}}" bindinput="onInput" placeholder="例：2" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="limit" value="{{rule.limit}}" bindinput="onInput" placeholder="例：2" />
     </view>
   </block>
   <block wx:if="{{show.people}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamPeople}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="people" value="{{rule.people}}" bindinput="onInput" placeholder="例：4" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="people" value="{{rule.people}}" bindinput="onInput" placeholder="例：4" />
     </view>
   </block>
   <block wx:if="{{show.principal}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamPrincipal}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="principal" value="{{rule.principal}}" bindinput="onInput" placeholder="例：1000" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="principal" value="{{rule.principal}}" bindinput="onInput" placeholder="例：1000" />
     </view>
   </block>
   <block wx:if="{{show.bonus}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamBonus}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="bonus" value="{{rule.bonus}}" bindinput="onInput" placeholder="例：200" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="bonus" value="{{rule.bonus}}" bindinput="onInput" placeholder="例：200" />
     </view>
   </block>
   <block wx:if="{{show.payable}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamPayable}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="payable" value="{{rule.payable}}" bindinput="onInput" placeholder="例：100" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="payable" value="{{rule.payable}}" bindinput="onInput" placeholder="例：100" />
     </view>
   </block>
   <block wx:if="{{show.offset}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamOffset}}</text>
-      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="offset" value="{{rule.offset}}" bindinput="onInput" placeholder="例：20" />
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="offset" value="{{rule.offset}}" bindinput="onInput" placeholder="例：20" />
     </view>
   </block>
 

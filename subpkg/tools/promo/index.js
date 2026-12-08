@@ -258,6 +258,11 @@ Page({
   // 🔴 R896nzl：原 toggleMore（折叠回本/倒推/赔赚）已删 —— 三段整体搬到压力测试页，
   //   A 页不再有折叠区，首屏即全部内容。
 
+  // 🔴 R896nzn：点空白收键盘（数字键盘没有「完成」按钮，confirm-type 不生效）
+  onTapBlank() { if (wx.hideKeyboard) wx.hideKeyboard({ fail() {} }); },
+  // 输入框自身点按：阻止冒泡
+  noop() {},
+
   // 🔴 R896nzj：键盘「完成」= 收键盘 + 滚回顶部（大字结果在顶部，别被键盘挡着）
   onConfirm() {
     if (wx.hideKeyboard) wx.hideKeyboard({ fail() {} });

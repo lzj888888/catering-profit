@@ -1,6 +1,8 @@
 <!-- subpkg/tools/promo/stress.wxml —— 活动压力测试（R896nzf4 / R896nzj 加临界保本档+自定义折扣）
      多档折扣并排：一次看清哪一档能干、哪一档自杀。文案一律走 terms 单源。 -->
-<view class="st">
+<!-- 🔴 R896nzn：根节点 bindtap 收键盘 —— 数字键盘（type=digit）**没有「完成」按钮**，
+     confirm-type/bindconfirm 对它无效，老板只能手动点右下角箭头。改成点空白即收。 -->
+<view class="st" bindtap="onTapBlank">
 
   <view class="st-intro">{{t.stressIntro}}</view>
 
@@ -10,28 +12,28 @@
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressRevenueLabel}}</text>
-    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="revenueYuan" value="{{revenueYuan}}" bindinput="onInput" placeholder="例：8000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+    <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="revenueYuan" value="{{revenueYuan}}" bindinput="onInput" placeholder="例：8000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">{{t.stressYuan}}</text>
   </view>
   <view class="st-hint">{{t.stressRevenueHint}}</view>
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressMarginLabel}}</text>
-    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="stressMarginPct" value="{{stressMarginPct}}" bindinput="onInput" placeholder="例：55" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+    <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="stressMarginPct" value="{{stressMarginPct}}" bindinput="onInput" placeholder="例：55" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">%</text>
   </view>
   <view class="st-hint">{{t.stressMarginHint}}</view>
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressPriceLabel}}</text>
-    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="avgPriceYuan" value="{{avgPriceYuan}}" bindinput="onInput" placeholder="例：80" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+    <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="avgPriceYuan" value="{{avgPriceYuan}}" bindinput="onInput" placeholder="例：80" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">{{t.stressYuan}}</text>
   </view>
   <view class="st-hint">{{t.stressPriceHint}}</view>
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressTargetLabel}}</text>
-    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="targetProfitYuan" value="{{targetProfitYuan}}" bindinput="onInput" placeholder="例：10000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+    <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="targetProfitYuan" value="{{targetProfitYuan}}" bindinput="onInput" placeholder="例：10000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">{{t.stressYuan}}</text>
   </view>
   <view class="st-hint">{{t.stressTargetHint}}</view>
@@ -39,7 +41,7 @@
   <!-- 🔴 R896nzj：自定义折扣 —— 固定档位覆盖不到时（8 折、8.8 折）自己填一档 -->
   <view class="st-row">
     <text class="st-lbl">{{t.stressCustomLabel}}</text>
-    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="customZhe" value="{{customZhe}}" bindinput="onInput" placeholder="例：8.5" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+    <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="customZhe" value="{{customZhe}}" bindinput="onInput" placeholder="例：8.5" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">{{t.promoZheUnit}}</text>
   </view>
   <view class="st-hint">{{t.stressCustomHint}}</view>
@@ -144,20 +146,20 @@
 
       <view class="st-row">
         <text class="st-lbl">{{t.promoEffectExpLabel}}</text>
-        <input class="st-in" placeholder-class="st-ph" type="digit" data-f="expectedRevenueYuan" value="{{expectedRevenueYuan}}" bindinput="onInput" placeholder="例：10000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="expectedRevenueYuan" value="{{expectedRevenueYuan}}" bindinput="onInput" placeholder="例：10000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
         <text class="st-unit">{{t.promoYuanUnit}}</text>
       </view>
       <view class="st-hint">{{t.promoEffectExpHint}}</view>
 
       <view class="st-row">
         <text class="st-lbl">{{t.promoEffectDaysLabel}}</text>
-        <input class="st-in" placeholder-class="st-ph" type="number" data-f="days" value="{{days}}" bindinput="onInput" placeholder="例：7" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="number" data-f="days" value="{{days}}" bindinput="onInput" placeholder="例：7" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
         <text class="st-unit">{{t.promoEffectDaysUnit}}</text>
       </view>
 
       <view class="st-row">
         <text class="st-lbl">{{t.promoEffectOnceLabel}}</text>
-        <input class="st-in" placeholder-class="st-ph" type="digit" data-f="oneTimeCostYuan" value="{{oneTimeCostYuan}}" bindinput="onInput" placeholder="例：0" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="oneTimeCostYuan" value="{{oneTimeCostYuan}}" bindinput="onInput" placeholder="例：0" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
         <text class="st-unit">{{t.promoYuanUnit}}</text>
       </view>
       <view class="st-hint">{{t.promoEffectOnceHint}}</view>
@@ -215,7 +217,7 @@
       <view class="st-hint">{{t.promoReverseIntro}}</view>
       <view class="st-row">
         <text class="st-lbl">{{t.promoTargetMarginLabel}}</text>
-        <input class="st-in" placeholder-class="st-ph" type="digit" data-f="targetMarginPct" value="{{targetMarginPct}}" bindinput="onInput" placeholder="例：20" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="targetMarginPct" value="{{targetMarginPct}}" bindinput="onInput" placeholder="例：20" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
         <text class="st-unit">%</text>
       </view>
       <view class="st-hint">{{t.promoTargetMarginHint}}</view>

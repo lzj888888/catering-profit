@@ -449,6 +449,17 @@ Page({
     }, () => this.recalc());
   },
 
+  // 🔴 R896nzn：点页面空白处收键盘。
+  //   数字键盘（type=digit/number）在微信里**没有「完成」按钮**，confirm-type="done" 不生效，
+  //   老板只能手动点右下角箭头 —— 真机实测被挡住内容、必须自己收。
+  //   这里让点空白就收；输入框自身用 catchtap 阻止冒泡（否则点输入框也会收，没法连续填）。
+  // 输入框自身点按：阻止冒泡，避免点输入框就收键盘（没法连续填）
+  noop() {},
+
+  onTapBlank() {
+    if (wx.hideKeyboard) wx.hideKeyboard({ fail() {} });
+  },
+
   toggleEffect() { this.setData({ showEffect: !this.data.showEffect }); },
   toggleReverse() { this.setData({ showReverse: !this.data.showReverse }); },
 });
