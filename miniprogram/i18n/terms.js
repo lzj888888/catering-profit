@@ -2112,7 +2112,7 @@ const TERMS = {
     stressColNewMargin: '折后毛利',
     stressColBeRev: '要卖流水',
     // 🔴 R896nzj（豆包口径提醒）：这不是覆盖房租人工的全成本保本，是保住现在这些毛利额
-    stressBeRevHint: '「要卖流水」= 保住现在这些毛利额需要的营业额，不是覆盖房租人工的全成本保本',
+    stressBeRevHint: '「要卖流水」是打折后的实收（保住现在这些毛利额），不是覆盖房租人工的全成本保本；「要卖几单」按折后每单算（= 要卖流水 ÷ 折后每单），不是 ÷ 现在每单金额',
     stressColOrders: '要卖几单',
     stressColTarget: '目标流水',
     stressBaseTag: '现在',

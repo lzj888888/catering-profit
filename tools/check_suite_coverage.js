@@ -67,6 +67,13 @@ const EXEMPT = {
         + '生产判据是 tools/check_promo_rebuild.js 的 B-⑮~⑲' },
   'review/evidence/r896nzi_promo_lean/verify_ui2.js':
     { by: 'R896nzi', date: '2026-12-08', reason: '同上，补切活动形式后的第二轮实拍取证，非生产判据' },
+  'review/evidence/r896nzj_ui/verify_ui.js':
+    { by: 'R896nzj', date: '2026-12-08', reason: 'R896nzj 7项改造的模拟器实拍取证（连 IDE 9420），非生产判据；'
+        + '生产判据是 tools/check_promo_rebuild.js 的 B-①b~e 与 C-①~⑧' },
+  'review/evidence/r896nzj_ui/verify_index.js':
+    { by: 'R896nzj', date: '2026-12-08', reason: 'A 页原价/折后价路径的模拟器实拍取证，非生产判据' },
+  // 注：r896nzj_audit/audit*.js 不登记 —— 它们不含 assert/expect 判据形态，本就不在面 B；
+  //   登记了反而成 S7 僵尸条目（已实测判红一次）。
   'review/evidence/r589_ai_contract/check_output.js':
     { by: 'R589', date: '2026-11-01', reason: '把外部 AI 产出的文本喂给 dsi1.parse 的一次性取证脚本；'
         + '产物由豆包/DeepSeek 现场生成、不稳定，不适合进常驻门禁。'

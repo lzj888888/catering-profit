@@ -229,7 +229,8 @@ Page({
           revenueYuan: rev, avgPriceYuan: price });
         customRow = {
           key: 'custom',
-          tier: this.asZhe(cd) || t.stressBaseTag,
+          // 🔴 R896nzj 审计修：自定义填 10 折时不能回落成「现在」（老板是主动填的），直接显示「10折」
+          tier: this.asZhe(cd) || '10' + t.promoZheUnit,
           isCustom: true,
           isCritical: Math.abs(cd - crit) < 0.0005,
         };
