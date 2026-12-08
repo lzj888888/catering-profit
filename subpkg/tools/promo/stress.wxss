@@ -203,6 +203,17 @@
   line-height: 1.5;
 }
 .st-picked-warn { color: #b4472f; background: #fdf0ee; }
+/* 🔴 R896nzm：亏档行动指令（功夫文案）—— 放在数字上方，先告诉老板该干嘛 */
+.st-loss-warn {
+  font-size: 26rpx;
+  color: #b4472f;
+  background: #fdf0ee;
+  border-left: 6rpx solid #b4472f;
+  border-radius: 10rpx;
+  padding: 16rpx 18rpx;
+  margin: 14rpx 0 4rpx;
+  line-height: 1.55;
+}
 
 /* 表格行选中态：加粗描边，一眼看出「赔赚用的是这一档」 */
 .st-selected {

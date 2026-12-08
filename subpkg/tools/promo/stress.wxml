@@ -137,8 +137,10 @@
       <text class="st-fold-i">{{showEffect ? t.stFoldHide : t.stFoldShow}}</text>
     </view>
     <block wx:if="{{showEffect}}">
-      <view class="st-picked" wx:if="{{selectedKey}}">{{t.stPickedPrefix}}{{selectedZhe * 10}}{{t.promoZheUnit}}{{t.stPickedSuffix}}</view>
-      <view class="st-picked st-picked-warn" wx:else>{{t.stPickFirst}}</view>
+      <view class="st-picked" wx:if="{{selectedKey && effectBlocked !== 'lossTier'}}">{{t.stPickedPrefix}}{{selectedZhe * 10}}{{t.promoZheUnit}}{{t.stPickedSuffix}}</view>
+      <!-- 🔴 R896nzm：选中档变亏档时必须直说，不能显示「填数」让老板以为没填 -->
+      <view class="st-picked st-picked-warn" wx:elif="{{effectBlocked === 'lossTier'}}">{{t.stPickLoss}}</view>
+      <view class="st-picked st-picked-warn" wx:elif="{{effectBlocked === 'noPick'}}">{{t.stPickFirst}}</view>
 
       <view class="st-row">
         <text class="st-lbl">{{t.promoEffectExpLabel}}</text>
@@ -161,12 +163,14 @@
       <view class="st-hint">{{t.promoEffectOnceHint}}</view>
 
       <block wx:if="{{!effect}}">
-        <view class="st-empty">{{t.stEffectEmpty}}</view>
+        <view class="st-empty">{{effectBlocked === 'incomplete' ? t.stPickIncomplete : t.stEffectEmpty}}</view>
       </block>
       <block wx:elif="{{!effect.ok}}">
         <view class="st-empty st-bad">{{t.promoEffectBad}}</view>
       </block>
       <block wx:else>
+        <!-- 🔴 R896nzm（功夫文案）：亏档先给行动指令，再给数字 —— 老板要的是「现在该干嘛」 -->
+        <view class="st-loss-warn" wx:if="{{effect.lossTier}}">{{t.stLossTierWarn}}</view>
         <view class="st-eff {{effect.netDiff >= 0 ? 'st-eff-win' : 'st-eff-lose'}}">
           <text class="st-eff-k">{{effect.netDiff >= 0 ? t.promoEffectProfit : t.promoEffectLoss}}</text>
           <text class="st-eff-v">{{effect.netText}}</text>
@@ -181,16 +185,24 @@
             <text class="st-eff-ck">{{t.promoEffectPromo}}</text>
             <text class="st-eff-cv">{{effect.promoGross}}</text>
           </view>
+          <!-- 🔴 R896nzm 遗留1（豆包主张做、功夫主张不做 ⇒ 折中：放明细小字，不抢大字）：
+               区分「活动本身多赚/少赚」和「一次性投入又亏多少」，否则老板分不清是活动亏还是投入高 -->
+          <view class="st-eff-cell" wx:if="{{effect.invest > 0}}">
+            <text class="st-eff-ck">{{t.promoEffectGrossDiff}}</text>
+            <text class="st-eff-cv">{{effect.grossDiffText}}</text>
+          </view>
           <view class="st-eff-cell" wx:if="{{effect.invest > 0}}">
             <text class="st-eff-ck">{{t.promoEffectInvest}}</text>
             <text class="st-eff-cv">−{{effect.invest}}</text>
           </view>
         </view>
-        <view class="st-crit">
+        <!-- 保本日流水：只在有解时显示；亏档给「为什么没有这个数」的说明，不留空白 -->
+        <view class="st-crit" wx:if="{{effect.breakEvenDailyYuan}}">
           <text class="st-crit-t">{{t.promoEffectBreakEven}}</text>
           <text class="st-crit-v">{{effect.breakEvenDailyYuan}}{{t.promoYuanUnit}}</text>
           <text class="st-crit-h">{{t.promoEffectBreakEvenHint}}</text>
         </view>
+        <view class="st-hint" wx:else>{{t.stNoBreakEven}}</view>
       </block>
     </block>
 

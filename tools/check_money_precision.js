@@ -113,6 +113,10 @@ const REGISTRY = {
   'subpkg/tools/promo/index.js': {
     'PAREN|) * 100|#1': ['ratio', '通用保本毛利率百分数：(1 − 折扣系数) × 100（无量纲，仅展示）'],
   },
+  // 🔴 R896nzm：A→B 带参时把折扣系数转成「折数」预填自定义框（0.85 → 8.5），比值换算，非金额。
+  'subpkg/tools/promo/stress.js': {
+    'IDENT|zhe * 100|#1': ['ratio', '折扣系数→折数：0.85 × 100 / 10 = 8.5 折（无量纲，仅预填）'],
+  },
   // R615 M3 决策台 S：涨价影响面的「每卖 100 份毛利少」= 单份成本差（整数分）× 100 份。
   //   是「整数分 × 份数」，不是元→分换算、也不是比率 ⇒ scaled_int（×100 精确、浮点无损）。
   'subpkg/tools/metrics/impact.js': {

@@ -236,7 +236,24 @@ Page({
     this.setData({ kindIndex: i, kind: k.key, show: this.showOf(k.key) }, () => this.recalc());
   },
 
-  goStress() { wx.navigateTo({ url: '/subpkg/tools/promo/stress' }); },
+  // 🔴 R896nzm（双裁一致，豆包+功夫都主张做）：跳压力测试时把这一档折扣带过去。
+  //   老板在 A 页算完「这活动相当于 8 折」，点按钮就是想看 8 折赚不赚 —— 让他重填一遍等于白算。
+  //   用 URL 查询串（不用 globalData/Storage：否则下次正常进入会带入旧折扣）。
+  goStress() {
+    const d = this.data;
+    // 🔴 券类只认**等效折扣**（真实让利）；缺每单金额 ⇒ equiv.ok=false ⇒ 不带参。
+    //   绝不拿券面折扣冒充（与本仓铁律一致：券类缺每单金额时主结果和回本两段都断路）。
+    let zhe = 0;
+    if (d.kind === 'voucher') {
+      if (d.equiv && d.equiv.ok) zhe = Number(d.equiv.d);
+    } else if (d.conv && d.conv.ok) {
+      zhe = Number(d.conv.d);
+    }
+    const url = (zhe > 0 && zhe < 1)
+      ? '/subpkg/tools/promo/stress?zhe=' + Math.round(zhe * 1000) / 1000
+      : '/subpkg/tools/promo/stress';
+    wx.navigateTo({ url: url });
+  },
 
   // 🔴 R896nzl：原 toggleMore（折叠回本/倒推/赔赚）已删 —— 三段整体搬到压力测试页，
   //   A 页不再有折叠区，首屏即全部内容。
@@ -309,7 +326,7 @@ Page({
       if (cv.capped) noteText += t.promoCappedPrefix + cv.cutTotal + t.promoCappedSuffix;
     }
     const conv = cv.ok
-      ? { ok: true, discountText: this.asZhe(cv.discount), formula: cv.formula,
+      ? { ok: true, d: cv.discount, discountText: this.asZhe(cv.discount), formula: cv.formula,
           note: cv.note, noteText: noteText, limitInfo: cv.limitInfo,
           lossPer100: cv.lossPer100, giftCostYuan: cv.giftCostYuan,
           mode: cv.mode, cutTotal: cv.cutTotal, capped: cv.capped,

@@ -2129,6 +2129,12 @@ const TERMS = {
     stPickedSuffix: ' 算',
     stPickFirst: '先在上面表格点一档折扣，这里才算得出赔赚',
     stEffectEmpty: '填活动后预计每天实收和天数，这里出预计赔赚',
+    // 🔴 R896nzm：选中的档在现在的毛利率下卖多少都亏 —— 必须直说，不能让老板以为没填数
+    stPickLoss: '你选的这一档，按现在的毛利率打下来是亏的（卖多少都亏）。换个折扣，或先别做',
+    stPickIncomplete: '填活动后预计每天实收和天数，这里出预计赔赚',
+    // 🔴 R896nzm（豆包算账 + 功夫文案）：亏档照样算预计亏损，但要给行动指令
+    stLossTierWarn: '这个折扣打下来每天都在亏钱，换个折扣试试，或者先别做活动',
+    stNoBreakEven: '这一档卖多少都回不到现在的毛利，所以没有「要卖多少流水」这个数',
     stressBaseTag: '现在',
     stressKeepTag: '保原利润',
     stressSafe: '较安全',

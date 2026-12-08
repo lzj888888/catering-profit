@@ -410,10 +410,42 @@ sec('K R764 每满/封顶 · 赠品成本口径 · 活动效果评估（豆包�
     String(effGift.netDiff));
   const badDays = promoEffect({ marginPct: 50, newMarginPct: 41, baselineRevenueYuan: 8000, expectedRevenueYuan: 10000, days: 0 });
   const badExp = promoEffect({ marginPct: 50, newMarginPct: 41, baselineRevenueYuan: 8000, expectedRevenueYuan: -1, days: 7 });
-  const badG1 = promoEffect({ marginPct: 50, newMarginPct: 0, baselineRevenueYuan: 8000, expectedRevenueYuan: 10000, days: 7 });
-  check('K-⑭ 🔴 反恒真：天数0 / 预计流水<0 / 活动后毛利率0 ⇒ 全判红',
-    badDays.ok === false && badExp.ok === false && badG1.ok === false,
-    [badDays.reason, badExp.reason, badG1.reason].join('/'));
+  check('K-⑭ 🔴 反恒真：天数0 / 预计流水<0 ⇒ 判红',
+    badDays.ok === false && badExp.ok === false,
+    [badDays.reason, badExp.reason].join('/'));
+
+  // 🔴 R896nzm（豆包裁定）：活动后毛利率 ≤ 0 **不再判红** ——
+  //   「保本流水无解」≠「赔赚算不出」。老板填了预计实收和天数，亏多少完全可算。
+  const zeroG1 = promoEffect({ marginPct: 50, newMarginPct: 0, baselineRevenueYuan: 8000, expectedRevenueYuan: 10000, days: 7 });
+  check('K-⑭b 活动后毛利0% ⇒ 能算赔赚（promoGross=0），但保本日流水无解=null',
+    zeroG1.ok === true && zeroG1.promoGross === 0 && zeroG1.breakEvenDailyYuan === null
+      && zeroG1.lossTier === true && zeroG1.revenueMultiple === null,
+    'ok=' + zeroG1.ok + ' promoGross=' + zeroG1.promoGross + ' be=' + zeroG1.breakEvenDailyYuan);
+
+  // 亏档实算：25%毛利打7折 ⇒ g1=−7.14%；8000基线/10000预计/7天/投入1000
+  //   独立手算：原毛利 8000×7×25% = 14000；活动毛利 10000×7×(−7.14%) = −4998；
+  //   毛利差 = −18998；净差 = −19998。保本日流水无解。
+  const lossTier = promoEffect({
+    marginPct: 25, newMarginPct: -7.14, newMarginPctExact: -7.142857,
+    baselineRevenueYuan: 8000, expectedRevenueYuan: 10000, days: 7, oneTimeCostYuan: 1000,
+  });
+  check('K-⑭c 🔴 亏档也照算：原毛利14000 / 活动毛利≈−4998 / 净差≈−19998，保本流水=null',
+    lossTier.ok === true
+      && Math.abs(lossTier.originalGross - 14000) < 1
+      && Math.abs(lossTier.promoGross - (-4998)) < 5
+      && Math.abs(lossTier.netDiff - (-19998)) < 6
+      && lossTier.breakEvenDailyYuan === null
+      && lossTier.lossTier === true
+      && lossTier.profitable === false,
+    'orig=' + lossTier.originalGross + ' promo=' + lossTier.promoGross
+      + ' net=' + lossTier.netDiff + ' be=' + lossTier.breakEvenDailyYuan);
+
+  // 反恒真：g1 从 −20% 抬到 −5%，净差必须跟着变大（不能恒等于某个数）
+  const worse = promoEffect({ marginPct: 25, newMarginPct: -20, baselineRevenueYuan: 8000, expectedRevenueYuan: 10000, days: 7 });
+  const better = promoEffect({ marginPct: 25, newMarginPct: -5, baselineRevenueYuan: 8000, expectedRevenueYuan: 10000, days: 7 });
+  check('K-⑭d 反恒真：g1 −20% ⇒ 比 −5% 亏得更多（净差随 g1 单调）',
+    worse.ok && better.ok && worse.netDiff < better.netDiff,
+    worse.netDiff + ' < ' + better.netDiff);
   // 🔴 R779：固定成本不得重复扣 —— 做不做活动房租都付，两边抵消。
   //   原日流水8000/毛利60% → 8折后50%/7天预计11000/房租人工800每天/海报500：
   //   改前「赔1200」，改后「赚4400」（会诊+独立复核+4案例一致）。

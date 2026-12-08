@@ -486,7 +486,13 @@ function promoEffect(p) {
   const once = (q.oneTimeCostYuan === undefined || q.oneTimeCostYuan === '' || q.oneTimeCostYuan === null)
     ? 0 : Number(q.oneTimeCostYuan);
   if (!(g0 > 0) || g0 > 100) return { ok: false, reason: 'badMargin' };
-  if (!(g1 > 0) || g1 > 100) return { ok: false, reason: 'badNewMargin' };
+  // 🔴 R896nzm（豆包裁定）：**允许 g1 ≤ 0**。
+  //   之前 `if (!(g1 > 0)) return badNewMargin` 把「亏损档」整个挡掉，导致老板选了亏档后
+  //   页面只能说「算不出来」——但这是两件不同的事：
+  //     · 「要卖多少流水才保本」：g1 ≤ 0 时**无解**（卖多少都亏）⇒ breakEvenDailyYuan 置 null
+  //     · 「按我填的预计实收，最终亏多少」：**完全可算**（promoGross = exp × days × g1 / 100，g1 为负照乘）
+  //   实测：25% 毛利打 7 折 ⇒ g1=−7.14%，每天实收 10000×7 天 ⇒ 亏 4998，不做赚 14000，净差 −18998。
+  if (!isFinite(g1) || g1 > 100) return { ok: false, reason: 'badNewMargin' };
   if (!(base > 0) || !(exp >= 0) || !(days > 0)) return { ok: false, reason: 'badInput' };
   if (!(once >= 0)) return { ok: false, reason: 'badInput' };
 
@@ -496,8 +502,9 @@ function promoEffect(p) {
   // 🔴 R779：只扣一次性投入。固定成本两边都付 ⇒ 已互相抵消，不得再扣（见函数头注释）。
   const invest = round2(once);
   const netDiff = round2(grossDiff - invest);
-  // 不含一次性投入的保本日实收：g0/g1 是保毛利额所需的流水倍数
-  const breakEvenDailyYuan = round2(base * g0 / g1);
+  // 不含一次性投入的保本日实收：g0/g1 是保毛利额所需的流水倍数。
+  // 🔴 g1 ≤ 0（亏档/保本档）时无解 —— 卖多少都亏，绝不给负数或 Infinity。
+  const breakEvenDailyYuan = g1 > 0 ? round2(base * g0 / g1) : null;
   return {
     ok: true, reason: '',
     days: days,
@@ -510,7 +517,10 @@ function promoEffect(p) {
     // 折成日均，便于和老板"一天多赚多少"的心智对齐
     netPerDay: round2(netDiff / days),
     breakEvenDailyYuan: breakEvenDailyYuan,
-    revenueMultiple: round4(g0 / g1),
+    // 🔴 g1 ≤ 0 时倍数无意义（负倍数/无穷），置 null 而不是给个怪数
+    revenueMultiple: g1 > 0 ? round4(g0 / g1) : null,
+    // 🔴 亏档标记：页面据此给「不能靠冲量回本」的行动指令
+    lossTier: g1 <= 0,
   };
 }
 

@@ -77,6 +77,10 @@ Page({
       stPickedSuffix: t.stPickedSuffix,
       stPickFirst: t.stPickFirst,
       stEffectEmpty: t.stEffectEmpty,
+      stPickLoss: t.stPickLoss,
+      stPickIncomplete: t.stPickIncomplete,
+      stLossTierWarn: t.stLossTierWarn,
+      stNoBreakEven: t.stNoBreakEven,
       promoSecEffect: t.promoSecEffect,
       promoEffectIntro: t.promoEffectIntro,
       promoEffectExpLabel: t.promoEffectExpLabel,
@@ -136,6 +140,9 @@ Page({
     //   赔赚需要「做哪一档」⇒ 老板点表格行选中；不选中就提示先选。
     selectedKey: '',
     selectedZhe: 0,
+    // 🔴 R896nzm：从换算页带过来的折扣（URL ?zhe=），表格算出来后自动选中
+    pendingZhe: 0,
+    fromConvert: false,
     showEffect: false,
     showReverse: false,
     // 赔赚三填（现在流水/毛利率/每单金额直接复用上面的输入，不再重填）
@@ -175,6 +182,21 @@ Page({
   asZhe(d) {
     if (d === 1) return '';
     return String(Number((d * 10).toFixed(2))) + t.promoZheUnit;
+  },
+
+  // 🔴 R896nzm（双裁一致）：从换算页带过来的折扣 —— 存成 pendingZhe，
+  //   等老板把「现在流水/毛利率/每单金额」填齐、表格算出来之后，自动选中对应档。
+  //   不能在 onLoad 里直接选中：那时 rows 还是空的，选了个不存在的档会静默失效。
+  onLoad(options) {
+    const z = Number(options && options.zhe);
+    if (!isFinite(z) || z <= 0 || z >= 1) return;
+    const zhe = Math.round(z * 1000) / 1000;
+    this.setData({
+      pendingZhe: zhe,
+      fromConvert: true,
+      // 同时预填自定义折扣框，老板能看到「带过来的就是这一档」
+      customZhe: String(Math.round(zhe * 100) / 10),
+    }, () => this.recalc());
   },
 
   recalc() {
@@ -332,20 +354,47 @@ Page({
       }
     }
 
+    // 🔴 R896nzm：带参进入 —— 表格已算出来，把 pendingZhe 解析成选中档（优先固定档，其次自定义档）
+    let selKey = d.selectedKey;
+    let selZhe = Number(d.selectedZhe);
+    let pendingUsed = false;
+    if (Number(d.pendingZhe) > 0) {
+      const z = Number(d.pendingZhe);
+      const hitRow = rows.find((r) => !r.isBase && Math.abs(Number(r.zhe) - z) < 0.0005);
+      if (hitRow) { selKey = hitRow.key; selZhe = z; pendingUsed = true; }
+      else if (customRow) { selKey = 'custom'; selZhe = z; pendingUsed = true; }
+    }
+
     // ===== 🔴 R896nzl：赔赚（从 A 页合并）=====
     //   用「老板点选的那一档」算活动后毛利率；现在流水/毛利率/每单金额直接复用上面的输入。
-    //   不选中档 ⇒ effect=null，页面提示「先在上面点一档」——不猜、不默认第一档。
+    //   🔴 R896nzm 缺陷修复：effect 为空要分三种原因，否则改毛利率后选中档变亏档，
+    //   页面还显示「填数」提示，老板会以为自己没填、反复重填。
+    //     ''           = 正常/无
+    //     'noPick'     = 还没选档
+    //     'lossTier'   = 选了，但这一档在现在的毛利率下卖多少都亏（promoCalc 返回 impossible）
+    //     'incomplete' = 选了，数没填全
     let effect = null;
+    let effectBlocked = '';
     const expRaw = String(d.expectedRevenueYuan == null ? '' : d.expectedRevenueYuan).trim();
     const daysRaw = String(d.days == null ? '' : d.days).trim();
-    const selZhe = Number(d.selectedZhe);
-    if (selZhe > 0 && selZhe <= 1 && expRaw !== '' && daysRaw !== '' && rev > 0) {
+    if (!selKey || !(selZhe > 0)) {
+      effectBlocked = 'noPick';
+    } else if (expRaw === '' || daysRaw === '' || !(rev > 0)) {
+      effectBlocked = 'incomplete';
+    } else {
       const rc = promoCalc({ marginPct: g0, discount: selZhe, revenueYuan: rev, avgPriceYuan: price });
-      if (rc && rc.ok) {
+      // 🔴 R896nzm（豆包裁定）：亏档时 promoCalc 返回 ok=false / reason=impossible，
+      //   但 **newMarginPct 仍然有值（负数）** —— 拿它喂 promoEffect 就能算出「预计亏多少」。
+      //   「保本流水无解」不等于「赔赚算不出」，这是两件事。
+      const g1 = rc && (rc.newMarginPctExact !== undefined && rc.newMarginPctExact !== null
+        ? rc.newMarginPctExact : rc.newMarginPct);
+      if (!rc || !isFinite(Number(g1))) {
+        effectBlocked = 'lossTier';
+      } else {
         const eff = promoEffect({
           marginPct: g0,
           newMarginPct: rc.newMarginPct,
-          newMarginPctExact: rc.newMarginPctExact,
+          newMarginPctExact: g1,
           baselineRevenueYuan: rev,
           expectedRevenueYuan: Number(expRaw),
           days: Number(daysRaw),
@@ -378,6 +427,10 @@ Page({
       customBad: customBad,
       hasTarget: targetRaw !== '',
       effect: effect,
+      effectBlocked: effectBlocked,
+      selectedKey: selKey,
+      selectedZhe: selZhe,
+      pendingZhe: pendingUsed ? 0 : d.pendingZhe,
       reverse: reverse,
       criticalText: t.stressCriticalPrefix + String(Number(critical.toFixed(2))) + t.promoZheUnit,
       ready: true, bad: false,
