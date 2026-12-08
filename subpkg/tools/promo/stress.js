@@ -15,11 +15,14 @@
 // 🔴 输入即重算，不设计算按钮；一次 setData 同帧落全部结果（防 R759 丢数形态回潮）。
 
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
-const { promoCalc, targetRevenueForProfit, round2 } = require('../../../utils/promoCalc.js');
+const { promoCalc, targetRevenueForProfit, round2, round4 } = require('../../../utils/promoCalc.js');
 
 const t = TERMS.card;
 
 // 固定档位：开业常见 7/6/5/4 折 + 不打折基准（李老师举例），用折扣系数表示
+// 🔴 R896nzj（双裁裁定）：保留老板熟悉的 7/6/5/4，另**动态插入临界保本档**。
+//   低毛利店（如 25%）临界 7.5 折，7/6/5/4 全是死档 ⇒ 表格全「—」没信息量。
+//   插一档「保本线」后，老板一眼看到「最多打到几折」，再用自定义折扣试 8 折/8.5 折。
 const TIERS = [
   { d: 1, key: 'base' },
   { d: 0.7, key: 'q7' },
@@ -45,6 +48,7 @@ Page({
       stressColTier: t.stressColTier,
       stressColNewMargin: t.stressColNewMargin,
       stressColBeRev: t.stressColBeRev,
+      stressBeRevHint: t.stressBeRevHint,
       stressColOrders: t.stressColOrders,
       stressColTarget: t.stressColTarget,
       stressColVerdict: t.stressColVerdict,
@@ -54,6 +58,12 @@ Page({
       stressWarn: t.stressWarn,
       stressDanger: t.stressDanger,
       stressImpossible: t.stressImpossible,
+      stressBreakEven: t.stressBreakEven,
+      stressCriticalTag: t.stressCriticalTag,
+      stressCustomLabel: t.stressCustomLabel,
+      stressCustomHint: t.stressCustomHint,
+      stressCustomBad: t.stressCustomBad,
+      stressCustomTag: t.stressCustomTag,
       stressNoTarget: t.stressNoTarget,
       stressCriticalPrefix: t.stressCriticalPrefix,
       stressEmpty: t.stressEmpty,
@@ -62,14 +72,20 @@ Page({
       stressGoConvert: t.stressGoConvert,
       stressYuan: t.promoYuanUnit,
       stressOrdersUnit: t.promoOrdersUnit,
+      // 🔴 R896nzj：自定义折扣输入的单位「折」（wxml 用 t.promoZheUnit，必须挂进 data.t）
+      promoZheUnit: t.promoZheUnit,
     },
     // 输入（全部老板自填，零预填目标）
     revenueYuan: '',
     stressMarginPct: '',
     avgPriceYuan: '',
     targetProfitYuan: '',
+    // 🔴 R896nzj：自定义折扣（老板填 8.5 表示 8.5 折），解决固定档位覆盖不到的情况
+    customZhe: '',
     // 结果
     rows: [],
+    customRow: null,
+    customBad: false,
     criticalText: '',
     ready: false,
     bad: false,
@@ -80,6 +96,16 @@ Page({
     if (!f) return;
     const patch = {}; patch[f] = e.detail.value;
     this.setData(patch, () => this.recalc());
+  },
+
+  // 🔴 R896nzj：键盘「完成」= 收键盘 + 滚到结果区。
+  //   老板填完最后一项，键盘挡住表格是李老师实测的痛点，这里一次解决。
+  onConfirm() {
+    if (wx.hideKeyboard) wx.hideKeyboard({ fail() {} });
+    if (!this.data.ready) return;
+    if (wx.pageScrollTo) {
+      wx.pageScrollTo({ selector: '#resultArea', duration: 300, fail() {} });
+    }
   },
 
   goConvert() {
@@ -102,30 +128,54 @@ Page({
 
     // 基线三件必须有值：缺一不给假表（fail-closed）
     if (!(rev > 0) || !(g0 > 0) || g0 > 100 || !(price > 0)) {
-      this.setData({ rows: [], criticalText: '', ready: false, bad: false });
+      this.setData({ rows: [], customRow: null, customBad: false,
+        criticalText: '', ready: false, bad: false });
       return;
     }
     // 目标毛利额非法（填了但不是正数）⇒ 明说填错，不静默当 0
     if (targetRaw !== '' && !(target > 0)) {
-      this.setData({ rows: [], criticalText: '', ready: false, bad: true });
+      this.setData({ rows: [], customRow: null, customBad: false,
+        criticalText: '', ready: false, bad: true });
       return;
     }
 
     const originalGross = round2(rev * g0 / 100); // 现在一天毛利额
+    // 🔴 R896nzj：临界折扣 = 1 − 毛利率（卖一单不亏现金的底线）
+    const crit = 1 - g0 / 100;
+    // 动态档位：固定 7/6/5/4 + 不打折 + 临界保本档（临界不在固定档里才插），按折扣降序
+    const tierList = TIERS.map((x) => x.d);
+    const critInList = tierList.some((x) => Math.abs(x - crit) < 0.0005);
+    if (!critInList && crit > 0 && crit < 1) tierList.push(crit);
+    tierList.sort((a, b) => b - a);
+    // 给每档配 key（固定档沿用 q7/q6…，临界档用 crit）
+    const keyOf = (d) => {
+      const hit = TIERS.find((x) => Math.abs(x.d - d) < 0.0005);
+      return hit ? hit.key : 'crit';
+    };
+
     const rows = [];
-    for (const tier of TIERS) {
-      const r = promoCalc({ marginPct: g0, discount: tier.d,
+    for (const tierD of tierList) {
+      const r = promoCalc({ marginPct: g0, discount: tierD,
         revenueYuan: rev, avgPriceYuan: price });
       const row = {
-        key: tier.key,
-        tier: this.asZhe(tier.d) || t.stressBaseTag,
-        isBase: tier.d === 1,
+        key: keyOf(tierD),
+        tier: this.asZhe(tierD) || t.stressBaseTag,
+        isBase: Math.abs(tierD - 1) < 0.0005,
+        // 临界档：标黄「保本线」，折后毛利应为 0（浮点可能 -0.00）
+        isCritical: Math.abs(tierD - crit) < 0.0005,
       };
       if (!r.ok) {
-        // 负毛利档：无保本解，明确拦截（4折常见）
+        // 负毛利档 / 临界档：都无保本解（g1 ≤ 0 时保本流水数学上无穷大）
         row.impossible = true;
-        row.verdict = t.stressImpossible;
         row.newMargin = (r.newMarginPct != null ? r.newMarginPct + '%' : '—');
+        // 🔴 R896nzj：临界档折后毛利恰为 0（浮点可能 -0.00）⇒ 是「刚好打平」，不是「卖越多亏越多」。
+        //   这两句必须分开，否则老板会以为临界点也是亏的。
+        if (Math.abs(Number(r.newMarginPct)) < 0.005) {
+          row.verdict = t.stressBreakEven;
+          row.risk = 'critical';
+        } else {
+          row.verdict = t.stressImpossible;
+        }
       } else {
         row.newMargin = r.newMarginPct + '%';
         row.beRev = r.revenueNeededYuan;
@@ -163,8 +213,66 @@ Page({
     }
     // 临界折扣：低于它每卖一单亏一单（内核口径 = 1 − 毛利率%）
     const critical = round2((1 - g0 / 100) * 10);
+
+    // 🔴 R896nzj：自定义折扣档 —— 老板填「8.5」= 8.5 折，解决固定档位覆盖不到（如 8 折、8.8 折）。
+    //   填了非法值（≤0 或 >10）不静默当 0，明确标 bad 让老板改。
+    let customRow = null;
+    let customBad = false;
+    const czRaw = String(d.customZhe == null ? '' : d.customZhe).trim();
+    if (czRaw !== '') {
+      const cz = Number(czRaw);
+      if (!(cz > 0) || cz > 10) {
+        customBad = true;
+      } else {
+        const cd = round4(cz / 10);
+        const rc = promoCalc({ marginPct: g0, discount: cd,
+          revenueYuan: rev, avgPriceYuan: price });
+        customRow = {
+          key: 'custom',
+          tier: this.asZhe(cd) || t.stressBaseTag,
+          isCustom: true,
+          isCritical: Math.abs(cd - crit) < 0.0005,
+        };
+        if (!rc.ok) {
+          customRow.impossible = true;
+          customRow.newMargin = (rc.newMarginPct != null ? rc.newMarginPct + '%' : '—');
+          if (Math.abs(Number(rc.newMarginPct)) < 0.005) {
+            customRow.verdict = t.stressBreakEven;
+            customRow.risk = 'critical';
+          } else {
+            customRow.verdict = t.stressImpossible;
+          }
+        } else {
+          customRow.newMargin = rc.newMarginPct + '%';
+          customRow.beRev = rc.revenueNeededYuan;
+          customRow.orders = rc.ordersNeeded;
+          customRow.uplift = rc.trafficUpliftPct;
+          if (rc.newMarginPct <= 10) customRow.verdict = t.stressDanger;
+          else if (rc.newMarginPct < g0 * 0.5) customRow.verdict = t.stressWarn;
+          else customRow.verdict = t.stressSafe;
+          customRow.risk = (rc.newMarginPct <= 10) ? 'danger'
+            : (rc.newMarginPct < g0 * 0.5 ? 'warn' : 'safe');
+          const goalC = targetRaw === '' ? originalGross : target;
+          if (targetRaw === '') {
+            customRow.targetRev = rc.revenueNeededYuan;
+            customRow.targetOrders = rc.ordersNeeded;
+          } else {
+            const trc = targetRevenueForProfit({
+              targetProfitYuan: goalC,
+              newMarginPct: (rc.newMarginPctExact != null ? rc.newMarginPctExact : rc.newMarginPct),
+              avgPriceYuan: price });
+            customRow.targetRev = trc.ok ? trc.revenueNeededYuan : null;
+            customRow.targetOrders = trc.ok ? trc.ordersNeeded : null;
+          }
+          customRow.targetIsKeep = targetRaw === '';
+        }
+      }
+    }
+
     this.setData({
       rows: rows,
+      customRow: customRow,
+      customBad: customBad,
       criticalText: t.stressCriticalPrefix + String(Number(critical.toFixed(2))) + t.promoZheUnit,
       ready: true, bad: false,
     });

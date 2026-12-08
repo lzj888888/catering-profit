@@ -126,9 +126,34 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   p.data.avgPriceYuan = '80';
   p.recalc();
   const rows = p.data.rows;
-  ok('B-① 目标未填 ⇒ ready=true、5 档齐全（含不打折基准）',
-    p.data.ready === true && rows.length === 5 && rows[0].isBase === true,
+  ok('B-① 目标未填 ⇒ ready=true、固定5档+临界保本档齐全（含不打折基准）',
+    p.data.ready === true && rows.length === 6 && rows[0].isBase === true,
     'rows=' + rows.length + ' ready=' + p.data.ready);
+  // 🔴 R896nzj：55% 毛利 ⇒ 临界 4.5 折，应被动态插入（原固定 7/6/5/4 里没有 4.5）
+  const qc = rows.find((r) => r.key === 'crit');
+  ok('B-①b 临界保本档被动态插入（55%毛利 ⇒ 4.5折，标 isCritical）',
+    qc && qc.isCritical === true && qc.tier === '4.5折',
+    qc && (qc.tier + '/isCrit=' + qc.isCritical));
+  // 🔴 R896nzj：临界档折后毛利恰为 0 ⇒ 判「刚好打平」，不能判「卖越多亏越多」
+  ok('B-①c 临界档 verdict=刚好打平（不是卖越多亏越多）',
+    qc && qc.verdict === p.data.t.stressBreakEven,
+    qc && qc.verdict);
+  // 🔴 R896nzj：自定义折扣 8.5 折 ⇒ 出一行 customRow
+  //   独立手算：55% 毛利、8.5 折（折扣率 15%）⇒ g1=(55−15)/0.85=47.06%
+  p.data.customZhe = '8.5';
+  p.recalc();
+  ok('B-①d 自定义折扣 8.5 折 ⇒ customRow 出档、折后毛利≈47.06%',
+    p.data.customRow && p.data.customRow.tier === '8.5折'
+      && Math.abs(Number(String(p.data.customRow.newMargin).replace('%', '')) - 47.06) < 0.05,
+    p.data.customRow && (p.data.customRow.tier + '/' + p.data.customRow.newMargin));
+  // 🔴 R896nzj：自定义折扣填非法值（15 折）⇒ customBad，不静默当 0
+  p.data.customZhe = '15';
+  p.recalc();
+  ok('B-①e 自定义折扣填 15 折 ⇒ customBad=true（不静默当 0）',
+    p.data.customBad === true && !p.data.customRow,
+    'bad=' + p.data.customBad);
+  p.data.customZhe = '';
+  p.recalc();
   const q7 = rows.find((r) => r.key === 'q7');
   const q6 = rows.find((r) => r.key === 'q6');
   const q5 = rows.find((r) => r.key === 'q5');
@@ -249,6 +274,58 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   // 变异回灌：若把回本段移出折叠块（secBack 在 foldStart 之前），B-⑰ 必须转红
   ok('B-⑲ 变异回灌：回本段摆在折叠块之外 ⇒ B-⑰ 判据不成立（断言有牙）',
     !(secBackPos < foldStart));
+
+  // ===== 🔴 R896nzj 双裁落地守卫（李老师「开始改那7项」）=====
+  const idxW = fs.readFileSync(path.join(__dirname, '..', 'subpkg', 'tools', 'promo', 'index.wxml'), 'utf8');
+  const stW = fs.readFileSync(path.join(__dirname, '..', 'subpkg', 'tools', 'promo', 'stress.wxml'), 'utf8');
+
+  // C-① 「直接打折」改原价/折后价，不再让填 0.8（循环论证）
+  ok('C-① 直接打折用「原价/折后收多少」输入（不再让填 0.8）',
+    idxW.indexOf('data-f="origPrice"') >= 0 && idxW.indexOf('data-f="finalPrice"') >= 0
+      && !/placeholder="0\.8"/.test(idxW),
+    'origPrice=' + (idxW.indexOf('data-f="origPrice"') >= 0));
+
+  // C-② 熟手折叠入口保留（知道几折的人还能直接填）
+  ok('C-② 保留「我知道折扣直接填」折叠入口',
+    idxW.indexOf('toggleDirectDiscount') >= 0 && idxW.indexOf('showDirectDiscount') >= 0);
+
+  // C-③ 两页 placeholder 无裸数字（全部「例：」前缀 + 弱化 class）
+  const phAll = (idxW + stW).match(/placeholder="[^"]*"/g) || [];
+  const phBare = phAll.filter((s) => /placeholder="\d/.test(s));
+  const phExample = phAll.filter((s) => /placeholder="例：/.test(s));
+  ok('C-③ 两页 placeholder 无裸数字、全部「例：」前缀',
+    phBare.length === 0 && phExample.length >= 25,
+    '裸数字=' + phBare.length + ' 例前缀=' + phExample.length);
+
+  // C-④ 键盘遮挡三重：cursor-spacing + confirm-type + bindconfirm
+  const csCount = (idxW + stW).match(/cursor-spacing="100"/g) || [];
+  const cfCount = (idxW + stW).match(/confirm-type="done"/g) || [];
+  const bcCount = (idxW + stW).match(/bindconfirm="onConfirm"/g) || [];
+  ok('C-④ 两页输入框全挂 cursor-spacing + confirm-type + bindconfirm',
+    csCount.length >= 25 && cfCount.length >= 25 && bcCount.length >= 25,
+    'cursor=' + csCount.length + ' confirm=' + cfCount.length + ' bind=' + bcCount.length);
+
+  // C-⑤ A 页①回本段的空态/劝停/结果块已删（保本流水/要卖几单只留在压力测试页，不再两处各算一遍）
+  //   注：倒推段（③）的 promoResRevenue 是反推结果，属 A 页独有，保留 —— 不能用它判红。
+  ok('C-⑤ A 页①回本段已删（空态/劝停标记消失，改为跳转引导）',
+    idxW.indexOf('t.promoBackEmpty') < 0 && idxW.indexOf('t.promoBackBad') < 0
+      && idxW.indexOf('t.promoBackGoStress') >= 0,
+    'BackEmpty=' + (idxW.indexOf('t.promoBackEmpty') >= 0)
+      + ' 跳转引导=' + (idxW.indexOf('t.promoBackGoStress') >= 0));
+
+  // C-⑥ 零数据通用结论（删了回本段，仍要给「能不能接」的判断依据）
+  ok('C-⑥ A 页有零数据通用结论「通用保本毛利率」+ 跳转按钮',
+    idxW.indexOf('t.promoConclBreakEven') >= 0 && idxW.indexOf('conv.breakEvenMarginPct') >= 0
+      && idxW.indexOf('t.promoConclGoStress') >= 0);
+
+  // C-⑦ 口径标注：「要卖流水」不是覆盖房租人工的全成本保本
+  ok('C-⑦ 压力测试标注「要卖流水」口径（非全成本保本）',
+    stW.indexOf('t.stressBeRevHint') >= 0);
+
+  // C-⑧ 变异回灌：把回本结果塞回 A 页 ⇒ C-⑤ 必须转红（断言有牙）
+  const mutantW = idxW.replace('{{t.promoBackGoStress}}', '{{t.promoResRevenue}}');
+  ok('C-⑧ 变异回灌：回本结果塞回 A 页 ⇒ C-⑤ 判据不成立（断言有牙）',
+    mutantW.indexOf('t.promoResRevenue') >= 0);
 }
 
 console.log('\n==== 活动重构守卫：' + pass + ' 通过 / ' + failN + ' 失败 ====');

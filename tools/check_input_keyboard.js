@@ -81,12 +81,11 @@ const INT_BINDS = ['headcountNum', 'item.years'];
 const CONV_BIND = 'convQty';
 
 function attrOf(tag, name) {
-  const key = name + '="';
-  const k = tag.indexOf(key);
-  if (k < 0) return null;
-  const q = tag.indexOf('"', k + key.length);
-  if (q < 0) return null;
-  return tag.slice(k + key.length, q);
+  // 🔴 R896nzj：必须要求属性名前是空白/标签开头 —— 否则 `confirm-type="done"` 里的 `type="`
+  //   会被 indexOf 截胡，把 type 误判成 done（R896nzj 实测假红）。
+  const re = new RegExp('(?:^|\\s)' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '="([^"]*)"');
+  const m = tag.match(re);
+  return m ? m[1] : null;
 }
 
 function innerBind(v) {

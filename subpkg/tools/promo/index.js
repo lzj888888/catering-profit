@@ -18,7 +18,7 @@
 // 🔴 输入即重算（李老师）：bindinput 即时出数，不设「计算」按钮。
 
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
-const { promoCalc, promoConvert, reverseFromMargin, promoEffect, promoEquivalent } = require('../../../utils/promoCalc.js');
+const { promoCalc, promoConvert, reverseFromMargin, promoEffect, promoEquivalent, round2 } = require('../../../utils/promoCalc.js');
 
 const t = TERMS.card;
 
@@ -44,6 +44,11 @@ Page({
       promoSecConvert: t.promoSecConvert,
       promoKindLabel: t.promoKindLabel,
       promoParamDiscount: t.promoParamDiscount,
+      promoParamOrigPrice: t.promoParamOrigPrice,
+      promoParamFinalPrice: t.promoParamFinalPrice,
+      promoDirectToggle: t.promoDirectToggle,
+      promoDirectToggleHide: t.promoDirectToggleHide,
+      promoBadRulePrice: t.promoBadRulePrice,
       promoParamThreshold: t.promoParamThreshold,
       promoParamCut: t.promoParamCut,
       promoParamBuy: t.promoParamBuy,
@@ -61,6 +66,9 @@ Page({
       promoEquivBelow: t.promoEquivBelow,
       promoEquivNote: t.promoEquivNote,
       promoGoStress: t.promoGoStress,
+      promoConclBreakEven: t.promoConclBreakEven,
+      promoConclHint: t.promoConclHint,
+      promoConclGoStress: t.promoConclGoStress,
       promoMoreCalc: t.promoMoreCalc,
       promoMoreHide: t.promoMoreHide,
       promoNoAvgPrefix: t.promoNoAvgPrefix,
@@ -100,6 +108,7 @@ Page({
       // 第二段：回本
       promoSecBack: t.promoSecBack,
       promoBackIntro: t.promoBackIntro,
+      promoBackGoStress: t.promoBackGoStress,
       promoMarginLabel: t.promoMarginLabel,
       promoMarginHint: t.promoMarginHint,
       promoRevenueLabel: t.promoRevenueLabel,
@@ -164,7 +173,8 @@ Page({
     modeNames: [t.promoModeOnce, t.promoModeEach],
     modeIndex: 0,
     rule: {
-      discount: '', threshold: '', cut: '', avgPrice: '', cap: '', mode: 'once',
+      discount: '', origPrice: '', finalPrice: '',
+      threshold: '', cut: '', avgPrice: '', cap: '', mode: 'once',
       giftValue: '', giftCostPct: '',
       buy: '', free: '', n: '', face: '', limit: '', people: '',
       principal: '', bonus: '', payable: '', offset: '',
@@ -182,6 +192,7 @@ Page({
     oneTimeCostYuan: '',
     // 各段结果彼此独立
     showMore: false, // R896nzi：首屏只留速算窗；回本/倒推/赔赚默认折叠
+    showDirectDiscount: false, // 🔴 R896nzj：直接打折的「我知道折扣直接填」折叠开关
     conv: null,     // 第一段：折扣换算（不依赖毛利率）
     // 🔴 R896nzf4：代金券真实等效折扣（算账主结果），与 conv 券面口径并存
     equiv: null,
@@ -201,7 +212,8 @@ Page({
 
   showOf(kind) {
     const m = {
-      off: { discount: true },
+      // 🔴 R896nzj：直接打折改成「原价/折后收多少」，折扣输入收进折叠
+      off: { origPrice: true, finalPrice: true },
       // R763/R764：满减的等效折扣依赖客单价；每满还要封顶
       threshold: { threshold: true, cut: true, avgPrice: true, mode: true, cap: true },
       // R764：赠品要客单价 + 赠品标价 + 赠品成本率
@@ -213,7 +225,7 @@ Page({
       share: { people: true, free: true },
       stored: { principal: true, bonus: true },
       offset: { payable: true, offset: true },
-      direct: { discount: true },
+      direct: { origPrice: true, finalPrice: true },
     };
     return m[kind] || {};
   },
@@ -228,6 +240,19 @@ Page({
 
   // R896nzi：首屏瘦身——折叠/展开「回本 / 倒推 / 赔赚」，不影响任何重算
   toggleMore() { this.setData({ showMore: !this.data.showMore }); },
+
+  // 🔴 R896nzj：键盘「完成」= 收键盘 + 滚回顶部（大字结果在顶部，别被键盘挡着）
+  onConfirm() {
+    if (wx.hideKeyboard) wx.hideKeyboard({ fail() {} });
+    if (wx.pageScrollTo) {
+      wx.pageScrollTo({ scrollTop: 0, duration: 300, fail() {} });
+    }
+  },
+
+  // 🔴 R896nzj：直接打折的「我知道折扣直接填」折叠开关
+  toggleDirectDiscount() {
+    this.setData({ showDirectDiscount: !this.data.showDirectDiscount });
+  },
 
   onModeChange(e) {
     const i = Number(e.detail.value) || 0;
@@ -287,8 +312,13 @@ Page({
       ? { ok: true, discountText: this.asZhe(cv.discount), formula: cv.formula,
           note: cv.note, noteText: noteText, limitInfo: cv.limitInfo,
           lossPer100: cv.lossPer100, giftCostYuan: cv.giftCostYuan,
-          mode: cv.mode, cutTotal: cv.cutTotal, capped: cv.capped }
-      : { ok: false };
+          mode: cv.mode, cutTotal: cv.cutTotal, capped: cv.capped,
+          // 🔴 R896nzj：零数据通用结论 —— 你家毛利率高于这个数，卖一单就不亏现金。
+          //   推导：折后毛利率 = (m − 折扣率) ÷ 折扣系数 > 0 ⇒ m > 折扣率。
+          breakEvenMarginPct: round2((1 - cv.discount) * 100) }
+      // 🔴 R896nzj：折后价 ≥ 原价给专门提示，不用通用「填得不对」糊弄
+      : { ok: false, errText: (cv.reason === 'badRule' &&
+          (d.kind === 'off' || d.kind === 'direct')) ? t.promoBadRulePrice : '' };
 
     // 🔴 R896nzf4：券类算账主结果 = 真实等效折扣（按每单金额+用券张数）。
     //   conv 的券面折扣仍保留（守卫/宣传口径），两者并存不覆盖；

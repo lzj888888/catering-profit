@@ -1964,7 +1964,13 @@ const TERMS = {
     promoKindStored: '储值赠金',
     promoKindOffset: '积分抵现',
     promoKindDirect: '时段/品类限定',
-    promoParamDiscount: '打几折（8 折填 0.8）',
+    promoParamDiscount: '打几折（8 折填 8）',
+    // 🔴 R896nzj：直接打折改成「原价/折后价」——老板知道卖 100 收 70，不知道等于几折
+    promoParamOrigPrice: '原价多少',
+    promoParamFinalPrice: '折后收多少',
+    promoDirectToggle: '我知道折扣，直接填 ›',
+    promoDirectToggleHide: '收起折扣输入 ⌃',
+    promoBadRulePrice: '折后收的钱要低于原价，不然不算打折',
     promoParamThreshold: '满多少',
     promoParamCut: '减多少',
     // R764：满减分单档/每满，每满可封顶
@@ -1985,8 +1991,12 @@ const TERMS = {
     promoEquivBelow: '每单金额没到用券门槛，这张券用不了',
     promoEquivNote: '按你填的每单金额和张数算，不是券面印的折扣',
     promoGoStress: '去压力测试：开业几档折扣一起比',
+    // 🔴 R896nzj：零数据通用结论（A 页删回本段后，仍要给老板一个「能不能接」的判断依据）
+    promoConclBreakEven: '通用保本毛利率',
+    promoConclHint: '你家毛利率高于这个数，打这个折卖一单就不亏现金；想知道具体要卖多少单，去压力测试',
+    promoConclGoStress: '测测我家做这个活动赚不赚',
     // R896nzi：首屏瘦身——把回本/倒推/赔赚折叠，首屏只留速算窗
-    promoMoreCalc: '更多测算：回本 / 倒推 / 赔赚',
+    promoMoreCalc: '更多测算：这次活动赔还是赚 / 倒推折扣',
     promoMoreHide: '收起更多测算',
     // R764：赠品两个数——标价（宣传）+ 成本率（算账）
     promoParamGiftValue: '赠品标价',
@@ -2024,13 +2034,15 @@ const TERMS = {
     promoZheUnit: '折',
     promoFormulaPrefix: '怎么算：',
     // 🔴 R779：①段防误导——折扣只是价格让利，不等于划算；判断要往下填完②段
-    promoDiscountNote: '这只是价格折扣，不代表划算。要判断做不做，往下填完「是赚还是赔」。',
+    promoDiscountNote: '这只是价格折扣，不代表划算。看下面的保本毛利率，或去压力测试算具体要卖多少单。',
     promoBaselineMissing: '⚠ 填「现在日流水」才能算赚还是赔',
     promoConvertEmpty: '选好活动、填上规则，这里就出折扣',
     promoConvertBad: '规则还没填全或填得不对——比如买几赠几要填两个大于 0 的数',
     // 第二段（次）：回本测算（才要毛利率）
-    promoSecBack: '二、做完要多少才回到原来的利润',
-    promoBackIntro: '活动把毛利率拉低了——填这三个数，看要做多少流水、卖多少单才保住原来的利润。不填就只看上面的折扣换算。',
+    promoSecBack: '二、填店铺数据，看这次活动赔还是赚',
+    promoBackIntro: '填这三个数，下面直接算这次活动做下来比不做多赚还是少赚。要看「保本流水、要卖几单」这种多档对比，去压力测试。',
+    // 🔴 R896nzj：回本结果展示已删（与压力测试页重复），这里只留跳转引导
+    promoBackGoStress: '要看保本流水 / 要卖几单？去压力测试比各档',
     promoMarginLabel: '现在毛利率',
     promoMarginHint: '（售价 − 成本）÷ 售价。例：卖 20 元、成本 8 元 ⇒ 60%',
     promoRevenueLabel: '现在一天流水',
@@ -2098,7 +2110,9 @@ const TERMS = {
     stressSecTable: '各档折扣对比',
     stressColTier: '折扣',
     stressColNewMargin: '折后毛利',
-    stressColBeRev: '保本流水',
+    stressColBeRev: '要卖流水',
+    // 🔴 R896nzj（豆包口径提醒）：这不是覆盖房租人工的全成本保本，是保住现在这些毛利额
+    stressBeRevHint: '「要卖流水」= 保住现在这些毛利额需要的营业额，不是覆盖房租人工的全成本保本',
     stressColOrders: '要卖几单',
     stressColTarget: '目标流水',
     stressBaseTag: '现在',
@@ -2107,6 +2121,13 @@ const TERMS = {
     stressWarn: '压力大',
     stressDanger: '很危险',
     stressImpossible: '卖越多亏越多',
+    // 🔴 R896nzj：临界档折后毛利恰为 0 —— 是「刚好打平」，不是「卖越多亏越多」
+    stressBreakEven: '刚好打平',
+    stressCriticalTag: '保本线',
+    stressCustomLabel: '自己填一档折扣',
+    stressCustomHint: '填几折就填几（例：8 或 8.5），用来试固定档位以外的折扣',
+    stressCustomBad: '折扣要填 0 到 10 之间的数（8 折填 8，8.5 折填 8.5）',
+    stressCustomTag: '自定义',
     stressNoTarget: '—',
     stressCriticalPrefix: '零毛利线：低于 ',
     stressEmpty: '填上「现在一天流水 / 毛利率 / 每单金额」，各档结果一次出来',

@@ -41,6 +41,11 @@
   color: #1e3a5f;
   text-align: right;
 }
+/* 🔴 R896nzj：placeholder 弱化 —— 淡灰 + 小一号，和真值（深蓝 30rpx）明显区分，不再被误认为已填 */
+.st-ph {
+  color: #b8b0a5;
+  font-size: 26rpx;
+}
 .st-unit {
   width: 44rpx;
   flex-shrink: 0;
@@ -85,7 +90,10 @@
 .st-c1 {
   width: 140rpx;
   flex-shrink: 0;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 .st-c2 {
   flex: 1;
@@ -102,6 +110,23 @@
 .st-base { background: #f7faf6; }
 .st-danger { background: #fdf0ee; }
 .st-warn { background: #fdf8e9; }
+/* 🔴 R896nzj：临界保本档 —— 金黄底 + 左侧色条，一眼看到「最多打到几折」 */
+.st-critical {
+  background: #fdf6e3;
+  border-left: 6rpx solid #c9931a;
+}
+.st-tag {
+  display: block;
+  font-size: 19rpx;
+  line-height: 1.3;
+  color: #c9931a;
+  font-weight: 700;
+  margin-top: 2rpx;
+}
+.st-tag-custom { color: #2f6bd8; }
+/* 自定义档：淡蓝底，与固定档区分 */
+.st-custom { background: #f2f6fd; }
+.st-v-crit { color: #c9931a; }
 .st-no { color: #b8b0a5; }
 .st-verdict { font-size: 22rpx; line-height: 1.25; }
 .st-v-no { color: #b4472f; }
@@ -126,6 +151,7 @@
 .st-dot-safe { background: #3f8a5c; }
 .st-dot-warn { background: #c9931a; }
 .st-dot-danger { background: #c4472b; }
+.st-dot-crit { background: #c9931a; border: 2rpx solid #8a6410; }
 .st-crit {
   font-size: 25rpx;
   color: #b4472f;
@@ -134,6 +160,13 @@
   padding: 16rpx 18rpx;
   margin-top: 16rpx;
   line-height: 1.5;
+}
+/* 🔴 R896nzj：口径标注（要卖流水 ≠ 覆盖房租人工的全成本保本） */
+.st-scope {
+  font-size: 23rpx;
+  color: #8b8378;
+  line-height: 1.55;
+  padding: 12rpx 4rpx 0;
 }
 .st-foot {
   font-size: 24rpx;

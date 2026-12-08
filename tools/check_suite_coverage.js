@@ -60,6 +60,13 @@ const FACE_B_NAME = /(^|\/)(check_|verify_|selftest_|test_)[^/]*\.(js|py)$/;
 
 // 豁免白名单（面 B）—— 取证脚本，非生产判据；改动须带 by/date/reason，且双向防腐
 const EXEMPT = {
+  // R896nzi/R896nzj：活动页模拟器实拍取证脚本（走 miniprogram-automator 连 IDE），
+  //   依赖开发者工具在跑，不适合进常驻门禁；生产判据是 tools/check_promo_rebuild.js。
+  'review/evidence/r896nzi_promo_lean/verify_ui.js':
+    { by: 'R896nzi', date: '2026-12-08', reason: '首屏瘦身模拟器实拍取证（连 IDE 9420 通道），非生产判据；'
+        + '生产判据是 tools/check_promo_rebuild.js 的 B-⑮~⑲' },
+  'review/evidence/r896nzi_promo_lean/verify_ui2.js':
+    { by: 'R896nzi', date: '2026-12-08', reason: '同上，补切活动形式后的第二轮实拍取证，非生产判据' },
   'review/evidence/r589_ai_contract/check_output.js':
     { by: 'R589', date: '2026-11-01', reason: '把外部 AI 产出的文本喂给 dsi1.parse 的一次性取证脚本；'
         + '产物由豆包/DeepSeek 现场生成、不稳定，不适合进常驻门禁。'

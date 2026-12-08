@@ -54,8 +54,16 @@ sec('A 活动形式 → 等效折扣');
     discountOf('threshold', { threshold: 100, cut: 100 }).reason === 'badRule');
   check('A-④ 免单人数 ≥ 同行人数 ⇒ badRule',
     discountOf('share', { people: 4, free: 4 }).reason === 'badRule');
-  check('A-⑤ 折扣 >1 ⇒ badDiscount（不能比原价贵）',
-    discountOf('off', { discount: 1.2 }).reason === 'badDiscount');
+  // 🔴 R896nzj：老板填「8」表示 8 折（>1 自动折算），所以 1.2 现在合法（=1.2折）；
+  //   「不能比原价贵」改由 >10 折（超范围）守。
+  check('A-⑤ 折扣 >10 折 ⇒ badDiscount（不能比原价贵；8 折填 8 已支持）',
+    discountOf('off', { discount: 12 }).reason === 'badDiscount'
+      && discountOf('off', { discount: 8 }).ok === true
+      && Math.abs(discountOf('off', { discount: 8 }).d - 0.8) < 1e-9);
+  // 🔴 R896nzj：原价/折后价路径 —— 卖 100 收 70 = 7 折；折后价 ≥ 原价 ⇒ badRule
+  check('A-⑤b 原价100/折后70 ⇒ 7折；折后价≥原价 ⇒ badRule',
+    Math.abs(discountOf('off', { origPrice: 100, finalPrice: 70 }).d - 0.7) < 1e-9
+      && discountOf('off', { origPrice: 100, finalPrice: 120 }).reason === 'badRule');
 }
 
 // ===================================================================
@@ -285,10 +293,13 @@ sec('J 页面接线（subpkg/tools/promo）');
     /promoConvert/.test(pj) && /convert/.test(pw));
   check('J-⑥ 推导式接在页面上（中间数值看得见）', pw.indexOf('conv.formula') >= 0);
   // 毛利率为空 ⇒ 回本区 null（不显示 0）；但换算区不受影响 —— 两段分离
-  check('J-⑦ 毛利率为空 ⇒ back=null（回本区不显示假数）',
-    /back: null/.test(pj) && /promoBackEmpty/.test(pw));
-  check('J-⑧ 活动后毛利率 / 流水 / 单数三段回本结果都在',
-    pw.indexOf('back.newMarginPct') >= 0 && pw.indexOf('back.revenueNeededYuan') >= 0 && pw.indexOf('back.ordersNeeded') >= 0);
+  // 🔴 R896nzj（双裁裁定）：A 页①回本段的**结果展示**已删（与压力测试页重复），
+  //   back 仍在 js 里算（赔赚段要用活动后毛利率），但 wxml 不再展示回本空态，改为跳转引导。
+  check('J-⑦ 毛利率为空 ⇒ back=null（js 层仍守，不显示假数）',
+    /back: null/.test(pj) && /promoBackGoStress/.test(pw));
+  check('J-⑧ 回本结果展示已移到压力测试页，A 页只保留跳转引导',
+    pw.indexOf('back.newMarginPct') < 0 && pw.indexOf('promoBackGoStress') >= 0
+      && pj.indexOf('let back = null') >= 0);
   // R761 新增：第三段反算 + 代金券实付口径 + 限用提示都接进页面了
   check('J-⑨ R761 第三段反算接进页面（目标毛利率输入 + reverse 结果）',
     pw.indexOf('data-f="targetMarginPct"') >= 0 && pw.indexOf('reverse.discountText') >= 0
@@ -314,8 +325,11 @@ sec('J 页面接线（subpkg/tools/promo）');
   check('J-⑯ R764 第四段结果上屏（netText / originalGross / breakEvenDailyYuan）',
     pw.indexOf('effect.netText') >= 0 && pw.indexOf('effect.originalGross') >= 0
       && pw.indexOf('effect.breakEvenDailyYuan') >= 0 && pj.indexOf('promoEffect') >= 0);
-  check('J-⑰ R764 保本线原价口径上屏 + 赠品临界值不套折扣显示',
-    pw.indexOf('back.listRevenueNeededYuan') >= 0 && pw.indexOf('back.criticalIsLoss') >= 0);
+  // 🔴 R896nzj：A 页删了回本展示后，「原价流水口径 + 临界是否亏损」这两项在 A 页不再上屏；
+  //   改由压力测试页承载口径标注（stressBeRevHint 明说不是全成本保本）。
+  check('J-⑰ R764 保本线原价口径改由压力测试页承载（A 页回本展示已删）',
+    pw.indexOf('back.listRevenueNeededYuan') < 0
+      && fs.readFileSync(path.join(__dirname, '..', 'subpkg', 'tools', 'promo', 'stress.wxml'), 'utf8').indexOf('stressBeRevHint') >= 0);
 }
 
 // ===================================================================

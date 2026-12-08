@@ -1,39 +1,49 @@
-<!-- subpkg/tools/promo/stress.wxml —— 活动压力测试（R896nzf4）
+<!-- subpkg/tools/promo/stress.wxml —— 活动压力测试（R896nzf4 / R896nzj 加临界保本档+自定义折扣）
      多档折扣并排：一次看清哪一档能干、哪一档自杀。文案一律走 terms 单源。 -->
 <view class="st">
 
   <view class="st-intro">{{t.stressIntro}}</view>
 
-  <!-- 输入区：现在流水 / 毛利率 / 每单金额 / 目标毛利额（全部老板自填，目标不预填） -->
+  <!-- 输入区：现在流水 / 毛利率 / 每单金额 / 目标毛利额（全部老板自填，目标不预填）
+       🔴 R896nzj：placeholder 加「例：」前缀，避免数字被误认为已填；cursor-spacing 防键盘挡结果 -->
   <view class="st-sec">{{t.stressSecInput}}</view>
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressRevenueLabel}}</text>
-    <input class="st-in" type="digit" data-f="revenueYuan" value="{{revenueYuan}}" bindinput="onInput" placeholder="8000" />
+    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="revenueYuan" value="{{revenueYuan}}" bindinput="onInput" placeholder="例：8000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">{{t.stressYuan}}</text>
   </view>
   <view class="st-hint">{{t.stressRevenueHint}}</view>
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressMarginLabel}}</text>
-    <input class="st-in" type="digit" data-f="stressMarginPct" value="{{stressMarginPct}}" bindinput="onInput" placeholder="55" />
+    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="stressMarginPct" value="{{stressMarginPct}}" bindinput="onInput" placeholder="例：55" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">%</text>
   </view>
   <view class="st-hint">{{t.stressMarginHint}}</view>
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressPriceLabel}}</text>
-    <input class="st-in" type="digit" data-f="avgPriceYuan" value="{{avgPriceYuan}}" bindinput="onInput" placeholder="80" />
+    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="avgPriceYuan" value="{{avgPriceYuan}}" bindinput="onInput" placeholder="例：80" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">{{t.stressYuan}}</text>
   </view>
   <view class="st-hint">{{t.stressPriceHint}}</view>
 
   <view class="st-row">
     <text class="st-lbl">{{t.stressTargetLabel}}</text>
-    <input class="st-in" type="digit" data-f="targetProfitYuan" value="{{targetProfitYuan}}" bindinput="onInput" placeholder="10000" />
+    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="targetProfitYuan" value="{{targetProfitYuan}}" bindinput="onInput" placeholder="例：10000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
     <text class="st-unit">{{t.stressYuan}}</text>
   </view>
   <view class="st-hint">{{t.stressTargetHint}}</view>
+
+  <!-- 🔴 R896nzj：自定义折扣 —— 固定档位覆盖不到时（8 折、8.8 折）自己填一档 -->
+  <view class="st-row">
+    <text class="st-lbl">{{t.stressCustomLabel}}</text>
+    <input class="st-in" placeholder-class="st-ph" type="digit" data-f="customZhe" value="{{customZhe}}" bindinput="onInput" placeholder="例：8.5" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+    <text class="st-unit">{{t.promoZheUnit}}</text>
+  </view>
+  <view class="st-hint">{{t.stressCustomHint}}</view>
+  <view class="st-hint st-bad" wx:if="{{customBad}}">{{t.stressCustomBad}}</view>
 
   <block wx:if="{{bad}}">
     <view class="st-empty st-bad">{{t.stressBad}}</view>
@@ -44,7 +54,7 @@
   <block wx:else>
     <!-- 多档并排对比表 -->
     <view class="st-sec">{{t.stressSecTable}}</view>
-    <view class="st-table">
+    <view class="st-table" id="resultArea">
       <view class="st-th">
         <text class="st-c1">{{t.stressColTier}}</text>
         <text class="st-c2">{{t.stressColNewMargin}}</text>
@@ -52,14 +62,17 @@
         <text class="st-c2">{{t.stressColOrders}}</text>
         <text class="st-c2">{{t.stressColTarget}}</text>
       </view>
-      <view class="st-tr {{item.isBase ? 'st-base' : ''}} {{item.risk === 'danger' ? 'st-danger' : ''}} {{item.risk === 'warn' ? 'st-warn' : ''}}"
+      <view class="st-tr {{item.isBase ? 'st-base' : ''}} {{item.isCritical ? 'st-critical' : ''}} {{item.risk === 'danger' ? 'st-danger' : ''}} {{item.risk === 'warn' ? 'st-warn' : ''}}"
            wx:for="{{rows}}" wx:key="key">
-        <text class="st-c1 st-tier">{{item.tier}}</text>
+        <view class="st-c1">
+          <text class="st-tier">{{item.tier}}</text>
+          <text class="st-tag" wx:if="{{item.isCritical}}">{{t.stressCriticalTag}}</text>
+        </view>
         <block wx:if="{{item.impossible}}">
           <text class="st-c2 st-no">—</text>
           <text class="st-c2 st-no">—</text>
           <text class="st-c2 st-no">—</text>
-          <text class="st-c2 st-verdict st-v-no">{{item.verdict}}</text>
+          <text class="st-c2 st-verdict {{item.risk === 'critical' ? 'st-v-crit' : 'st-v-no'}}">{{item.verdict}}</text>
         </block>
         <block wx:else>
           <text class="st-c2">{{item.newMargin}}</text>
@@ -71,6 +84,30 @@
           </text>
         </block>
       </view>
+      <!-- 🔴 R896nzj：自定义档单独一行（老板自己填的那一档） -->
+      <block wx:if="{{customRow}}">
+        <view class="st-tr st-custom {{customRow.isCritical ? 'st-critical' : ''}} {{customRow.risk === 'danger' ? 'st-danger' : ''}} {{customRow.risk === 'warn' ? 'st-warn' : ''}}">
+          <view class="st-c1">
+            <text class="st-tier">{{customRow.tier}}</text>
+            <text class="st-tag st-tag-custom">{{t.stressCustomTag}}</text>
+          </view>
+          <block wx:if="{{customRow.impossible}}">
+            <text class="st-c2 st-no">—</text>
+            <text class="st-c2 st-no">—</text>
+            <text class="st-c2 st-no">—</text>
+            <text class="st-c2 st-verdict {{customRow.risk === 'critical' ? 'st-v-crit' : 'st-v-no'}}">{{customRow.verdict}}</text>
+          </block>
+          <block wx:else>
+            <text class="st-c2">{{customRow.newMargin}}</text>
+            <text class="st-c2">{{customRow.beRev}}</text>
+            <text class="st-c2">{{customRow.orders}}{{t.stressOrdersUnit}}</text>
+            <text class="st-c2">
+              <text wx:if="{{customRow.targetRev}}">{{customRow.targetRev}}</text>
+              <text wx:else>{{t.stressNoTarget}}</text>
+            </text>
+          </block>
+        </view>
+      </block>
     </view>
 
     <!-- 图例：三级预警 + 目标列口径 -->
@@ -78,8 +115,11 @@
       <view class="st-lg"><text class="st-dot st-dot-safe"></text>{{t.stressSafe}}</view>
       <view class="st-lg"><text class="st-dot st-dot-warn"></text>{{t.stressWarn}}</view>
       <view class="st-lg"><text class="st-dot st-dot-danger"></text>{{t.stressDanger}}</view>
+      <view class="st-lg"><text class="st-dot st-dot-crit"></text>{{t.stressCriticalTag}}</view>
     </view>
     <view class="st-crit">{{criticalText}}</view>
+    <!-- 🔴 R896nzj：口径标注 —— 「要卖流水」是保住原毛利额，不是覆盖房租人工的全成本保本 -->
+    <view class="st-scope">{{t.stressBeRevHint}}</view>
   </block>
 
   <view class="st-foot">{{t.stressFoot}}</view>

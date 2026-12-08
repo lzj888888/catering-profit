@@ -54,6 +54,64 @@
   line-height: 96rpx;
 }
 
+/* 🔴 R896nzj：placeholder 弱化 —— 淡灰 + 小一号，和真值明显区分，不再被误认为已填 */
+.pw-ph {
+  color: #b8b0a5;
+  font-size: 27rpx;
+}
+
+/* 🔴 R896nzj：直接打折的「我知道折扣直接填」折叠入口 */
+.pw-direct-toggle {
+  font-size: 25rpx;
+  color: #2f6bd8;
+  padding: 4rpx 6rpx 16rpx;
+  line-height: 1.4;
+}
+
+/* 🔴 R896nzj：回本段删掉后的跳转引导 */
+.pw-back-link {
+  font-size: 25rpx;
+  color: #2f6bd8;
+  padding: 10rpx 6rpx 6rpx;
+  line-height: 1.4;
+}
+
+/* 🔴 R896nzj：零数据通用结论（A 页算完折扣后给「能不能接」的判断依据） */
+.pw-concl {
+  background: #fffdf8;
+  border: 1rpx solid #e7e0d4;
+  border-radius: 14rpx;
+  padding: 20rpx 22rpx;
+  margin-top: 16rpx;
+}
+.pw-concl-k {
+  font-size: 27rpx;
+  color: #4a4640;
+  font-weight: 700;
+}
+.pw-concl-v {
+  font-size: 34rpx;
+  color: #b4472f;
+  font-weight: 800;
+  margin-left: 8rpx;
+}
+.pw-concl-h {
+  font-size: 24rpx;
+  color: #8b8378;
+  line-height: 1.55;
+  margin-top: 8rpx;
+}
+.pw-concl-btn {
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #fff;
+  background: #2f6bd8;
+  border-radius: 10rpx;
+  padding: 18rpx 0;
+}
+
 .pw-unit {
   flex: 0 0 auto;
   font-size: 28rpx;

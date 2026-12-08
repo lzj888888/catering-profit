@@ -16,22 +16,40 @@
     </view>
   </picker>
 
-  <block wx:if="{{show.discount}}">
+  <!-- 🔴 R896nzj：直接打折 —— 改「原价 / 折后收多少」。
+       老板知道卖 100 收 70，不知道等于几折；让他填 0.8 是循环论证（知道几折就不用算了）。
+       熟手仍可展开「我知道折扣直接填」，填 8 表示 8 折。 -->
+  <block wx:if="{{show.origPrice}}">
     <view class="pw-row">
-      <text class="pw-lbl">{{t.promoParamDiscount}}</text>
-      <input class="pw-in" type="digit" data-f="discount" value="{{rule.discount}}" bindinput="onInput" placeholder="0.8" />
+      <text class="pw-lbl">{{t.promoParamOrigPrice}}</text>
+      <input class="pw-in" placeholder-class="pw-ph" type="digit" data-f="origPrice" value="{{rule.origPrice}}" bindinput="onInput" placeholder="例：100" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+      <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
+    <view class="pw-row">
+      <text class="pw-lbl">{{t.promoParamFinalPrice}}</text>
+      <input class="pw-in" placeholder-class="pw-ph" type="digit" data-f="finalPrice" value="{{rule.finalPrice}}" bindinput="onInput" placeholder="例：70" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+      <text class="pw-unit">{{t.promoYuanUnit}}</text>
+    </view>
+    <view class="pw-direct-toggle" bindtap="toggleDirectDiscount" hover-class="pw-more-toggle-tap">
+      {{showDirectDiscount ? t.promoDirectToggleHide : t.promoDirectToggle}}
+    </view>
+    <block wx:if="{{showDirectDiscount}}">
+      <view class="pw-row">
+        <text class="pw-lbl">{{t.promoParamDiscount}}</text>
+        <input class="pw-in" placeholder-class="pw-ph" type="digit" data-f="discount" value="{{rule.discount}}" bindinput="onInput" placeholder="例：8" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+      </view>
+    </block>
   </block>
   <block wx:if="{{show.threshold}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamThreshold}}</text>
-      <input class="pw-in" type="digit" data-f="threshold" value="{{rule.threshold}}" bindinput="onInput" placeholder="100" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="threshold" value="{{rule.threshold}}" bindinput="onInput" placeholder="例：100" />
     </view>
   </block>
   <block wx:if="{{show.cut}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamCut}}</text>
-      <input class="pw-in" type="digit" data-f="cut" value="{{rule.cut}}" bindinput="onInput" placeholder="30" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="cut" value="{{rule.cut}}" bindinput="onInput" placeholder="例：30" />
     </view>
   </block>
   <!-- R764：单档 / 每满（每满才封顶） -->
@@ -46,7 +64,7 @@
   <block wx:if="{{show.cap && modeIndex === 1}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamCap}}</text>
-      <input class="pw-in" type="digit" data-f="cap" value="{{rule.cap}}" bindinput="onInput" placeholder="60" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="cap" value="{{rule.cap}}" bindinput="onInput" placeholder="例：60" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamCapHint}}</view>
@@ -56,7 +74,7 @@
   <block wx:if="{{show.avgPrice}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamAvgPrice}}</text>
-      <input class="pw-in" type="digit" data-f="avgPrice" value="{{rule.avgPrice}}" bindinput="onInput" placeholder="150" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="avgPrice" value="{{rule.avgPrice}}" bindinput="onInput" placeholder="例：150" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamAvgPriceHint}}</view>
@@ -65,7 +83,7 @@
   <block wx:if="{{show.giftValue}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamGiftValue}}</text>
-      <input class="pw-in" type="digit" data-f="giftValue" value="{{rule.giftValue}}" bindinput="onInput" placeholder="30" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="giftValue" value="{{rule.giftValue}}" bindinput="onInput" placeholder="例：30" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamGiftValueHint}}</view>
@@ -73,7 +91,7 @@
   <block wx:if="{{show.giftCostPct}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamGiftCostPct}}</text>
-      <input class="pw-in" type="digit" data-f="giftCostPct" value="{{rule.giftCostPct}}" bindinput="onInput" placeholder="30" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="giftCostPct" value="{{rule.giftCostPct}}" bindinput="onInput" placeholder="例：30" />
       <text class="pw-unit">%</text>
     </view>
     <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamGiftCostPctHint}}</view>
@@ -81,25 +99,25 @@
   <block wx:if="{{show.buy}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamBuy}}</text>
-      <input class="pw-in" type="number" data-f="buy" value="{{rule.buy}}" bindinput="onInput" placeholder="2" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="buy" value="{{rule.buy}}" bindinput="onInput" placeholder="例：2" />
     </view>
   </block>
   <block wx:if="{{show.free}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamFree}}</text>
-      <input class="pw-in" type="number" data-f="free" value="{{rule.free}}" bindinput="onInput" placeholder="1" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="free" value="{{rule.free}}" bindinput="onInput" placeholder="例：1" />
     </view>
   </block>
   <block wx:if="{{show.n}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamN}}</text>
-      <input class="pw-in" type="number" data-f="n" value="{{rule.n}}" bindinput="onInput" placeholder="2" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="n" value="{{rule.n}}" bindinput="onInput" placeholder="例：2" />
     </view>
   </block>
   <block wx:if="{{show.face}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamFace}}</text>
-      <input class="pw-in" type="digit" data-f="face" value="{{rule.face}}" bindinput="onInput" placeholder="80" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="face" value="{{rule.face}}" bindinput="onInput" placeholder="例：80" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
     <view class="pw-hint" wx:if="{{showMore}}">{{t.promoParamFaceHint}}</view>
@@ -107,37 +125,37 @@
   <block wx:if="{{show.limit}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamLimit}}</text>
-      <input class="pw-in" type="number" data-f="limit" value="{{rule.limit}}" bindinput="onInput" placeholder="2" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="limit" value="{{rule.limit}}" bindinput="onInput" placeholder="例：2" />
     </view>
   </block>
   <block wx:if="{{show.people}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamPeople}}</text>
-      <input class="pw-in" type="number" data-f="people" value="{{rule.people}}" bindinput="onInput" placeholder="4" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="people" value="{{rule.people}}" bindinput="onInput" placeholder="例：4" />
     </view>
   </block>
   <block wx:if="{{show.principal}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamPrincipal}}</text>
-      <input class="pw-in" type="digit" data-f="principal" value="{{rule.principal}}" bindinput="onInput" placeholder="1000" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="principal" value="{{rule.principal}}" bindinput="onInput" placeholder="例：1000" />
     </view>
   </block>
   <block wx:if="{{show.bonus}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamBonus}}</text>
-      <input class="pw-in" type="digit" data-f="bonus" value="{{rule.bonus}}" bindinput="onInput" placeholder="200" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="bonus" value="{{rule.bonus}}" bindinput="onInput" placeholder="例：200" />
     </view>
   </block>
   <block wx:if="{{show.payable}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamPayable}}</text>
-      <input class="pw-in" type="digit" data-f="payable" value="{{rule.payable}}" bindinput="onInput" placeholder="100" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="payable" value="{{rule.payable}}" bindinput="onInput" placeholder="例：100" />
     </view>
   </block>
   <block wx:if="{{show.offset}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamOffset}}</text>
-      <input class="pw-in" type="digit" data-f="offset" value="{{rule.offset}}" bindinput="onInput" placeholder="20" />
+      <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="offset" value="{{rule.offset}}" bindinput="onInput" placeholder="例：20" />
     </view>
   </block>
 
@@ -173,6 +191,13 @@
       <!-- R761 代金券限用张数：只提示凑单门槛，不改折扣（豆包评审 A 口径） -->
       <view class="pw-limit-tip" wx:if="{{conv.limitInfo}}">{{t.promoLimitPrefix}}{{conv.limitInfo.maxSpend}}{{t.promoLimitSuffix}}</view>
     </view>
+    <!-- 🔴 R896nzj：零数据通用结论 —— 删掉回本段后，老板仍要知道「我家能不能接这个折」。
+         推导：折后毛利率 =（你家毛利率 − 折扣率）÷ 折扣系数 > 0 ⇒ 毛利率 > 折扣率。 -->
+    <view class="pw-concl">
+      <view class="pw-concl-k">{{t.promoConclBreakEven}} <text class="pw-concl-v">{{conv.breakEvenMarginPct}}%</text></view>
+      <view class="pw-concl-h">{{t.promoConclHint}}</view>
+      <view class="pw-concl-btn" bindtap="goStress" hover-class="pw-more-toggle-tap">{{t.promoConclGoStress}} ›</view>
+    </view>
     <!-- R764 统一对比口径：每百元原价流水的商家成本损失 -->
     <view class="pw-loss" wx:if="{{conv.lossPer100}}">
       <text class="pw-loss-k">{{t.promoResLossPer100}}</text>
@@ -180,7 +205,7 @@
     </view>
   </block>
   <block wx:elif="{{conv && !conv.ok && !showEquiv}}">
-    <view class="pw-convert-err">{{t.promoConvertBad}}</view>
+    <view class="pw-convert-err">{{conv.errText || t.promoConvertBad}}</view>
   </block>
   <block wx:else>
     <view class="pw-convert-err pw-convert-err-quiet" wx:if="{{!showEquiv}}">{{t.promoConvertEmpty}}</view>
@@ -202,70 +227,29 @@
 
   <view class="pw-row">
     <text class="pw-lbl">{{t.promoMarginLabel}}</text>
-    <input class="pw-in" type="digit" data-f="marginPct" value="{{marginPct}}" bindinput="onInput" placeholder="50" />
+    <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="marginPct" value="{{marginPct}}" bindinput="onInput" placeholder="例：50" />
     <text class="pw-unit">%</text>
   </view>
   <view class="pw-hint">{{t.promoMarginHint}}</view>
 
   <view class="pw-row">
     <text class="pw-lbl">{{t.promoRevenueLabel}}</text>
-    <input class="pw-in" type="digit" data-f="revenueYuan" value="{{revenueYuan}}" bindinput="onInput" placeholder="8000" />
+    <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="revenueYuan" value="{{revenueYuan}}" bindinput="onInput" placeholder="例：8000" />
     <text class="pw-unit">{{t.promoYuanUnit}}</text>
   </view>
   <view class="pw-hint">{{t.promoRevenueHint}}</view>
 
   <view class="pw-row">
     <text class="pw-lbl">{{t.promoPriceLabel}}</text>
-    <input class="pw-in" type="digit" data-f="avgPriceYuan" value="{{avgPriceYuan}}" bindinput="onInput" placeholder="200" />
+    <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="avgPriceYuan" value="{{avgPriceYuan}}" bindinput="onInput" placeholder="例：200" />
     <text class="pw-unit">{{t.promoYuanUnit}}</text>
   </view>
   <view class="pw-hint">{{t.promoPriceHint}}</view>
 
-  <!-- 回本结果：毛利率空 ⇒ 提示；会亏 ⇒ 劝停；否则结果 -->
-  <block wx:if="{{!back}}">
-    <view class="pw-back-empty">{{t.promoBackEmpty}}</view>
-  </block>
-  <block wx:elif="{{!back.ok}}">
-    <view class="pw-bad">
-      <view class="pw-bad-t">{{t.promoBackBad}}</view>
-      <view class="pw-bad-d">{{t.promoResCritical}} {{back.criticalShow}}</view>
-    </view>
-  </block>
-  <block wx:else>
-    <view class="pw-sec">{{t.promoResTitle}}</view>
-    <view class="pw-out">
-      <view class="pw-cell">
-        <text class="pw-k">{{t.promoResNewMargin}}</text>
-        <text class="pw-v">{{back.newMarginPct}}%</text>
-      </view>
-      <view class="pw-cell" wx:if="{{back.ordersNow}}">
-        <text class="pw-k">{{t.promoResOrdersNow}}</text>
-        <text class="pw-v">{{back.ordersNow}}{{t.promoOrdersUnit}}</text>
-      </view>
-      <view class="pw-cell" wx:if="{{back.revenueNeededYuan}}">
-        <text class="pw-k">{{t.promoResRevenue}}</text>
-        <text class="pw-v">{{back.revenueNeededYuan}}{{t.promoYuanUnit}}</text>
-      </view>
-      <!-- R764：同时给原价流水口径，老板才和自账对得上 -->
-      <view class="pw-cell" wx:if="{{back.listRevenueNeededYuan}}">
-        <text class="pw-k">{{t.promoResRevenueList}}</text>
-        <text class="pw-v">{{back.listRevenueNeededYuan}}{{t.promoYuanUnit}}</text>
-      </view>
-      <view class="pw-cell" wx:if="{{back.ordersNeeded}}">
-        <text class="pw-k">{{t.promoResOrders}}</text>
-        <text class="pw-v">{{back.ordersNeeded}}{{t.promoOrdersUnit}}</text>
-      </view>
-      <view class="pw-cell">
-        <text class="pw-k">{{t.promoResTraffic}}</text>
-        <text class="pw-v pw-hot">+{{back.trafficUpliftPct}}%</text>
-      </view>
-    </view>
-    <view class="pw-crit">
-      <text class="pw-crit-t">{{back.criticalIsLoss ? t.promoResCriticalLoss : t.promoResCritical}}</text>
-      <text class="pw-crit-v">{{back.criticalShow}}</text>
-      <text class="pw-crit-h">{{back.criticalIsLoss ? t.promoResCriticalLossHint : t.promoResCriticalHint}}</text>
-    </view>
-  </block>
+  <!-- 🔴 R896nzj（双裁裁定）：删掉「回本结果」展示（保本流水/要卖几单/临界折扣）——
+       那套和压力测试页 100% 重复，老板不知道看哪个。A 页只留「填店铺数据 → 看赔赚」，
+       要看多档对比/保本流水，去压力测试。三个输入保留（赔赚段要用活动后毛利率）。 -->
+  <view class="pw-back-link" bindtap="goStress" hover-class="pw-more-toggle-tap">{{t.promoBackGoStress}} ›</view>
 
   <!-- 🔴 R779：原④合并进②（做完是赚还是赔），本块是②的下半：填预测 → 直接出赔赚 -->
   <view class="pw-subsec">{{t.promoSecEffect}}</view>
@@ -273,20 +257,20 @@
 
   <view class="pw-row">
     <text class="pw-lbl">{{t.promoEffectExpLabel}}</text>
-    <input class="pw-in" type="digit" data-f="expectedRevenueYuan" value="{{expectedRevenueYuan}}" bindinput="onInput" placeholder="10000" />
+    <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="expectedRevenueYuan" value="{{expectedRevenueYuan}}" bindinput="onInput" placeholder="例：10000" />
     <text class="pw-unit">{{t.promoYuanUnit}}</text>
   </view>
   <view class="pw-hint">{{t.promoEffectExpHint}}</view>
 
   <view class="pw-row">
     <text class="pw-lbl">{{t.promoEffectDaysLabel}}</text>
-    <input class="pw-in" type="number" data-f="days" value="{{days}}" bindinput="onInput" placeholder="7" />
+    <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="days" value="{{days}}" bindinput="onInput" placeholder="例：7" />
     <text class="pw-unit">{{t.promoEffectDaysUnit}}</text>
   </view>
 
   <view class="pw-row">
     <text class="pw-lbl">{{t.promoEffectOnceLabel}}</text>
-    <input class="pw-in" type="digit" data-f="oneTimeCostYuan" value="{{oneTimeCostYuan}}" bindinput="onInput" placeholder="0" />
+    <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="oneTimeCostYuan" value="{{oneTimeCostYuan}}" bindinput="onInput" placeholder="例：0" />
     <text class="pw-unit">{{t.promoYuanUnit}}</text>
   </view>
   <view class="pw-hint">{{t.promoEffectOnceHint}}</view>
@@ -338,7 +322,7 @@
 
   <view class="pw-row">
     <text class="pw-lbl">{{t.promoTargetMarginLabel}}</text>
-    <input class="pw-in" type="digit" data-f="targetMarginPct" value="{{targetMarginPct}}" bindinput="onInput" placeholder="20" />
+    <input class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="targetMarginPct" value="{{targetMarginPct}}" bindinput="onInput" placeholder="例：20" />
     <text class="pw-unit">%</text>
   </view>
   <view class="pw-hint">{{t.promoTargetMarginHint}}</view>
