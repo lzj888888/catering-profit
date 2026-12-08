@@ -146,9 +146,22 @@ function discountOf(kind, p) {
       return { ok: true, d: base / (base + value), note: 'gift_list_price',
         costYuan: cost, lossPer100: round2(cost / base * 100) };
     }
-    // 时段/品类限定、阶梯拼团：老板直接填等效折扣
+    // 时段/品类限定、阶梯拼团
+    // 🔴 R896nzn（真机 bug）：原来只读 `discount` 且不认「填 8 = 8 折」（8 > 1 直接判红），
+    //   但页面 `showOf('direct')` 给的是「原价 / 折后收多少」两个框 ⇒ 老板填什么都没结果，整个功能是废的。
+    //   语义与「直接打折」相同（都是把一个已知折扣表达出来）⇒ 与 off 同一套逻辑。
     case 'direct': {
-      const d = Number(q.discount);
+      const op = Number(q.origPrice);
+      const fp = Number(q.finalPrice);
+      if (pos(op) && isFinite(fp) && fp > 0) {
+        if (fp >= op) return { ok: false, reason: 'badRule' };  // 折后价必须低于原价
+        const dd = fp / op;
+        if (!(dd > 0) || dd > 1) return { ok: false, reason: 'badDiscount' };
+        return { ok: true, d: dd };
+      }
+      // 兼容折叠入口「我知道折扣直接填」：填 8 表示 8 折（不是 0.8）
+      let d = Number(q.discount);
+      if (d > 1 && d <= 10) d = d / 10;
       if (!pos(d) || d > 1) return { ok: false, reason: 'badDiscount' };
       return { ok: true, d: d };
     }
@@ -231,13 +244,15 @@ function formulaOf(kind, p) {
     // R764：赠品折扣是宣传口径（付原价拿原价+赠品标价）
     case 'gift': return n(q.avgPrice) + '÷(' + n(q.avgPrice) + '+' + n(q.giftValue) + ')';
     // 🔴 R896nzj：直接打折改「原价/折后价」后，推导式 = 折后价 ÷ 原价（如 70÷100）
-    case 'off': {
+    // 🔴 R896nzn：时段/品类限定也走同一套输入 ⇒ 推导式相同
+    case 'off':
+    case 'direct': {
       const op = Number(q.origPrice);
       const fp = Number(q.finalPrice);
       if (isFinite(op) && op > 0 && isFinite(fp) && fp > 0) return n(fp) + '÷' + n(op);
       return ''; // 折叠入口直接填折扣时无推导式
     }
-    default: return ''; // 直接填折扣 / 时段品类：无推导式，填的就是折扣
+    default: return ''; // 直接填折扣：无推导式，填的就是折扣
   }
 }
 

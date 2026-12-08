@@ -519,6 +519,26 @@ sec('L R896nzf4 等效折扣（券按客单+张数，算账主口径）');
   const mutant = { ok: true, d: 360 / 360, used: 2, cutTotal: 0 };
   check('L-⑧ 变异回灌：优惠=0 的假结果不满足 L-① 期望（断言有牙）',
     !(near(mutant, 0.6611) && mutant.cutTotal === 122), 'mutant d=' + mutant.d);
+
+  // 🔴 R896nzn（真机 bug 防回归）：**时段/品类限定（direct）曾经整个功能是废的** ——
+  //   页面给「原价/折后价」两个框，引擎却只读 discount，且不认「填 8 = 8 折」（8 > 1 判红）⇒
+  //   老板填什么都没结果。此前 selftest 完全没有 direct 的断言，所以没人拦住。
+  const dPF = promoConvert('direct', { origPrice: '100', finalPrice: '80' });
+  const dZhe = promoConvert('direct', { discount: '8' });
+  const dFrac = promoConvert('direct', { discount: '0.8' });
+  check('L-⑨ 🔴 时段/品类限定（direct）三条输入路径都能出折扣',
+    dPF.ok && Math.abs(dPF.discount - 0.8) < 1e-9
+      && dZhe.ok && Math.abs(dZhe.discount - 0.8) < 1e-9
+      && dFrac.ok && Math.abs(dFrac.discount - 0.8) < 1e-9,
+    'pf=' + (dPF.ok ? dPF.discount : dPF.reason)
+      + ' zhe8=' + (dZhe.ok ? dZhe.discount : dZhe.reason)
+      + ' zhe0.8=' + (dFrac.ok ? dFrac.discount : dFrac.reason));
+  check('L-⑩ direct 推导式与上面大字口径一致（80÷100）',
+    dPF.formula === '80÷100', dPF.formula);
+  // 反恒真：折后价 ≥ 原价必须判红，不能悄悄当 1 折
+  const dBad = promoConvert('direct', { origPrice: '100', finalPrice: '100' });
+  check('L-⑪ 反恒真：direct 折后价 ≥ 原价 ⇒ 判红（不当 10 折糊过去）',
+    dBad.ok === false && dBad.reason === 'badRule', dBad.reason);
 }
 
 sec('L R896nzf4 目标毛利额反推流水（活动期总毛利，老板自填）');
