@@ -225,6 +225,37 @@ git -c url."ssh://git@ssh.github.com:443/".insteadOf="git@github.com:" push orig
 
 ---
 
+## 8.A 打包体积与 ignore 约定（R896nzk 2026-12-08 立）
+
+**微信官方限制**（cli 按 1024 进制显示）：主包 ≤ 2 MiB · 单个分包 ≤ 2 MiB · 主包+全部分包 ≤ 20 MiB。
+
+**🔴 仓库已有权威守卫：`tools/check_pack_size.js`（R182，13 断言，已在 `verify_all` 里跑）。**
+它按源码级体积核算，比编译后保守。**体积问题先看它，不要拿仓库外的临时脚本估算。**
+
+**当前实测（两种口径，都合规）**：
+
+| 口径 | 主包 | subpkg/tools | subpkg/biz | 总包 |
+|---|---|---|---|---|
+| 门禁源码级（`check_pack_size.js`） | 1.370 MB / 预算 1.9 MB | 0.546 MB | 1.092 MB | 3.008 MB / 20 MB |
+| CLI 编译后（`cli preview` 输出） | 1.238 MiB | 0.259 MiB | 0.486 MiB | 1.983 MiB |
+
+### 🔴 三条别踩
+
+1. **`prefix "_"` 已覆盖所有下划线开头的东西**，`_归档_过程件_*`、`_terms_head_tmp.js`、`_mut_*.py` 都**不进包**。别再单独加 folder/file 条目——那是冗余配置，只会让 ignore 清单越来越长（豆包 2026-12-08 裁定）。
+2. **`folder: "tools"` 只排除根目录 `tools/`**（门禁脚本），**不影响 `subpkg/tools/` 分包**。别看到 ignore 里有 `tools` 就以为分包被排了。
+3. **以 `tools/check_pack_size.js` 与微信 CLI「代码包依赖分析」为准**，本地临时脚本只做辅助，且必须实现 `folder/file/suffix/prefix/glob` 全部规则类型。
+
+### 2026-12-08 的教训（别再犯）
+
+出码后我用仓库外的旧脚本 `_pack_calc.py` 估算，报「7.63MB 擦边」，差点让李老师去加两条**根本不需要**的 ignore。两处错：
+
+1. 旧脚本**漏实现 `prefix` 规则** ⇒ 把已忽略的 `_归档`(4.15MB) 算进包；
+2. 把 CLI 的 **TOTAL（总包）** 当成**主包**体积 ⇒ 假擦边。
+
+**而仓库里的 `check_pack_size.js` 一直是绿的**——权威判据就在手边，我却没用。**结论：体积告警先跑 `node tools/check_pack_size.js`，它红才是真红。**
+
+---
+
 ## 9. 索引与记忆
 
 - 执行细节：`review/RUNBOOK_prod上线执行手册_2026-12-03.md`（注意过时数字以本文件为准）
