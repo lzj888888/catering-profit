@@ -32,3 +32,19 @@
 - M2 引擎 `cloudfunctions/calcSandbox/service.js`（`ENGINE_VERSION='m2-1.2.0'`）：保本/目标利润/回本周期；红警（综合变动成本率≥100%）保本返回 null。前端 `subpkg/tools/sandbox/index.js` 用 `mode:'forward'|'reverse'` 分治。
 - M3 引擎：`cloudfunctions/calcBom/service.js`（宫保锚点净料 0.0333 元）、`utils/takeawayDerive.js`（双口径恒等式 + 反算回带）、`utils/breakeven.js`、`utils/marginBand.js`（HIGH=60/MID=40 全局单源）、`utils/m3Decision.js`。
 - 毛利率色阶阈值只在 `utils/marginBand.js` 出现一次，页面一律引用本模块（守卫 `check_m3_margin_bands` 扫 68 文件确认无游离字面量）。
+
+## 导出卡两形态（R896ns 定案，李老师方向变更）
+- **克数表**（`template='gram'`，免费，主入口）：给厨房贴灶台，**零价格**。列=原料名（规格）｜用量｜单位，按【主料】【辅料】【调料】分段。
+- **含价成本卡**（`template='cost'`，付费，次入口）：给老板/财务，8 列含采购单价/净料单价/行成本+汇总毛利。缺省 template 走 cost（旧入口不破坏）。
+- **🔴 口径必标**：整锅模式（calc_mode=2）下 `quantity` 是**整锅投料量**（引擎只把成本÷份数、克数不除，`saveCostCard/service.js:112-121`）⇒ 表头必须写「整锅投料量（一锅出 N 份）」；单份写「每份用量」。**绝不**把整锅量除成单份（真跑证据 `review/evidence/r896ns/batch_semantics_probe.js`）。
+- **单位按族**：`base_unit`（克/毫升/个）随卡行快照落库（saveCostCard + syncCostCard 两路径同字段集）；导出 `base_unit` 优先、老数据回落 `baseWordOf(purchase_unit)`。不能用采购单位推（「瓶/箱」是 count 族 ⇒ 会把「生抽15毫升」印成「15个」）。
+- **分类手选优先**：`line_kind_source`（manual/auto）。手选 ⇒ 原样用；auto/空 ⇒ 按名推断；旧数据 `!=='main'` 视为手选、`==='main'` 按推断。**四处接缝都不许再兜 `|| 'main'`**（validate / 快照拼装两处 / 落库），否则「未分类」与「明确主料」永久不可区分、自动推断永不生效。
+- 守卫 `tools/check_recipe_export.js` **66 断言**；`template` 分流不新增 scope（少一处白名单/文案连带）。
+
+## M3「做活动划算吗」两工具（R896nzf4 重构 / R896nzh 修复 / R896nzi 首屏返工，2026-12-08）
+- 拆成两工具、零店铺数据：① 折扣速算窗 `subpkg/tools/promo/index`（选活动→嘣出「这一单实际打几折」）② 独立压力测试 `subpkg/tools/promo/stress`（填现在流水/毛利率/每单金额→7/6/5/4 折并排，含保本、要卖几单、目标毛利反推）。目标毛利额=活动期总毛利、老板自填不预填；每单金额=一单平均收多少（非人均）。
+- 🔴 **券的真实让利必须按「每单金额+用券张数」算**（`utils/promoCalc.js::promoEquivalent`，39代100/每单360/2张=6.61折）；券面折扣（3.9折）降级为宣传口径、不参与算账。券缺每单金额 ⇒ 主结果和回本**两段都断路**（`index.js::voucherBlocked`），绝不回落券面给反向结论。
+- 保原利润档 = 同档保本额，直接复用 `r.revenueNeededYuan`（同源逐分相等），不走反推函数二次取整；恰好10%毛利判 danger（`<=10`）。
+- 🔴 **R896nzi 首屏返工（真机截图打脸）**：上轮 R896nzf4 的大字主结果只做给券类（`showEquiv` 仅 voucher），满减/买赠走老 conv 块 ⇒ 李老师真机看「和以前没区别、满屏字」。改成首屏只留速算窗——回本/赔赚/倒推整段 `wx:if="{{showMore}}"` 默认折叠（`index.js::toggleMore`），intro 缩短、长 hint 收进折叠；首屏 = 一句引导 + 活动形式 + 2-3 输入 + 蓝色大字折 + 两入口。**教训：改 UI 必须模拟器实拍，不能只跑页面桩**。守卫 26→31 断言；全门禁 377/377；模拟器实拍 `review/evidence/r896nzi_promo_lean/01_首屏_满100减30_8折.png`（切满减填数出 8 折、下方留白）。
+- 守卫 `tools/check_promo_rebuild.js` 31 断言（页面桩真跑+变异回灌）；`verify_all.js` 377/377。纯前端改动无需部署云函数；未上线。豆包欠费（AccountOverdueError）形式复核待补；真机再确认待李老师重扫码。
+- 遗留次优点：券缺每单金额空态文案 `promoBackEmpty` 指向不准（用户文案须双裁，首段 `promoEquivNeedAvg` 已给正确指引）。
