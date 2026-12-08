@@ -132,22 +132,31 @@ Page({
         row.orders = r.ordersNeeded;
         row.uplift = r.trafficUpliftPct;
         // 三级预警：活动后毛利率越低越危险；留 10% 安全边际
+        // 🔴 R896nzg 交叉审计 D（P3）：恰好 10% 属安全底线，应判 danger，<10 会漏到 warn
         if (r.newMarginPct <= 0) row.verdict = t.stressImpossible;
-        else if (r.newMarginPct < 10) row.verdict = t.stressDanger;
+        else if (r.newMarginPct <= 10) row.verdict = t.stressDanger;
         else if (r.newMarginPct < g0 * 0.5) row.verdict = t.stressWarn;
         else row.verdict = t.stressSafe;
-        row.risk = (r.newMarginPct <= 0 || r.newMarginPct < 10) ? 'danger'
+        row.risk = (r.newMarginPct <= 0 || r.newMarginPct <= 10) ? 'danger'
           : (r.newMarginPct < g0 * 0.5 ? 'warn' : 'safe');
         // 目标毛利额反推：默认目标 = 保住原毛利额（同函数特例）
         const goal = targetRaw === '' ? originalGross : target;
         // 🔴 R764 精度坑：必须用未取整的 newMarginPctExact，否则 7折目标流水 12321.48
         //   与同档保本流水 12320 差 1.48 元（保原利润=同一目标，两个数字必须相等）。
-        const tr = targetRevenueForProfit({
-          targetProfitYuan: goal,
-          newMarginPct: (r.newMarginPctExact != null ? r.newMarginPctExact : r.newMarginPct),
-          avgPriceYuan: price });
-        row.targetRev = tr.ok ? tr.revenueNeededYuan : null;
-        row.targetOrders = tr.ok ? tr.ordersNeeded : null;
+        // 🔴 R896nzg 交叉审计 C（P2）：「保原利润」= 保住原毛利额，与同档保本流水是同一个数，
+        //   直接复用 r.revenueNeededYuan（已用精确 g1 算好），不再走反推函数 round4(g1) 二次取整——
+        //   非整除档反推仍会差 0.02–0.09 元。目标单量同样复用保本单量，两列彻底同源。
+        if (targetRaw === '') {
+          row.targetRev = r.revenueNeededYuan;
+          row.targetOrders = r.ordersNeeded;
+        } else {
+          const tr = targetRevenueForProfit({
+            targetProfitYuan: goal,
+            newMarginPct: (r.newMarginPctExact != null ? r.newMarginPctExact : r.newMarginPct),
+            avgPriceYuan: price });
+          row.targetRev = tr.ok ? tr.revenueNeededYuan : null;
+          row.targetOrders = tr.ok ? tr.ordersNeeded : null;
+        }
         row.targetIsKeep = targetRaw === '';
       }
       rows.push(row);

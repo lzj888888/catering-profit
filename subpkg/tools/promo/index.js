@@ -306,9 +306,13 @@ Page({
     }
 
     // 第二段：回本（依赖第一段折扣 + 毛利率）
+    // 🔴 R896nzg 交叉审计 B（P0，功夫+我方独立同向）：券类缺每单金额 ⇒ 等效折扣不成立，
+    //   必须在这里断路 back=null —— 绝不回落券面折扣算出「卖越多亏越多」的反向结论。
+    //   主结果段（:292-306）已 fail-closed，两段口径必须一致：缺一份输入就都别给结论。
     let back = null;
     const m = Number(d.marginPct);
-    if (conv.ok && m > 0) {
+    const voucherBlocked = (d.kind === 'voucher' && !(equiv && equiv.ok));
+    if (conv.ok && m > 0 && !voucherBlocked) {
       const common = {
         marginPct: m,
         revenueYuan: Number(d.revenueYuan) || undefined,

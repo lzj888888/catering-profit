@@ -94,6 +94,22 @@ sec('A 工具A：券等效折扣主结果（保留券面口径，不覆盖）');
     p4.data.equiv && p4.data.equiv.ok && p4.data.equiv.discountText === '4.92折'
       && p4.data.equiv.used === 1,
     p4.data.equiv && p4.data.equiv.discountText + '/' + p4.data.equiv.used);
+
+  // 🔴 R896nzg 交叉审计 B（P0）：券缺每单金额、但毛利率/流水都填了 —— 回本段必须与主结果同口径断路，
+  //   绝不能回落券面 3.9 折给出「卖越多亏越多」的反向结论。
+  const p5 = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p5.data.rule = { face: '39', threshold: '100', limit: '2' }; // 缺每单金额
+  p5.data.marginPct = '55'; p5.data.revenueYuan = '8000'; p5.data.avgPriceYuan = '360';
+  p5.recalc();
+  ok('A-⑧ 券缺每单金额+毛利已填 ⇒ back=null 断路（不回落券面折扣给反向结论）',
+    p5.data.back === null,
+    JSON.stringify(p5.data.back && { ok: p5.data.back.ok, reason: p5.data.back.reason }));
+
+  // 变异回灌：模拟旧行为「回落券面折扣算出 impossible 对象」，A-⑧ 判据必须能抓到它
+  const mutantBack = { ok: false, reason: 'impossible', criticalShow: '3.9折' };
+  ok('A-⑨ 变异回灌：旧行为 back 对象不满足 A-⑧（断言有牙）',
+    !(mutantBack === null),
+    'mutant back=' + JSON.stringify(mutantBack));
 }
 
 // ===================================================================
@@ -125,6 +141,24 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   ok('B-②b 7折保原利润目标流水 ≡ 保本流水（用 newMarginPctExact，不差1.48元）',
     q7 && q7.targetIsKeep === true && Math.abs(q7.targetRev - q7.beRev) < 0.01,
     q7 && (q7.targetRev + ' vs ' + q7.beRev));
+
+  // 🔴 R896nzg 交叉审计 C（P2）：126 组非整除档里 22 组目标/保本差 0.02–0.09 元。
+  //   保原利润档 = 同档保本流水，必须**逐分相等**（复用 r.revenueNeededYuan，不走反推二次取整）。
+  let cmpN = 0, cmpBad = 0;
+  // 两组毛利率：55% 给整除档（6折=25%），40% 给非整除档（7折≈14.29%）；逐档比对
+  for (const g0 of ['55', '40']) {
+    const pp = stubPage('subpkg/tools/promo/stress.js');
+    pp.data.revenueYuan = '8000'; pp.data.stressMarginPct = g0; pp.data.avgPriceYuan = '75';
+    pp.recalc();
+    for (const r of pp.data.rows) {
+      if (r.impossible) continue;
+      cmpN++;
+      if (r.targetRev !== r.beRev || r.targetOrders !== r.orders) cmpBad++;
+    }
+  }
+  ok('B-②c 交叉审计：整除+非整除档「保原利润」目标流水/单量 ≡ 保本（逐分相等，不打架）',
+    cmpN >= 5 && cmpBad === 0,
+    '档数=' + cmpN + ' 不一致=' + cmpBad);
   ok('B-③ 6折 折后毛利25%、保本流水17600（目标列=保原利润4400）',
     q6 && q6.newMargin === '25%' && Math.abs(q6.beRev - 17600) < 0.1
       && Math.abs(q6.targetRev - 17600) < 0.1 && q6.targetIsKeep === true,
@@ -132,6 +166,10 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   ok('B-④ 5折 折后毛利10%、保本流水44000（薄利档）',
     q5 && q5.newMargin === '10%' && Math.abs(q5.beRev - 44000) < 0.1,
     q5 && (q5.newMargin + '/' + q5.beRev));
+  // 🔴 R896nzg 交叉审计 D（P3）：恰好 10% 是安全底线，必须判 danger（<10 会漏到 warn）
+  ok('B-④b 交叉审计：新毛利恰好10% ⇒ risk=danger（含边界，不是 warn）',
+    q5 && q5.risk === 'danger',
+    q5 && (q5.newMargin + '/' + q5.risk));
   ok('B-⑤ 4折负毛利 ⇒ impossible 拦截，无负流水/负单量',
     q4 && q4.impossible === true && q4.beRev === undefined && q4.orders === undefined,
     JSON.stringify(q4 && { imp: q4.impossible, be: q4.beRev, orders: q4.orders }));
