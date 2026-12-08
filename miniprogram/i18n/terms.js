@@ -2115,6 +2115,13 @@ const TERMS = {
     stressBeRevHint: '「要卖流水」是打折后的实收（保住现在这些毛利额），不是覆盖房租人工的全成本保本；「要卖几单」按折后每单算（= 要卖流水 ÷ 折后每单），不是 ÷ 现在每单金额',
     stressColOrders: '要卖几单',
     stressColTarget: '目标流水',
+    // 🔴 R896nzl：动态 4 列 —— 填了目标毛利时第 3/4 列换成目标流水/目标单量
+    stressColTargetOrders: '目标单量',
+    // 🔴 R896nzl：判定改成档位列下小标签（表格只留 4 列数据，避免挤）
+    stressTagLoss: '亏',
+    stressTagDanger: '危险',
+    stressTagWarn: '压力',
+    stressTagSafe: '安全',
     stressBaseTag: '现在',
     stressKeepTag: '保原利润',
     stressSafe: '较安全',

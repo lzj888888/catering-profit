@@ -5,7 +5,7 @@
 }
 
 .pw-intro {
-  font-size: 28rpx;
+  font-size: 29rpx;
   color: #5b6472;
   line-height: 1.6;
   padding: 20rpx 24rpx;
@@ -15,7 +15,7 @@
 }
 
 .pw-sec {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 600;
   color: #1f2733;
   margin: 36rpx 0 16rpx;
@@ -48,7 +48,7 @@
 .pw-in {
   flex: 1;
   text-align: right;
-  font-size: 32rpx;
+  font-size: 34rpx;
   color: #1f2733;
   min-height: 96rpx;
   line-height: 96rpx;
@@ -57,12 +57,12 @@
 /* 🔴 R896nzj：placeholder 弱化 —— 淡灰 + 小一号，和真值明显区分，不再被误认为已填 */
 .pw-ph {
   color: #b8b0a5;
-  font-size: 27rpx;
+  font-size: 29rpx;
 }
 
 /* 🔴 R896nzj：直接打折的「我知道折扣直接填」折叠入口 */
 .pw-direct-toggle {
-  font-size: 25rpx;
+  font-size: 27rpx;
   color: #2f6bd8;
   padding: 4rpx 6rpx 16rpx;
   line-height: 1.4;
@@ -70,7 +70,7 @@
 
 /* 🔴 R896nzj：回本段删掉后的跳转引导 */
 .pw-back-link {
-  font-size: 25rpx;
+  font-size: 27rpx;
   color: #2f6bd8;
   padding: 10rpx 6rpx 6rpx;
   line-height: 1.4;
@@ -85,7 +85,7 @@
   margin-top: 16rpx;
 }
 .pw-concl-k {
-  font-size: 27rpx;
+  font-size: 29rpx;
   color: #4a4640;
   font-weight: 700;
 }
@@ -96,7 +96,7 @@
   margin-left: 8rpx;
 }
 .pw-concl-h {
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #8b8378;
   line-height: 1.55;
   margin-top: 8rpx;
@@ -120,7 +120,7 @@
 }
 
 .pw-hint {
-  font-size: 24rpx;
+  font-size: 27rpx;
   color: #8b95a3;
   line-height: 1.55;
   padding: 8rpx 0 12rpx;
@@ -159,7 +159,7 @@
 }
 
 .pw-convert-k {
-  font-size: 28rpx;
+  font-size: 29rpx;
   color: #d7e3f5;
 }
 
@@ -172,7 +172,7 @@
 }
 
 .pw-formula {
-  font-size: 28rpx;
+  font-size: 25rpx;
   color: #eaf1fb;
   margin-top: 10rpx;
   padding: 8rpx 20rpx;
@@ -219,7 +219,7 @@
 .pw-more-toggle {
   text-align: center;
   color: #5b6472;
-  font-size: 28rpx;
+  font-size: 27rpx;
   min-height: 88rpx;
   line-height: 88rpx;
   margin-top: 16rpx;

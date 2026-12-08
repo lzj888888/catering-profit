@@ -55,32 +55,37 @@
     <!-- 多档并排对比表 -->
     <view class="st-sec">{{t.stressSecTable}}</view>
     <view class="st-table" id="resultArea">
+      <!-- 🔴 R896nzl：动态 4 列 —— 填了目标毛利就显示「目标流水/目标单量」，
+           没填显示「要卖流水/要卖几单」。5 列在 375pt 屏放不下 27rpx 字号。 -->
       <view class="st-th">
         <text class="st-c1">{{t.stressColTier}}</text>
         <text class="st-c2">{{t.stressColNewMargin}}</text>
-        <text class="st-c2">{{t.stressColBeRev}}</text>
-        <text class="st-c2">{{t.stressColOrders}}</text>
-        <text class="st-c2">{{t.stressColTarget}}</text>
+        <text class="st-c2">{{hasTarget ? t.stressColTarget : t.stressColBeRev}}</text>
+        <text class="st-c2">{{hasTarget ? t.stressColTargetOrders : t.stressColOrders}}</text>
       </view>
       <view class="st-tr {{item.isBase ? 'st-base' : ''}} {{item.isCritical ? 'st-critical' : ''}} {{item.risk === 'danger' ? 'st-danger' : ''}} {{item.risk === 'warn' ? 'st-warn' : ''}}"
            wx:for="{{rows}}" wx:key="key">
         <view class="st-c1">
           <text class="st-tier">{{item.tier}}</text>
+          <!-- 🔴 R896nzl：判定改成档位列下小标签，表格只留 4 列数据（27rpx 字号放得下） -->
           <text class="st-tag" wx:if="{{item.isCritical}}">{{t.stressCriticalTag}}</text>
+          <text class="st-tag st-tag-bad" wx:elif="{{item.impossible}}">{{t.stressTagLoss}}</text>
+          <text class="st-tag st-tag-warn" wx:elif="{{item.risk === 'warn'}}">{{t.stressTagWarn}}</text>
+          <text class="st-tag st-tag-safe" wx:elif="{{item.risk === 'safe' && !item.isBase}}">{{t.stressTagSafe}}</text>
         </view>
+        <text class="st-c2">{{item.newMargin}}</text>
         <block wx:if="{{item.impossible}}">
           <text class="st-c2 st-no">—</text>
           <text class="st-c2 st-no">—</text>
-          <text class="st-c2 st-no">—</text>
-          <text class="st-c2 st-verdict {{item.risk === 'critical' ? 'st-v-crit' : 'st-v-no'}}">{{item.verdict}}</text>
         </block>
         <block wx:else>
-          <text class="st-c2">{{item.newMargin}}</text>
-          <text class="st-c2">{{item.beRev}}</text>
-          <text class="st-c2">{{item.orders}}{{t.stressOrdersUnit}}</text>
           <text class="st-c2">
-            <text wx:if="{{item.targetRev}}">{{item.targetRev}}</text>
-            <text wx:else>{{t.stressNoTarget}}</text>
+            <text wx:if="{{hasTarget}}">{{item.targetRev || t.stressNoTarget}}</text>
+            <text wx:else>{{item.beRev}}</text>
+          </text>
+          <text class="st-c2">
+            <text wx:if="{{hasTarget}}">{{item.targetOrders || t.stressNoTarget}}{{t.stressOrdersUnit}}</text>
+            <text wx:else>{{item.orders}}{{t.stressOrdersUnit}}</text>
           </text>
         </block>
       </view>
@@ -89,21 +94,24 @@
         <view class="st-tr st-custom {{customRow.isCritical ? 'st-critical' : ''}} {{customRow.risk === 'danger' ? 'st-danger' : ''}} {{customRow.risk === 'warn' ? 'st-warn' : ''}}">
           <view class="st-c1">
             <text class="st-tier">{{customRow.tier}}</text>
-            <text class="st-tag st-tag-custom">{{t.stressCustomTag}}</text>
+            <!-- 🔴 R896nzl：自定义行也要显示风险（亏优先于「自定义」标签，否则老板看不出这档在亏） -->
+            <text class="st-tag" wx:if="{{customRow.isCritical}}">{{t.stressCriticalTag}}</text>
+            <text class="st-tag st-tag-bad" wx:elif="{{customRow.impossible}}">{{t.stressTagLoss}}</text>
+            <text class="st-tag st-tag-custom" wx:else>{{t.stressCustomTag}}</text>
           </view>
+          <text class="st-c2">{{customRow.newMargin}}</text>
           <block wx:if="{{customRow.impossible}}">
             <text class="st-c2 st-no">—</text>
             <text class="st-c2 st-no">—</text>
-            <text class="st-c2 st-no">—</text>
-            <text class="st-c2 st-verdict {{customRow.risk === 'critical' ? 'st-v-crit' : 'st-v-no'}}">{{customRow.verdict}}</text>
           </block>
           <block wx:else>
-            <text class="st-c2">{{customRow.newMargin}}</text>
-            <text class="st-c2">{{customRow.beRev}}</text>
-            <text class="st-c2">{{customRow.orders}}{{t.stressOrdersUnit}}</text>
             <text class="st-c2">
-              <text wx:if="{{customRow.targetRev}}">{{customRow.targetRev}}</text>
-              <text wx:else>{{t.stressNoTarget}}</text>
+              <text wx:if="{{hasTarget}}">{{customRow.targetRev || t.stressNoTarget}}</text>
+              <text wx:else>{{customRow.beRev}}</text>
+            </text>
+            <text class="st-c2">
+              <text wx:if="{{hasTarget}}">{{customRow.targetOrders || t.stressNoTarget}}{{t.stressOrdersUnit}}</text>
+              <text wx:else>{{customRow.orders}}{{t.stressOrdersUnit}}</text>
             </text>
           </block>
         </view>

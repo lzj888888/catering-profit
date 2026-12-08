@@ -8,13 +8,13 @@
   font-size: 28rpx;
 }
 .st-intro {
-  font-size: 27rpx;
+  font-size: 29rpx;
   color: #6b6157;
   line-height: 1.6;
   padding-bottom: 20rpx;
 }
 .st-sec {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: #1e3a5f;
   margin: 24rpx 0 12rpx;
@@ -31,30 +31,30 @@
 .st-lbl {
   width: 250rpx;
   flex-shrink: 0;
-  font-size: 27rpx;
+  font-size: 29rpx;
   color: #4a4640;
 }
 .st-in {
   flex: 1;
   min-width: 0;
-  font-size: 30rpx;
+  font-size: 34rpx;
   color: #1e3a5f;
   text-align: right;
 }
 /* 🔴 R896nzj：placeholder 弱化 —— 淡灰 + 小一号，和真值（深蓝 30rpx）明显区分，不再被误认为已填 */
 .st-ph {
   color: #b8b0a5;
-  font-size: 26rpx;
+  font-size: 28rpx;
 }
 .st-unit {
   width: 44rpx;
   flex-shrink: 0;
   text-align: right;
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: #8b8378;
 }
 .st-hint {
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #938b80;
   line-height: 1.5;
   padding: 0 6rpx 12rpx;
@@ -62,7 +62,7 @@
 .st-empty {
   text-align: center;
   color: #938b80;
-  font-size: 27rpx;
+  font-size: 29rpx;
   padding: 60rpx 20rpx;
   line-height: 1.6;
 }
@@ -83,12 +83,12 @@
 .st-th {
   background: #f0ece2;
   color: #6b6157;
-  font-size: 23rpx;
+  font-size: 26rpx;
   font-weight: 700;
   min-height: 72rpx;
 }
 .st-c1 {
-  width: 140rpx;
+  width: 120rpx;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -99,11 +99,11 @@
   flex: 1;
   min-width: 0;
   text-align: center;
-  font-size: 25rpx;
+  font-size: 27rpx;
   overflow: hidden;
 }
 .st-tier {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #1e3a5f;
 }
@@ -117,19 +117,28 @@
 }
 .st-tag {
   display: block;
-  font-size: 19rpx;
+  font-size: 22rpx;
   line-height: 1.3;
   color: #c9931a;
   font-weight: 700;
   margin-top: 2rpx;
 }
 .st-tag-custom { color: #2f6bd8; }
+/* 🔴 R896nzl：判定短标签（亏/危险/压力/安全），替代原第 5 列，让表格回到 4 列 */
+.st-tag-bad { color: #b4472f; }
+.st-tag-warn { color: #c9931a; }
+.st-tag-safe { color: #3f8a5c; }
 /* 自定义档：淡蓝底，与固定档区分 */
-.st-custom { background: #f2f6fd; }
+/* 自定义档：左侧蓝条标记「这是你自己填的」，但**不设背景色** ——
+   否则会盖掉 st-warn/st-danger 的警示底色，老板看不出这档有风险（R896nzl 实测踩到）。 */
+.st-custom { border-left: 6rpx solid #2f6bd8; }
 .st-v-crit { color: #c9931a; }
 .st-no { color: #b8b0a5; }
-.st-verdict { font-size: 22rpx; line-height: 1.25; }
+.st-verdict { font-size: 24rpx; line-height: 1.25; }
 .st-v-no { color: #b4472f; }
+/* 🔴 R896nzl：4 列后判定进表格列，按风险给色（原来只在图例里） */
+.st-v-safe { color: #3f8a5c; }
+.st-v-warn { color: #c9931a; }
 .st-legend {
   display: flex;
   flex-wrap: wrap;
@@ -139,7 +148,7 @@
 .st-lg {
   display: flex;
   align-items: center;
-  font-size: 23rpx;
+  font-size: 25rpx;
   color: #6b6157;
 }
 .st-dot {
@@ -153,7 +162,7 @@
 .st-dot-danger { background: #c4472b; }
 .st-dot-crit { background: #c9931a; border: 2rpx solid #8a6410; }
 .st-crit {
-  font-size: 25rpx;
+  font-size: 27rpx;
   color: #b4472f;
   background: #fdf0ee;
   border-radius: 10rpx;
@@ -163,13 +172,13 @@
 }
 /* 🔴 R896nzj：口径标注（要卖流水 ≠ 覆盖房租人工的全成本保本） */
 .st-scope {
-  font-size: 23rpx;
+  font-size: 25rpx;
   color: #8b8378;
   line-height: 1.55;
   padding: 12rpx 4rpx 0;
 }
 .st-foot {
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #938b80;
   line-height: 1.6;
   margin-top: 30rpx;
@@ -177,7 +186,7 @@
 .st-goconvert {
   text-align: center;
   color: #2f6bd8;
-  font-size: 28rpx;
+  font-size: 30rpx;
   padding: 30rpx 0;
 }
 .st-goconvert-tap { opacity: 0.6; }

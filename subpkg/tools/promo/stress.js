@@ -51,6 +51,11 @@ Page({
       stressBeRevHint: t.stressBeRevHint,
       stressColOrders: t.stressColOrders,
       stressColTarget: t.stressColTarget,
+      stressColTargetOrders: t.stressColTargetOrders,
+      stressTagLoss: t.stressTagLoss,
+      stressTagDanger: t.stressTagDanger,
+      stressTagWarn: t.stressTagWarn,
+      stressTagSafe: t.stressTagSafe,
       stressColVerdict: t.stressColVerdict,
       stressBaseTag: t.stressBaseTag,
       stressKeepTag: t.stressKeepTag,
@@ -87,6 +92,9 @@ Page({
     customRow: null,
     customBad: false,
     criticalText: '',
+    // 🔴 R896nzl：填了目标毛利 ⇒ 表格第 3/4 列换成「目标流水/目标单量」，
+    //   否则只显示「要卖流水/要卖几单」。5 列在 375pt 屏放不下 27rpx 字号，动态 4 列才够。
+    hasTarget: false,
     ready: false,
     bad: false,
   },
@@ -274,6 +282,7 @@ Page({
       rows: rows,
       customRow: customRow,
       customBad: customBad,
+      hasTarget: targetRaw !== '',
       criticalText: t.stressCriticalPrefix + String(Number(critical.toFixed(2))) + t.promoZheUnit,
       ready: true, bad: false,
     });
