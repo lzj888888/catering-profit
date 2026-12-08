@@ -15,7 +15,7 @@
 // 🔴 输入即重算，不设计算按钮；一次 setData 同帧落全部结果（防 R759 丢数形态回潮）。
 
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
-const { promoCalc, targetRevenueForProfit, round2, round4 } = require('../../../utils/promoCalc.js');
+const { promoCalc, targetRevenueForProfit, promoEffect, reverseFromMargin, round2, round4 } = require('../../../utils/promoCalc.js');
 
 const t = TERMS.card;
 
@@ -70,6 +70,43 @@ Page({
       stressCustomBad: t.stressCustomBad,
       stressCustomTag: t.stressCustomTag,
       stressNoTarget: t.stressNoTarget,
+      // ===== 🔴 R896nzl：赔赚 / 倒推从 A 页合并过来，术语原样复用 =====
+      stFoldShow: t.stFoldShow,
+      stFoldHide: t.stFoldHide,
+      stPickedPrefix: t.stPickedPrefix,
+      stPickedSuffix: t.stPickedSuffix,
+      stPickFirst: t.stPickFirst,
+      stEffectEmpty: t.stEffectEmpty,
+      promoSecEffect: t.promoSecEffect,
+      promoEffectIntro: t.promoEffectIntro,
+      promoEffectExpLabel: t.promoEffectExpLabel,
+      promoEffectExpHint: t.promoEffectExpHint,
+      promoEffectDaysLabel: t.promoEffectDaysLabel,
+      promoEffectDaysUnit: t.promoEffectDaysUnit,
+      promoEffectOnceLabel: t.promoEffectOnceLabel,
+      promoEffectOnceHint: t.promoEffectOnceHint,
+      promoBaselineMissing: t.promoBaselineMissing,
+      promoEffectBad: t.promoEffectBad,
+      promoEffectProfit: t.promoEffectProfit,
+      promoEffectLoss: t.promoEffectLoss,
+      promoEffectOriginal: t.promoEffectOriginal,
+      promoEffectPromo: t.promoEffectPromo,
+      promoEffectGrossDiff: t.promoEffectGrossDiff,
+      promoEffectInvest: t.promoEffectInvest,
+      promoEffectBreakEven: t.promoEffectBreakEven,
+      promoEffectBreakEvenHint: t.promoEffectBreakEvenHint,
+      promoSecReverse: t.promoSecReverse,
+      promoReverseIntro: t.promoReverseIntro,
+      promoTargetMarginLabel: t.promoTargetMarginLabel,
+      promoTargetMarginHint: t.promoTargetMarginHint,
+      promoReverseEmpty: t.promoReverseEmpty,
+      promoReverseBad: t.promoReverseBad,
+      promoResReverseDiscount: t.promoResReverseDiscount,
+      promoResReverseNeed: t.promoResReverseNeed,
+      promoResOrders: t.promoResOrders,
+      promoResTraffic: t.promoResTraffic,
+      promoYuanUnit: t.promoYuanUnit,
+      promoOrdersUnit: t.promoOrdersUnit,
       stressCriticalPrefix: t.stressCriticalPrefix,
       stressEmpty: t.stressEmpty,
       stressBad: t.stressBad,
@@ -95,6 +132,20 @@ Page({
     // 🔴 R896nzl：填了目标毛利 ⇒ 表格第 3/4 列换成「目标流水/目标单量」，
     //   否则只显示「要卖流水/要卖几单」。5 列在 375pt 屏放不下 27rpx 字号，动态 4 列才够。
     hasTarget: false,
+    // ===== 🔴 R896nzl：从 A 页合并过来的「赔赚 / 倒推」（避免老板两页来回跳、同一组数据填两遍）=====
+    //   赔赚需要「做哪一档」⇒ 老板点表格行选中；不选中就提示先选。
+    selectedKey: '',
+    selectedZhe: 0,
+    showEffect: false,
+    showReverse: false,
+    // 赔赚三填（现在流水/毛利率/每单金额直接复用上面的输入，不再重填）
+    expectedRevenueYuan: '',
+    days: '',
+    oneTimeCostYuan: '',
+    effect: null,
+    // 倒推一填（现在毛利率复用上面的输入）
+    targetMarginPct: '',
+    reverse: null,
     ready: false,
     bad: false,
   },
@@ -167,6 +218,8 @@ Page({
         revenueYuan: rev, avgPriceYuan: price });
       const row = {
         key: keyOf(tierD),
+        // 🔴 R896nzl：带上折扣系数，供表格行点击选中（赔赚段要用这一档）
+        zhe: tierD,
         tier: this.asZhe(tierD) || t.stressBaseTag,
         isBase: Math.abs(tierD - 1) < 0.0005,
         // 临界档：标黄「保本线」，折后毛利应为 0（浮点可能 -0.00）
@@ -237,6 +290,7 @@ Page({
           revenueYuan: rev, avgPriceYuan: price });
         customRow = {
           key: 'custom',
+          zhe: cd,
           // 🔴 R896nzj 审计修：自定义填 10 折时不能回落成「现在」（老板是主动填的），直接显示「10折」
           tier: this.asZhe(cd) || '10' + t.promoZheUnit,
           isCustom: true,
@@ -278,13 +332,70 @@ Page({
       }
     }
 
+    // ===== 🔴 R896nzl：赔赚（从 A 页合并）=====
+    //   用「老板点选的那一档」算活动后毛利率；现在流水/毛利率/每单金额直接复用上面的输入。
+    //   不选中档 ⇒ effect=null，页面提示「先在上面点一档」——不猜、不默认第一档。
+    let effect = null;
+    const expRaw = String(d.expectedRevenueYuan == null ? '' : d.expectedRevenueYuan).trim();
+    const daysRaw = String(d.days == null ? '' : d.days).trim();
+    const selZhe = Number(d.selectedZhe);
+    if (selZhe > 0 && selZhe <= 1 && expRaw !== '' && daysRaw !== '' && rev > 0) {
+      const rc = promoCalc({ marginPct: g0, discount: selZhe, revenueYuan: rev, avgPriceYuan: price });
+      if (rc && rc.ok) {
+        const eff = promoEffect({
+          marginPct: g0,
+          newMarginPct: rc.newMarginPct,
+          newMarginPctExact: rc.newMarginPctExact,
+          baselineRevenueYuan: rev,
+          expectedRevenueYuan: Number(expRaw),
+          days: Number(daysRaw),
+          oneTimeCostYuan: d.oneTimeCostYuan,
+        });
+        if (eff && eff.ok) {
+          eff.netText = (eff.netDiff > 0 ? '+' : '') + eff.netDiff;
+          eff.grossDiffText = (eff.grossDiff > 0 ? '+' : '') + eff.grossDiff;
+        }
+        effect = eff;
+      }
+    }
+
+    // ===== 🔴 R896nzl：倒推（从 A 页合并）——只需现在毛利率 + 活动后毛利率，不依赖选中档 =====
+    let reverse = null;
+    const tm = Number(d.targetMarginPct);
+    if (g0 > 0 && tm > 0) {
+      const rr = reverseFromMargin({
+        marginPct: g0, targetMarginPct: tm,
+        revenueYuan: rev || undefined,
+        avgPriceYuan: price || undefined,
+      });
+      if (rr && rr.ok) rr.discountText = this.asZhe(rr.discount);
+      reverse = rr;
+    }
+
     this.setData({
       rows: rows,
       customRow: customRow,
       customBad: customBad,
       hasTarget: targetRaw !== '',
+      effect: effect,
+      reverse: reverse,
       criticalText: t.stressCriticalPrefix + String(Number(critical.toFixed(2))) + t.promoZheUnit,
       ready: true, bad: false,
     });
   },
+
+  // 🔴 R896nzl：点表格行选中一档 —— 赔赚段用这一档算。再点一次取消。「现在」行不可选（不促销）。
+  selectRow(e) {
+    const key = e.currentTarget.dataset.key;
+    const zhe = Number(e.currentTarget.dataset.zhe);
+    if (!(zhe > 0) || zhe >= 1) return;
+    const same = this.data.selectedKey === key;
+    this.setData({
+      selectedKey: same ? '' : key,
+      selectedZhe: same ? 0 : zhe,
+    }, () => this.recalc());
+  },
+
+  toggleEffect() { this.setData({ showEffect: !this.data.showEffect }); },
+  toggleReverse() { this.setData({ showReverse: !this.data.showReverse }); },
 });

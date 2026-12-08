@@ -238,8 +238,8 @@ Page({
 
   goStress() { wx.navigateTo({ url: '/subpkg/tools/promo/stress' }); },
 
-  // R896nzi：首屏瘦身——折叠/展开「回本 / 倒推 / 赔赚」，不影响任何重算
-  toggleMore() { this.setData({ showMore: !this.data.showMore }); },
+  // 🔴 R896nzl：原 toggleMore（折叠回本/倒推/赔赚）已删 —— 三段整体搬到压力测试页，
+  //   A 页不再有折叠区，首屏即全部内容。
 
   // 🔴 R896nzj：键盘「完成」= 收键盘 + 滚回顶部（大字结果在顶部，别被键盘挡着）
   onConfirm() {

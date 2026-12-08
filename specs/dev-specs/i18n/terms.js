@@ -1951,7 +1951,7 @@ const TERMS = {
     //          然后有一个是做活动降低毛利率了，需要多少回到原来的利润水平。」
     promoIntro: '选活动、填规则，立刻算出这一单相当于几折。不用填任何店里数据。',
     // 第一段（主）：活动 → 几折
-    promoSecConvert: '一、这个活动相当于几折',
+    promoSecConvert: '这个活动相当于几折',
     promoKindLabel: '活动形式',
     promoKindOff: '直接打折',
     promoKindThreshold: '满多少减多少',
@@ -2085,7 +2085,7 @@ const TERMS = {
     promoEffectBreakEvenHint: '低于这个实收，这活动就是白忙（不含一次性投入）',
     // 🔴 R761 第三段：李老师原话「毛利率变20%，要做多少流水覆盖原来水平」——
     //   直接填活动后毛利率，反算要打几折、流水×几倍、单量×几倍。
-    promoSecReverse: '三、我已经知道活动后毛利率，倒推要做多少',
+    promoSecReverse: '我已经知道活动后毛利率，倒推要打几折',
     promoReverseIntro: '比如正常毛利50%，做活动后只剩20%，填20就能倒推',
     promoTargetMarginLabel: '活动后毛利率',
     promoTargetMarginHint: '活动做完，每一百块流水里还剩多少毛利',
@@ -2122,6 +2122,13 @@ const TERMS = {
     stressTagDanger: '危险',
     stressTagWarn: '压力',
     stressTagSafe: '安全',
+    // 🔴 R896nzl：赔赚/倒推从 A 页合并到 B 页 —— 折叠开关 + 选中档提示
+    stFoldShow: '展开 ›',
+    stFoldHide: '收起 ⌃',
+    stPickedPrefix: '这一档按 ',
+    stPickedSuffix: ' 算',
+    stPickFirst: '先在上面表格点一档折扣，这里才算得出赔赚',
+    stEffectEmpty: '填活动后预计每天实收和天数，这里出预计赔赚',
     stressBaseTag: '现在',
     stressKeepTag: '保原利润',
     stressSafe: '较安全',

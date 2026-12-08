@@ -63,9 +63,11 @@ sec('B 第三段：填活动后毛利率反算（李老师原话）');
     r && r.ok && Math.abs(r.revenueMultiple - 2.5) < 0.01 && Math.abs(r.trafficMultiple - 4) < 0.01
       && Math.abs(r.revenueNeededYuan - 20000) < 0.01 && r.ordersNow === 40 && r.ordersNeeded === 160,
     r && r.ok ? (r.revenueMultiple + '/' + r.trafficMultiple + '/' + r.revenueNeededYuan) : (r && r.reason));
+  // 🔴 R896nzl：第三段（倒推）已从 promo/index 搬到 promo/stress（与压力测试合并）⇒ 改查 stress.wxml
+  const stW = fs.readFileSync('subpkg/tools/promo/stress.wxml', 'utf8');
   ok('B-③ 第三段结果接在页面上（折扣/流水/单量/客流）',
-    pw.indexOf('reverse.discountText') >= 0 && pw.indexOf('reverse.revenueNeededYuan') >= 0
-      && pw.indexOf('reverse.ordersNeeded') >= 0 && pw.indexOf('reverse.trafficUpliftPct') >= 0);
+    stW.indexOf('reverse.discountText') >= 0 && stW.indexOf('reverse.revenueNeededYuan') >= 0
+      && stW.indexOf('reverse.ordersNeeded') >= 0 && stW.indexOf('reverse.trafficUpliftPct') >= 0);
 }
 
 sec('C 三段彼此独立 + 反恒真');

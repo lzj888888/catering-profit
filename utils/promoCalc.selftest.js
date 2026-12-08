@@ -279,6 +279,9 @@ sec('J 页面接线（subpkg/tools/promo）');
   const WXML = path.join(__dirname, '..', 'subpkg/tools/promo/index.wxml');
   const pj = fs.existsSync(PAGE) ? fs.readFileSync(PAGE, 'utf8') : '';
   const pw = fs.existsSync(WXML) ? fs.readFileSync(WXML, 'utf8') : '';
+  // 🔴 R896nzl：赔赚/倒推整段搬到 promo/stress（与压力测试合并）⇒ 这几段改查 stress 页
+  const stJ = fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/stress.js'), 'utf8');
+  const stW = fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/stress.wxml'), 'utf8');
   check('J-① 页面文件存在（js + wxml）', !!pj && !!pw);
   // 🔴 核心卖点：零数据依赖。页面一旦 require api.js，没建店的老板就用不了，拉新入口作废。
   check('J-② 🔴 页面不 require api.js（零数据依赖，新用户没建店也能用）',
@@ -295,15 +298,16 @@ sec('J 页面接线（subpkg/tools/promo）');
   // 毛利率为空 ⇒ 回本区 null（不显示 0）；但换算区不受影响 —— 两段分离
   // 🔴 R896nzj（双裁裁定）：A 页①回本段的**结果展示**已删（与压力测试页重复），
   //   back 仍在 js 里算（赔赚段要用活动后毛利率），但 wxml 不再展示回本空态，改为跳转引导。
+  // 🔴 R896nzl：赔赚整段搬到 stress 页 ⇒ 改判「A 页无回本展示 + stress 页有赔赚折叠」
   check('J-⑦ 毛利率为空 ⇒ back=null（js 层仍守，不显示假数）',
-    /back: null/.test(pj) && /promoBackGoStress/.test(pw));
-  check('J-⑧ 回本结果展示已移到压力测试页，A 页只保留跳转引导',
-    pw.indexOf('back.newMarginPct') < 0 && pw.indexOf('promoBackGoStress') >= 0
-      && pj.indexOf('let back = null') >= 0);
+    /back: null/.test(pj) && stW.indexOf('promoSecEffect') >= 0);
+  check('J-⑧ 回本/赔赚结果展示在压力测试页，A 页不再展示',
+    pw.indexOf('back.newMarginPct') < 0 && stW.indexOf('effect.netText') >= 0
+      && stJ.indexOf('promoEffect') >= 0);
   // R761 新增：第三段反算 + 代金券实付口径 + 限用提示都接进页面了
-  check('J-⑨ R761 第三段反算接进页面（目标毛利率输入 + reverse 结果）',
-    pw.indexOf('data-f="targetMarginPct"') >= 0 && pw.indexOf('reverse.discountText') >= 0
-      && pj.indexOf('reverseFromMargin') >= 0);
+  check('J-⑨ R761 第三段反算接进页面（目标毛利率输入 + reverse 结果，R896nzl 起在 stress 页）',
+    stW.indexOf('data-f="targetMarginPct"') >= 0 && stW.indexOf('reverse.discountText') >= 0
+      && stJ.indexOf('reverseFromMargin') >= 0);
   check('J-⑩ R761 代金券实付口径 + 限用提示接进页面',
     pw.indexOf('data-f="limit"') >= 0 && pw.indexOf('conv.limitInfo.maxSpend') >= 0);
   // 🔴 R763（R762 审计 P0）：满减客单价必须在第一段接线，且提示上屏
@@ -318,13 +322,12 @@ sec('J 页面接线（subpkg/tools/promo）');
   check('J-⑭ R764 赠品接线（data-f="giftValue" / "giftCostPct" + show.giftValue）',
     pw.indexOf('data-f="giftValue"') >= 0 && pw.indexOf('data-f="giftCostPct"') >= 0
       && /gift:\s*\{[^}]*giftValue:\s*true/.test(pj));
-  check('J-⑮ R764 第四段输入接线（预计实收/天数/一次性投入/固定成本）',
-    pw.indexOf('data-f="expectedRevenueYuan"') >= 0 && pw.indexOf('data-f="days"') >= 0
-      && pw.indexOf('data-f="oneTimeCostYuan"') >= 0 && pw.indexOf('data-f="fixedCostPerDay"') < 0
-      && pw.indexOf('promoDiscountNote') >= 0);
-  check('J-⑯ R764 第四段结果上屏（netText / originalGross / breakEvenDailyYuan）',
-    pw.indexOf('effect.netText') >= 0 && pw.indexOf('effect.originalGross') >= 0
-      && pw.indexOf('effect.breakEvenDailyYuan') >= 0 && pj.indexOf('promoEffect') >= 0);
+  check('J-⑮ R764 第四段输入接线（预计实收/天数/一次性投入，R896nzl 起在 stress 页）',
+    stW.indexOf('data-f="expectedRevenueYuan"') >= 0 && stW.indexOf('data-f="days"') >= 0
+      && stW.indexOf('data-f="oneTimeCostYuan"') >= 0 && stW.indexOf('data-f="fixedCostPerDay"') < 0);
+  check('J-⑯ R764 第四段结果上屏（netText / originalGross / breakEvenDailyYuan，在 stress 页）',
+    stW.indexOf('effect.netText') >= 0 && stW.indexOf('effect.originalGross') >= 0
+      && stW.indexOf('effect.breakEvenDailyYuan') >= 0 && stJ.indexOf('promoEffect') >= 0);
   // 🔴 R896nzj：A 页删了回本展示后，「原价流水口径 + 临界是否亏损」这两项在 A 页不再上屏；
   //   改由压力测试页承载口径标注（stressBeRevHint 明说不是全成本保本）。
   check('J-⑰ R764 保本线原价口径改由压力测试页承载（A 页回本展示已删）',

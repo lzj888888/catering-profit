@@ -254,26 +254,43 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   // 🔴 R896nzi 首屏瘦身（李老师真机反馈「满屏字、和以前没区别」）：
   //   首屏只留速算窗；回本/倒推/赔赚默认折叠。守卫钉死形态，防止下轮又摊开。
   const pgLean = stubPage('subpkg/tools/promo/index.js');
-  ok('B-⑮ 首屏默认折叠（showMore=false），toggleMore 是真开关',
-    pgLean.data.showMore === false && typeof pgLean.toggleMore === 'function',
-    'showMore=' + pgLean.data.showMore);
-  pgLean.toggleMore();
-  ok('B-⑯ toggleMore 翻转 showMore（false→true）', pgLean.data.showMore === true);
-  const secBackPos = idxWxml.indexOf('{{t.promoSecBack}}');
-  const foldStart = idxWxml.indexOf('wx:if="{{showMore}}"');
-  const foldEnd = idxWxml.indexOf('/R896nzi 折叠段');
-  ok('B-⑰ 回本段被包进 showMore 折叠块（首屏不再满屏字）',
-    foldStart >= 0 && foldEnd > foldStart && secBackPos > foldStart && secBackPos < foldEnd,
-    'foldStart=' + foldStart + ' secBack=' + secBackPos + ' foldEnd=' + foldEnd);
+  // 🔴 R896nzl：赔赚/倒推整段搬到 B 页后，A 页不再有折叠区 —— 首屏就是全部内容。
+  //   断言随之改写：A 页必须**没有**折叠残留；折叠在 B 页，且默认收起。
+  ok('B-⑮ A 页不再有折叠区（赔赚/倒推已搬到 B 页，首屏即全部）',
+    idxWxml.indexOf('wx:if="{{showMore}}"') < 0
+      && idxWxml.indexOf('toggleMore') < 0
+      && idxWxml.indexOf('promoSecEffect') < 0
+      && idxWxml.indexOf('promoSecReverse') < 0,
+    'showMore=' + (idxWxml.indexOf('wx:if="{{showMore}}"') >= 0)
+      + ' SecEffect=' + (idxWxml.indexOf('promoSecEffect') >= 0));
+
+  // B 页两个折叠块必须默认收起（showEffect/showReverse 初值 false）+ 真开关
+  const pgStress = stubPage('subpkg/tools/promo/stress.js');
+  ok('B-⑯ B 页赔赚/倒推默认收起（showEffect/showReverse=false）且是真开关',
+    pgStress.data.showEffect === false && pgStress.data.showReverse === false
+      && typeof pgStress.toggleEffect === 'function'
+      && typeof pgStress.toggleReverse === 'function',
+    'effect=' + pgStress.data.showEffect + ' reverse=' + pgStress.data.showReverse);
+  pgStress.toggleEffect();
+  pgStress.toggleReverse();
+  ok('B-⑯b toggleEffect/toggleReverse 真能翻转',
+    pgStress.data.showEffect === true && pgStress.data.showReverse === true);
+
+  ok('B-⑰ B 页赔赚/倒推两段都包在折叠块内（首屏只留多档表）',
+    stWxml.indexOf('wx:if="{{showEffect}}"') >= 0 && stWxml.indexOf('wx:if="{{showReverse}}"') >= 0,
+    'effectFold=' + (stWxml.indexOf('wx:if="{{showEffect}}"') >= 0)
+      + ' reverseFold=' + (stWxml.indexOf('wx:if="{{showReverse}}"') >= 0));
+
   const introNow = fs.readFileSync(path.join(__dirname, '..', 'miniprogram', 'i18n', 'terms.js'), 'utf8');
   // 只钉 promoIntro 这一行——promoDiscountNote 里的「往下填完『是赚还是赔』」是结果区防误导，不在本断言范围
   const introLine = (introNow.match(/promoIntro:\s*'([^']*)'/) || [])[1] || '';
   ok('B-⑱ intro 不再诱导「往下填」（首屏即出结果）',
     introLine.indexOf('往下填') < 0 && introLine.indexOf('立刻算出这一单相当于几折') >= 0,
     introLine);
-  // 变异回灌：若把回本段移出折叠块（secBack 在 foldStart 之前），B-⑰ 必须转红
-  ok('B-⑲ 变异回灌：回本段摆在折叠块之外 ⇒ B-⑰ 判据不成立（断言有牙）',
-    !(secBackPos < foldStart));
+  // 变异回灌：若把赔赚段搬回 A 页（idxWxml 里出现 promoSecEffect），B-⑮ 必须转红
+  const mutantA = idxWxml + '{{t.promoSecEffect}}';
+  ok('B-⑲ 变异回灌：赔赚段搬回 A 页 ⇒ B-⑮ 判据不成立（断言有牙）',
+    mutantA.indexOf('promoSecEffect') >= 0);
 
   // ===== 🔴 R896nzj 双裁落地守卫（李老师「开始改那7项」）=====
   const idxW = fs.readFileSync(path.join(__dirname, '..', 'subpkg', 'tools', 'promo', 'index.wxml'), 'utf8');
@@ -307,11 +324,11 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
 
   // C-⑤ A 页①回本段的空态/劝停/结果块已删（保本流水/要卖几单只留在压力测试页，不再两处各算一遍）
   //   注：倒推段（③）的 promoResRevenue 是反推结果，属 A 页独有，保留 —— 不能用它判红。
-  ok('C-⑤ A 页①回本段已删（空态/劝停标记消失，改为跳转引导）',
-    idxW.indexOf('t.promoBackEmpty') < 0 && idxW.indexOf('t.promoBackBad') < 0
-      && idxW.indexOf('t.promoBackGoStress') >= 0,
-    'BackEmpty=' + (idxW.indexOf('t.promoBackEmpty') >= 0)
-      + ' 跳转引导=' + (idxW.indexOf('t.promoBackGoStress') >= 0));
+  ok('C-⑤ A 页只留换算（回本/赔赚/倒推全搬到 B 页，连店铺数据输入都不再重复）',
+    idxW.indexOf('t.promoBackEmpty') < 0 && idxW.indexOf('t.promoSecEffect') < 0
+      && idxW.indexOf('t.promoSecReverse') < 0 && idxW.indexOf('data-f="marginPct"') < 0,
+    'SecEffect=' + (idxW.indexOf('t.promoSecEffect') >= 0)
+      + ' marginPct输入=' + (idxW.indexOf('data-f="marginPct"') >= 0));
 
   // C-⑥ 零数据通用结论（删了回本段，仍要给「能不能接」的判断依据）
   ok('C-⑥ A 页有零数据通用结论「通用保本毛利率」+ 跳转按钮',
@@ -322,10 +339,10 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   ok('C-⑦ 压力测试标注「要卖流水」口径（非全成本保本）',
     stW.indexOf('t.stressBeRevHint') >= 0);
 
-  // C-⑧ 变异回灌：把回本结果塞回 A 页 ⇒ C-⑤ 必须转红（断言有牙）
-  const mutantW = idxW.replace('{{t.promoBackGoStress}}', '{{t.promoResRevenue}}');
-  ok('C-⑧ 变异回灌：回本结果塞回 A 页 ⇒ C-⑤ 判据不成立（断言有牙）',
-    mutantW.indexOf('t.promoResRevenue') >= 0);
+  // C-⑧ 变异回灌：把赔赚段塞回 A 页 ⇒ C-⑤ 必须转红（断言有牙）
+  const mutantW = idxW + '{{t.promoSecEffect}}';
+  ok('C-⑧ 变异回灌：赔赚段塞回 A 页 ⇒ C-⑤ 判据不成立（断言有牙）',
+    mutantW.indexOf('t.promoSecEffect') >= 0);
 }
 
 console.log('\n==== 活动重构守卫：' + pass + ' 通过 / ' + failN + ' 失败 ====');

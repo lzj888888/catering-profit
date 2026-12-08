@@ -177,6 +177,85 @@
   line-height: 1.55;
   padding: 12rpx 4rpx 0;
 }
+
+/* ===== 🔴 R896nzl：赔赚 / 倒推折叠块（从 A 页合并）===== */
+.st-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f0ece2;
+  border-radius: 12rpx;
+  padding: 22rpx 22rpx;
+  margin-top: 22rpx;
+}
+.st-fold-t { font-size: 29rpx; font-weight: 700; color: #1e3a5f; }
+.st-fold-i { font-size: 25rpx; color: #2f6bd8; }
+.st-fold-tap { opacity: 0.65; }
+
+/* 选中提示 */
+.st-picked {
+  font-size: 26rpx;
+  color: #2f6bd8;
+  background: #eef3fd;
+  border-radius: 10rpx;
+  padding: 14rpx 18rpx;
+  margin: 14rpx 0 4rpx;
+  line-height: 1.5;
+}
+.st-picked-warn { color: #b4472f; background: #fdf0ee; }
+
+/* 表格行选中态：加粗描边，一眼看出「赔赚用的是这一档」 */
+.st-selected {
+  box-shadow: inset 0 0 0 3rpx #2f6bd8;
+}
+
+/* 赔赚大结果 */
+.st-eff {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  border-radius: 14rpx;
+  padding: 26rpx 20rpx;
+  margin: 18rpx 0 12rpx;
+}
+.st-eff-win { background: #eef6f0; }
+.st-eff-lose { background: #fdf0ee; }
+.st-eff-k { font-size: 26rpx; color: #4a4640; margin-right: 12rpx; }
+.st-eff-v { font-size: 56rpx; font-weight: 800; color: #1e3a5f; }
+.st-eff-win .st-eff-v { color: #2f7d4f; }
+.st-eff-lose .st-eff-v { color: #b4472f; }
+.st-eff-u { font-size: 26rpx; color: #8b8378; margin-left: 6rpx; }
+
+/* 赔赚明细网格 */
+.st-eff-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: 12rpx 0;
+}
+.st-eff-cell {
+  flex: 1 1 30%;
+  min-width: 180rpx;
+  background: #fffdf8;
+  border: 1rpx solid #e7e0d4;
+  border-radius: 12rpx;
+  padding: 16rpx 18rpx;
+}
+.st-eff-ck { display: block; font-size: 24rpx; color: #8b8378; }
+.st-eff-cv { display: block; font-size: 32rpx; font-weight: 700; color: #1e3a5f; margin-top: 6rpx; }
+
+/* 倒推结果 */
+.st-convert {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  background: #eef3fd;
+  border-radius: 14rpx;
+  padding: 24rpx 20rpx;
+  margin: 16rpx 0 12rpx;
+}
+.st-convert-k { font-size: 27rpx; color: #4a4640; margin-right: 12rpx; }
+.st-convert-v { font-size: 52rpx; font-weight: 800; color: #2f6bd8; }
 .st-foot {
   font-size: 26rpx;
   color: #938b80;

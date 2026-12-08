@@ -63,8 +63,9 @@
         <text class="st-c2">{{hasTarget ? t.stressColTarget : t.stressColBeRev}}</text>
         <text class="st-c2">{{hasTarget ? t.stressColTargetOrders : t.stressColOrders}}</text>
       </view>
-      <view class="st-tr {{item.isBase ? 'st-base' : ''}} {{item.isCritical ? 'st-critical' : ''}} {{item.risk === 'danger' ? 'st-danger' : ''}} {{item.risk === 'warn' ? 'st-warn' : ''}}"
-           wx:for="{{rows}}" wx:key="key">
+      <view class="st-tr {{item.isBase ? 'st-base' : ''}} {{item.isCritical ? 'st-critical' : ''}} {{item.risk === 'danger' ? 'st-danger' : ''}} {{item.risk === 'warn' ? 'st-warn' : ''}} {{selectedKey === item.key ? 'st-selected' : ''}}"
+           wx:for="{{rows}}" wx:key="key"
+           bindtap="{{item.isBase ? '' : 'selectRow'}}" data-key="{{item.key}}" data-zhe="{{item.zhe}}">
         <view class="st-c1">
           <text class="st-tier">{{item.tier}}</text>
           <!-- 🔴 R896nzl：判定改成档位列下小标签，表格只留 4 列数据（27rpx 字号放得下） -->
@@ -91,7 +92,8 @@
       </view>
       <!-- 🔴 R896nzj：自定义档单独一行（老板自己填的那一档） -->
       <block wx:if="{{customRow}}">
-        <view class="st-tr st-custom {{customRow.isCritical ? 'st-critical' : ''}} {{customRow.risk === 'danger' ? 'st-danger' : ''}} {{customRow.risk === 'warn' ? 'st-warn' : ''}}">
+        <view class="st-tr st-custom {{customRow.isCritical ? 'st-critical' : ''}} {{customRow.risk === 'danger' ? 'st-danger' : ''}} {{customRow.risk === 'warn' ? 'st-warn' : ''}} {{selectedKey === 'custom' ? 'st-selected' : ''}}"
+              bindtap="selectRow" data-key="custom" data-zhe="{{customRow.zhe}}">
           <view class="st-c1">
             <text class="st-tier">{{customRow.tier}}</text>
             <!-- 🔴 R896nzl：自定义行也要显示风险（亏优先于「自定义」标签，否则老板看不出这档在亏） -->
@@ -128,6 +130,115 @@
     <view class="st-crit">{{criticalText}}</view>
     <!-- 🔴 R896nzj：口径标注 —— 「要卖流水」是保住原毛利额，不是覆盖房租人工的全成本保本 -->
     <view class="st-scope">{{t.stressBeRevHint}}</view>
+
+    <!-- ===== 🔴 R896nzl：赔赚（从 A 页合并）—— 点表格行选一档，这里算这次活动总账 ===== -->
+    <view class="st-fold" bindtap="toggleEffect" hover-class="st-fold-tap">
+      <text class="st-fold-t">{{t.promoSecEffect}}</text>
+      <text class="st-fold-i">{{showEffect ? t.stFoldHide : t.stFoldShow}}</text>
+    </view>
+    <block wx:if="{{showEffect}}">
+      <view class="st-picked" wx:if="{{selectedKey}}">{{t.stPickedPrefix}}{{selectedZhe * 10}}{{t.promoZheUnit}}{{t.stPickedSuffix}}</view>
+      <view class="st-picked st-picked-warn" wx:else>{{t.stPickFirst}}</view>
+
+      <view class="st-row">
+        <text class="st-lbl">{{t.promoEffectExpLabel}}</text>
+        <input class="st-in" placeholder-class="st-ph" type="digit" data-f="expectedRevenueYuan" value="{{expectedRevenueYuan}}" bindinput="onInput" placeholder="例：10000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <text class="st-unit">{{t.promoYuanUnit}}</text>
+      </view>
+      <view class="st-hint">{{t.promoEffectExpHint}}</view>
+
+      <view class="st-row">
+        <text class="st-lbl">{{t.promoEffectDaysLabel}}</text>
+        <input class="st-in" placeholder-class="st-ph" type="number" data-f="days" value="{{days}}" bindinput="onInput" placeholder="例：7" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <text class="st-unit">{{t.promoEffectDaysUnit}}</text>
+      </view>
+
+      <view class="st-row">
+        <text class="st-lbl">{{t.promoEffectOnceLabel}}</text>
+        <input class="st-in" placeholder-class="st-ph" type="digit" data-f="oneTimeCostYuan" value="{{oneTimeCostYuan}}" bindinput="onInput" placeholder="例：0" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <text class="st-unit">{{t.promoYuanUnit}}</text>
+      </view>
+      <view class="st-hint">{{t.promoEffectOnceHint}}</view>
+
+      <block wx:if="{{!effect}}">
+        <view class="st-empty">{{t.stEffectEmpty}}</view>
+      </block>
+      <block wx:elif="{{!effect.ok}}">
+        <view class="st-empty st-bad">{{t.promoEffectBad}}</view>
+      </block>
+      <block wx:else>
+        <view class="st-eff {{effect.netDiff >= 0 ? 'st-eff-win' : 'st-eff-lose'}}">
+          <text class="st-eff-k">{{effect.netDiff >= 0 ? t.promoEffectProfit : t.promoEffectLoss}}</text>
+          <text class="st-eff-v">{{effect.netText}}</text>
+          <text class="st-eff-u">{{t.promoYuanUnit}}</text>
+        </view>
+        <view class="st-eff-grid">
+          <view class="st-eff-cell">
+            <text class="st-eff-ck">{{t.promoEffectOriginal}}</text>
+            <text class="st-eff-cv">{{effect.originalGross}}</text>
+          </view>
+          <view class="st-eff-cell">
+            <text class="st-eff-ck">{{t.promoEffectPromo}}</text>
+            <text class="st-eff-cv">{{effect.promoGross}}</text>
+          </view>
+          <view class="st-eff-cell" wx:if="{{effect.invest > 0}}">
+            <text class="st-eff-ck">{{t.promoEffectInvest}}</text>
+            <text class="st-eff-cv">−{{effect.invest}}</text>
+          </view>
+        </view>
+        <view class="st-crit">
+          <text class="st-crit-t">{{t.promoEffectBreakEven}}</text>
+          <text class="st-crit-v">{{effect.breakEvenDailyYuan}}{{t.promoYuanUnit}}</text>
+          <text class="st-crit-h">{{t.promoEffectBreakEvenHint}}</text>
+        </view>
+      </block>
+    </block>
+
+    <!-- ===== 🔴 R896nzl：倒推（从 A 页合并）—— 已知活动后毛利率，反推要打几折 ===== -->
+    <view class="st-fold" bindtap="toggleReverse" hover-class="st-fold-tap">
+      <text class="st-fold-t">{{t.promoSecReverse}}</text>
+      <text class="st-fold-i">{{showReverse ? t.stFoldHide : t.stFoldShow}}</text>
+    </view>
+    <block wx:if="{{showReverse}}">
+      <view class="st-hint">{{t.promoReverseIntro}}</view>
+      <view class="st-row">
+        <text class="st-lbl">{{t.promoTargetMarginLabel}}</text>
+        <input class="st-in" placeholder-class="st-ph" type="digit" data-f="targetMarginPct" value="{{targetMarginPct}}" bindinput="onInput" placeholder="例：20" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+        <text class="st-unit">%</text>
+      </view>
+      <view class="st-hint">{{t.promoTargetMarginHint}}</view>
+
+      <block wx:if="{{!reverse}}">
+        <view class="st-empty">{{t.promoReverseEmpty}}</view>
+      </block>
+      <block wx:elif="{{!reverse.ok}}">
+        <view class="st-empty st-bad">{{t.promoReverseBad}}</view>
+      </block>
+      <block wx:else>
+        <view class="st-convert">
+          <text class="st-convert-k">{{t.promoResReverseDiscount}}</text>
+          <text class="st-convert-v">{{reverse.discountText}}</text>
+        </view>
+        <view class="st-eff-grid">
+          <view class="st-eff-cell">
+            <text class="st-eff-ck">{{t.promoEffectPromo}}</text>
+            <text class="st-eff-cv">{{reverse.newMarginPct}}%</text>
+          </view>
+          <view class="st-eff-cell" wx:if="{{reverse.revenueNeededYuan}}">
+            <text class="st-eff-ck">{{t.promoResReverseNeed}}</text>
+            <text class="st-eff-cv">{{reverse.revenueNeededYuan}}</text>
+          </view>
+          <view class="st-eff-cell" wx:if="{{reverse.ordersNeeded}}">
+            <text class="st-eff-ck">{{t.promoResOrders}}</text>
+            <text class="st-eff-cv">{{reverse.ordersNeeded}}{{t.promoOrdersUnit}}</text>
+          </view>
+          <view class="st-eff-cell" wx:if="{{reverse.trafficUpliftPct}}">
+            <text class="st-eff-ck">{{t.promoResTraffic}}</text>
+            <text class="st-eff-cv">+{{reverse.trafficUpliftPct}}%</text>
+          </view>
+        </view>
+      </block>
+    </block>
   </block>
 
   <view class="st-foot">{{t.stressFoot}}</view>
