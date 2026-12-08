@@ -1,0 +1,87 @@
+<!-- subpkg/tools/promo/stress.wxml —— 活动压力测试（R896nzf4）
+     多档折扣并排：一次看清哪一档能干、哪一档自杀。文案一律走 terms 单源。 -->
+<view class="st">
+
+  <view class="st-intro">{{t.stressIntro}}</view>
+
+  <!-- 输入区：现在流水 / 毛利率 / 每单金额 / 目标毛利额（全部老板自填，目标不预填） -->
+  <view class="st-sec">{{t.stressSecInput}}</view>
+
+  <view class="st-row">
+    <text class="st-lbl">{{t.stressRevenueLabel}}</text>
+    <input class="st-in" type="digit" data-f="revenueYuan" value="{{revenueYuan}}" bindinput="onInput" placeholder="8000" />
+    <text class="st-unit">{{t.stressYuan}}</text>
+  </view>
+  <view class="st-hint">{{t.stressRevenueHint}}</view>
+
+  <view class="st-row">
+    <text class="st-lbl">{{t.stressMarginLabel}}</text>
+    <input class="st-in" type="digit" data-f="stressMarginPct" value="{{stressMarginPct}}" bindinput="onInput" placeholder="55" />
+    <text class="st-unit">%</text>
+  </view>
+  <view class="st-hint">{{t.stressMarginHint}}</view>
+
+  <view class="st-row">
+    <text class="st-lbl">{{t.stressPriceLabel}}</text>
+    <input class="st-in" type="digit" data-f="avgPriceYuan" value="{{avgPriceYuan}}" bindinput="onInput" placeholder="80" />
+    <text class="st-unit">{{t.stressYuan}}</text>
+  </view>
+  <view class="st-hint">{{t.stressPriceHint}}</view>
+
+  <view class="st-row">
+    <text class="st-lbl">{{t.stressTargetLabel}}</text>
+    <input class="st-in" type="digit" data-f="targetProfitYuan" value="{{targetProfitYuan}}" bindinput="onInput" placeholder="10000" />
+    <text class="st-unit">{{t.stressYuan}}</text>
+  </view>
+  <view class="st-hint">{{t.stressTargetHint}}</view>
+
+  <block wx:if="{{bad}}">
+    <view class="st-empty st-bad">{{t.stressBad}}</view>
+  </block>
+  <block wx:elif="{{!ready}}">
+    <view class="st-empty">{{t.stressEmpty}}</view>
+  </block>
+  <block wx:else>
+    <!-- 多档并排对比表 -->
+    <view class="st-sec">{{t.stressSecTable}}</view>
+    <view class="st-table">
+      <view class="st-th">
+        <text class="st-c1">{{t.stressColTier}}</text>
+        <text class="st-c2">{{t.stressColNewMargin}}</text>
+        <text class="st-c2">{{t.stressColBeRev}}</text>
+        <text class="st-c2">{{t.stressColOrders}}</text>
+        <text class="st-c2">{{t.stressColTarget}}</text>
+      </view>
+      <view class="st-tr {{item.isBase ? 'st-base' : ''}} {{item.risk === 'danger' ? 'st-danger' : ''}} {{item.risk === 'warn' ? 'st-warn' : ''}}"
+           wx:for="{{rows}}" wx:key="key">
+        <text class="st-c1 st-tier">{{item.tier}}</text>
+        <block wx:if="{{item.impossible}}">
+          <text class="st-c2 st-no">—</text>
+          <text class="st-c2 st-no">—</text>
+          <text class="st-c2 st-no">—</text>
+          <text class="st-c2 st-verdict st-v-no">{{item.verdict}}</text>
+        </block>
+        <block wx:else>
+          <text class="st-c2">{{item.newMargin}}</text>
+          <text class="st-c2">{{item.beRev}}</text>
+          <text class="st-c2">{{item.orders}}{{t.stressOrdersUnit}}</text>
+          <text class="st-c2">
+            <text wx:if="{{item.targetRev}}">{{item.targetRev}}</text>
+            <text wx:else>{{t.stressNoTarget}}</text>
+          </text>
+        </block>
+      </view>
+    </view>
+
+    <!-- 图例：三级预警 + 目标列口径 -->
+    <view class="st-legend">
+      <view class="st-lg"><text class="st-dot st-dot-safe"></text>{{t.stressSafe}}</view>
+      <view class="st-lg"><text class="st-dot st-dot-warn"></text>{{t.stressWarn}}</view>
+      <view class="st-lg"><text class="st-dot st-dot-danger"></text>{{t.stressDanger}}</view>
+    </view>
+    <view class="st-crit">{{criticalText}}</view>
+  </block>
+
+  <view class="st-foot">{{t.stressFoot}}</view>
+  <view class="st-goconvert" bindtap="goConvert" hover-class="st-goconvert-tap">{{t.stressGoConvert}} ›</view>
+</view>

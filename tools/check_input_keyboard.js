@@ -69,6 +69,9 @@ const PCT_ANCHORS = [
   // 🔴 R893d：团购到手页「平台佣金率」新增 % 后缀 ⇒ 被判成百分比框，登记锚点
   //   （type=digit 已合规；不登记 D0「百分比框合计=锚点数」会多算一处）。
   'ratePct',
+  // 🔴 R896nzf4：活动压力测试页「现在毛利率」—— 百分比框，type=digit 已合规，
+  //   绑定名用 stressMarginPct（不与旧 promo 页的 marginPct 重名，保证 D0 合计口径可数）。
+  'stressMarginPct',
 ];
 // 纯计数字段（反向锚点：它们出现在百分比命中集里 ⇒ 判据过宽）
 // 🔴 R525：`seatsPerTableNum` 已随「单桌座位数」输入删除（翻台率下线）⇒ 从锚点表移除，不留僵尸项。

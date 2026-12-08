@@ -137,6 +137,26 @@
   padding: 44rpx 0 12rpx;
 }
 
+/* 🔴 R896nzf4：券类「这一单实际打几折」= 算账主结果，紧贴输入且比券面块更醒目 */
+.pw-convert-lede {
+  background: linear-gradient(135deg, #7a3e10, #c1621e);
+  margin: 20rpx 0 12rpx;
+}
+.pw-convert-lede .pw-convert-v {
+  font-size: 96rpx;
+}
+.pw-convert-err-quiet {
+  padding-top: 8rpx;
+}
+
+.pw-gostress {
+  text-align: center;
+  color: #2f6bd8;
+  font-size: 27rpx;
+  padding: 14rpx 0 4rpx;
+}
+.pw-gostress-tap { opacity: 0.6; }
+
 /* R761 第三段「填毛利率反算」的折扣块：比主换算块小一档，保持主次 */
 .pw-convert-sm {
   padding: 20rpx 24rpx;

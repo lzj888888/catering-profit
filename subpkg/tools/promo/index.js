@@ -18,7 +18,7 @@
 // 🔴 输入即重算（李老师）：bindinput 即时出数，不设「计算」按钮。
 
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
-const { promoCalc, promoConvert, reverseFromMargin, promoEffect } = require('../../../utils/promoCalc.js');
+const { promoCalc, promoConvert, reverseFromMargin, promoEffect, promoEquivalent } = require('../../../utils/promoCalc.js');
 
 const t = TERMS.card;
 
@@ -54,6 +54,13 @@ Page({
       // R763/R764：满减客单价 + 单档/每满 + 封顶
       promoParamAvgPrice: t.promoParamAvgPrice,
       promoParamAvgPriceHint: t.promoParamAvgPriceHint,
+      // 🔴 R896nzf4：每单金额口径（不是人均）+ 等效折扣主结果（券按客单+张数）
+      promoEquivTitle: t.promoEquivTitle,
+      promoEquivFace: t.promoEquivFace,
+      promoEquivNeedAvg: t.promoEquivNeedAvg,
+      promoEquivBelow: t.promoEquivBelow,
+      promoEquivNote: t.promoEquivNote,
+      promoGoStress: t.promoGoStress,
       promoNoAvgPrefix: t.promoNoAvgPrefix,
       promoNoAvgSuffix: t.promoNoAvgSuffix,
       promoBelowThreshold: t.promoBelowThreshold,
@@ -173,6 +180,9 @@ Page({
     oneTimeCostYuan: '',
     // 各段结果彼此独立
     conv: null,     // 第一段：折扣换算（不依赖毛利率）
+    // 🔴 R896nzf4：代金券真实等效折扣（算账主结果），与 conv 券面口径并存
+    equiv: null,
+    showEquiv: false, // 只有券类才显示等效块
     back: null,     // 第二段：回本测算（依赖毛利率+折扣）
     reverse: null,  // 第三段：填活动后毛利率反算（R761）
     effect: null,   // 第四段：活动效果评估（R764）
@@ -195,7 +205,8 @@ Page({
       gift: { avgPrice: true, giftValue: true, giftCostPct: true },
       bogo: { buy: true, free: true },
       nth: { n: true },
-      voucher: { face: true, threshold: true, limit: true },
+      // 🔴 R896nzf4：券的真实等效折扣依赖每单金额 ⇒ 提为主参数（不再折叠）
+      voucher: { face: true, threshold: true, limit: true, avgPrice: true },
       share: { people: true, free: true },
       stored: { principal: true, bonus: true },
       offset: { payable: true, offset: true },
@@ -209,6 +220,8 @@ Page({
     const k = KINDS[i] || KINDS[0];
     this.setData({ kindIndex: i, kind: k.key, show: this.showOf(k.key) }, () => this.recalc());
   },
+
+  goStress() { wx.navigateTo({ url: '/subpkg/tools/promo/stress' }); },
 
   onModeChange(e) {
     const i = Number(e.detail.value) || 0;
@@ -271,6 +284,27 @@ Page({
           mode: cv.mode, cutTotal: cv.cutTotal, capped: cv.capped }
       : { ok: false };
 
+    // 🔴 R896nzf4：券类算账主结果 = 真实等效折扣（按每单金额+用券张数）。
+    //   conv 的券面折扣仍保留（守卫/宣传口径），两者并存不覆盖；
+    //   没填每单金额 ⇒ equiv.ok=false + need_avg_price，页面走引导分支，绝不拿券面 3.9 折冒充真实折扣。
+    let equiv = null;
+    let showEquiv = false;
+    if (d.kind === 'voucher') {
+      showEquiv = true;
+      const er = promoEquivalent({
+        avgPrice: Number(d.rule.avgPrice), face: Number(d.rule.face),
+        threshold: Number(d.rule.threshold), limit: Number(d.rule.limit),
+      });
+      if (er && er.ok) {
+        equiv = {
+          ok: true, d: er.d, discountText: this.asZhe(er.d), formula: er.formula,
+          used: er.used, cutTotal: er.cutTotal, faceText: this.asZhe(er.faceDiscount),
+        };
+      } else {
+        equiv = { ok: false, reason: er && er.reason };
+      }
+    }
+
     // 第二段：回本（依赖第一段折扣 + 毛利率）
     let back = null;
     const m = Number(d.marginPct);
@@ -281,9 +315,11 @@ Page({
         avgPriceYuan: Number(d.avgPriceYuan) || undefined,
       };
       // 🔴 R764：赠品走 engine 的独立 gift 模型（不套折扣口径，否则客流倍数失真）
+      // 🔴 R896nzf4：券类回本必须用**等效折扣**（真实让利），不用券面 3.9 折——否则保本线严重低估
+      const calcDiscount = (d.kind === 'voucher' && equiv && equiv.ok) ? equiv.d : cv.discount;
       const r = (d.kind === 'gift')
         ? promoCalc(Object.assign({ kind: 'gift', rule: d.rule }, common))
-        : promoCalc(Object.assign({ discount: cv.discount }, common));
+        : promoCalc(Object.assign({ discount: calcDiscount }, common));
       if (r && r.ok) {
         // 🔴 R764：赠品的临界值是「每百元让利上限」百分数，不是折扣系数 —— 不能套 asZhe
         if (d.kind === 'gift') {
@@ -336,6 +372,8 @@ Page({
     }
 
     // 🔴 一次 setData 设各段：嵌套回调在 evaluate/真机快速连填时会丢结果（R759 实拍踩到）
-    this.setData({ conv: conv, back: back, reverse: reverse, effect: effect });
+    //   R896nzf4：equiv/showEquiv 也同帧落，不拆第二次 setData（守卫 E-① 盯「仅一次」）
+    this.setData({ conv: conv, equiv: equiv, showEquiv: showEquiv,
+      back: back, reverse: reverse, effect: effect });
   },
 });

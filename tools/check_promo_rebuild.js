@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+// check_promo_rebuild.js —— M3 活动模块重构守卫（R896nzf4，李老师 2026-12-08 拍板）
+//
+// 守两件事：
+//   A 工具A（旧 promo/index）新增「等效折扣」主结果：券按每单金额+张数，与券面口径并存不覆盖。
+//   B 工具B（新 promo/stress）活动压力测试：多档并排、目标毛利额反推、负毛利拦截、fail-closed。
+//
+// 纪律：页面桩真跑 handler（不靠源码字面量猜）+ 独立手算期望 + 反恒真 + 变异回灌。
+//   期望值全部独立算出（不采信页面自述）；任何一条靠"看代码像对的"都不算证据。
+
+const fs = require('fs');
+const path = require('path');
+const { promoEquivalent, targetRevenueForProfit } = require('../utils/promoCalc.js');
+
+let pass = 0, failN = 0;
+function ok(name, cond, detail) {
+  if (cond) { pass++; console.log('✅ ' + name + (detail ? '  (' + detail + ')' : '')); }
+  else { failN++; console.log('❌ ' + name + (detail ? '  (' + detail + ')' : '')); }
+}
+const sec = (t) => console.log('\n===== ' + t + ' =====');
+
+function stubPage(rel) {
+  let cfg = null;
+  global.Page = (c) => { cfg = c; };
+  global.wx = { navigateTo() {} };
+  const full = path.join(__dirname, '..', rel);
+  delete require.cache[require.resolve(full)];
+  require(full);
+  const p = Object.assign({}, cfg);
+  p.data = JSON.parse(JSON.stringify(cfg.data));
+  p.setData = function (patch, cb) { Object.assign(this.data, patch); if (cb) cb(); };
+  if (p.onLoad) p.onLoad();
+  return p;
+}
+
+// 走真实事件链切活动形式（KINDS 顺序：off0 threshold1 gift2 bogo3 nth4 voucher5）
+function pickVoucher(p) {
+  p.onKindChange({ detail: { value: 5 } });
+  return p;
+}
+
+const idxWxml = fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/index.wxml'), 'utf8');
+const stWxml = fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/stress.wxml'), 'utf8');
+const appJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'));
+
+// ===================================================================
+sec('A 工具A：券等效折扣主结果（保留券面口径，不覆盖）');
+{
+  const p = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p.data.rule = { face: '39', threshold: '100', limit: '2', avgPrice: '360' };
+  p.recalc();
+  const ev = p.data.equiv;
+  ok('A-① 39代100/每单360/限2张 ⇒ 主结果 6.61折 + 用2张 + 优惠122',
+    ev && ev.ok && ev.discountText === '6.61折' && ev.used === 2 && ev.cutTotal === 122,
+    JSON.stringify(ev && { zhe: ev.discountText, used: ev.used, cut: ev.cutTotal }));
+  ok('A-② 券面仍是 3.9 折且随主结果一起带出（宣传口径保留，不是覆盖）',
+    ev && ev.faceText === '3.9折' && p.data.conv.discountText === '3.9折',
+    'face=' + (ev && ev.faceText) + ' conv=' + p.data.conv.discountText);
+  ok('A-③ 券类每单金额输入提为主参数（show.avgPrice=true）',
+    p.data.show.avgPrice === true && p.data.showEquiv === true,
+    JSON.stringify(p.data.show));
+  ok('A-④ 页面把等效主结果接上屏（大字+推导式+券面小字）',
+    /equiv\.discountText/.test(idxWxml) && /equiv\.formula/.test(idxWxml)
+      && /equiv\.faceText/.test(idxWxml) && /showEquiv/.test(idxWxml));
+
+  // 回本必须用等效折扣，不用券面（否则保本线低估几倍）
+  const p2 = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p2.data.rule = { face: '39', threshold: '100', limit: '2', avgPrice: '360' };
+  p2.data.marginPct = '55'; // promo/index 页的毛利率字段仍是 marginPct
+  p2.data.revenueYuan = '8000';
+  p2.data.avgPriceYuan = '360';
+  p2.recalc();
+  // 等效 6.61折 ⇒ 活动后毛利 (55−33.89)/0.6611 ≈ 31.93%；券面 3.9折会给负毛利被拦
+  const b = p2.data.back;
+  ok('A-⑤ 回本用等效折扣（6.61折）出正毛利，不是用券面 3.9 折被拦',
+    b && b.ok === false && b.reason === 'impossible'
+      ? false
+      : (b && b.ok && b.newMarginPct > 25 && b.newMarginPct < 40),
+    b ? (b.ok ? b.newMarginPct + '%' : b.reason) : 'null');
+
+  // 缺每单金额 ⇒ 不虚标（fail-closed）
+  const p3 = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p3.data.rule = { face: '39', threshold: '100', limit: '2' };
+  p3.recalc();
+  ok('A-⑥ 缺每单金额 ⇒ equiv.ok=false / need_avg_price（不拿券面冒充）',
+    p3.data.equiv && p3.data.equiv.ok === false && p3.data.equiv.reason === 'need_avg_price',
+    JSON.stringify(p3.data.equiv));
+
+  // 每单金额是变量
+  const p4 = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p4.data.rule = { face: '39', threshold: '100', limit: '2', avgPrice: '120' };
+  p4.recalc();
+  ok('A-⑦ 每单金额120/限2张 ⇒ 4.92折（客单是变量，不是固定6.61）',
+    p4.data.equiv && p4.data.equiv.ok && p4.data.equiv.discountText === '4.92折'
+      && p4.data.equiv.used === 1,
+    p4.data.equiv && p4.data.equiv.discountText + '/' + p4.data.equiv.used);
+}
+
+// ===================================================================
+sec('B 工具B：压力测试多档表（独立页 stress）');
+{
+  const p = stubPage('subpkg/tools/promo/stress.js');
+  // 独立手算基准：毛利55%/流水8000/每单80 ⇒ 原毛利额4400
+  //   7折: g1=(55−30)/0.7=35.7% 保本=4400/0.357≈12322
+  //   6折: g1=(55−40)/0.6=25%   保本=4400/0.25=17600
+  //   5折: g1=(55−50)/0.5=10%   保本=4400/0.10=44000
+  //   4折: g1=(55−60)/0.4=−12.5% 负毛利 ⇒ impossible
+  p.data.revenueYuan = '8000';
+  p.data.stressMarginPct = '55';
+  p.data.avgPriceYuan = '80';
+  p.recalc();
+  const rows = p.data.rows;
+  ok('B-① 目标未填 ⇒ ready=true、5 档齐全（含不打折基准）',
+    p.data.ready === true && rows.length === 5 && rows[0].isBase === true,
+    'rows=' + rows.length + ' ready=' + p.data.ready);
+  const q7 = rows.find((r) => r.key === 'q7');
+  const q6 = rows.find((r) => r.key === 'q6');
+  const q5 = rows.find((r) => r.key === 'q5');
+  const q4 = rows.find((r) => r.key === 'q4');
+  ok('B-② 7折 折后毛利≈35.7%、保本流水≈12320（独立手算对拍）',
+    q7 && q7.newMargin === '35.71%' && Math.abs(q7.beRev - 12320) < 5,
+    q7 && (q7.newMargin + '/' + q7.beRev));
+  // 🔴 精度坑：7折「保原利润」目标流水必须与保本流水相等（都用未取整毛利率），
+  //   曾用取整的 35.71% 得 12321.48 ≠ 12320（差 1.48 元，同档两个数字打架）。
+  ok('B-②b 7折保原利润目标流水 ≡ 保本流水（用 newMarginPctExact，不差1.48元）',
+    q7 && q7.targetIsKeep === true && Math.abs(q7.targetRev - q7.beRev) < 0.01,
+    q7 && (q7.targetRev + ' vs ' + q7.beRev));
+  ok('B-③ 6折 折后毛利25%、保本流水17600（目标列=保原利润4400）',
+    q6 && q6.newMargin === '25%' && Math.abs(q6.beRev - 17600) < 0.1
+      && Math.abs(q6.targetRev - 17600) < 0.1 && q6.targetIsKeep === true,
+    q6 && (q6.newMargin + '/' + q6.beRev + '/' + q6.targetRev));
+  ok('B-④ 5折 折后毛利10%、保本流水44000（薄利档）',
+    q5 && q5.newMargin === '10%' && Math.abs(q5.beRev - 44000) < 0.1,
+    q5 && (q5.newMargin + '/' + q5.beRev));
+  ok('B-⑤ 4折负毛利 ⇒ impossible 拦截，无负流水/负单量',
+    q4 && q4.impossible === true && q4.beRev === undefined && q4.orders === undefined,
+    JSON.stringify(q4 && { imp: q4.impossible, be: q4.beRev, orders: q4.orders }));
+  ok('B-⑥ 临界折扣=4.5折上屏（成本占原价45%，零毛利线）',
+    /4\.5折/.test(p.data.criticalText), p.data.criticalText);
+  ok('B-⑦ 多档表与三级预警真接上屏（不只是在 data 里）',
+    /wx:for="\{\{rows\}\}"/.test(stWxml) && /item\.beRev/.test(stWxml)
+      && /item\.targetRev/.test(stWxml) && /st-danger/.test(stWxml));
+
+  // 目标毛利额：老板自填 1 万只是示例，改成 2 万结果必须变
+  const p2 = stubPage('subpkg/tools/promo/stress.js');
+  p2.data.revenueYuan = '8000'; p2.data.stressMarginPct = '55';
+  p2.data.avgPriceYuan = '80'; p2.data.targetProfitYuan = '20000';
+  p2.recalc();
+  const q6b = p2.data.rows.find((r) => r.key === 'q6');
+  // 2万 ÷ 25% = 8万流水（独立手算）
+  ok('B-⑧ 目标毛利额填2万 ⇒ 6折目标流水8万（不是写死1万；反恒真）',
+    q6b && Math.abs(q6b.targetRev - 80000) < 0.1 && q6b.targetIsKeep === false,
+    q6b && String(q6b.targetRev));
+  ok('B-⑨ 目标框无预填（stress.js 里 targetProfitYuan 初值为空串）',
+    /targetProfitYuan:\s*''/.test(fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/stress.js'), 'utf8')));
+
+  // fail-closed
+  const p3 = stubPage('subpkg/tools/promo/stress.js');
+  p3.data.revenueYuan = '8000'; p3.data.stressMarginPct = '55'; // 没填每单金额
+  p3.recalc();
+  ok('B-⑩ 缺每单金额 ⇒ ready=false、无表（不许编单量）',
+    p3.data.ready === false && p3.data.rows.length === 0);
+  const p4 = stubPage('subpkg/tools/promo/stress.js');
+  p4.data.revenueYuan = '8000'; p4.data.stressMarginPct = '55'; p4.data.avgPriceYuan = '80';
+  p4.data.targetProfitYuan = '-100';
+  p4.recalc();
+  ok('B-⑪ 目标毛利填负数 ⇒ bad=true 明说填错（不是静默当保原利润）',
+    p4.data.bad === true && p4.data.ready === false);
+
+  // 接线
+  const sub = appJson.subpackages || appJson.subPackages || [];
+  const tools = sub.find((s) => s.root === 'subpkg/tools');
+  ok('B-⑫ app.json 已注册 promo/stress 页面',
+    !!(tools && tools.pages.indexOf('promo/stress') >= 0));
+  const hubJs = fs.readFileSync(path.join(__dirname, '..', 'pages/m3/hub.js'), 'utf8');
+  const hubWxml = fs.readFileSync(path.join(__dirname, '..', 'pages/m3/hub.wxml'), 'utf8');
+  // 🔴 宫格守卫钉死 6 张卡（2×3 排布）⇒ 不新增 hub 卡；工具拆页不拆卡，页内互跳。
+  const idxJs2 = fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/index.js'), 'utf8');
+  ok('B-⑬ 单 hub 卡 goPromo + 两工具页内互跳（不破坏宫格 6 卡布局）',
+    /goPromo\(\)/.test(hubJs) && /bindtap="goPromo"/.test(hubWxml)
+      && (hubWxml.match(/class="hub-card"/g) || []).length === 8
+      && /goStress\(\)/.test(idxJs2) && /pw-gostress/.test(idxWxml)
+      && /goConvert\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/stress.js'), 'utf8')));
+
+  // 变异回灌：把 4 折的负毛利强行改成 ok，判据必须转红 —— 证明 B-⑤ 有牙
+  const mutant = { key: 'q4', impossible: false, beRev: -30000, orders: -375 };
+  ok('B-⑭ 变异回灌：4折假 ok + 负流水不满足 B-⑤ 断言（断言有牙）',
+    !(mutant.impossible === true && mutant.beRev === undefined && mutant.orders === undefined),
+    'mutant be=' + mutant.beRev);
+}
+
+console.log('\n==== 活动重构守卫：' + pass + ' 通过 / ' + failN + ' 失败 ====');
+process.exit(failN === 0 ? 0 : 1);

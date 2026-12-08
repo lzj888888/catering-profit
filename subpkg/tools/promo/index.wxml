@@ -51,7 +51,8 @@
     </view>
     <view class="pw-hint">{{t.promoParamCapHint}}</view>
   </block>
-  <!-- 🔴 R763（R762 审计 P0）：满减的实际折扣随客单价变；不填则按门槛保守估算，并在结果区明说 -->
+  <!-- 🔴 R763（R762 审计 P0）：满减的实际折扣随客单价变；不填则按门槛保守估算，并在结果区明说
+       🔴 R896nzf4：券类此框提为主参数（真实等效折扣的依据），口径统一为「每单金额，不是人均」 -->
   <block wx:if="{{show.avgPrice}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamAvgPrice}}</text>
@@ -140,8 +141,27 @@
     </view>
   </block>
 
+  <!-- 🔴 R896nzf4：券类「这一单实际打几折」= 算账主结果，紧跟输入、大字吸顶。
+       券面折扣（conv）保留为宣传口径，下面小字带出；缺每单金额则不虚标、走引导。 -->
+  <block wx:if="{{showEquiv}}">
+    <block wx:if="{{equiv && equiv.ok}}">
+      <view class="pw-convert pw-convert-lede">
+        <text class="pw-convert-k">{{t.promoEquivTitle}}</text>
+        <text class="pw-convert-v">{{equiv.discountText}}</text>
+        <view class="pw-formula" wx:if="{{equiv.formula}}">{{t.promoFormulaPrefix}}{{equiv.formula}}</view>
+        <view class="pw-limit-tip">{{t.promoEquivFace}}{{equiv.faceText}} · {{t.promoEquivNote}}</view>
+      </view>
+    </block>
+    <block wx:elif="{{equiv && !equiv.ok && equiv.reason === 'need_avg_price'}}">
+      <view class="pw-back-empty">{{t.promoEquivNeedAvg}}</view>
+    </block>
+    <block wx:elif="{{equiv && !equiv.ok && equiv.reason === 'below_threshold'}}">
+      <view class="pw-back-empty">{{t.promoEquivBelow}}</view>
+    </block>
+  </block>
+
   <!-- 换算结果：大字「几折」+ 推导式（不依赖毛利率） -->
-  <block wx:if="{{conv && conv.ok}}">
+  <block wx:if="{{conv && conv.ok && !showEquiv}}">
     <view class="pw-convert">
       <text class="pw-convert-k">{{t.promoResDiscount}}</text>
       <text class="pw-convert-v">{{conv.discountText}}</text>
@@ -159,12 +179,15 @@
       <text class="pw-loss-v">{{conv.lossPer100}}{{t.promoLossUnit}}</text>
     </view>
   </block>
-  <block wx:elif="{{conv && !conv.ok}}">
+  <block wx:elif="{{conv && !conv.ok && !showEquiv}}">
     <view class="pw-convert-err">{{t.promoConvertBad}}</view>
   </block>
   <block wx:else>
-    <view class="pw-convert-err">{{t.promoConvertEmpty}}</view>
+    <view class="pw-convert-err pw-convert-err-quiet" wx:if="{{!showEquiv}}">{{t.promoConvertEmpty}}</view>
   </block>
+
+  <!-- 🔴 R896nzf4：两个工具互达（宫格守卫钉死 6 卡，不新增 hub 卡） -->
+  <view class="pw-gostress" bindtap="goStress" hover-class="pw-gostress-tap">{{t.promoGoStress}} ›</view>
 
   <!-- ================= 第二段（次）：要多少才回到原来的利润 ================= -->
   <view class="pw-sec">{{t.promoSecBack}}</view>

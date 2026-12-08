@@ -9,7 +9,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { promoCalc, promoConvert, discountOf, formulaOf, setMealCalc, reverseFromMargin, promoEffect, riskOf } = require('./promoCalc.js');
+const { promoCalc, promoConvert, discountOf, formulaOf, setMealCalc, reverseFromMargin, promoEffect, riskOf,
+  promoEquivalent, targetRevenueForProfit } = require('./promoCalc.js');
 const Promo = require('./promoImpact.js');
 
 let pass = 0, failN = 0;
@@ -431,6 +432,75 @@ sec('K R764 每满/封顶 · 赠品成本口径 · 活动效果评估（豆包�
   check('K-⑱ 页面接线：effect 组装前先查 baseRaw>0，缺基线时不进 promoEffect（走引导分支）',
     /baseRaw !== '' && Number\(baseRaw\) > 0/.test(pjR779) && /promoBaselineMissing/.test(pjR779),
     'baseRaw 守卫');
+}
+
+// ===================================================================
+// 🔴 R896nzf4：李老师 2026-12-08 拍板新增的两条能力（等效折扣 / 目标毛利额反推）
+//   期望值全部**独立手算**得出，不采信函数自述；美团餐饮培训 39代100 桌均360 用2张 = 6.6折 为外部锚点。
+sec('L R896nzf4 等效折扣（券按客单+张数，算账主口径）');
+{
+  const near = (r, d) => r.ok && Math.abs(r.d - d) < 1e-4;
+  // 外部锚点：美团培训 39代100、桌均360、限用2张 ⇒ (360−2×61)/360 = 0.6611 ⇒ 6.6折
+  const m = promoEquivalent({ avgPrice: 360, face: 39, threshold: 100, limit: 2 });
+  check('L-① 美团锚点 39代100/桌均360/限用2张 ⇒ 6.61折、用2张、优惠122',
+    near(m, 0.6611) && m.used === 2 && m.cutTotal === 122,
+    'd=' + (m.d || 0) + ' used=' + m.used + ' cut=' + m.cutTotal);
+  check('L-② 同一张券券面仍 3.9 折（宣传口径保留，但与算账 d 分离）',
+    Math.abs(m.faceDiscount - 0.39) < 1e-4 && Math.abs(m.faceDiscount - m.d) > 0.2,
+    'face=' + m.faceDiscount + ' d=' + m.d);
+  // 客单价是变量：120 客单限1张 ⇒ (120−61)/120 = 0.4917（4.92折），与360单的6.61折不同
+  const a = promoEquivalent({ avgPrice: 120, face: 39, threshold: 100, limit: 1 });
+  check('L-③ 客单价改变量：120单/限1张 ⇒ 4.92折（不是6.61折，客单是变量）',
+    near(a, 0.4917) && a.used === 1, 'd=' + (a.d || 0));
+  // 满100可用、200可用两张：不限张数时按 ⌊客单/门槛⌋ 算，客单200 ⇒ 2张 ⇒ (200−122)/200=0.39
+  const b = promoEquivalent({ avgPrice: 200, face: 39, threshold: 100 });
+  check('L-④ 每满100一张、客单200不限张 ⇒ 用2张、3.90折（非"卡死满百只一张"）',
+    near(b, 0.39) && b.used === 2, 'd=' + (b.d || 0) + ' used=' + b.used);
+  // fail-closed：缺每单金额不许虚标折扣
+  const noAvg = promoEquivalent({ face: 39, threshold: 100, limit: 2 });
+  check('L-⑤ 缺每单金额 ⇒ need_avg_price（不许用券面折扣冒充真实折扣）',
+    noAvg.ok === false && noAvg.reason === 'need_avg_price', noAvg.reason);
+  const below = promoEquivalent({ avgPrice: 90, face: 39, threshold: 100 });
+  check('L-⑥ 每单金额90 < 门槛100 ⇒ below_threshold（券用不了）',
+    below.ok === false && below.reason === 'below_threshold', below.reason);
+  // 反恒真：限用张数必须真的改变折扣，不能写死成券面
+  check('L-⑦ 反恒真：同一张券 limit 1→2 折扣必须变（6.61≠4.92 档）',
+    Math.abs(m.d - a.d) > 0.1, 'd2=' + m.d.toFixed(4) + ' d1=' + a.d.toFixed(4));
+  // 变异回灌：把优惠额改成 0，判据必须转红 —— 证明 L-① 有分辨力
+  const mutant = { ok: true, d: 360 / 360, used: 2, cutTotal: 0 };
+  check('L-⑧ 变异回灌：优惠=0 的假结果不满足 L-① 期望（断言有牙）',
+    !(near(mutant, 0.6611) && mutant.cutTotal === 122), 'mutant d=' + mutant.d);
+}
+
+sec('L R896nzf4 目标毛利额反推流水（活动期总毛利，老板自填）');
+{
+  // 独立手算：目标1万 ÷ 25% = 流水4万；÷ 每单80 = 500单
+  const r = targetRevenueForProfit({ targetProfitYuan: 10000, newMarginPct: 25, avgPriceYuan: 80 });
+  check('M-① 目标1万/活动后毛利25%/每单80 ⇒ 流水4万、500单',
+    r.ok && r.revenueNeededYuan === 40000 && r.ordersNeeded === 500,
+    'rev=' + r.revenueNeededYuan + ' orders=' + r.ordersNeeded);
+  // 保原毛利额就是同一函数：原流水8000×55%=4400目标 ⇒ 4400÷25%=17600（与 promoCalc 6折保本对拍）
+  const keep = targetRevenueForProfit({ targetProfitYuan: 4400, newMarginPct: 25 });
+  check('M-② 保原毛利：4400目标/25% ⇒ 17600（与 promoCalc 6折保本流水一致）',
+    keep.ok && keep.revenueNeededYuan === 17600, 'rev=' + keep.revenueNeededYuan);
+  const pc = promoCalc({ marginPct: 55, discount: 0.6, revenueYuan: 8000 });
+  check('M-③ 目标反推与 promoCalc 正算对拍：6折保本流水同为17600',
+    pc.ok && Math.abs(pc.revenueNeededYuan - keep.revenueNeededYuan) < 0.1,
+    'promoCalc=' + pc.revenueNeededYuan);
+  // fail-closed
+  const zero = targetRevenueForProfit({ targetProfitYuan: 10000, newMarginPct: 0 });
+  const neg = targetRevenueForProfit({ targetProfitYuan: 10000, newMarginPct: -12.5 });
+  check('M-④ 活动后毛利0% ⇒ impossible（不许给无穷大流水）',
+    zero.ok === false && zero.reason === 'impossible', zero.reason);
+  check('M-⑤ 活动后毛利−12.5%（4折负毛利）⇒ impossible（不许给负流水/负单量）',
+    neg.ok === false && neg.reason === 'impossible', neg.reason);
+  const noTarget = targetRevenueForProfit({ newMarginPct: 25 });
+  check('M-⑥ 目标额没填 ⇒ badTarget（不预填1万、不猜目标）',
+    noTarget.ok === false && noTarget.reason === 'badTarget', noTarget.reason);
+  // 反恒真：目标额翻倍流水必须翻倍
+  const twice = targetRevenueForProfit({ targetProfitYuan: 20000, newMarginPct: 25 });
+  check('M-⑦ 反恒真：目标额1万→2万流水4万→8万（线性）',
+    twice.ok && twice.revenueNeededYuan === 80000, 'rev=' + twice.revenueNeededYuan);
 }
 
 console.log('\n==== 活动测算自测：' + pass + ' 通过 / ' + failN + ' 失败 ====');

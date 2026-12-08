@@ -54,6 +54,7 @@
       { "type": "suffix", "value": ".md" },
       { "type": "suffix", "value": ".txt" },
       { "type": "file", "value": "verify_all.js" },
+      { "type": "file", "value": "package-lock.json" },
       { "type": "file", "value": ".gitignore" },
       { "type": "file", "value": "LICENSE" },
       { "type": "file", "value": "project.private.config.json" }

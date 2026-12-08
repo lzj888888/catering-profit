@@ -1976,8 +1976,15 @@ const TERMS = {
     promoCappedPrefix: '；已按封顶只减 ',
     promoCappedSuffix: ' 元',
     // R763（R762 审计 P0）：满减折扣随客单价变，页面给手填框 + 保守估算提示
-    promoParamAvgPrice: '客单价（估算满减用）',
-    promoParamAvgPriceHint: '例：满100减30、客单150，实际是8折；不填就按门槛算，结果偏保守',
+    promoParamAvgPrice: '每单金额（一单平均收多少）',
+    promoParamAvgPriceHint: '例：满100减30、每单150，实际是8折；填的是一单平均收多少，不是人均消费。不填就按门槛算，结果偏保守',
+    // 🔴 R896nzf4（李老师 2026-12-08 拍板）：券按「每单金额+用券张数」算真实等效折扣（算账主结果）
+    promoEquivTitle: '这一单实际打几折',
+    promoEquivFace: '券面看是',
+    promoEquivNeedAvg: '填「每单金额」才算得出这一单实际几折——券面折扣不是你真实让的',
+    promoEquivBelow: '每单金额没到用券门槛，这张券用不了',
+    promoEquivNote: '按你填的每单金额和张数算，不是券面印的折扣',
+    promoGoStress: '去压力测试：开业几档折扣一起比',
     // R764：赠品两个数——标价（宣传）+ 成本率（算账）
     promoParamGiftValue: '赠品标价',
     promoParamGiftValueHint: '赠品在菜单上的卖价。例：送一份标价30元的小菜',
@@ -2026,8 +2033,8 @@ const TERMS = {
     promoRevenueLabel: '现在一天流水',
     // 🔴 R779：日流水是增量口径的基线，很多老板心里没准数 ⇒ 给可执行的估算路径，不给默认值
     promoRevenueHint: '填了才算得出赚还是赔。不知道就翻最近 7 天收款记录算平均，或：每天接单数 × 客单价',
-    promoPriceLabel: '现在客单价',
-    promoPriceHint: '填了才知道「要卖多少单」——单数才是真实压力',
+    promoPriceLabel: '现在每单金额',
+    promoPriceHint: '一单平均收多少（不是人均消费）。填了才知道「要卖多少单」——单数才是真实压力',
     promoYuanUnit: '元',
     promoOrdersUnit: '单',
     promoBackEmpty: '填上「现在毛利率」，才算得出回到原利润要做多少',
@@ -2041,7 +2048,7 @@ const TERMS = {
     promoResCritical: '再低就亏：最低只能打',
     promoResCriticalHint: '低于这个折扣，卖一件亏一件',
     // 🔴 R764 第四段：活动效果评估（李老师「赔多少赚多少」）
-    promoSecEffect: '④ 这次活动预计赔多少 / 赚多少',
+    promoSecEffect: '这次活动预计赔多少 / 赚多少',
     promoEffectIntro: '上面算的是「要卖多少才不亏」；这一段填你估计能卖多少，直接出预计赔赚。',
     promoEffectExpLabel: '活动后预计每天实收',
     promoEffectExpHint: '实收＝打折后真正到账的钱；赠品活动就等于原价流水',
@@ -2072,6 +2079,37 @@ const TERMS = {
     promoResReverseDiscount: '相当于打',
     promoResReverseNeed: '要做到这些才持平',
     promoFoot: '只做算术推演：毛利率与流水由你自己填，结果取决于这些数准不准。',
+
+    // ===== R896nzf4 活动压力测试（第二个工具，独立页 stress）=====
+    // 🔴 李老师 2026-12-08：「开业七折六折五折四折，一次看清哪档能干」⇒ 多档并排表，不是单档计算器。
+    stressIntro: '做活动前先看清楚：每档折扣要做到多少流水，才能回到现在的毛利水平。数字全由你填，工具只做算术。',
+    stressSecInput: '先填现在的情况',
+    stressRevenueLabel: '现在一天流水',
+    stressRevenueHint: '不知道就翻最近 7 天收款记录算平均，或：每天接单数 × 每单金额',
+    stressMarginLabel: '现在毛利率',
+    stressMarginHint: '（售价 − 成本）÷ 售价。例：卖 20 元、成本 8 元 ⇒ 60%',
+    stressPriceLabel: '现在每单金额',
+    stressPriceHint: '一单平均收多少（不是人均消费）；满减门槛按这个数算',
+    stressTargetLabel: '活动期想赚的毛利（选填）',
+    stressTargetHint: '比如 10000 元。留空就是「保住现在这些毛利」；填了就算「要达到这个数，每档得卖多少」。不预填、不写死。',
+    stressSecTable: '各档折扣对比',
+    stressColTier: '折扣',
+    stressColNewMargin: '折后毛利',
+    stressColBeRev: '保本流水',
+    stressColOrders: '要卖几单',
+    stressColTarget: '目标流水',
+    stressBaseTag: '现在',
+    stressKeepTag: '保原利润',
+    stressSafe: '较安全',
+    stressWarn: '压力大',
+    stressDanger: '很危险',
+    stressImpossible: '卖越多亏越多',
+    stressNoTarget: '—',
+    stressCriticalPrefix: '零毛利线：低于 ',
+    stressEmpty: '填上「现在一天流水 / 毛利率 / 每单金额」，各档结果一次出来',
+    stressBad: '目标毛利要填大于 0 的数；留空表示保住现在的毛利',
+    stressFoot: '只算毛利，不扣房租和固定人工（做不做活动都要付，已相互抵消）。不猜客流、不预测活动效果。',
+    stressGoConvert: '去算「一个活动相当于几折」',
 
     yieldExplain: '出成率：1 斤生料能出几两净料',
     // R692（易填性）：售价预填的提示 —— 说清来源（均价、含活动价）而不是静默填上。
@@ -3742,8 +3780,10 @@ const TERMS = {
     icoTakeaway: '/images/hub/takeaway.png',
     icoRecon: '/images/hub/recon.png',
     icoPromo: '/images/hub/promo.png',
+    // 🔴 R896nzf4：一个入口卡装两个工具（A 折扣速算 / B 压力测试），页内互跳。
+    //   宫格守卫钉死 6 张卡（2×3 排布），故不新增第 7 张卡；工具拆页不拆卡。
     promoTitle: '做活动划算吗',
-    promoSub: '满减/折扣/买赠，算完还赚不赚',
+    promoSub: '一填出实际几折；开业几档折扣一起比',
     icoReview: '/images/hub/review.png',
     grouponTitle: '团购每单赚多少',
     grouponSub: '算一单团购到手多少、赚多少；不进月度账',

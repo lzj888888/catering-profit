@@ -495,7 +495,74 @@ function promoEffect(p) {
   };
 }
 
+/**
+ * 🔴 R896nzf4（李老师 2026-12-08 拍板）：真实等效折扣 —— 代金券按「每单金额 + 用券张数」算这一单实际打几折。
+ *   与 discountOf('voucher') 的**券面口径**分开：券面折算「手里的券多狠」（宣传用），
+ *   等效折扣算「这一单老板实际让了多少」（算账用）。豆包+功夫+我方+李老师一致裁定为算账主结果。
+ *   推翻 R761「张数不改折扣」用于算账；券面折扣降级为宣传口径（本函数仍返回 faceDiscount 供宣传展示）。
+ *   规则：每满 threshold 可用一张 ⇒ n = min(限用张数, floor(每单金额 / 抵额))；未填限用张数则不设上限。
+ *         优惠总额 = n × (抵额 − 实付)；等效 d = (每单金额 − 优惠总额) / 每单金额。
+ *   对拍：39代100、桌均360、限用2张 ⇒ n=2、优惠122 ⇒ d=0.6611（6.61折，美团餐饮培训口径6.6折）。
+ *         满100可用、120/130一张、200两张 ⇒ 每满100一张，客单200用2张（不是"卡死满百才一张"）。
+ *   🔴 每单金额 = 一单平均收多少（收银系统口径），**不是人均消费**（见 PLAN R896nzf3 §七）。
+ *   fail-closed：每单金额/面额/实付缺一或非法 ⇒ 返回 need_avg_price / badVoucher，不猜折扣、不虚标。
+ * @param {object} p
+ * @param {number} p.avgPrice    每单金额（元，一单平均实收原价，不是人均）
+ * @param {number} p.face        每张券实付（元，39代100 填 39）
+ * @param {number} p.threshold   每张券抵额/用券门槛（元，39代100 填 100）
+ * @param {number} [p.limit]     每单限用张数（选填，不填则按客单能用尽用）
+ */
+function promoEquivalent(p) {
+  const q = p || {};
+  const avg = Number(q.avgPrice);
+  const face = Number(q.face);
+  const threshold = Number(q.threshold);
+  const limit = Number(q.limit);
+  const okNum = (v) => isFinite(v) && v > 0;
+  if (!okNum(face) || !okNum(threshold) || face > threshold) return { ok: false, reason: 'badVoucher' };
+  if (!okNum(avg)) return { ok: false, reason: 'need_avg_price' };
+  const nByPrice = Math.floor(avg / threshold);
+  if (nByPrice < 1) return { ok: false, reason: 'below_threshold', minSpend: threshold };
+  const n = okNum(limit) ? Math.min(Math.floor(limit), nByPrice) : nByPrice;
+  const perCut = round2(threshold - face);
+  const cutTotal = round2(perCut * n);
+  if (!(cutTotal > 0) || cutTotal >= avg) return { ok: false, reason: 'badDiscount' };
+  const d = round4((avg - cutTotal) / avg);
+  return {
+    ok: true, d: d, discountPct: round2((1 - d) * 100),
+    used: n, perCut: perCut, cutTotal: cutTotal, avgPrice: round2(avg),
+    formula: '(' + round2(avg) + '−' + n + '×' + perCut + ')÷' + round2(avg),
+    faceDiscount: round4(face / threshold), // 券面口径（宣传用），不参与算账
+  };
+}
+
+/**
+ * 🔴 R896nzf4（李老师 2026-12-08 拍板）：目标毛利额反推所需流水（压力测试"要做到多少"）。
+ *   「想赚1万」只是老板手填的**活动期总毛利额**示例值，工具不预填、不写死。
+ *   口径：毛利额（不扣房租/固定人工，与 R779 赔赚口径一致，做不做活动都要付的成本已抵消）。
+ *   公式：所需流水 = 目标毛利额 ÷ 活动后毛利率；所需单量 = ceil(所需流水 ÷ 每单金额)。
+ *   fail-closed：活动后毛利率 ≤0 ⇒ impossible（负毛利无保本解，卖越多亏越多，不许给负数）。
+ * @param {object} p
+ * @param {number} p.targetProfitYuan  目标毛利额（元，活动期总计，老板自填）
+ * @param {number} p.newMarginPct      活动后毛利率（百分数，由 promoCalc 给出）
+ * @param {number} [p.avgPriceYuan]    每单金额（元，选填；给了才出单量）
+ */
+function targetRevenueForProfit(p) {
+  const q = p || {};
+  const target = Number(q.targetProfitYuan);
+  const g1 = Number(q.newMarginPct);
+  const price = Number(q.avgPriceYuan);
+  if (!(isFinite(target) && target > 0)) return { ok: false, reason: 'badTarget' };
+  if (!(isFinite(g1) && g1 > 0 && g1 <= 100)) return { ok: false, reason: 'impossible' };
+  const revenue = round2(target * PCT / g1);
+  const out = { ok: true, targetProfitYuan: round2(target), newMarginPct: g1,
+    revenueNeededYuan: revenue };
+  if (isFinite(price) && price > 0) out.ordersNeeded = Math.ceil(revenue / price);
+  return out;
+}
+
 module.exports = {
   promoCalc, promoConvert, discountOf, formulaOf, setMealCalc,
   reverseFromMargin, promoEffect, riskOf, round2, round4, PCT,
+  promoEquivalent, targetRevenueForProfit,
 };

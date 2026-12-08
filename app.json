@@ -67,6 +67,7 @@
         "sandbox/compare",
         "recon/index",
         "promo/index",
+        "promo/stress",
         "pay/orders",
         "shop/setting",
         "shop/switch"
