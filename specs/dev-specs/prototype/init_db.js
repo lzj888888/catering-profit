@@ -214,6 +214,7 @@ const SEED_INCOME_ITEMS = [
   { item_key: 'income_other_premade',   item_name: '预制菜零售',   category: 'other',    sort_order: 20, enabled: true, is_system: true },
 ];
 const SEED_EXPENSE_ITEMS = [
+  // 运营
   { item_key: 'exp_op_rent',            item_name: '房租',         category: 'operation', sort_order: 10, enabled: true, is_system: true },
   { item_key: 'exp_op_property',        item_name: '物业费',       category: 'operation', sort_order: 20, enabled: true, is_system: true },
   { item_key: 'exp_op_water',           item_name: '水费',         category: 'operation', sort_order: 30, enabled: true, is_system: true },
@@ -221,20 +222,23 @@ const SEED_EXPENSE_ITEMS = [
   { item_key: 'exp_op_gas',             item_name: '燃气费',       category: 'operation', sort_order: 50, enabled: true, is_system: true },
   { item_key: 'exp_op_trash',           item_name: '垃圾清运费',   category: 'operation', sort_order: 60, enabled: true, is_system: true },
   { item_key: 'exp_op_network',         item_name: '宽带网费',     category: 'operation', sort_order: 70, enabled: true, is_system: true },
+  // 🔴 R896nzz（三家定稿）：外卖的餐盒/打包袋/外卖袋 —— 放费用侧（李老师定，不改毛利公式）
+  { item_key: 'exp_op_packaging',       item_name: '包装耗材',     category: 'operation', sort_order: 80, enabled: true, is_system: true },
+  // 人工
   { item_key: 'exp_labor_salary',       item_name: '工资绩效',     category: 'labor',     sort_order: 10, enabled: true, is_system: true },
   { item_key: 'exp_labor_social',       item_name: '社保',         category: 'labor',     sort_order: 20, enabled: true, is_system: true },
   { item_key: 'exp_labor_dorm',         item_name: '员工宿舍',     category: 'labor',     sort_order: 30, enabled: true, is_system: true },
   { item_key: 'exp_labor_meal',         item_name: '员工餐',       category: 'labor',     sort_order: 40, enabled: true, is_system: true },
   { item_key: 'exp_labor_uniform',      item_name: '工装福利',     category: 'labor',     sort_order: 50, enabled: true, is_system: true },
-  { item_key: 'exp_mkt_takeaway_com',   item_name: '外卖平台佣金',   category: 'marketing', sort_order: 10, enabled: true, is_system: true },
-  { item_key: 'exp_mkt_takeaway_deliv', item_name: '外卖配送服务费', category: 'marketing', sort_order: 20, enabled: true, is_system: true },
-  { item_key: 'exp_mkt_takeaway_subsidy', item_name: '外卖活动补贴', category: 'marketing', sort_order: 30, enabled: true, is_system: true },
-  { item_key: 'exp_mkt_takeaway_delivsub', item_name: '外卖配送补贴', category: 'marketing', sort_order: 40, enabled: true, is_system: true },
+  // 营销（🔴 R896nzz：外卖佣金/配送费/活动补贴/配送补贴已删 —— 收入改填实收净额，这四项平台已扣过）
   { item_key: 'exp_mkt_takeaway_promo', item_name: '外卖推广费',     category: 'marketing', sort_order: 50, enabled: true, is_system: true },
   { item_key: 'exp_mkt_groupon_com',    item_name: '团购平台佣金',   category: 'marketing', sort_order: 60, enabled: true, is_system: true },
+  // 2026-09-22（round97）按规范 A.2 补齐营销段 3 项（此前 6 项 / 规范列 9 项）：
+  //   线上广告推广 / 宣传物料印刷 / 其他营销费 —— 让「店铺自己做的活动」（到店投流、地推物料）有落点。
   { item_key: 'exp_mkt_online_ad',      item_name: '线上广告推广',   category: 'marketing', sort_order: 70, enabled: true, is_system: true },
   { item_key: 'exp_mkt_print_material', item_name: '宣传物料印刷',   category: 'marketing', sort_order: 80, enabled: true, is_system: true },
   { item_key: 'exp_mkt_misc',           item_name: '其他营销费',     category: 'marketing', sort_order: 90, enabled: true, is_system: true },
+  // 其他
   { item_key: 'exp_other_accounting',   item_name: '代账费',       category: 'other',     sort_order: 10, enabled: true, is_system: true },
   { item_key: 'exp_other_misc',         item_name: '其他杂项',     category: 'other',     sort_order: 20, enabled: true, is_system: true },
 ];

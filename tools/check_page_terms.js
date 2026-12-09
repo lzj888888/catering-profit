@@ -311,7 +311,8 @@
       : ('扫 ' + p3Cmp + ' 处比较型字面量，命中 0'));
 
   // 影子样本（正样本必红 / 负样本必绿）—— 证明判据有分辨力，且**逐条证明不是放宽过头的恒真**
-  const sBad1 = findTermValueLiterals(stripCommentsKeepStr("if (r.subItem === '外卖活动补贴') {}"), TERM_VALS);
+  // R896nzz：原正样本用 '外卖活动补贴'，该费用项已删（不再是术语值）⇒ 换成仍存在的「房租」。
+  const sBad1 = findTermValueLiterals(stripCommentsKeepStr("if (r.subItem === '房租') {}"), TERM_VALS);
   check("P3-2 正样本「=== '外卖活动补贴'」判红（本轮真事故形态）", sBad1.length === 1, JSON.stringify(sBad1));
   const sBad2 = findTermValueLiterals(stripCommentsKeepStr("const c = (bm.flag === '偏高') ? 'warn' : '';"), TERM_VALS);
   check("P3-3 正样本「=== '偏高'」判红（跨端中文契约的旧形态）", sBad2.length === 1, JSON.stringify(sBad2));

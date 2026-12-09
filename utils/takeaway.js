@@ -450,13 +450,10 @@ function settleSummary(p) {
   };
 }
 
+// 🔴 R896nzz（三家实证收敛）：外卖录入改「按本月卖出的净收入」后，分项/粘贴/配平/分平台佣金/单均
+//   全部不再对外暴露 —— 只留 filledLabel（「已填 N / M 个平台」文案模板）。
+//   ⚠️ 函数体暂未物理删除（它们互相引用，整段删易伤到 settleSummary 一类残留依赖）；
+//      但**导出面已收口**，外部 require 不到，守卫 check_takeaway_net 的 N3b 守这条。
 module.exports = {
-  pickTakeawayMode, takeawayModeKey, snapshotDetail, restoreDetail, subtotalOf,
-  extractPaste, firstNumber, stripNonMoney, pasteFillValue, pasteFilledFromTotal, filledLabel,
-  subsidyTotal, reconcile, RECONCILE_THRESHOLD, expectedReceivable,
-  mkByPlatTotal, mkByPlatFilled,
-  // R162：有效订单数（只回显，不进金额）
-  qtyTotal, perOrderYuan,
-  // R302：外卖到手账（M1 已录数反算）
-  settleSummary,
+  filledLabel,
 };

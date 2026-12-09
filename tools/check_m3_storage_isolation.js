@@ -136,8 +136,8 @@ ok('A-③ 反恒真：只扫 pages 一个目录 ⇒ 调用数明显变少（判�
 const CLASSES = {
   USER: ['user_avatar', 'user_nickname'],                    // 跟着微信号走，本就该全局
   SHOP_STATE: ['PERSIST_KEY', 'lastPlatformKey()', 'this.inputModeKey()'], // 当前店/偏好，已按 shop
-  SCOPED: ['this.dineModeKey()', 'this.takeoutModeKey()', 'this.takeoutTrackKey()',
-    'this.takeoutFoldKey()', 'this.missingWarnKey()'],           // shop + month
+  // R896nzz: takeoutModeKey / takeoutTrackKey 随 gross 模式一并删除（只剩 net 单一口径）
+  SCOPED: ['this.dineModeKey()', 'this.takeoutFoldKey()', 'this.missingWarnKey()'],  // shop + month
   // 🔴 R720：7 类全局 key 全部收敛到单源 shopKey（原来是 GLOBAL_DEFECT 类）
   SHOP_KEY: ['ss.shopKey(DRAFT_PREFILL_KEY)', 'ss.shopKey(DI.DRAFT_PREFILL_KEY)',
     'ss.shopKey(MAT_CACHE)', 'ss.shopKey(EDIT_CATS_KEY)', 'ss.shopKey(LIST_CATS_KEY)',
@@ -182,10 +182,10 @@ ok('A-⑥ 🔴 R720：7 类 key 全部收敛到 SHOP_KEY 类，每个形态都�
   CLASSES.SHOP_KEY.length === 7 && CLASSES.SHOP_KEY.every((k) => k.indexOf('shopKey') >= 0)
   && !Object.prototype.hasOwnProperty.call(CLASSES, 'GLOBAL_DEFECT'),
   String(CLASSES.SHOP_KEY.length));
-ok('A-⑦ 对照组：SCOPED 类 5 个 key 的拼法函数体都真含 shopId（不是硬编码）',
+ok('A-⑦ 对照组：SCOPED 类 3 个 key 的拼法函数体都真含 shopId（不是硬编码）',
   (() => {
     const s = fs.readFileSync(path.join(ROOT, 'subpkg/biz/month/input.js'), 'utf8');
-    const names = ['dineModeKey', 'takeoutModeKey', 'takeoutTrackKey', 'takeoutFoldKey', 'missingWarnKey'];
+    const names = ['dineModeKey', 'takeoutFoldKey', 'missingWarnKey'];  // R896nzz: 删两个 gross 模式记忆 key
     return names.every((n) => {
       const i = s.indexOf(n + '() {');
       return i > 0 && /shopId/.test(s.slice(i, i + 320));
@@ -400,19 +400,19 @@ function collectAsync() {
 const s6 = new Map();
 const A7 = loadPage('subpkg/biz/month/input.js', s6, A_SHOP, {});
 A7.data.month = MONTH;
-A7.saveDineMode('detail'); A7.saveInputMode('pro'); A7.saveTakeoutMode('detail');
-A7.saveTakeoutTrack('gross'); A7.saveTakeoutFold(true); A7.markMissingWarned();
+A7.saveDineMode('detail'); A7.saveInputMode('pro');
+A7.saveTakeoutFold(true); A7.markMissingWarned();
 const B7 = loadPage('subpkg/biz/month/input.js', s6, B_SHOP, {});
 B7.data.month = MONTH;
-const bVals = [B7.loadDineMode(), B7.loadInputMode(), B7.loadTakeoutMode(), B7.loadTakeoutTrack(), B7.loadTakeoutFold(), B7.missingWarned()];
+const bVals = [B7.loadDineMode(), B7.loadInputMode(), B7.loadTakeoutFold(), B7.missingWarned()];
 const A8 = loadPage('subpkg/biz/month/input.js', s6, A_SHOP, {});
 A8.data.month = MONTH;
-const aBack = [A8.loadDineMode(), A8.loadInputMode(), A8.loadTakeoutMode(), A8.loadTakeoutTrack(), A8.loadTakeoutFold(), A8.missingWarned()];
-ok('B-⑨ S6 对照组：6 个按 shop 拼的 key，B 店一个都读不到（不误伤）',
-  bVals[0] === null && bVals[1] === null && bVals[2] === null && bVals[3] === null && bVals[4] === false && bVals[5] === false,
+const aBack = [A8.loadDineMode(), A8.loadInputMode(), A8.loadTakeoutFold(), A8.missingWarned()];
+ok('B-⑨ S6 对照组：4 个按 shop 拼的 key，B 店一个都读不到（不误伤）',
+  bVals[0] === null && bVals[1] === null && bVals[2] === false && bVals[3] === false,
   JSON.stringify(bVals));
-ok('B-⑩ S6 对照：切回 A 店 6 个值原样读回（证明修法现成、不是新设计）',
-  JSON.stringify(aBack) === JSON.stringify(['detail', 'pro', 'detail', 'gross', true, true]), JSON.stringify(aBack));
+ok('B-⑩ S6 对照：切回 A 店 4 个值原样读回（证明修法现成、不是新设计）',
+  JSON.stringify(aBack) === JSON.stringify(['detail', 'pro', true, true]), JSON.stringify(aBack));
 
 // ============================================================
 // C. 结构判据
@@ -471,8 +471,8 @@ ok('D-① 坏样本：假清单（漏扫 subpkg）会被 A-① 判红',
   jsFiles(['pages', 'utils', 'miniprogram', 'cloudfunctions']).length < jsFiles(SCAN_DIRS).length);
 ok('D-② 坏样本：把归类表清空 ⇒ A-⑤ 必红（判据不是恒真）',
   (() => { const empty = new Set(); return allCalls.some((c) => !empty.has(normArg(c.arg))); })());
-ok('D-③ 好样本：6 个按 shop 的 key 确实给了与全局 key 相反的结论（B-⑨ 不是摆设）',
-  bVals.filter((v) => v === null || v === false).length === 6);
+ok('D-③ 好样本：4 个按 shop 的 key 确实给了与全局 key 相反的结论（B-⑨ 不是摆设）',
+  bVals.filter((v) => v === null || v === false).length === 4);
 ok('D-④ 反恒真：无店态 shopKey 落 __NO_SHOP__ 独立格，与任何真实店都不互串',
   SS.shopKey('X', '') !== SS.shopKey('X', A_SHOP)
   && SS.shopKey('X', '').indexOf('__NO_SHOP__') >= 0);

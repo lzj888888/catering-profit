@@ -1,4 +1,4 @@
-// tools/check_orphan_handler.js —— R630 「死功能」守卫（第 252 套件）
+// tools/check_orphan_handler.js —— R630 「死功能」守卫（第 249 套件）
 //
 // 由来：2026-11-08 一天里连续撞到 5 次同一种病 ——
 //   `onPin`（置顶）写完了、带乐观更新和失败回滚，**wxml 里一次都没绑过**；

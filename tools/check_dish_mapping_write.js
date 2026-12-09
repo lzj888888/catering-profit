@@ -35,7 +35,9 @@ const REL_READ = 'cloudfunctions/getDishReview/index.js';
 const REL_WXML = 'pages/m3/dishreview/index.wxml';
 const REL_PAGE = 'pages/m3/dishreview/index.js';
 const REL_CORE10 = 'specs/dev-specs/core/10_云函数清单与接口契约.md';
-const REL_R85 = 'tools/selftest_r85.js';
+// 🔴 R896nzz：`tools/selftest_r85.js`（171 断言）随外卖分项/粘贴模式一并删除，
+//   它里面的 A15 豁免白名单登记也随之消失 ⇒ 下面 S-④ 判据的**被守对象不存在**，一并撤销。
+//   这是「删对象 + 删判据」，不是放宽判据；键口径的 A 段仍在本文件里逐条真跑。
 
 const rd = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
@@ -46,7 +48,6 @@ const srcRead = rd(REL_READ);
 const srcWxml = rd(REL_WXML);
 const srcPage = rd(REL_PAGE);
 const srcCore10 = rd(REL_CORE10);
-const srcR85 = rd(REL_R85);
 
 // 真调生产纯函数（**不 mock** —— 键口径必须由真实实现给出，不是由守卫复述一遍）
 const W = require(path.join(ROOT, REL_SERVICE));
@@ -73,14 +74,14 @@ const fnDirs = fs.readdirSync(path.join(ROOT, 'cloudfunctions'), { withFileTypes
 
 // ===================== S 扫描面（fail-closed）=====================
 console.log('===== S 扫描面（fail-closed · 防扫空恒绿）=====');
-const needFiles = [REL_INDEX, REL_SERVICE, REL_VALIDATE, REL_READ, REL_WXML, REL_PAGE, REL_CORE10, REL_R85];
+const needFiles = [REL_INDEX, REL_SERVICE, REL_VALIDATE, REL_READ, REL_WXML, REL_PAGE, REL_CORE10];
 const missing = needFiles.filter((f) => !fs.existsSync(path.join(ROOT, f)));
-check('S-① 八个被守文件全部在位', missing.length === 0, missing.length ? '缺 ' + missing.join(' , ') : '8/8 在位');
+check('S-① 七个被守文件全部在位', missing.length === 0, missing.length ? '缺 ' + missing.join(' , ') : '7/7 在位');
 check('S-② 云函数目录数 ≥ 45（实测 ' + fnDirs.length + ' 的保守下沿）', fnDirs.length >= 45, '实际 ' + fnDirs.length);
 check('S-③ 契约文档登记了 saveDishMapping（check_fn_inventory F2 的同源锚点）',
   /\|\s*`saveDishMapping`\s*\|/.test(srcCore10), 'core/10 已登记');
-check('S-④ A15 白名单已登记 saveDishMapping 目录',
-  srcR85.indexOf('/^cloudfunctions\\/saveDishMapping\\//') >= 0, 'selftest_r85.js 已登记');
+// 🔴 R896nzz：原 S-④「A15 白名单已登记 saveDishMapping 目录」守的是已删的
+//   `tools/selftest_r85.js`；对象不存在 ⇒ 判据撤销（断言数 51→50，已同步 check_suite_assert_counts）。
 
 // ===================== A 正向 · 键口径（本守卫的头号判据）=====================
 console.log('===== A1 写侧键 ≡ 读侧键（双向同源比对）=====');

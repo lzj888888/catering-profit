@@ -35,7 +35,6 @@ function prevMonthOf(m) {
 }
 const exportFile = require('../../../utils/exportFile.js');   // R265：导出投递单源（落盘 + 打开 + 转发兜底）
 // 🔴 R302：外卖到手账 —— 口径全部在 `utils/takeaway.js`（纯函数单源），页面只做「名字→数字」解析与格式化
-const { settleSummary } = require('../../../utils/takeaway.js');
 // 🔴 R395：分享卡片标题装配（纯函数单源）—— 见 `utils/shareCard.js` 头注
 const shareCard = require('../../../utils/shareCard.js');
 // 🔴 R464（PLAN_AI P0-①）：AI 诊断包 —— 纯函数装配，不调模型、不联网（见 utils/diagnosisPack.js 头注）
@@ -748,66 +747,34 @@ Page({
   },
 
   buildSettle(incItems, expItems) {
-    const roles = ((TERMS.ledger.takeawayMode || {}).reconcileRoles) || {};
-    const subsidyName = TERMS.semantic.expenseMktSubsidy;
-    const fenOf = (items, nm) => {
-      if (!nm) return 0;
-      const it = (items || []).find((x) => x && x.name === nm);
-      return it ? (Number(it.amount_fen) || 0) : 0;
-    };
     const twRows = (incItems || []).filter((x) => x && x.category === 'takeaway');
     const incomeFen = twRows.reduce((s, x) => s + (Number(x.amount_fen) || 0), 0);
-    // 有效订单数只在子项上（R162：qty 不进任何金额，只派生单均）
-    let orderCount = 0;
-    for (const r of twRows) {
-      for (const si of (r.sub_items || [])) orderCount += Number(si && si.qty) || 0;
-    }
-    const st = settleSummary({
+    // 🔴 R896nzz（三家实证收敛，非「三家定稿」：豆包/功夫上一轮在分开说 vs 统一说上对立）
+    //   外卖收入 = 本月卖出订单、平台扣完费用后商家应得的净收入，不按银行到账。
+    //   ⇒ 到手 = 收入本身，**不再二次扣减**。费用侧那 4 项已删，再算就是让老板自己扣两次。
+    const st = {
       incomeFen,
-      commissionFen: fenOf(expItems, roles.commission),
-      deliveryFeeFen: fenOf(expItems, roles.deliveryFee),
-      deliverySubsidyFen: fenOf(expItems, roles.deliverySubsidy),
-      subsidyFen: fenOf(expItems, subsidyName),
-      orderCount,
-    });
-    // 🔴 R468：原始出参留一份 —— 诊断包只搬原值（展示对象里的 netRate 是字符串、还加了「−」号）
+      platformFeeFen: 0,
+      subsidyFen: 0,
+      netFen: incomeFen,
+      // 净额口径下到手率恒为 100%，只留给诊断包消费，不再上屏（result.wxml 已撤该行）。
+      netRatePct: incomeFen > 0 ? 100 : null,
+      perOrderText: '',
+      hasIncome: incomeFen > 0,
+      hasOrderCount: false,
+      platformFeeKnown: true,   // 净额口径 ⇒ 不存在「佣金未填」问题，不再提示补录
+    };
     this._settleRaw = st;
     if (!st.hasIncome) return { has: false };
     const rate = st.netRatePct;
-    // 🔴 R810（队列 #107）：把「平台扣费」一个数拆成两行 —— 两类钱性质完全不同：
-    //   · 平台收走的（佣金 + 配送费 + 配送补贴）—— 谈不下来，是行业固定成本；
-    //   · 自己贴给顾客的（商家承担补贴）—— 是营销投入，能调。
-    //   压成一个数时老板只能看到"扣了 6240"，没法判断"是不是我补贴贴猛了"。
-    // 🔴 零算法改动：`settleSummary` 早就把 subsidyFen 单独算好了（utils/takeaway.js:432/442），
-    //   只是页面展示对象没往外带。**不新增任何计算、不改任何金额**，利润与到手额一字不变。
-    // ⚠️ 符号：`expectedReceivable` 对补贴取 Math.abs（客户按账单抄成负数也同答案，见 utils/takeaway.js 头注），
-    //   展示层必须同口径取绝对值，否则会出现"我贴的补贴 −2069.70"这种负号叠负号的读法。
-    const subsFen = Math.abs(Number(st.subsidyFen) || 0);
-    const platOnlyFen = Number(st.platformFeeFen) || 0;
-    // 🔴 合计行必须是「平台收的 + 自己贴的」，不能只用 platformFeeFen ——
-    //   `settleSummary.platformFeeFen` 只含佣金/配送费/配送补贴，**不含商家补贴**
-    //   ⇒ 老页面「营收 − 平台扣费」根本算不到「到手金额」：
-    //      实测 营收 12500 / 平台扣费 1850 / 到手 10450，12500−1850=10650 ≠ 10450，差的就是那 200 补贴。
-    //   老板拿三个数一对就发现"你这账不平"——这才是 #107 真正要修的东西（不是"看不见补贴"而已）。
-    //   拆开后两行相加必须等于合计，营收减合计必须等于到手，否则分栏只是把一个不平变成三个不平。
-    const deductFen = platOnlyFen + subsFen;
-    // 只录了补贴、没录佣金时：金额仍要露出来（否则营收−到手差了 200 却写"未填"），
-    // 同时保留 showMissingFee 的补录提示 —— "显示了已知的" 与 "提醒还缺的" 是两件事，不能互相顶掉。
-    const deductKnown = st.platformFeeKnown || subsFen > 0;
-    // 🔴 只在两笔都 > 0 时拆：补贴为 0 还拆，会渲染出「一共扣掉 4170 / 佣金+配送 4170 / 我贴的补贴 0」——
-    //   一个 1 = 1 + 0 的废话行，比不拆更差（本仓纪律：缺项不编数，也不摆空行）。
-    const showSplit = platOnlyFen > 0 && subsFen > 0;
     return {
       has: true,
       income: api.fenToYuan(st.incomeFen, 2),
       // 佣金/配送费一项都没录 ⇒ **显示「未填」而不是 0.00**（0 会被读成"平台不扣费"，到手额因此偏高）
-      platformFeeText: deductKnown
-        ? (this.data.t.cur + api.fenToYuan(deductFen, 2))
-        : (this.data.t.settleUnfilled || ''),
-      // R810：拆开时的两行明细（showSplit=false 时不渲染，字段留着不坑后人）
-      showSplit,
-      commissionOnlyText: this.data.t.cur + api.fenToYuan(platOnlyFen, 2),
-      subsidyOnlyText: this.data.t.cur + api.fenToYuan(subsFen, 2),
+      // R896nzz：净额口径下不显示「平台扣费」（拿不到明细，显示 0 会误导）
+      showPlatformFee: false,
+      platformFeeText: '',
+      showSplit: false,
       net: api.fenToYuan(st.netFen, 2),
       netRate: rate === null ? null : (rate < 0 ? '−' + Math.abs(rate) : String(rate)),
       perOrder: st.perOrderText,

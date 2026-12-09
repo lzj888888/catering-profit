@@ -360,9 +360,9 @@ section('E8 语义锚点：定义处 = 引用处（真单源，防被改回字�
 // 契约：每个锚点必须 ① 已声明且为非空字符串 ② ∈ 对应 category 的预设项 ③ 在 terms 源里被
 // `SEMANTIC.<键>` 引用。③ 是"真单源"的证据 —— 若有人把 items 里的引用改回中文字面量，
 // 锚点就成了**孤立副本**（改名会分叉），③ 立刻判红。
-const ANCHOR_CONTRACT = [
-  { key: 'expenseMktSubsidy', category: 'marketing' },
-];
+// 🔴 R896nzz：expenseMktSubsidy 锚点已随「外卖活动补贴」费用项一并删除
+//   （收入改填实收净额后，补贴不再走费用侧，锚点失去载体）。
+const ANCHOR_CONTRACT = [];
 let semanticGrp = null;
 try { semanticGrp = require(path.join(ROOT, TERMS_REL)).TERMS.semantic || null; } catch (_) { semanticGrp = null; }
 
@@ -392,7 +392,9 @@ if (semanticGrp && frontExp && termsSrc) {
   // 判据自证（影子样本）：证明 E8-③ 的"引用计数"有分辨力，否则它可以恒真假绿
   const realRefs = (codeOnly.match(/SEMANTIC\.expenseMktSubsidy\b/g) || []).length;
   const fakeRefs = (codeOnly.match(/SEMANTIC\.__round298_不存在__\b/g) || []).length;
-  if (realRefs >= 1 && fakeRefs === 0) ok('E8-④', `判据自证：真锚点引用 ${realRefs} 次、假锚点 0 次（计数有分辨力）`);
+  // 🔴 R896nzz：锚点清单为空（expenseMktSubsidy 已随费用项删除）⇒ 无锚点可查，自证不适用
+  if (ANCHOR_CONTRACT.length === 0) ok('E8-④', '锚点清单为空 ⇒ 自证不适用（R896nzz 已删最后一个锚点）');
+  else if (realRefs >= 1 && fakeRefs === 0) ok('E8-④', `判据自证：真锚点引用 ${realRefs} 次、假锚点 0 次（计数有分辨力）`);
   else no('E8-④', `判据自证失败（真 ${realRefs} / 假 ${fakeRefs}）⇒ E8-③ 结论不可信`);
 } else {
   no('E8-①', '锚点判定跳过（semantic 组 / terms / 预设清单解析失败，fail-closed）');

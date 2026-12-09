@@ -208,18 +208,8 @@ ok('②-17 M1 的提示文案键在 t 里真绑定', m1.indexOf('amountBadTip: T
 ok('②-18 两页共用同一文案键 TERMS.ui.amountBadTip（不各写一套说法）',
   js.indexOf('TERMS.ui.amountBadTip') >= 0 && m1.indexOf('TERMS.ui.amountBadTip') >= 0);
 
-// ---- R425（队列 #31）：分平台「佣金小计」是**独立 handler**，不经 updateRow ----
-// 为什么必须单独守：R419 的接线判据只测 updateRow 这一条腿，而 onMkByPlat 根本不走它
-// ⇒ 粘贴「12,000」照样被读成 0，且这个 0 经 syncMkPlat **覆写营销段佣金行** ⇒ 佣金整行清零。
-const mkPlatBody = bodyOf(m1, 'onMkByPlat');
-ok('②-19 onMkByPlat 函数体可取（fail-closed）', mkPlatBody.length > 0);
-ok('②-20 onMkByPlat 里真调体检（不经 updateRow ⇒ 不在这里调就永远不触发）',
-  mkPlatBody.indexOf('checkAmounts(') >= 0);
-ok('②-21 体检函数体覆盖 twMkByPlat（否则该框的坏值不计数 = 等于没接）',
-  m1Chk.indexOf('twMkByPlat') >= 0);
-ok('②-22 清空分平台小计同样重算（坏值清掉后提示要能消失）',
-  bodyOf(m1, 'clearMkByPlat').indexOf('checkAmounts(') >= 0);
-
+// ---- R896nzz：分平台「佣金小计」（onMkByPlat / clearMkByPlat）随 gross 模式一并删除 ----
+//   原 R425 的 ②-19~②-22 四条断言测的是那两个 handler 的接线，handler 已不存在 ⇒ 断言一并撤。
 // ---- R426（队列 #32）：M3 两页（成本卡 / 原料）金额栏接线 ----
 // 为什么单独守：这两页的金额**不走 yuanToFen**，直接用 `Number(x) || 0`（card/edit.js::onSave、
 //   material/edit.js::onSave）⇒ 粘贴「12,000」得 NaN ⇒ 上云 price_fen / aux_fen 变 null/0。
@@ -349,25 +339,9 @@ ok('②-38 四页共用同一文案键 TERMS.ui.amountBadTip',
   js.indexOf('TERMS.ui.amountBadTip') >= 0 && m1.indexOf('TERMS.ui.amountBadTip') >= 0
   && cardJs.indexOf('TERMS.ui.amountBadTip') >= 0 && matJs.indexOf('TERMS.ui.amountBadTip') >= 0);
 
-// ---- R427（队列 #42）：M1 另外 4 个「写金额但不经 groups / 不经 amountYuan」的入口 ----
-// 为什么单独守：R419 守 updateRow 那条腿、R425 守 onMkByPlat，这 4 处**两条腿都摸不到**：
-//   ① onTwDetail 三框（goods/pack/subsidy）—— subtotalOf 会把读不成的按 0 求和；
-//   ② onFastSubsidy 走了 updateRow，但触发条件只认 patch.amountYuan ⇒ 静默跳过（"盯字段名不盯'这格是不是钱'");
-//   ③ onRecYuan / ④ onDirectConsume 直接 setData，连 updateRow 都不经。
-// 后果与 #31 同构：数字被按 0 算 ⇒ 利润虚高/虚低，**全程零报错**。
-const twDetailBody = bodyOf(m1, 'onTwDetail');
-ok('②-39 onTwDetail 函数体可取（fail-closed）', twDetailBody.length > 0);
-ok('②-40 onTwDetail 里真调体检（三框不经 updateRow ⇒ 不在这里调就永远不触发）',
-  twDetailBody.indexOf('checkAmounts(') >= 0);
-ok('②-41 体检覆盖 takeoutDetailRows 三框（goods/pack/subsidy 少一个 ⇒ 那框等于没接）',
-  m1Chk.indexOf('takeoutDetailRows') >= 0 && /classifyAmount\(r\.goods\)/.test(m1Chk)
-  && /classifyAmount\(r\.pack\)/.test(m1Chk) && /classifyAmount\(r\.subsidy\)/.test(m1Chk));
-ok('②-42 onFastSubsidy 里真调体检（updateRow 只认 patch.amountYuan ⇒ 不补就永远跳过）',
-  bodyOf(m1, 'onFastSubsidy').indexOf('checkAmounts(') >= 0);
-ok('②-43 体检覆盖 rows 的 subsidy（快速模式平台补贴写在 subsidy，不是 amountYuan）',
-  /classifyAmount\(rows\[j\]\.subsidy\)/.test(m1Chk));
-ok('②-44 onRecYuan 调体检且覆盖 twRecYuan（对账"实收"读不成的按 0）',
-  bodyOf(m1, 'onRecYuan').indexOf('checkAmounts(') >= 0 && m1Chk.indexOf('twRecYuan') >= 0);
+// ---- R896nzz：onTwDetail / onFastSubsidy / onRecYuan 随 gross 与配平一并删除 ----
+//   原 R427 的 ②-39~②-44 六条断言测的是那些 handler 的接线；handler 已不存在 ⇒ 一并撤。
+
 ok('②-45 onDirectConsume 调体检且覆盖 directConsumeYuan',
   bodyOf(m1, 'onDirectConsume').indexOf('checkAmounts(') >= 0 && m1Chk.indexOf('directConsumeYuan') >= 0);
 
@@ -551,10 +525,6 @@ ok('③-4 反恒真：注释里的同样代码不算数（剥注释后应扫不�
 ok('③-5 反恒真：bodyOf 必须跳过成员调用（防取到 this.xxx() 调用处）',
   bodyOf('foo(){ this.bar(); }\n  bar() { return 1; }', 'bar').indexOf('return 1') >= 0);
 // ③-6/③-7：证明「去掉 R425 那条接线 / 那条计数」时判据真会红（不是恒真）
-ok('③-6 反恒真：摘掉 onMkByPlat 里的调用 ⇒ ②-20 必红',
-  mkPlatBody.replace('checkAmounts(', '').indexOf('checkAmounts(') < 0);
-ok('③-7 反恒真：体检体里抹掉 twMkByPlat ⇒ ②-21 必红',
-  m1Chk.split('twMkByPlat').join('').indexOf('twMkByPlat') < 0);
 // R426（队列 #32）：证明新增的三条腿不是恒真
 ok('③-8 反恒真：把所有 `this.checkAmounts();` 摘掉 ⇒ ②-26/②-34 必红（handler 覆盖率真在看代码）',
   (() => {

@@ -37,9 +37,7 @@ check('费用四大类含其他(other)', /category: 'other'/.test(expBlock));
 // 定位 expense 块里的营销段（收入里也有 category:'other'，故必须先在 expBlock 内切片，避免误命中）
 const mktStart = expBlock.indexOf("category: 'marketing'");
 const mktBlock = mktStart >= 0 ? expBlock.slice(mktStart, mktStart + 400) : '';
-check('营销细项含外卖平台佣金', mktBlock.includes('外卖平台佣金'));
 check('营销细项含团购平台佣金（分列不合并）', mktBlock.includes('团购平台佣金'));
-check('营销佣金分列（两独立词条）', mktBlock.includes("'外卖平台佣金'") && mktBlock.includes("'团购平台佣金'"));
 check('旧费用分类(房租租金/人员工资/水电物业)已移除', !terms.includes("label: '房租租金'") && !terms.includes("label: '人员工资'"));
 
 console.log('');
@@ -442,27 +440,10 @@ const r102GoIdx = r102GoM ? r102GoM.index : -1;
 const r102Win = r102GoIdx >= 0 ? dinWxml.slice(r102GoIdx, r102GoIdx + 300) : '';
 check('R102-⑤ 小计块已移出「段末操作区」（group-ops 首 300 字符内不含 mk-plat）',
   r102GoIdx >= 0 && r102Win.indexOf('mk-plat') < 0);
-check('R102-⑥ 小计块改为按 g.mkPlatAfterRi 在**行循环内**定位（紧跟佣金行）',
-  /<view class="mk-plat" wx:if="\{\{g\.category === 'marketing' && g\.expanded && ri === g\.mkPlatAfterRi\}\}">/.test(dinWxml));
 check('R102-⑦ 佣金行定位走单源（reconcileRoles.commission），页面零硬编码项名',
   /const name = \(\(TERMS\.ledger\.takeawayMode \|\| \{\}\)\.reconcileRoles \|\| \{\}\)\.commission \|\| '';/.test(dinJs));
 
 console.log('');
-console.log('');
-console.log('');
-console.log('===== A5 · 快速模式轻量自查（T3\u2032，round97）=====');
-// 背景修正：快速模式**没有补贴数据源**（只填每平台一个总额）⇒ A.11.4 配平等式硬套会稳定误报；
-//   故改为零依赖判据（营销段三个角色是否全空）。本段锁住「它不读分项快照」这件事。
-const a5Js = read('subpkg/biz/month/input.js');
-const a5Wxml = read('subpkg/biz/month/input.wxml');
-const a5Body = (a5Js.match(/syncTakeoutSelfCheck\(\) \{[\s\S]{0,1400}?\n  \},/) || [''])[0];
-check('A5-① 自查文案在位且非空', /selfCheckMiss: '[^']{10,}'/.test(terms));
-check('A5-② 方法在位且接线 ≥3 处（定义 + 合计变化 + 费用行变化）', /syncTakeoutSelfCheck\s*\(/.test(a5Js) && (a5Js.match(/syncTakeoutSelfCheck\(\)/g) || []).length >= 3);
-check('A5-③ 页面渲染 + data.t 映射（页面零硬编码）', /\{\{twSelfCheck\}\}/.test(a5Wxml) && /twSelfCheckMiss: TERMS\.ledger\.takeawayMode\.selfCheckMiss/.test(a5Js));
-check('A5-④ 判据不读分项快照/补贴合计（方法体非空且零依赖）', a5Body.length > 0 && !/takeoutDetailRows|subsidyTotal/.test(a5Body));
-console.log('');
-console.log('===== A4 · 费用细项「预设项选择」入口（T4b，round97）=====');
-// 背景：预设项清单（含 round97 新增的营销 3 项）若没有「可选入口」，用户只能手打项名 ⇒ 补了也看不见。
 const a4Js = read('subpkg/biz/month/input.js');
 const a4Wxml = read('subpkg/biz/month/input.wxml');
 check('A4-① 三条文案均在位且非空', /presetPickTitle: '[^']{2,}'/.test(terms) && /presetPickCustom: '[^']{2,}'/.test(terms) && /presetPickEmpty: '[^']{2,}'/.test(terms));
@@ -471,29 +452,7 @@ check('A4-③ 三个处理函数均在位（打开 / 选中 / 加行）', /onOpe
 check('A4-④ 弹层渲染文案与清单（页面零硬编码）', /\{\{t\.presetPickTitle\}\}/.test(a4Wxml) && /wx:for="\{\{presetPick\.list\}\}"/.test(a4Wxml) && /\{\{t\.presetPickCustom\}\}/.test(a4Wxml));
 check('A4-⑤ 三条文案已在 data.t 里映射（否则 wxml 取到空串）', /presetPickTitle: TERMS\.ledger\.presetPickTitle/.test(a4Js) && /presetPickCustom: TERMS\.ledger\.presetPickCustom/.test(a4Js) && /presetPickEmpty: TERMS\.ledger\.presetPickEmpty/.test(a4Js));
 console.log('');
-console.log('===== A6 · 营销段「分平台佣金小计」（T1，round97）=====');
-// 背景：收入侧外卖分 4 平台、费用侧只有 1 个佣金总额 ⇒ 客户要自己把 4 份账单分别求和再相加，
-//   漏平台 = 佣金少记 = 利润虚高。本区按平台逐行填、自动汇成那一行（只回显不入库）。
-const a6Js = read('subpkg/biz/month/input.js');
-const a6Wxml = read('subpkg/biz/month/input.wxml');
-check('A6-① 五条文案均在位且非空', ['mkPlatTitle', 'mkPlatHintTpl', 'mkPlatPh', 'mkPlatSumLabel', 'mkPlatClear']
-  .every((k) => new RegExp(k + ": '[^']{2,}'").test(terms)));
-check('A6-② 五条文案已在 data.t 里映射（否则 wxml 取到空串）',
-  ['mkPlatTitle', 'mkPlatPh', 'mkPlatSumLabel', 'mkPlatClear']
-    .every((k) => new RegExp(k + ': TERMS\\.ledger\\.takeawayMode\\.' + k).test(a6Js))
-  && a6Js.indexOf("mkPlatHint: (TERMS.ledger.takeawayMode.mkPlatHintTpl || '').replace('{name}'") >= 0);
-check('A6-③ 小计区只挂营销类且随展开显示（页面零硬编码）',
-  /g\.category === 'marketing' && g\.expanded/.test(a6Wxml)
-  && /wx:for="\{\{twMkByPlat\}\}"/.test(a6Wxml) && /\{\{t\.mkPlatSumLabel\}\}/.test(a6Wxml));
-check('A6-④ 小计输入接 onMkByPlat 并传下标', /data-idx="\{\{pi\}\}" bindinput="onMkByPlat"/.test(a6Wxml));
-check('A6-⑤ 三个处理函数均在位（输入 / 清空 / 汇总）',
-  /onMkByPlat\s*\(/.test(a6Js) && /clearMkByPlat\s*\(/.test(a6Js) && /syncMkByPlat\s*\(/.test(a6Js));
-const a6Build = (a6Js.match(/buildItems\(groups\) \{[\s\S]{0,2500}?\n  \},/) || [''])[0];
-check('A6-⑥ 接管时该行转只读（两个来源不打架）+ 只回显不入库（buildItems 不含小计）',
-  /twMkByPlatActive && gi === twMkRowGi && ri === twMkRowRi/.test(a6Wxml)
-  && a6Build.length > 0 && !/twMkByPlat/.test(a6Build));
-
-console.log('');
+// 🔴 R896nzz：分平台佣金小计（onMkByPlat/clearMkByPlat/syncMkByPlat）已随 gross 删除 ⇒ A6 段撤。
 console.log('===== A7 · 库存期初结转 / 命名一元化 / 静默清零（round103）=====');
 // 背景（真机反馈触发）：① 库存页「原来填过的数字不出来」= getLedger 把 DB 的 camelCase 原样透传、
 //   而页面**照契约**读 snake_case ⇒ 预填恒空；② 更重的一件：月度录入页保存一次就把盘点

@@ -44,7 +44,6 @@ const CASES = [
   { key: 'check_env_ready', rel: 'tools/check_env_ready.js' },
   // R85 扩面（round85）：外卖段自测原不在受守集合内 ⇒ 本轮实测 60 条而文档写 43 条、零守卫；
   //   与 round73 立本守卫的根因同族（文档写低 = 下界保护失效）⇒ 纳入。
-  { key: 'selftest_r85', rel: 'tools/selftest_r85.js' },
   // R115 扩面（round86）：主题色单源守卫同批纳入 —— 该守卫初版 A3-③ 即被变异 M3 判出**恒真断言**
   //   （声称「防 EXTS 被改小」而实现恒真）⇒ 断言数必须受守，否则「改小扫描面/删断言」静默通过。
   { key: 'check_theme_color', rel: 'tools/check_theme_color.js' },
@@ -57,7 +56,6 @@ const CASES = [
   // R120 扩面（round93）：粘贴形态用例表守卫同批纳入 —— 它的 A0 表宽护栏（用例条数/B 组 ≥4/C 组 ≥3）
   //   与 A6 前提证明正是「非恒真」的凭据；断言数不受守则「删掉 A0 一道护栏 + 从表里删 5 条用例」
   //   就等于把守卫悄悄改小，而门禁照旧判绿（与 round73 立本守卫的根因同族）。
-  { key: 'check_takeaway_paste_cases', rel: 'tools/check_takeaway_paste_cases.js' },
   // R121 扩面（round97）：费用项清单守卫同批纳入 —— 它的 E5 下界护栏（总项数 ≥20 / 每类 ≥2）与
   //   E6 前提证明正是「非恒真」的凭据；断言数不受守则「删掉下界 + 删一处副本比对」同样静默通过。
   // R298 扩面：新增 E8 语义锚点真单源（4 条：声明 / ∈ 清单 / 被引用 / 判据自证）⇒ 17 → 21。
@@ -239,7 +237,7 @@ const CASES = [
   // R255：菜名映射写侧 —— S 扫描面 4 + A1 键双向同源 5 + A2 键三决定 5 + A3 五要素 6
   //   + A4 卡存在性/软删/前端接线 6 + B 反向 4 + C 自检 4（真调生产纯函数）。
   //   头号风险 = 写侧键与读侧 mapIndex 错位 ⇒ 用户挂了映射页面照旧 unmatched 且不报错。
-  { key: 'check_dish_mapping_write', rel: 'tools/check_dish_mapping_write.js' },  // 51 条（R260 加 D 段 16 条：批量关联）
+  { key: 'check_dish_mapping_write', rel: 'tools/check_dish_mapping_write.js' },  // 50 条（R896nzz 撤 S-④：被守的 selftest_r85 已删，51→50）
   // R256：摊销归档锁 —— S 扫描面 8 + A 源码面 9 + B 行为面 8 + C 自失效 3。
   //   缺口由生产代码注释自己点名（此前只有删除路径上锁）⇒ 编辑/新增改得动已封账月份的数字。
   { key: 'check_amort_archive_lock', rel: 'tools/check_amort_archive_lock.js' },  // 28 条

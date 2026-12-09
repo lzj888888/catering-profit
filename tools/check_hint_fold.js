@@ -168,16 +168,16 @@ if (!wxml || !js || !wxss || !terms) {
 const folds = parseFolds(wxml || '');
 const EXPECT = [
   // —— J1（R234，2026-10-07）：首批 9 处高价值长提示（466 字）——
-  'incomeHint', 'dmFastHint', 'twScopeGuide', 'twNetHint',
-  'twTotalAutoHint', 'twRecCalcHint', 'expenseHint', 'twPromoPathHint', 'cmAssetHint',
+  'incomeHint', 'dmFastHint', 'twNetHint',
+  'twTotalAutoHint', 'expenseHint', 'twPromoPathHint', 'cmAssetHint',
   // —— J2（R234，2026-10-07）：剩余 ≥18 字的行内提示（177 字）——
   //   分层判据（PLAN §5 拍板点①）：<18 字保持平铺（一句话读完、不占地方）；
   //   ≥18 字收进折叠块。本批 6 项：dmDetailHint 19 / twDetailHint 23 /
   //   twOrdersHint 36（出现 2 处 ⇒ 2 个独立键）/ twPerOrderHint 30 / mkPlatHint 46 / twRecNoInput 23。
   //   ⚠️ twOrdersHint 的两处**必须是两个键**（twOrdersHintF 是 wx:if 组、twOrdersHintF2 是独立区块）
   //      —— 共用一个键会让「点开上面那个、下面那个也开了」，属可见的交互错乱。
-  'dmDetailHintF', 'twDetailHintF', 'twOrdersHintF', 'twOrdersHintF2',
-  'mkPlatHintF', 'twRecNoInputF',
+  'dmDetailHintF', 
+  
   // 🔴 沙盘页**不能**登记在这里（R546 踩过，R547b 又踩一次）：
   //   本 EXPECT 只服务 F.wxml 一个扫描面；sandbox 的折叠键要进 `PAGE_CASES[].keys`。
   //   错登记 ⇒ A6「未落地」+ S2「块数 < 目标」+ F2「期望外」**三条同时转红**。

@@ -13,11 +13,8 @@ const ss = require('../../../utils/shopSwitcher.js');   // R443：草稿必须�
 const AmountInput = require('../../../utils/amountInput.js');
 const { normalizeDineRows, markFixedRows } = require('../../../utils/dineChannels.js');
 const { completionOf } = require('../../../utils/entryCompletion.js');   // R578 / #101 完成度（零采集）
-const { pickTakeawayMode, takeawayModeKey, snapshotDetail, restoreDetail, subtotalOf,
-  extractPaste, pasteFillValue, pasteFilledFromTotal, filledLabel, subsidyTotal, reconcile,
-  mkByPlatTotal, mkByPlatFilled,
-  // R162：有效订单数（qty）—— 只用于单均回显，绝不进金额
-  qtyTotal, perOrderYuan } = require('../../../utils/takeaway.js');
+// 🔴 R896nzz：外卖分项/粘贴/配平已删，这里只剩「已填 N / M 个平台」这句文案模板。
+const { filledLabel } = require('../../../utils/takeaway.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 
 const DRAFT_KEY = 'draft_month_input_';
@@ -195,25 +192,8 @@ Page({
       twOrdersHint: TERMS.ledger.takeawayMode.ordersHint,
       twOrdersTotalLabel: TERMS.ledger.takeawayMode.ordersTotalLabel,
       twPerOrderLabel: TERMS.ledger.takeawayMode.perOrderLabel,
+      cancel: TERMS.ledger.cancel,
       twPerOrderHint: TERMS.ledger.takeawayMode.perOrderHint,
-      twPasteBtn: TERMS.ledger.takeawayMode.pasteBtn,
-      twPasteAreaTitle: TERMS.ledger.takeawayMode.pasteAreaTitle,
-      twPasteAreaPh: TERMS.ledger.takeawayMode.pasteAreaPh,
-      twPasteExtract: TERMS.ledger.takeawayMode.pasteExtract,
-      twPasteCancel: TERMS.ledger.takeawayMode.pasteCancel,
-      twSelfCheckMiss: TERMS.ledger.takeawayMode.selfCheckMiss,
-      // T1（round97）：营销段「分平台佣金小计」（只回显不入库）；提示句里的项名走 reconcileRoles 单源
-      mkPlatTitle: TERMS.ledger.takeawayMode.mkPlatTitle,
-      mkPlatHint: (TERMS.ledger.takeawayMode.mkPlatHintTpl || '').replace('{name}', (TERMS.ledger.takeawayMode.reconcileRoles || {}).commission || ''),
-      mkPlatPh: TERMS.ledger.takeawayMode.mkPlatPh,
-      mkPlatSumLabel: TERMS.ledger.takeawayMode.mkPlatSumLabel,
-      mkPlatClear: TERMS.ledger.takeawayMode.mkPlatClear,
-      twPasteConfirmTitle: TERMS.ledger.takeawayMode.pasteConfirmTitle,
-      twPasteConfirmBody: TERMS.ledger.takeawayMode.pasteConfirmBody,
-      twPasteDone: TERMS.ledger.takeawayMode.pasteDone,
-      twPasteFromTotal: TERMS.ledger.takeawayMode.pasteFromTotal,
-      twPasteEmpty: TERMS.ledger.takeawayMode.pasteEmpty,
-      twPasteRawKept: TERMS.ledger.takeawayMode.pasteRawKept,
       twScopeGuide: TERMS.ledger.takeawayMode.scopeGuide,
       // R161-6：归月口径句（按账单日/订单完成时间归月，不要按结算日）—— 结算日通常晚 3 天会串月
       twPeriodNote: TERMS.ledger.takeawayMode.periodNote,
@@ -273,23 +253,8 @@ Page({
     dineMode: 'fast',          // 堂食录入模式：'fast' | 'detail'（严格互斥；方案 A）
     dineDetailRows: [],        // 分项行**快照**：切到快速前保留，切回分项时原样恢复（防 round-trip 丢值）
     dineSumYuan: '0.00',       // 分项模式：各渠道相加**自动算出**（预计算，WXML 不支持方法调用）
-    // R85：外卖录入模式（'fast' | 'detail'，同堂食方案 A 严格互斥）
-    takeoutMode: 'fast',
-    // 🔴 R505：外卖录入轨道（'net' | 'gross'）。net = 默认，每平台只填「外卖实际到账」（结算金额净额），
-    //   gross = 可选展开「补录平台明细」（五格 gross，结构可分析、可配平）。
-    //   net 模式下费用侧**不**自动带出补贴/佣金/配送（净额已扣完，再扣 = 重复扣减）；
-    //   gross 模式才走全套派生与配平。本键只存本地（同 takeoutMode），服务端不感知。
-    takeoutTrack: 'net',
-    takeoutDetailRows: [],     // 分项模式行快照 [{platform,goods,pack,subsidy,qty}]（切模式/草稿留存）
     takeoutSumYuan: '0.00',    // 外卖收入合计（预计算；按模式取数：快速=Σ平台单值 / 分项=Σ小计）
     takeoutFilledText: '',     // 「已填 N / M 个平台」预计算串（WXML 不支持方法调用）
-    // R162：有效订单数合计（单）与单均（元）—— **只回显**，不进任何金额、不参与利润
-    takeoutQtyTotal: '0',
-    takeoutPerOrder: '',
-    twPasteFor: '',            // 当前粘贴目标（'goods'|'pack'|'subsidy'|'platform' + idx）
-    twPasteText: '',           // 粘贴区文本（textarea v-model）
-    twPasteOpen: false,        // 粘贴面板是否打开
-    // round109：外卖**折叠态**摘要（各平台已填金额 + 是否有过填写）。
     //   ⚠️ 为什么不用 wxml 直接渲染 g.rows：两种模式的金额**不在同一处**
     //      （快速 = groups.rows[].amountYuan；分项 = takeoutDetailRows[].subtotal），
     //      分项模式下 g.rows 是切模式时的旧值 ⇒ 折叠起来会显示过期数字（口径串味）。
@@ -298,15 +263,6 @@ Page({
     takeoutAnyFilled: false,   // 一行都没填 ⇒ 折叠态显示 twFoldEmpty 占位
     // T4b（round97）：费用段「+ 添加细项」的预设项选择面板（清单每次打开现算 = 该类预设 ∖ 已有行名）
     presetPick: { open: false, kind: '', gi: 0, list: [] },
-    twSelfCheck: '',           // T3′（round97）：快速模式轻量自查提示（预计算，WXML 直接取）
-    // T1（round97）：分平台佣金小计（只回显、不入库；进本地草稿，同分项三明细待遇）
-    twMkByPlat: [],            // [{platform, amountYuan}] —— 平台名取自收入侧外卖 items 单源
-    twMkByPlatSum: '0.00',     // 分平台合计（预计算，WXML 直接取）
-    twMkByPlatActive: false,   // 任一小计非空 ⇒ 接管佣金总额那一行（该行转只读）
-    twMkRowGi: -1,             // 被接管的佣金行所在组下标（-1 = 未接管）
-    twMkRowRi: -1,             // 被接管的佣金行在组内下标
-    twRecYuan: '',             // 账单商家应收款（客户手填，选填）
-    twRecText: '',             // 配平提示文案（软提示；不阻断、不入库）
     directConsumeYuan: '',
     // A13/A19（2026-11-05）：经营客流三字段（**全部选填**）。'' = 没填 ⇒ 提交 null（不是 0）：
     //   「这个月一个客人都没有」和「这个月没填」是两句完全不同的话，用 0 兜底会把后者说成前者。
@@ -352,17 +308,8 @@ Page({
       expenseGroups: draft.expenseGroups || this.data.expenseGroups,
       directConsumeYuan: draft.directConsumeYuan !== undefined ? draft.directConsumeYuan : this.data.directConsumeYuan,
       dineDetailRows: draft.dineDetailRows ? draft.dineDetailRows.map((r) => ({ subItem: r.subItem || '', amountYuan: r.amountYuan || '', fixed: !!r.fixed, note: r.note || '' })) : this.data.dineDetailRows,
-      // R85/R505：外卖段草稿回填（轨道优先于模式：轨道决定用哪条录入面，模式随之定）
-      takeoutMode: ((draft.takeoutTrack === 'net' || draft.takeoutTrack === 'gross') ? draft.takeoutTrack : this.data.takeoutTrack) === 'gross' ? 'detail' : 'fast',
-      takeoutTrack: (draft.takeoutTrack === 'net' || draft.takeoutTrack === 'gross') ? draft.takeoutTrack : this.data.takeoutTrack,
-      takeoutDetailRows: draft.takeoutDetailRows || this.data.takeoutDetailRows,
-      twRecYuan: draft.twRecYuan !== undefined ? draft.twRecYuan : this.data.twRecYuan,
-      twPasteRaw: draft.twPasteRaw || this.data.twPasteRaw || [],
-      // T1：分平台小计（只存本地、不入库）
-      twMkByPlat: this.buildMkByPlat(draft.twMkByPlat || this.data.twMkByPlat),
     });
     this.syncTakeoutSum();   // R119：两种模式都要重算（快速模式的合计取自 groups）
-    this.syncMkByPlat();     // T1：小计回草稿后重算（全空 ⇒ 不碰那一行）
   },
 
   onShow() {
@@ -391,14 +338,6 @@ Page({
       expenseGroups: this.data.expenseGroups,
       directConsumeYuan: this.data.directConsumeYuan,
       dineDetailRows: this.data.dineDetailRows,
-      // R85/R505：外卖段草稿（轨道 / 模式 / 分项明细 / 粘贴原文 / 账单商家应收款；均不入库）
-      takeoutTrack: this.data.takeoutTrack,
-      takeoutMode: this.data.takeoutMode,
-      takeoutDetailRows: this.data.takeoutDetailRows,
-      twRecYuan: this.data.twRecYuan,
-      twPasteRaw: this.data.twPasteRaw || [],
-      // T1：分平台小计（只回显不入库 ⇒ 只进草稿）
-      twMkByPlat: this.data.twMkByPlat,
     });
   },
 
@@ -407,15 +346,16 @@ Page({
   //   R297 的 M1-B1 修法**曾因改读它引入静默语义回归**而门禁全绿（同族病）。渲染直接用 `rows`（已装饰、折叠与否在 wxml 侧用 expanded 判断）。
   // E2：每类带一句 scope（包括 / 不包括），来源 i18n（incomeScope / expenseScope），页面不写死文案
   initGroups() {
-    // T1：分平台小计行按收入侧平台单源铺开（此时通常全空 ⇒ 不接管任何行）
-    const byPlat = this.buildMkByPlat(this.data.twMkByPlat);
     // ⚠️ round102：先建出**页面对象**再装配 rows —— decorateRows 会往 g 上挂只读派生字段
     //   （unused / mkPlatAfterRi），若把 terms 单源元素直接传进去会污染单源。
     // round217：第三个参数标记「这一组的细项要不要挂行内说明」——费用侧传 `TERMS.ledger.expenseItemNotes`
     //   （只取真假，不把整张表塞进 data），收入侧不传。⚠️ 之所以挂到 g 上而不是在各条 setData 路径各补一次：
     //   `decorateRows` 是行的**唯一装配口**，初始化 / 读回 / 复制上月 / 加行 / 删行 / 铺常规科目六条路径都过它。
     const mk = (defs, scopeMap, notesMap) => defs.map((d) => {
-      const raw = [{ subItem: '', amountYuan: '' }];
+      // 🔴 R896nzz：外卖组铺全平台（原来只给一行空，老板看不到京东/其他外卖在哪）
+      const raw = d.category === 'takeaway'
+        ? (d.items || []).map((n) => ({ subItem: n, amountYuan: '' }))
+        : [{ subItem: '', amountYuan: '' }];
       const g = {
         category: d.category, label: d.label, items: d.items || [],
         core: !!d.core,     // P0#3：核心组标记（来自 terms 单源），新手模式折叠非核心组
@@ -431,9 +371,6 @@ Page({
     this.setData({
       incomeGroups: mk(TERMS.ledger.income, TERMS.ledger.incomeScope),
       expenseGroups: mk(TERMS.ledger.expense, TERMS.ledger.expenseScope, TERMS.ledger.expenseItemNotes),
-      twMkByPlat: byPlat,
-      twMkByPlatSum: mkByPlatTotal(byPlat) ? mkByPlatTotal(byPlat).toFixed(2) : '0.00',
-      twMkByPlatActive: mkByPlatFilled(byPlat),
     });
   },
 
@@ -492,8 +429,7 @@ Page({
   // 本月是否已经填过（用于「复制上月会不会覆盖」的二次确认）
   hasAnyFilled() {
     const scan = (groups) => (groups || []).some((g) => (g.rows || []).some((r) => String(r.amountYuan || '').trim() !== ''));
-    const tw = (this.data.takeoutDetailRows || []).some((r) => String(r.goods || '').trim() !== '');
-    return scan(this.data.incomeGroups) || scan(this.data.expenseGroups) || tw;
+    return scan(this.data.incomeGroups) || scan(this.data.expenseGroups);
   },
 
   // 给复制出来的行打「沿用 / 要核对」标记（只读派生，不入库）
@@ -642,34 +578,6 @@ Page({
       const dineDetailRows = (dG && dG.rows && dG.rows.length > 1)
         ? dG.rows.map((r) => ({ subItem: r.subItem || '', amountYuan: r.amountYuan || '', fixed: !!r.fixed, note: r.note || '' }))
         : [];
-      // R85：外卖段 —— 从后端回读的 takeaway 行（每平台 1 个数）铺到分项「商品总价」行
-      //   （分项三明细不落库，只有小计回后端；切分项时按小计铺 goods，用户可继续拆）
-      const twG = incomeGroups.find((x) => x.category === 'takeaway');
-      const takeoutDetailRows = restoreDetail(
-        // R162：回读时把 qty 一起带进分项行（否则保存过的订单数一进页面就"丢"了）
-        (twG && twG.rows || []).map((r) => ({
-          platform: r.subItem || '',
-          goods: r.amountYuan || '',
-          qty: (r.qty === undefined || r.qty === null) ? '' : String(r.qty),
-        })),
-        TERMS.ledger.income.find((g) => g.category === 'takeaway') ? TERMS.ledger.income.find((g) => g.category === 'takeaway').items : [],
-      );
-      // 🔴 R505：推断外卖录入轨道（net 默认 / gross 展开）。
-      //   · 本地记忆优先（用户上次的明确选择）。
-      //   · 否则按数据推断：分项行有任何一项填过（含后端回读的旧 gross 数据）⇒ gross；
-      //     单平台框有值（历史老数据，无法区分 gross/net）⇒ 按 gross 处理（安全：网额不会被误当净额虚高利润）；
-      //     全空 ⇒ 新月份，默认 net（共识默认净额外）。
-      //   ⚠️ net/gross 不互推：本函数只判"用哪条录入面"，绝不把净额反推成 gross（R505 红线）。
-      const takeoutTrack = (() => {
-        const cached = this.loadTakeoutTrack();
-        if (cached === 'net' || cached === 'gross') return cached;
-        const hasDetailData = (takeoutDetailRows || []).some((r) => String(r.goods || '').trim() !== '' || String(r.pack || '').trim() !== '' || String(r.subsidy || '').trim() !== '' || String(r.qty || '').trim() !== '');
-        if (hasDetailData) return 'gross';
-        const rows = (twG && twG.rows) || [];
-        if (rows.some((r) => String(r.subsidy || '').trim() !== '' || String(r.amountYuan || '').trim() !== '')) return 'gross';
-        return 'net';
-      })();
-      const takeoutMode = takeoutTrack === 'gross' ? 'detail' : 'fast';
       // 核算方式读回（服务端权威；口径锁：经营参考利润用直接填值，真实利润才倒轧）
       const inventoryOn = !!sw.inventorySwitchOn;
       const inv = d.inventory || {};
@@ -692,10 +600,6 @@ Page({
         expenseGroups,
         dineMode: this.pickDineMode(incomeGroups),
         dineDetailRows,
-        // R85/R505：外卖轨道（本地记忆优先，默认按数据推断）+ 分项行（从小计回铺 goods）
-        takeoutTrack,
-        takeoutMode,
-        takeoutDetailRows,
         inventoryOn, invSummary,
         directConsumeYuan: directConsumeYuan || this.data.directConsumeYuan,
         loading: false,
@@ -703,7 +607,6 @@ Page({
       // R85/R119：模式确定后算合计与带出。**两种模式都要算合计** —— 快速模式的合计取自各平台单值
       //   （原先只在分项模式算 ⇒ 快速模式合计恒显 0.00）。配平仍只在分项：快速模式拆不出「活动补贴」。
       this.syncTakeoutSum();
-      if (this.data.takeoutMode === 'detail') this.runReconcile();
       this.loadAssetCount();   // round107：两行摘要与「按月分摊」开关无关（一次性投入也走这里）⇒ 无条件拉
       this.loadShopBase();                     // 切换口径时要原样回传店铺名 / 备注
       // round189：装配完成后再判「上月有没有账」+「首月要不要铺常规科目」
@@ -768,22 +671,6 @@ Page({
     const { kind, gidx, ridx } = e.currentTarget.dataset;
     this.updateRow(kind, Number(gidx), Number(ridx), { amountYuan: e.detail.value });
   },
-  // 🔴 R162（R161-1）：快速模式的「有效订单数」框。
-  //   ⚠️ 与金额框并列但**不同字段**：qty 是数量，不进金额、不进小计、不进利润（见 utils/takeaway.js qtyTotal 注释）。
-  onFastQty(e) {
-    const { kind, gidx, ridx } = e.currentTarget.dataset;
-    this.updateRow(kind, Number(gidx), Number(ridx), { qty: e.detail.value });
-    this.syncTakeoutSum();   // 订单数变了 ⇒ 合计/单均都要重算
-  },
-
-  // 🔴 R170（方案1）：快速模式「其中：商家承担补贴」输入 → 写 g.rows[i].subsidy。
-  //   updateRow 内部对 income+takeaway 行已自动调 syncTakeoutSum（→ syncSubsidyCarry 带出到费用侧），
-  //   这里**不重复调用**，避免双重 setData。
-    onFastSubsidy(e) {
-      const { kind, gidx, ridx } = e.currentTarget.dataset;
-      this.updateRow(kind, Number(gidx), Number(ridx), { subsidy: e.detail.value });
-      this.checkAmounts();   // R426：updateRow 的触发条件只认 patch.amountYuan ⇒ 这里必须自己补
-    },
   // 「这一格算不算填了」的统一判据（R162 引入，供 buildItems 两个分支共用）。
   //   ⚠️ 只看"有没有输入"，不看数值大小 ⇒ 填 0 也算填过（与 mkByPlatFilled 同语义，防"填了 0 被当空丢掉"）。
   _hasVal(v) {
@@ -795,12 +682,6 @@ Page({
     const g = Object.assign({}, groups[gidx]);
     const rows = g.rows.slice();
     rows[ridx] = Object.assign({}, rows[ridx], patch);
-    // R85：费用侧「外卖活动补贴」被用户手改 → 上锁（syncSubsidyCarry 不再覆盖；除非再动收入侧分项值）
-    // 🔴 R298：基准取自 `TERMS.semantic.expenseMktSubsidy`（锚点），**不再写中文字面量** ——
-    //   旧写法在术语改名时会**静默失灵**（上锁失效，用户手改被自动值覆盖），门禁全绿。
-    if (kind === 'expense' && g.category === 'marketing' && rows[ridx].subItem === TERMS.semantic.expenseMktSubsidy && patch.amountYuan !== undefined) {
-      rows[ridx].twCarryLock = true;
-    }
     // round217：费用行**改了细项名** ⇒ 行内说明必须跟着换（否则「房租」的注会留在老板新起的名字底下）
     if (kind === 'expense' && patch.subItem !== undefined) {
       rows[ridx] = this.attachRowNote(rows[ridx]);
@@ -812,7 +693,6 @@ Page({
     // R119：外卖收入（收入侧 takeaway 组）在快速模式下就在这里改 → 合计必须跟着重算
     if (kind === 'income' && g.category === 'takeaway') this.syncTakeoutSum();
     // T3′：费用侧营销行被改 → 轻量自查提示要跟着消/显（幂等，无变化不 setData）
-    if (kind === 'expense') this.syncTakeoutSelfCheck();
     // R419：金额栏体检（只在改了金额时跑；几十行纯字符串判断，无云端调用）
     if (patch.amountYuan !== undefined) this.checkAmounts();
   },
@@ -843,18 +723,7 @@ Page({
     for (let k = 0; k < byPlat.length; k++) {
       if (!AmountInput.classifyAmount(byPlat[k] && byPlat[k].amountYuan).readable) n++;
     }
-    // 🔴 R426（队列 #42）：以下 3 处也是「写金额但不经 groups / 不经 amountYuan」的入口。
-    //   共同后果与 #31 同构：**读不成的按 0 算** ⇒ 数字静默偏 ⇒ 利润虚高/虚低，全程零报错。
-    //   ④ 分项模式外卖三框（goods/pack/subsidy，onTwDetail 写）—— subtotalOf 会把读不成的按 0 求和
-    const twd = this.data.takeoutDetailRows || [];
-    for (let i = 0; i < twd.length; i++) {
-      const r = twd[i] || {};
-      if (!AmountInput.classifyAmount(r.goods).readable) n++;
-      if (!AmountInput.classifyAmount(r.pack).readable) n++;
-      if (!AmountInput.classifyAmount(r.subsidy).readable) n++;
-    }
-    //   ⑤ 对账「实收」twRecYuan（onRecYuan 直接 setData）
-    if (!AmountInput.classifyAmount(this.data.twRecYuan).readable) n++;
+    // 🔴 R426（队列 #42）：直接消费不走 amountYuan 通道，这里单独体检。
     //   ⑥ 直接消费 directConsumeYuan（onDirectConsume 直接 setData）
     if (!AmountInput.classifyAmount(this.data.directConsumeYuan).readable) n++;
     // 只在数量变化时 setData（避免每次按键都触发一次渲染）
@@ -995,6 +864,8 @@ Page({
   // ⚠️ 别在这里另写分支逻辑，堂食的渠道全集/别名规则只在 dineChannels.js 里（G11 守）。
   decorateRows(g, rows) {
     let out = g.category === 'dine_in' ? this.decorateDineRows(rows) : markFixedRows(rows, g.items).map(ensureRid);
+    // 🔴 R896nzz：删掉每行「去哪儿抄」的平台导航 —— 未经真机核验，且「结算金额」会引老板抄到账期账单。
+    //   口径改由段顶一句统一说明（terms.takeawayMode.netHint / totalAutoHint）承载。
     // round217：费用组行内说明（`g.notesOn` 由构造处置位；收入组为 false ⇒ 这里天然 no-op）。
     //   ⚠️ 同样放在这个**唯一装配口**里 —— 初始化 / 读回 / 复制上月 / 加行 / 删行 / 铺常规科目 全过它，
     //      若在各自的 setData 点各补一遍，必然漏一处（round102 已踩过同款）。
@@ -1161,34 +1032,6 @@ Page({
     return (def && def.items) || [];
   },
 
-  takeoutModeKey() {
-    const app = getApp();
-    const shopId = (app && app.globalData && app.globalData.shop_id) || '';
-    return TAKEOUT_MODE_KEY + shopId + '_' + this.data.month;
-  },
-  saveTakeoutMode(m) { try { wx.setStorageSync(this.takeoutModeKey(), m); } catch (e) { /* 存不了不影响填表 */ } },
-  loadTakeoutMode() {
-    try {
-      const v = wx.getStorageSync(this.takeoutModeKey());
-      if (v === 'fast' || v === 'detail') return v;
-    } catch (e) { /* 读不到 → 由数据推断 */ }
-    return null;
-  },
-  // 🔴 R505：track（net/gross）记忆 —— 与 takeoutMode 同款（仅本地、换设备回默认）。
-  takeoutTrackKey() {
-    const app = getApp();
-    const shopId = (app && app.globalData && app.globalData.shop_id) || '';
-    return 'tw_track_' + shopId + '_' + this.data.month;
-  },
-  saveTakeoutTrack(m) { try { wx.setStorageSync(this.takeoutTrackKey(), m); } catch (e) { /* 存不了不影响填表 */ } },
-  loadTakeoutTrack() {
-    try {
-      const v = wx.getStorageSync(this.takeoutTrackKey());
-      if (v === 'net' || v === 'gross') return v;
-    } catch (e) { /* 读不到 → 由数据推断 */ }
-    return null;
-  },
-
   // round109：外卖折叠态（默认折叠；展开过就记住）。与模式记忆同款约定：仅本地、换设备回默认。
   takeoutFoldKey() {
     const app = getApp();
@@ -1206,405 +1049,28 @@ Page({
     return false;
   },
 
-  // 默认模式由数据推断：该组细项行 >1 ⇒ 分项（同堂食 pickDineMode 约定）
-  pickTakeoutMode(incomeGroups) {
-    const cached = this.loadTakeoutMode();
-    if (cached === 'fast' || cached === 'detail') return cached;
-    const g = (incomeGroups || []).find((x) => x.category === 'takeaway');
-    return (g && g.rows && g.rows.length > 1) ? 'detail' : 'fast';
-  },
-
-  // 分项模式行：平台全集常驻（名称固定、不可删），三框 + 小计预计算
-  buildTakeoutDetail() {
-    const snap = this.data.takeoutDetailRows || [];
-    const rows = restoreDetail(snap, this.takeoutPlatforms());
-    this.setData({ takeoutDetailRows: rows });
-    this.syncTakeoutSum();
-  },
-
-  // R119：快速 / 分项共用 —— 按当前模式取数算合计，并算「已填 N / M 个平台」。
-  //   ⚠️ 两种模式的钱**不在同一处**：快速 = groups.rows[].amountYuan；分项 = takeoutDetailRows[].subtotal。
-  //   合计只用于回显与自查，不写入任何金额（口径见规范 §A.11）。
   syncTakeoutSum() {
     const g = this.data.incomeGroups.find((x) => x.category === 'takeaway');
     const platforms = (g && g.rows) || [];
-    const detail = this.data.takeoutDetailRows || [];
-    const isFast = this.data.takeoutMode === 'fast';
-    const sum = isFast
-      ? platforms.reduce((s, r) => s + (Number(r.amountYuan) || 0), 0)
-      : detail.reduce((s, r) => s + (Number(r.subtotal) || 0), 0);
-    // 已填平台数：快速看单值；分项看三项里填过任意一个
-    const filled = isFast
-      ? platforms.filter((r) => Number(r.amountYuan) > 0).length
-      : detail.filter((r) => Number(r.goods) > 0 || Number(r.pack) > 0 || Number(r.subsidy) > 0).length;
-    // 🔴 R162：有效订单数按**当前模式**取数（与金额同源同模式，避免两处各写一份 ⇒ 改一眼漏一眼）。
-    //   ⚠️ qty 只喂给 qtyTotal / perOrderYuan，**绝不进 sum**（数量与金额相加没有意义）。
-    const qty = qtyTotal(isFast ? platforms : detail);
-    const perOrder = perOrderYuan(sum, qty);
+    const sum = platforms.reduce((s, r) => s + (Number(r.amountYuan) || 0), 0);
+    const filled = platforms.filter((r) => Number(r.amountYuan) > 0).length;
     const t = TERMS.ledger.takeawayMode || {};
     this.setData({
       takeoutSumYuan: sum ? sum.toFixed(2) : '0.00',
-      // 只有 1 个平台行（整类总额）时不给这句，避免噪音（见 filledLabel 注释）
       takeoutFilledText: filledLabel(t.filledTpl || '已填 {n} / {m} 个平台', filled, platforms.length),
-      takeoutQtyTotal: String(qty),
-      takeoutPerOrder: perOrder,
     });
-    // 🔴 R511：两个联动**每次都调**（不能只在 gross 时调）—— 清除逻辑写在函数内部
-    //   （`if (track !== 'gross') { ...clear...; return; }`），调用方若在 net 时直接不调，
-    //   则 gross→net 切换时**旧的自动带出/自查提示清不掉** ⇒ net 模式残留
-    //   「佣金与配送费记得记上」这类 gross 专用提示，与净额口径自相矛盾。
-    //   （真机实测：切到 net 后 twSelfCheck 仍非空 —— review/evidence/r510_walk/walk.json S3）
-    this.syncSubsidyCarry();      // net ⇒ total=0 ⇒ 清掉自动带出的补贴（手改锁定的保留）
-    this.syncTakeoutSelfCheck();  // net ⇒ 清掉「漏记佣金」提示
-    this.syncTakeoutFold();    // round109：折叠态摘要（与合计同源同模式，必须一起重算）
+    this.syncTakeoutFold();
   },
 
-  // round109：外卖**折叠态**摘要 —— 各平台已填金额（金额为 0/空的平台不渲染，免得折叠态出现一排 ¥0.00）。
-  //   ⚠️ 取数口径与 syncTakeoutSum 完全一致（快速 = groups.rows[].amountYuan；分项 = takeoutDetailRows[].subtotal）：
-  //      两处若各写一份，改一眼必漏另一眼（同族病）。这里只做「取数 + 过滤 + 定值」，
-  //      模式判断与 syncTakeoutSum 用同一个 this.data.takeoutMode。
-  //   ⚠️ 平台名：快速模式的 subItem 就是平台名（固定不可改）；分项模式的 platform 同源。
+  // round109：外卖折叠态摘要 —— 各平台已填金额（0/空不渲染，免得折叠态一排 ¥0.00）。
   syncTakeoutFold() {
-    const isFast = this.data.takeoutMode === 'fast';
     const g = this.data.incomeGroups.find((x) => x.category === 'takeaway');
-    const src = isFast
-      ? ((g && g.rows) || []).map((r) => ({ name: r.subItem || '', amt: Number(r.amountYuan) || 0 }))
-      : ((this.data.takeoutDetailRows) || []).map((r) => ({ name: r.platform || '', amt: Number(r.subtotal) || 0 }));
-    const rows = src.filter((r) => r.amt > 0).map((r) => ({ name: r.name, amt: r.amt.toFixed(2) }));
+    const rows = ((g && g.rows) || [])
+      .map((r) => ({ name: r.subItem || '', amt: Number(r.amountYuan) || 0 }))
+      .filter((r) => r.amt > 0)
+      .map((r) => ({ name: r.name, amt: r.amt.toFixed(2) }));
     this.setData({ takeoutFoldRows: rows, takeoutAnyFilled: rows.length > 0 });
   },
-
-  // ===== 模式切换（严格互斥；快照恢复防 round-trip 丢值）=====
-  onPickTakeoutMode(e) {
-    if (this.data.readOnly) {
-      wx.showModal({ title: TERMS.inputPage.archiveReadonly, content: TERMS.inputPage.confirmLocked, showCancel: false });
-      return;
-    }
-    const val = e.currentTarget.dataset.val === 'detail' ? 'detail' : 'fast';
-    if (this.data.takeoutMode === val) return;
-    const gi = this.data.incomeGroups.findIndex((g) => g.category === 'takeaway');
-    if (gi < 0) return;
-
-    if (val === 'detail') {
-      // 快速 → 分项：把快速模式的各平台金额铺到分项「商品总价」行（单一数据源，不重铺、不丢数）
-      const groups = this.data.incomeGroups.slice();
-      const g = Object.assign({}, groups[gi]);
-      // ⚠️ R162：qty 必须跟着走 —— 快速模式填的订单数切到分项要还在（反之亦然）。
-      // ⚠️ R170：subsidy 也必须跟着走 —— 快速模式填的「其中商家承担补贴」切到分项要还在（同族病防丢值）。
-      const snap = (g.rows || []).map((r) => ({
-        platform: r.subItem || '',
-        goods: r.amountYuan || '',
-        pack: '',
-        subsidy: r.subsidy || '',
-        qty: r.qty === undefined || r.qty === null ? '' : String(r.qty),
-      }));
-      this.setData({ takeoutMode: val, takeoutDetailRows: restoreDetail(snap, this.takeoutPlatforms()) });
-      this.saveTakeoutMode(val);
-      this.syncTakeoutSum();
-    } else {
-      // 分项 → 快速：先快照（草稿留存），再按平台小计收拢为单行总额
-      const snap = (this.data.takeoutDetailRows || []).map((r) => ({
-        platform: r.platform || '', goods: r.goods || '', pack: r.pack || '', subsidy: r.subsidy || '',
-        qty: r.qty === undefined || r.qty === null ? '' : String(r.qty),
-      }));
-      const groups = this.data.incomeGroups.slice();
-      const g = Object.assign({}, groups[gi]);
-      // ⚠️ R162：收拢成单行总额时 qty 一并带回 g.rows（快速模式的订单数就存在这里）
-      // ⚠️ R170：subsidy 独立带回 g.rows[].subsidy（与 amountYuan 并存互不干扰 —— 费用侧出账口单独取 subsidy）。
-      //   🔴 R496：amountYuan 改为**优惠前总额**（商品总价+打包费，**不含**补贴）—— 补贴只走费用侧扣一次，
-      //     若这里再含补贴，就会和费用侧那一次抵消 ⇒ 这笔补贴等于没扣（真值实测偏差恰等于补贴额）。
-      g.rows = this.decorateRows(g, snap.map((r) => ({
-        subItem: r.platform,
-        amountYuan: subtotalOf(r.goods, r.pack),
-        subsidy: r.subsidy,
-        qty: r.qty,
-      })));
-      groups[gi] = g;
-      this.setData({ incomeGroups: groups, takeoutMode: val, takeoutDetailRows: snap });
-      this.saveTakeoutMode(val);
-      this.syncTakeoutSum();
-    }
-  },
-
-  // ===== 🔴 R505：轨道切换（net 默认 / gross 展开；严格互斥）=====
-  //   与堂食 dineMode 同约定：仅存本地、默认按数据推断、切回原面不丢值。
-  //   ⚠️ 红线：net 与 gross 互不反推 —— 切到 gross 若五格为空，从零开始填（不把净额塞进商品总价）；
-  //     切回 net 时五格快照仍在 takeoutDetailRows，回来原样恢复。历史老数据（gross 单框）在 load() 里已铺成五格。
-  onPickTakeoutTrack(e) {
-    if (this.data.readOnly) {
-      wx.showModal({ title: TERMS.inputPage.archiveReadonly, content: TERMS.inputPage.confirmLocked, showCancel: false });
-      return;
-    }
-    const val = e.currentTarget.dataset.val === 'gross' ? 'gross' : 'net';
-    if (this.data.takeoutTrack === val) return;
-    const gi = this.data.incomeGroups.findIndex((g) => g.category === 'takeaway');
-    if (gi < 0) return;
-
-    if (val === 'gross') {
-      // 展开五格：若已有分项数据（含历史老数据），原样接管；否则从零开始（绝不拿净额反推 gross）。
-      let detail = this.data.takeoutDetailRows || [];
-      const hasData = detail.some((r) => String(r.goods || '').trim() !== '' || String(r.pack || '').trim() !== '' || String(r.subsidy || '').trim() !== '');
-      if (!hasData) detail = restoreDetail([], this.takeoutPlatforms());
-      this.setData({ takeoutTrack: val, takeoutMode: 'detail', takeoutDetailRows: detail });
-    } else {
-      // 回到 net 单框：五格快照保留在 takeoutDetailRows（随时可再展开恢复），单框金额取自 g.rows（净额）。
-      this.setData({ takeoutTrack: val, takeoutMode: 'fast' });
-    }
-    this.saveTakeoutTrack(val);
-    this.syncTakeoutSum();
-  },
-  onTwDetail(e) {
-    const field = e.currentTarget.dataset.field;     // 'goods'|'pack'|'subsidy'
-    const idx = Number(e.currentTarget.dataset.idx);
-    const rows = (this.data.takeoutDetailRows || []).slice();
-    const r = Object.assign({}, rows[idx]);
-    r[field] = e.detail.value;
-    r.subtotal = subtotalOf(r.goods, r.pack);
-    rows[idx] = r;
-    this.setData({ takeoutDetailRows: rows });
-    this.syncTakeoutSum();
-    this.checkAmounts();   // R426：三框不经 updateRow ⇒ 体检要自己触发
-  },
-
-  // ===== 粘贴（A.11.5：加速器，非唯一入口）=====
-  openPaste(e) {
-    // data-target: 'goods'|'pack'|'subsidy', data-idx: 平台行
-    this.setData({
-      twPasteFor: (e.currentTarget.dataset.target || 'goods') + ':' + String(e.currentTarget.dataset.idx),
-      twPasteText: '',
-      twPasteOpen: true,
-    });
-  },
-  onPasteText(e) { this.setData({ twPasteText: e.detail.value }); },
-  closePaste() { this.setData({ twPasteOpen: false, twPasteFor: '', twPasteText: '' }); },
-  onPasteExtract() {
-    const text = this.data.twPasteText;
-    const res = extractPaste(text);
-    const fill = pasteFillValue(res);
-    // 🔴 R120：判据 = 「**最终**能不能填出值」，而不是「有没有明细数字」。
-    //   旧判据 `res.numbers.length === 0` 会把「只复制了合计那一行」误判成没粘到东西 ⇒ 报「未提取到数字」；
-    //   而同一份账单换成「合计⏎7140.00」的写法又会直接填 —— 同一语义两种结果。
-    if (fill === '') {
-      wx.showToast({ title: TERMS.ledger.takeawayMode.pasteEmpty, icon: 'none' });
-      return;
-    }
-    // 本次填入来自「合计兜底」（无任何明细数字）⇒ 必须换一种提示，提醒可能与明细重复
-    const fromTotal = pasteFilledFromTotal(res);
-    const doFill = () => {
-      const [field, idxStr] = (this.data.twPasteFor || 'goods:0').split(':');
-      const idx = Number(idxStr) || 0;
-      const rows = (this.data.takeoutDetailRows || []).slice();
-      if (!rows[idx]) return;
-      const r = Object.assign({}, rows[idx]);
-      r[field] = fill;                  // R119：0 是合法金额，不能被当成空
-      r.subtotal = subtotalOf(r.goods, r.pack);
-      rows[idx] = r;
-      this.setData({ takeoutDetailRows: rows, twPasteOpen: false });
-      // 原始粘贴内容留存可回溯（本地草稿，见 onHide）；fromTotal 标记本次为合计兜底填入
-      this.setData({ twPasteRaw: (this.data.twPasteRaw || []).concat([{ at: Date.now(), field, idx, raw: res.raw, fromTotal }]) });
-      this.syncTakeoutSum();
-      wx.showToast({
-        title: fromTotal ? TERMS.ledger.takeawayMode.pasteFromTotal : TERMS.ledger.takeawayMode.pasteDone,
-        icon: fromTotal ? 'none' : 'success',
-      });
-    };
-    // 只有「有明细 + 有合计」才需要确认明细口径；纯合计兜底场景没有明细可确认，直接填并提示
-    if (res.hasTotal && !fromTotal) {
-      wx.showModal({
-        title: TERMS.ledger.takeawayMode.pasteConfirmTitle,
-        content: TERMS.ledger.takeawayMode.pasteConfirmBody,
-        confirmColor: '#1e3a5f',
-        success: (r) => { if (r.confirm) doFill(); },
-      });
-    } else {
-      doFill();
-    }
-  },
-
-  // ===== 配平校验（A.11.4 · 只做软提示）=====
-  onRecYuan(e) { this.setData({ twRecYuan: e.detail.value }); this.runReconcile(); this.checkAmounts(); },
-
-  runReconcile() {
-    const rows = this.data.takeoutDetailRows || [];
-    // 外卖收入合计：分项 = Σ 小计；快速 = Σ 各平台行金额（回读 groups）
-    let incomeTotal = rows.reduce((s, r) => s + (Number(r.subtotal) || 0), 0);
-    const g = this.data.incomeGroups.find((x) => x.category === 'takeaway');
-    if (g && this.data.takeoutMode === 'fast') {
-      incomeTotal = (g.rows || []).reduce((s, r) => s + (Number(r.amountYuan) || 0), 0);
-    }
-    // 费用侧读数（营销项按展示名找；⚠️ 项名**只**取自 terms 单源 reconcileRoles，页面不写死）
-    const mk = (this.data.expenseGroups || []).find((x) => x.category === 'marketing');
-    const roles = (TERMS.ledger.takeawayMode && TERMS.ledger.takeawayMode.reconcileRoles) || {};
-    const mrow = (name) => { if (!name) return 0; const r = (mk && mk.rows || []).find((x) => x.subItem === name); return r ? (Number(r.amountYuan) || 0) : 0; };
-    // 🔴 R170：subsidy 取数与收入合计同模式 —— 快速模式用 g.rows[].subsidy 求和（配平差额才正确）。
-    const subsidy = (g && this.data.takeoutMode === 'fast')
-      ? (g.rows || []).reduce((s, r) => s + (Number(r.subsidy) || 0), 0)
-      : rows.reduce((s, r) => s + (Number(r.subsidy) || 0), 0);
-    const packTotal = rows.reduce((s, r) => s + (Number(r.pack) || 0), 0);
-    const rec = reconcile({
-      incomeTotal,
-      subsidy,
-      commission: mrow(roles.commission),
-      deliveryFee: mrow(roles.deliveryFee),
-      deliverySubsidy: mrow(roles.deliverySubsidy),
-      actualReceivable: Number(this.data.twRecYuan) || 0,
-      packTotal,
-    });
-    if (!rec) { this.setData({ twRecText: '' }); return; }
-    const t = TERMS.ledger.takeawayMode;
-    let text;
-    if (rec.status === 'pass') text = t.recPass;
-    else if (rec.status === 'packaging') text = t.recPack;
-    else if (rec.status === 'delivery') text = t.recDeliv;
-    else text = t.recMiss.replace('{diff}', String(Math.abs(rec.diff)));
-    this.setData({ twRecText: text });
-  },
-
-  // ===== 自动带出（A.11.3 sort 30：外卖活动补贴 = 收入侧补贴合计；手改后不覆盖）=====
-  // ⚠️ 语义：仅当费用侧该行**为空**时带出；已有值且与合计不同 = 用户手改过 → 加锁不再覆盖
-  //   （回读加载时若两边恰好一致也保持幂等不重写）。
-  // 🔴 R170（方案1）：快速模式也走这条带出 —— 老板在收入侧额外填了「其中：商家承担补贴」时，
-  //   把它带出到费用侧「外卖活动补贴」。
-  //   🔴🔴 R496（2026-10-26）更正本条的**理由**：旧注释说「收入那个数含补贴 ⇒ 一进一出正好抵消」，
-  //   那是旧口径（已证伪）。R496 起收入 = 优惠前总额（**不含**补贴）⇒ 这里的带出是**唯一那一次扣减**，
-  //   不带出 = 这笔补贴一分没扣、利润虚高一整个补贴额（真值实测：美团 +806.29 / 淘宝 +2069.70）。
-  //   · 分项：subsidyTotal(takeoutDetailRows)（现状）
-  //   · 快速：g.rows[].subsidy 求和（新增出账口）
-  //   · 空值兼容：快速模式 subsidy 全空 ⇒ total=0 ⇒ target='' ⇒ 不写费用侧（老用户不回归）。
-  syncSubsidyCarry() {
-    // 🔴 R505：net 模式（默认）下净额已扣完补贴/佣金/配送，**不得再把补贴带出到费用侧**（否则重复扣减）。
-    // 🔴 R511 修正：不能「直接 return」—— 那样 gross→net 切换时，**此前自动带出的那笔补贴会留在费用侧**，
-    //   而净额里已扣过一次 ⇒ 同一笔补贴扣两次、利润偏低。改法：net 下 total 恒 0，
-    //   让下面的清除逻辑把「自动带出的值」清空；老板手改过的行有 `twCarryLock=true`，仍保留不清。
-    const trackNet = this.data.takeoutTrack !== 'gross';
-    const g = this.data.incomeGroups.find((x) => x.category === 'takeaway');
-    const isFast = this.data.takeoutMode === 'fast';
-    const total = trackNet ? 0 : (isFast
-      ? ((g && g.rows) || []).reduce((s, r) => s + (Number(r.subsidy) || 0), 0)
-      : subsidyTotal(this.data.takeoutDetailRows || []));
-    const groups = this.data.expenseGroups.slice();
-    const mk = groups.findIndex((x) => x.category === 'marketing');
-    if (mk < 0) return;
-    const mg = Object.assign({}, groups[mk]);
-    // 🔴 R298：定位基准同样取锚点（旧写法用中文字面量 ⇒ 改名后补贴**静默带不过去**）
-    let ri = mg.rows.findIndex((r) => r.subItem === TERMS.semantic.expenseMktSubsidy);
-    if (ri < 0) {
-      // 🔴🔴 R512（真机实测根因）：`initGroups` / `rebuildFromItems` 对每个大类都只铺一行
-      //   空名占位（`subItem:''`）——**从不预铺「外卖活动补贴」**。原 `if (ri < 0) return;`
-      //   于是补贴**从未真正进过费用侧**：实测 `buildItems(expenseGroups)` 的
-      //   `marketingExpense.sub_items = []`，而收入侧照常 = 商品总价+打包费 ⇒ 利润虚高一个补贴额；
-      //   配平却用 `subsidyTotal(detailRows)` 单独算 ⇒ 出现「配平说对、利润多扣没扣」的不一致。
-      //   这里补一行承载补贴（这是 R496「补贴走费用侧扣一次」真正生效的必要条件）。
-      //   ⚠️ 若「整类总额」行（subItem=''）老板已填了钱 ⇒ 说明他自己填了营销总额，
-      //     不再追加，避免与整类总额重复扣（此时视补贴已含在总额里）。
-      const whole = mg.rows.find((r) => (r.subItem || '') === '');
-      if (whole && String(whole.amountYuan || '').trim() !== '') return;
-      if (!total) return;
-      mg.rows = mg.rows.concat([{ subItem: TERMS.semantic.expenseMktSubsidy, amountYuan: '', twCarryLock: false }]);
-      ri = mg.rows.length - 1;
-    }
-    const cur = (mg.rows[ri] && mg.rows[ri].amountYuan) || '';
-    const target = total ? total.toFixed(2) : '';
-    if (mg.rows[ri].twCarryLock) return;              // 仅「本会话手改过费用侧」→ 不覆盖
-    // 🔴 R85 修复：**不得**把「回读旧值 ≠ 当前合计」判为用户手改 —— 那是**用户改了收入侧**的
-    //    正常信号，判错会锁死旧值 ⇒ 费用侧不跟随、配平与利润都错（跨月二次录入必踩）。
-    if (!cur && !target) return;                     // 两边都空，无事可做
-    if (cur === target) return;                      // 已一致 → 幂等不重写（省一次 setData）
-    const nr = Object.assign({}, mg.rows[ri], { amountYuan: target, twCarryLock: false });
-    const rows2 = mg.rows.slice();
-    rows2[ri] = nr;
-    mg.rows = rows2;
-    groups[mk] = mg;
-    this.setData({ expenseGroups: groups });
-  },
-
-  // T3′（round97）：快速模式的轻量自查 —— 零依赖判据（**不读分项快照、不看补贴**）。
-  //   判据：外卖收入合计 > 0 且营销段三个角色（佣金 / 配送服务费 / 配送补贴）全空
-  //   ⇒ 提示「账单这两项记得记上」（直击「不要填少」这个诉求）。
-  //   ⚠️ 角色名只取自 terms 单源 reconcileRoles（页面零硬编码）；幂等：值未变则不 setData。
-  syncTakeoutSelfCheck() {
-    // 🔴 R505：net 模式（默认）下净额已含佣金/配送，本提示（"漏记佣金"）不适用，反而误导老板去补一笔已含的钱。
-    if (this.data.takeoutTrack !== 'gross') { if ((this.data.twSelfCheck || '') !== '') this.setData({ twSelfCheck: '' }); return; }
-    const tw = TERMS.ledger.takeawayMode || {};
-    const roles = tw.reconcileRoles || {};
-    const mk = (this.data.expenseGroups || []).find((x) => x.category === 'marketing');
-    const filled = (name) => {
-      if (!name) return false;
-      const r = ((mk && mk.rows) || []).find((x) => x.subItem === name);
-      return !!r && String(r.amountYuan || '').trim() !== '';
-    };
-    const anyRole = filled(roles.commission) || filled(roles.deliveryFee) || filled(roles.deliverySubsidy);
-    const income = Number(this.data.takeoutSumYuan) || 0;
-    const next = (income > 0 && !anyRole) ? (tw.selfCheckMiss || '') : '';
-    if ((this.data.twSelfCheck || '') === next) return;   // 幂等
-    this.setData({ twSelfCheck: next });
-  },
-
-  // （营销「外卖活动补贴」手改加锁逻辑已并入 updateRow：expense+marketing+该行 → twCarryLock=true）
-  // ===== T1（round97）· 营销段「分平台佣金小计」（只回显、不入库）=====
-  // ⚠️ 语义：客户按各平台账单逐行填佣金 ⇒ 合计**自动汇成**营销段佣金总额那一行（该行随即转只读，
-  //   避免「分平台」与「手填总额」两个来源打架）；**一行都不填则完全不碰那一行**（第一红线）。
-  // ⚠️ 只回显不入库：本区状态不进 buildItems / saveLedger，只进本地草稿。
-  // ⚠️ 平台名单源 = 收入侧外卖 items；佣金项名单源 = terms.reconcileRoles.commission ⇒ 页面零硬编码。
-  buildMkByPlat(prev) {
-    const map = {};
-    (prev || []).forEach((p) => { if (p && p.platform) map[p.platform] = p.amountYuan || ''; });
-    return this.takeoutPlatforms().map((p) => ({ platform: p, amountYuan: map[p] !== undefined ? map[p] : '' }));
-  },
-  onMkByPlat(e) {
-    const idx = Number(e.currentTarget.dataset.idx);
-    const list = (this.data.twMkByPlat || []).slice();
-    if (!list[idx]) return;
-    list[idx] = Object.assign({}, list[idx], { amountYuan: e.detail.value });
-    this.setData({ twMkByPlat: list });
-    this.syncMkByPlat();
-    this.checkAmounts();   // R425：本 handler 不经 updateRow ⇒ 体检要自己触发
-  },
-  clearMkByPlat() {
-    this.setData({
-      twMkByPlat: (this.data.twMkByPlat || []).map((p) => ({ platform: p.platform, amountYuan: '' })),
-    });
-    this.syncMkByPlat();
-    this.checkAmounts();   // R425：清空后坏值随之消失 ⇒ 计数要回落（否则提示挂着不走）
-  },
-  syncMkByPlat() {
-    const list = this.data.twMkByPlat || [];
-    const active = mkByPlatFilled(list);
-    const total = mkByPlatTotal(list);
-    const name = ((TERMS.ledger.takeawayMode && TERMS.ledger.takeawayMode.reconcileRoles) || {}).commission || '';
-    const mk = (this.data.expenseGroups || []).findIndex((x) => x.category === 'marketing');
-    const patch = { twMkByPlatActive: active, twMkByPlatSum: total ? total.toFixed(2) : '0.00' };
-    if (!active || mk < 0 || !name) {   // 全空 / 无营销组 / 无项名单源 ⇒ 一律不碰那一行
-      patch.twMkRowGi = -1;
-      patch.twMkRowRi = -1;
-      this.setData(patch);
-      this.syncTakeoutSelfCheck();
-      return;
-    }
-    const groups = this.data.expenseGroups.slice();
-    const g = Object.assign({}, groups[mk]);
-    const rows = (g.rows || []).slice();
-    const ri = rows.findIndex((r) => r.subItem === name);
-    const target = total.toFixed(2);
-    const cur = ri < 0 ? '' : String(rows[ri].amountYuan === undefined || rows[ri].amountYuan === null ? '' : rows[ri].amountYuan);
-    if (ri >= 0 && cur === target) {    // 已一致 ⇒ 幂等，不重铺、不 setData 业务面
-      patch.twMkRowGi = mk;
-      patch.twMkRowRi = ri;
-      this.setData(patch);
-      this.syncTakeoutSelfCheck();
-      return;
-    }
-    if (ri < 0) rows.push({ subItem: name, amountYuan: target });
-    else rows[ri] = Object.assign({}, rows[ri], { amountYuan: target });
-    g.rows = this.decorateRows(g, rows);   // 走同一装配口：名字命中预设清单 ⇒ fixed、无删除键
-    groups[mk] = g;
-    patch.expenseGroups = groups;
-    patch.twMkRowGi = mk;
-    patch.twMkRowRi = g.rows.findIndex((r) => r.subItem === name);
-    this.setData(patch);
-    this.syncTakeoutSelfCheck();
-  },
-
 
   onDirectConsume(e) { this.setData({ directConsumeYuan: e.detail.value }); this.checkAmounts(); },
   // A13/A19：客流三字段（纯文本暂存，校验在 save 前一次做完 —— 边打边报错会让人没法输入中间态）
@@ -1882,25 +1348,6 @@ Page({
   // 组装提交：每大类 → sub_items（云函数汇总大类金额，前端不汇总）；旧调用兼容（无细项时也走 sub_items 单行）
   buildItems(groups) {
     return groups.map((g) => {
-      // R85：外卖组 —— 分项模式按平台小计提交（3 明细只参与当场小计，不落库）
-      if (g.category === 'takeaway' && this.data.takeoutMode === 'detail') {
-        const rows = this.data.takeoutDetailRows || [];
-        return {
-          category: g.category,
-          name: g.label,
-          // 🔴 R162：过滤判据由「只看了金额」放宽为「有金额 **或** 有有效订单数」——
-          //   只填了订单数、金额还没填的行若被滤掉 ⇒ 用户刚填的第 4 个必填**保存即丢**。
-          //   amount_fen 补 0（api.yuanToFen('') === 0，合法非负整数）。
-          sub_items: rows
-            .filter((r) => this._hasVal(r.subtotal) || this._hasVal(r.qty))
-            .map((r) => {
-              const it = { sub_item: (r.platform || '').trim(), amount_fen: api.yuanToFen(r.subtotal) };
-              const q = Number(r.qty);
-              if (Number.isInteger(q) && q >= 0) it.qty = q;   // 只提交合法非负整数；其余不提交（云端严校验会拒）
-              return it;
-            }),
-        };
-      }
       return {
         category: g.category,
         name: g.label,

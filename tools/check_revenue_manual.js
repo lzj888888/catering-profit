@@ -1,4 +1,4 @@
-// tools/check_revenue_manual.js —— 手填汇总守卫（R620，第 249 套件）
+// tools/check_revenue_manual.js —— 手填汇总守卫（R620，第 246 套件）
 //
 // 这个入口是为"不会做 Excel 的老板"开的。它最容易坏在两个地方：
 //   ① **口径分叉** —— 手填另写一套营收算法，和 Excel 那条路算出两个数；

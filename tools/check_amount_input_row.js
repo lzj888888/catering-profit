@@ -142,15 +142,8 @@ if (allConflicts.length) allConflicts.forEach((c) => console.log('      · ' + c
 ok('A1 全仓 val-input 与 button 同父的块数 = 0', allConflicts.length === 0,
   allConflicts.length ? allConflicts.length + ' 处' : '0 处（' + valInstances + ' 个金额框全过）');
 
-section('A2 · 外卖字段两行结构不变量（head = 标签 + 粘贴）');
-const inputWxmlRaw = fs.readFileSync(path.join(ROOT, KEY_WXML), 'utf8');
-const inputWxml = stripComments(inputWxmlRaw);
-const twField = (inputWxml.match(/class="tw-field"/g) || []).length;
-const twHead = (inputWxml.match(/class="tw-field-head"/g) || []).length;
-ok('A2-① 分项字段容器 tw-field ≥ 3（每平台三框）', twField >= 3, twField + ' 个');
-ok('A2-② 每个字段都有 head（两行结构没被合并回一行）', twHead === twField && twHead >= 3, 'head=' + twHead + ' / field=' + twField);
-const headHasBtn = /<view class="tw-field-head">[\s\S]{0,200}?<button class="btn-small paste-btn"/.test(inputWxml);
-ok('A2-③ 粘贴按钮在 head 内（而非与金额框同层）', headHasBtn);
+// 🔴 R896nzz：外卖分项三框（商品总价/打包费/补贴）已删，A2 整段（tw-field/head/粘贴按钮）
+//   失去被测对象 ⇒ 撤段。分项相关的 A3 前提护栏（val-input 下界）随之下调。
 
 section('A3 · 前提护栏（防扫描面被改小而恒真）');
 ok('A3-① val-input 实例数', valInstances >= MIN_VAL_INSTANCES, valInstances + ' 个（下界 ' + MIN_VAL_INSTANCES + '）');

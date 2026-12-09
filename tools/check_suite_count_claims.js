@@ -86,7 +86,7 @@ function gitTracked() {
   // 🔴 必须 `-c core.quotepath=false`：git 默认把 CJK 路径输出成八进制转义
   //    （`specs/dev-specs/★知识存储点_2026-09-10.md` → `...\345\255\230...`），
   //    于是 readFileSync 找不到文件、被 catch 静默 continue ⇒ **整个 CJK 文件族不进扫描面**
-  //    （round61 由变异 M3 当场抓出：把「第 66 套件」改错，守卫却仍判绿）。
+  //    （round61 由变异 M3 当场抓出：把「第 57 套件」改错，守卫却仍判绿）。
   //    与 round56「判据扫错了层」、round53「判据存在≠被执行」同族：扫错/扫空 = 零覆盖而变异照样通过。
   return execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files'], { cwd: ROOT, encoding: 'utf8' })
     .split(/\r?\n/)

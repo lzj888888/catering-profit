@@ -361,8 +361,9 @@ else {
 if (inputJs) {
   const foldDef = bodyOf(inputJs, 'syncTakeoutFold');
   if (!foldDef) no('C5-①', 'syncTakeoutFold 方法体解析失败');
-  else if (!/takeoutDetailRows/.test(foldDef)) no('C5-①', 'syncTakeoutFold 只读 groups.rows，未按分项模式取 takeoutDetailRows');
-  else ok('C5-①', 'syncTakeoutFold 按两种模式分流取数（快速 groups.rows / 分项 takeoutDetailRows）');
+  // 🔴 R896nzz：分项模式已删（只填实收净额）⇒ 折叠摘要只读 groups.rows，不再分流。
+  else if (!/g\.rows|groups\.rows/.test(foldDef)) no('C5-①', 'syncTakeoutFold 未从 groups.rows 取数');
+  else ok('C5-①', 'syncTakeoutFold 从 groups.rows 取数（净额单一口径，分项模式已删）');
 }
 
 // C6 折叠状态要记住，且**默认必须是折叠**（李老师诉求就是"别老是全摊开"）

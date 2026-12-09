@@ -23,7 +23,7 @@
  *
  * 判据（4 组，9 条）：
  *   W3 前提 / fail-closed：规范 A.11.2 / A.11.3 两段可定位、两个代码单源可解析、
- *                       且**规范侧**数量等于契约值（平台 4 / 营销 6）
+ *                       且**规范侧**数量等于契约值（平台 4 / 营销 5）
  *   W1 规范 A.11.2 平台名 + 顺序 ≡ terms.js 外卖 items（逐项、有序）
  *   W2 规范 A.11.3 item_key + 显示名 + 顺序 ≡ collections.js marketing 项（逐项、有序）
  *   W4 自失效护栏：两侧解析结果非空且数量相等（防正则写歪后"两边都空"而假绿）
@@ -51,7 +51,7 @@ const CF_REL = 'cloudfunctions/initDb/collections.js';
 // 契约值：规范 A.11 明文规定的数量（设计决定，不是派生值）。
 // 改设计时须同时改 规范正文 + 本常量 + SUITES 描述 —— 这是**有意**的人工面。
 const WANT_PLATFORMS = 4;
-const WANT_MARKETING = 9;
+const WANT_MARKETING = 5;   // R896nzz：删佣金/配送服务费/活动补贴/配送补贴（9→5）
 
 let pass = 0;
 let fail = 0;
