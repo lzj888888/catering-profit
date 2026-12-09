@@ -47,7 +47,6 @@ Page({
       promoParamOrigPrice: t.promoParamOrigPrice,
       promoParamFinalPrice: t.promoParamFinalPrice,
       promoDirectToggle: t.promoDirectToggle,
-      promoDirectPartialHint: t.promoDirectPartialHint,
       promoDirectToggleHide: t.promoDirectToggleHide,
       promoBadRulePrice: t.promoBadRulePrice,
       promoParamThreshold: t.promoParamThreshold,

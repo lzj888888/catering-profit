@@ -358,6 +358,15 @@ Page({
     let selKey = d.selectedKey;
     let selZhe = Number(d.selectedZhe);
     let pendingUsed = false;
+    // 🔴 R896nzo（李老师真机反馈）：自定义档跟固定档撞了就不显示，
+    //   但要**自动选中那一行**——否则老板填了 6 折、自定义行静默消失，他还是以为没生效。
+    if (customRow) {
+      const dup = rows.find((r) => Math.abs(Number(r.zhe) - Number(customRow.zhe)) < 0.0005);
+      if (dup) {
+        customRow = null;
+        if (!selKey) { selKey = dup.key; selZhe = Number(dup.zhe); }
+      }
+    }
     if (Number(d.pendingZhe) > 0) {
       const z = Number(d.pendingZhe);
       const hitRow = rows.find((r) => !r.isBase && Math.abs(Number(r.zhe) - z) < 0.0005);

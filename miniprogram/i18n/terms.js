@@ -1949,7 +1949,7 @@ const TERMS = {
     // ===== R759 按李老师纠偏重构：折扣换算是主角，回本测算是次要 =====
     //   原话：「买2送1相当于打几折…最终大部分都去到『是打了几折』这个问题；
     //          然后有一个是做活动降低毛利率了，需要多少回到原来的利润水平。」
-    promoIntro: '选活动、填规则，立刻算出这一单相当于几折。不用填任何店里数据。',
+    promoIntro: '选活动、填规则，立刻算出这一单相当于几折。',
     // 第一段（主）：活动 → 几折
     promoSecConvert: '这个活动相当于几折',
     promoKindLabel: '活动形式',
@@ -1969,8 +1969,6 @@ const TERMS = {
     promoParamOrigPrice: '原价多少',
     promoParamFinalPrice: '折后收多少',
     promoDirectToggle: '我知道折扣，直接填 ›',
-    // 🔴 R896nzn：时段/品类限定的口径提示 —— 只有部分时段/品类打折时，整体让利比填的折扣小
-    promoDirectPartialHint: '如果只有部分时段、或只限某些菜品打折，整体让利会比这个折扣更小。可以按「打折那部分占你总流水的比例」自己折算一个整体折扣再填。',
     promoDirectToggleHide: '收起折扣输入 ⌃',
     promoBadRulePrice: '折后收的钱要低于原价，不然不算打折',
     promoParamThreshold: '满多少',

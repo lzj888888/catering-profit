@@ -84,7 +84,7 @@
         <block wx:else>
           <text class="st-c2">
             <text wx:if="{{hasTarget}}">{{item.targetRev || t.stressNoTarget}}</text>
-            <text wx:else>{{item.beRev}}</text>
+            <text wx:else>{{item.beRev || t.stressNoTarget}}</text>
           </text>
           <text class="st-c2">
             <text wx:if="{{hasTarget}}">{{item.targetOrders || t.stressNoTarget}}{{t.stressOrdersUnit}}</text>
@@ -111,7 +111,7 @@
           <block wx:else>
             <text class="st-c2">
               <text wx:if="{{hasTarget}}">{{customRow.targetRev || t.stressNoTarget}}</text>
-              <text wx:else>{{customRow.beRev}}</text>
+              <text wx:else>{{customRow.beRev || t.stressNoTarget}}</text>
             </text>
             <text class="st-c2">
               <text wx:if="{{hasTarget}}">{{customRow.targetOrders || t.stressNoTarget}}{{t.stressOrdersUnit}}</text>
