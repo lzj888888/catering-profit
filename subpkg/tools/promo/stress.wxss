@@ -83,7 +83,8 @@
 .st-th {
   background: #f0ece2;
   color: #6b6157;
-  font-size: 26rpx;
+  /* 🔴 R896nzp：5 列表头，26rpx 下每列 149rpx 放 5 个字太挤 ⇒ 24rpx */
+  font-size: 24rpx;
   font-weight: 700;
   min-height: 72rpx;
 }

@@ -2110,9 +2110,9 @@ const TERMS = {
     stressSecTable: '各档折扣对比',
     stressColTier: '折扣',
     stressColNewMargin: '折后毛利',
-    stressColBeRev: '要卖流水',
+    stressColBeRev: '要卖到',
     // 🔴 R896nzj（豆包口径提醒）：这不是覆盖房租人工的全成本保本，是保住现在这些毛利额
-    stressBeRevHint: '「要卖流水」是打折后的实收（保住现在这些毛利额），不是覆盖房租人工的全成本保本；「要卖几单」按折后每单算（= 要卖流水 ÷ 折后每单），不是 ÷ 现在每单金额',
+    stressBeRevHint: '「要卖到」是打折后的实收（保住现在这些毛利额），不是覆盖房租人工的全成本保本；下面小字是按折后每单算的单数（= 要卖到 ÷ 折后每单），不是 ÷ 现在每单金额',
     stressColOrders: '要卖几单',
     stressColTarget: '目标流水',
     // 🔴 R896nzl：动态 4 列 —— 填了目标毛利时第 3/4 列换成目标流水/目标单量
@@ -2122,9 +2122,9 @@ const TERMS = {
     stressBasePrefix: '一天赚 ',
     stressBaseMid: ' 元毛利，卖 ',
     stressTableLead: '每一档都是算「打这个折，活动日要卖多少，才跟现在赚一样多」。都是一个活动日的数，不是整个活动期。',
-    stressColPer100: '每100元赚',
-    stressColRevUp: '营业额多卖',
-    stressColOrdUp: '单量多卖',
+    stressColPer100: '每100赚',
+    stressColRevUp: '营业额+',
+    stressColOrdUp: '单量+',
     // 🔴 R896nzl：判定改成档位列下小标签（表格只留 4 列数据，避免挤）
     stressTagLoss: '亏',
     stressTagDanger: '危险',

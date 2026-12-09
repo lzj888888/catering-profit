@@ -270,7 +270,8 @@ Page({
         }
       } else {
         row.newMargin = r.newMarginPct + '%';
-        row.beRev = r.revenueNeededYuan;
+        // 🔴 R896nzp：显示统一取整（2514.29 → 2514），否则自定义档带小数、固定档是整数，看着不一致
+        row.beRev = Math.round(r.revenueNeededYuan);
         row.orders = r.ordersNeeded;
         row.uplift = r.trafficUpliftPct;
         // 🔴 R896nzp（豆包裁定 + 实测）：**营业额涨幅 ≠ 单量涨幅**，必须分开显示。
@@ -348,7 +349,7 @@ Page({
           }
         } else {
           customRow.newMargin = rc.newMarginPct + '%';
-          customRow.beRev = rc.revenueNeededYuan;
+          customRow.beRev = Math.round(rc.revenueNeededYuan);
           customRow.orders = rc.ordersNeeded;
           customRow.uplift = rc.trafficUpliftPct;
           // 🔴 R896nzp：跟普通档同一套双线口径（营业额涨幅 ≠ 单量涨幅）

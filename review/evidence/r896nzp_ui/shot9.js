@@ -28,6 +28,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log('base=' + JSON.stringify(d.base));
     d.rows.forEach(r => console.log('  ' + String(r.t).padEnd(6) + ' 每100赚' + String(r.p100).padStart(6) + '  要卖' + String(r.be).padStart(7) + '  营业额+' + r.ru + '%  单量+' + r.ou + '%'));
     if (d.c) console.log('  自定义 ' + JSON.stringify(d.c));
+    await mp.evaluate(() => { wx.pageScrollTo({ scrollTop: 760, duration: 0, fail: () => {} }); return 1; });
+    await sleep(1400);
     const buf = await mp.screenshot();
     fs.writeFileSync(path.join(OUT, '09_五列表.png'), Buffer.from(buf, 'base64'));
     console.log('SHOT_OK');
