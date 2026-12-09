@@ -336,13 +336,29 @@ Page({
       // 🔴 R570-H：未定价 = 算不出毛利（售价或成本缺一样）。判据走单源 `bandOf`，
       //   本页**不写** `margin === null`（那等于在页面里再定义一次"什么算未定价"）。
       const unpricedN = all.filter((c) => band.bandOf(c.margin) === band.KEYS.none).length;
-      this.setData({
+      // 🔴 R896nzr（李老师真机反馈「标签加上就去不掉」）：
+      //   分类/标签筛选选项是从**当前菜品**实时收集的，但已选中的筛选值不会跟着刷新 ——
+      //   菜品删了或标签改了名，下拉框里还显示旧标签，可点开又找不到它，**没法清除**。
+      //   这里：选中值不在新选项里 ⇒ 自动退回「全部」，并同步标签文字。
+      const stillHasCat = categoryOptions.some((o) => o.value === this.data.categoryFilter);
+      const stillHasTag = tagOptions.some((o) => o.value === this.data.tagFilter);
+      const patch = {};
+      if (this.data.categoryFilter && !stillHasCat) {
+        patch.categoryFilter = ''; patch.categoryLabel = '';
+      }
+      if (this.data.tagFilter && !stillHasTag) {
+        patch.tagFilter = ''; patch.tagLabel = '';
+      }
+      this.setData(Object.assign({
         all, categoryOptions, tagOptions, pinned, loading: false, truncated, shareFacts,
         loseCount: loseN,
         loseWarn: loseN > 0 ? TERMS.card.loseWarn(loseN) : '',
         unpricedCount: unpricedN,
         loadError: false,   // R835：加载成功即清错误态（下拉重试要能恢复）
-      });
+      }, patch));
+      if (patch.tagFilter !== undefined || patch.categoryFilter !== undefined) {
+        api.say(TERMS.card.filterAutoReset || '筛选的标签已不存在，已回到全部');
+      }
       this.applyFilter();
     } catch (e) {
       // 🔴 R395：分享取数跟着清 —— 否则「列表都没加载出来，分享还在报 N 道菜」
