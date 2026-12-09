@@ -44,6 +44,15 @@
   <view class="st-hint">{{t.stressCustomHint}}</view>
   <view class="st-hint st-bad" wx:if="{{customBad}}">{{t.stressCustomBad}}</view>
 
+  <!-- 🔴 R896nzq（李老师提议）：一单平均几个人 —— 把「要卖几单」翻译成「要进店多少人」。
+       选填：老板对「人次」有体感（座位/翻台），对「单」没有。 -->
+  <view class="st-row">
+    <text class="st-lbl">{{t.stressPeopleLabel}}</text>
+    <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="peoplePerOrder" value="{{peoplePerOrder}}" bindinput="onInput" placeholder="例：2" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
+    <text class="st-unit">{{t.stressPeopleUnit}}</text>
+  </view>
+  <view class="st-hint">{{t.stressPeopleHint}}</view>
+
   <block wx:if="{{bad}}">
     <view class="st-empty st-bad">{{t.stressBad}}</view>
   </block>
@@ -135,6 +144,8 @@
       <view class="st-lg"><text class="st-dot st-dot-crit"></text>{{t.stressCriticalTag}}</view>
     </view>
     <view class="st-crit">{{criticalText}}</view>
+    <!-- 🔴 R896nzq：客流（人次）—— 老板填了「一单几个人」才显示 -->
+    <view class="st-traffic" wx:if="{{trafficSummary}}">{{t.stressTrafficPrefix}}{{trafficSummary.people}}{{t.stressPeopleUnit}}{{t.stressTrafficMid}}{{trafficSummary.tier}}{{t.stressTrafficNeed}}{{trafficSummary.needPeople}}{{t.stressPeopleTimes}}{{t.stressTrafficNow}}{{trafficSummary.nowPeople}}{{t.stressPeopleTimes}}{{t.stressTrafficSuffix}}</view>
     <!-- 🔴 R896nzj：口径标注 —— 「要卖流水」是保住原毛利额，不是覆盖房租人工的全成本保本 -->
     <view class="st-scope">{{t.stressBeRevHint}}</view>
 

@@ -172,6 +172,17 @@
   line-height: 1.5;
 }
 /* 🔴 R896nzj：口径标注（要卖流水 ≠ 覆盖房租人工的全成本保本） */
+/* 🔴 R896nzq：客流（人次）提示条 */
+.st-traffic {
+  font-size: 26rpx;
+  color: #1e3a5f;
+  background: #eef3fd;
+  border-radius: 10rpx;
+  padding: 16rpx 18rpx;
+  margin: 12rpx 0 4rpx;
+  line-height: 1.55;
+}
+
 .st-scope {
   font-size: 25rpx;
   color: #8b8378;

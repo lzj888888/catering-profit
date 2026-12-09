@@ -2125,6 +2125,16 @@ const TERMS = {
     stressColPer100: '每100赚',
     stressColRevUp: '营业额+',
     stressColOrdUp: '单量+',
+    // 🔴 R896nzq：一单几个人 → 客流（人次）
+    stressPeopleLabel: '一单平均几个人（选填）',
+    stressPeopleUnit: '人',
+    stressPeopleTimes: '人次',
+    stressPeopleHint: '填了就能算出「要进店多少人」。比如一桌 2 人，要卖 17 单就是 34 人次。',
+    stressTrafficPrefix: '按一单 ',
+    stressTrafficMid: ' 人算：',
+    stressTrafficNeed: ' 要 ',
+    stressTrafficNow: '（现在 ',
+    stressTrafficSuffix: '）',
     // 🔴 R896nzl：判定改成档位列下小标签（表格只留 4 列数据，避免挤）
     stressTagLoss: '亏',
     stressTagDanger: '危险',

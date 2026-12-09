@@ -59,6 +59,15 @@ Page({
       stressColPer100: t.stressColPer100,
       stressColRevUp: t.stressColRevUp,
       stressColOrdUp: t.stressColOrdUp,
+      stressPeopleLabel: t.stressPeopleLabel,
+      stressPeopleUnit: t.stressPeopleUnit,
+      stressPeopleTimes: t.stressPeopleTimes,
+      stressPeopleHint: t.stressPeopleHint,
+      stressTrafficPrefix: t.stressTrafficPrefix,
+      stressTrafficMid: t.stressTrafficMid,
+      stressTrafficNeed: t.stressTrafficNeed,
+      stressTrafficNow: t.stressTrafficNow,
+      stressTrafficSuffix: t.stressTrafficSuffix,
       stressTagLoss: t.stressTagLoss,
       stressTagDanger: t.stressTagDanger,
       stressTagWarn: t.stressTagWarn,
@@ -135,6 +144,10 @@ Page({
     targetProfitYuan: '',
     // 🔴 R896nzj：自定义折扣（老板填 8.5 表示 8.5 折），解决固定档位覆盖不到的情况
     customZhe: '',
+    // 🔴 R896nzq（李老师提议）：每单平均几个人 —— 把「要卖几单」翻译成「要进店多少人」。
+    //   老板对「人次」有体感（座位/翻台），对「单」没有。选填，不填就不显示客流。
+    peoplePerOrder: '',
+    trafficSummary: null,
     // 结果
     rows: [],
     customRow: null,
@@ -168,6 +181,12 @@ Page({
     const f = (e.currentTarget.dataset.f || '');
     if (!f) return;
     const patch = {}; patch[f] = e.detail.value;
+    // 🔴 R896nzq：改自定义折扣值时，如果当前选中的正是「自定义」这一档，选中值要跟着走。
+    //   否则老板把 8.95 改成 6.5，表格多出 6.5 折那行，但赔赚还在用 8.95 算 —— 数字对不上。
+    if (f === 'customZhe' && this.data.selectedKey === 'custom') {
+      const z = Number(String(e.detail.value).trim());
+      if (z > 0 && z < 10) patch.selectedZhe = Math.round(z * 100) / 1000;
+    }
     this.setData(patch, () => this.recalc());
   },
 
@@ -456,11 +475,30 @@ Page({
       reverse = rr;
     }
 
+    // ===== 🔴 R896nzq：客流（人次）—— 老板填「每单平均几个人」，把单量翻译成人次 =====
+    //   公式：人次 = 单量 × 每单人数。客流涨幅与单量涨幅完全一致（人数不变时），
+    //   所以它不改变结论，只让老板对「要坐多少人 / 翻几次台」有体感。
+    let trafficSummary = null;
+    const ppo = Number(d.peoplePerOrder);
+    if (ppo > 0 && ppo <= 20 && selZhe > 0) {
+      const rowHit = (rows || []).find((r) => Math.abs(Number(r.zhe) - selZhe) < 0.0005)
+        || (customRow && Math.abs(Number(customRow.zhe) - selZhe) < 0.0005 ? customRow : null);
+      if (rowHit && rowHit.orders) {
+        trafficSummary = {
+          people: ppo,
+          nowPeople: Math.round(baseOrders * ppo),
+          needPeople: Math.ceil(rowHit.orders * ppo),
+          tier: rowHit.tier,
+        };
+      }
+    }
+
     this.setData({
       rows: rows,
       customRow: customRow,
       customBad: customBad,
       hasTarget: targetRaw !== '',
+      trafficSummary: trafficSummary,
       // 🔴 R896nzp：首屏给人话反馈 —— 「你现在一天赚 X 元毛利，卖 Y 单」
       //   让老板先确认「系统懂我了」，再看表格。这是李老师原话「你说清楚现在是什么水平」。
       baseSummary: {
@@ -479,15 +517,20 @@ Page({
     });
   },
 
-  // 🔴 R896nzl：点表格行选中一档 —— 赔赚段用这一档算。再点一次取消。「现在」行不可选（不促销）。
+  // 🔴 R896nzq（李老师真机反馈「我没选 8.95 折它自己出来」）：两个根因都修。
+  //   ① 「同一个档」不能只看 key —— 自定义档的 key 永远是 'custom'，值从 8.95 改成 6.5 时
+  //      key 没变，会被误判成「再点一次取消」，结果什么都没选中。
+  //   ② 手动点档要清掉 pendingZhe（从换算页带过来的），否则它会在下一次 recalc 又把选中改回去。
   selectRow(e) {
     const key = e.currentTarget.dataset.key;
     const zhe = Number(e.currentTarget.dataset.zhe);
     if (!(zhe > 0) || zhe >= 1) return;
-    const same = this.data.selectedKey === key;
+    const same = this.data.selectedKey === key
+      && Math.abs(Number(this.data.selectedZhe) - zhe) < 0.0005;
     this.setData({
       selectedKey: same ? '' : key,
       selectedZhe: same ? 0 : zhe,
+      pendingZhe: 0,
     }, () => this.recalc());
   },
 
