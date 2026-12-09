@@ -31,6 +31,10 @@
       <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" type="digit" data-f="finalPrice" value="{{rule.finalPrice}}" bindinput="onInput" placeholder="例：70" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
       <text class="pw-unit">{{t.promoYuanUnit}}</text>
     </view>
+    <!-- 🔴 R896nzn：时段/品类限定专属口径提示。
+         「直接打折」是整单打折，不存在「只有部分打折」；「时段/品类限定」才有这个问题，
+         老板若按全场折扣理解，会把让利算大（如只有 30% 流水在打折时段，实际只让 6%，不是 20%）。 -->
+    <view class="pw-hint" wx:if="{{kind === 'direct'}}">{{t.promoDirectPartialHint}}</view>
     <view class="pw-direct-toggle" bindtap="toggleDirectDiscount" hover-class="pw-more-toggle-tap">
       {{showDirectDiscount ? t.promoDirectToggleHide : t.promoDirectToggle}}
     </view>
