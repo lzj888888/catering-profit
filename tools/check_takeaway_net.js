@@ -58,9 +58,15 @@ check("N4b 「包装耗材」已加（外卖餐盒/打包袋）", expNames.index
 
 // ── N5 统一口径（R896nzz 实证收敛：不写死平台菜单 / 字段名）──
 const SHOWN = [TM.secTitle, TM.netPh, TM.netHint, TM.totalAutoHint, TM.boundaryNote, TM.periodNote];
+// 🔴 P2 审计收口：原 N5b 扫源码全文，纯注释里出现 platformHints 也会被喂红（R85 已证伪短语同族）。
+//   改成剥注释后扫，只判「代码里还有没有真的引用」；断言数不变。
+const stripJsComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+const inputJsCode = stripJsComments(inputJs);
+const inputWxmlCode = inputWxml.replace(/<!--[\s\S]*?-->/g, '');
 check("N5 platformHints 已删（4 段未核验的平台导航）", TM.platformHints === undefined);
-check("N5b 页面不再逐平台挂「去哪儿抄」提示",
-  !/platformHints/.test(inputJs) && !/tw-plat-hint|r\.hint/.test(inputWxml));
+check("N5b 页面不再逐平台挂「去哪儿抄」提示（剥注释后扫）",
+  !/platformHints/.test(inputJsCode) && !/tw-plat-hint|r\.hint/.test(inputWxmlCode));
 check("N5c 统一口径句含四要素（本月卖出 / 扣完费用 / 不按到账 / 耗材走费用端）",
   /本月卖出/.test(TM.netHint || "") && /扣完/.test(TM.netHint || "") &&
   /不按银行到账/.test(TM.netHint || "") && /费用里/.test(TM.netHint || ""));

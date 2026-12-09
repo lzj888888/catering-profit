@@ -473,8 +473,20 @@ else no('A6-①', '历史面零命中 ⇒ 排除面可能打错，守卫前提�
 
 // ============ A7 单源不扩散 ============
 section('A7 单源不扩散');
-const spread = allMd.filter((abs) => abs !== restartAbs && readAbs(abs).includes(DECL_MARK));
-if (spread.length === 0) ok('A7-①', '仅重启键一处自称本口径单源');
+// 🔴 P2 审计收口：原判据扫全仓 .md（含 .workbuddy/ 工作区记忆、review/evidence/ 临时证据），
+//   任何本机临时文档原样引用声明标记都会让全量门禁复红。单源约束管的是**仓库真相源**，
+//   故收窄到「已入库 .md」；前提（集合非空且含重启键）并入本条断言，不新增断言数。
+const trackedMd = new Set(
+  execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files'], { cwd: ROOT, encoding: 'utf8' })
+    .split(/\r?\n/).filter((f) => f.endsWith('.md')));
+const restartRel = restartAbs ? path.relative(ROOT, restartAbs).replace(/\\/g, '/') : '';
+const trackedOk = trackedMd.size > 0 && trackedMd.has(restartRel);
+const spread = allMd.filter((abs) => {
+  if (abs === restartAbs) return false;
+  const r = path.relative(ROOT, abs).replace(/\\/g, '/');
+  return trackedMd.has(r) && readAbs(abs).includes(DECL_MARK);
+});
+if (spread.length === 0 && trackedOk) ok('A7-①', '仅重启键一处自称本口径单源（已入库面）');
 else no('A7-①', `另有 ${spread.length} 处自称本口径单源：${spread.map((a) => path.relative(ROOT, a).replace(/\\/g, '/')).join(', ')}`);
 
 // ============ W 弱面（只明示，不判红）============
