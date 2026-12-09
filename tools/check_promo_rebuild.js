@@ -202,7 +202,7 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
     /4\.5折/.test(p.data.criticalText), p.data.criticalText);
   ok('B-⑦ 多档表与三级预警真接上屏（不只是在 data 里）',
     /wx:for="\{\{rows\}\}"/.test(stWxml) && /item\.beRev/.test(stWxml)
-      && /item\.targetRev/.test(stWxml) && /st-danger/.test(stWxml));
+      && /item\.revUp/.test(stWxml) && /item\.ordUp/.test(stWxml) && /st-danger/.test(stWxml));
 
   // 目标毛利额：老板自填 1 万只是示例，改成 2 万结果必须变
   const p2 = stubPage('subpkg/tools/promo/stress.js');

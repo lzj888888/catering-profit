@@ -31,12 +31,9 @@
   </view>
   <view class="st-hint">{{t.stressPriceHint}}</view>
 
-  <view class="st-row">
-    <text class="st-lbl">{{t.stressTargetLabel}}</text>
-    <input catchtap="noop" class="st-in" placeholder-class="st-ph" type="digit" data-f="targetProfitYuan" value="{{targetProfitYuan}}" bindinput="onInput" placeholder="例：10000" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" />
-    <text class="st-unit">{{t.stressYuan}}</text>
-  </view>
-  <view class="st-hint">{{t.stressTargetHint}}</view>
+  <!-- 🔴 R896nzp（豆包+功夫一致）：删掉「活动期想赚的毛利」——
+       它是第二个基线，跟「现在赚的」打架；且没问做几天，期间/日均口径不明。
+       想算活动期赚多少，用下面「赔赚」折叠（填预计实收+天数），那才是正经口径。 -->
 
   <!-- 🔴 R896nzj：自定义折扣 —— 固定档位覆盖不到时（8 折、8.8 折）自己填一档 -->
   <view class="st-row">
@@ -54,16 +51,26 @@
     <view class="st-empty">{{t.stressEmpty}}</view>
   </block>
   <block wx:else>
+    <!-- 🔴 R896nzp：先告诉老板「你现在什么水平」，让他确认系统懂他了。
+         这是李老师原话「基准点是不是现在店的毛利额」——必须明着说出来。 -->
+    <view class="st-base-card" wx:if="{{baseSummary}}">
+      <text class="st-base-t">{{t.stressBaseTitle}}</text>
+      <text class="st-base-v">{{t.stressBasePrefix}}{{baseSummary.gp}}{{t.stressYuan}}{{t.stressBaseMid}}{{baseSummary.orders}}{{t.stressOrdersUnit}}</text>
+    </view>
+
     <!-- 多档并排对比表 -->
     <view class="st-sec">{{t.stressSecTable}}</view>
+    <!-- 🔴 R896nzp：把基线说出来 —— 老板原来完全不知道这些数字在跟什么比 -->
+    <view class="st-hint st-hint-lead">{{t.stressTableLead}}</view>
     <view class="st-table" id="resultArea">
-      <!-- 🔴 R896nzl：动态 4 列 —— 填了目标毛利就显示「目标流水/目标单量」，
-           没填显示「要卖流水/要卖几单」。5 列在 375pt 屏放不下 27rpx 字号。 -->
+      <!-- 🔴 R896nzp（豆包裁定 + 实测）：5 列 —— 营业额涨幅 ≠ 单量涨幅，必须分开。
+           8 折：营业额 +26%，但单量要 +57%（每单从 120 降到 96）。只给 +26% 会误导。 -->
       <view class="st-th">
         <text class="st-c1">{{t.stressColTier}}</text>
-        <text class="st-c2">{{t.stressColNewMargin}}</text>
-        <text class="st-c2">{{hasTarget ? t.stressColTarget : t.stressColBeRev}}</text>
-        <text class="st-c2">{{hasTarget ? t.stressColTargetOrders : t.stressColOrders}}</text>
+        <text class="st-c2">{{t.stressColPer100}}</text>
+        <text class="st-c2">{{t.stressColBeRev}}</text>
+        <text class="st-c2">{{t.stressColRevUp}}</text>
+        <text class="st-c2">{{t.stressColOrdUp}}</text>
       </view>
       <view class="st-tr {{item.isBase ? 'st-base' : ''}} {{item.isCritical ? 'st-critical' : ''}} {{item.risk === 'danger' ? 'st-danger' : ''}} {{item.risk === 'warn' ? 'st-warn' : ''}} {{selectedKey === item.key ? 'st-selected' : ''}}"
            wx:for="{{rows}}" wx:key="key"
@@ -76,20 +83,19 @@
           <text class="st-tag st-tag-warn" wx:elif="{{item.risk === 'warn'}}">{{t.stressTagWarn}}</text>
           <text class="st-tag st-tag-safe" wx:elif="{{item.risk === 'safe' && !item.isBase}}">{{t.stressTagSafe}}</text>
         </view>
-        <text class="st-c2">{{item.newMargin}}</text>
+        <text class="st-c2">{{item.per100 != null ? item.per100 : '—'}}</text>
         <block wx:if="{{item.impossible}}">
+          <text class="st-c2 st-no">—</text>
           <text class="st-c2 st-no">—</text>
           <text class="st-c2 st-no">—</text>
         </block>
         <block wx:else>
-          <text class="st-c2">
-            <text wx:if="{{hasTarget}}">{{item.targetRev || t.stressNoTarget}}</text>
-            <text wx:else>{{item.beRev || t.stressNoTarget}}</text>
-          </text>
-          <text class="st-c2">
-            <text wx:if="{{hasTarget}}">{{item.targetOrders || t.stressNoTarget}}{{t.stressOrdersUnit}}</text>
-            <text wx:else>{{item.orders}}{{t.stressOrdersUnit}}</text>
-          </text>
+          <view class="st-c2">
+            <text class="st-cell-main">{{item.beRev}}</text>
+            <text class="st-cell-sub" wx:if="{{!item.isBase}}">{{item.orders}}{{t.stressOrdersUnit}}</text>
+          </view>
+          <text class="st-c2 st-c2-pct">{{item.isBase ? '—' : '+' + item.revUp + '%'}}</text>
+          <text class="st-c2 st-c2-pct">{{item.isBase ? '—' : '+' + item.ordUp + '%'}}</text>
         </block>
       </view>
       <!-- 🔴 R896nzj：自定义档单独一行（老板自己填的那一档） -->
@@ -103,20 +109,19 @@
             <text class="st-tag st-tag-bad" wx:elif="{{customRow.impossible}}">{{t.stressTagLoss}}</text>
             <text class="st-tag st-tag-custom" wx:else>{{t.stressCustomTag}}</text>
           </view>
-          <text class="st-c2">{{customRow.newMargin}}</text>
+          <text class="st-c2">{{customRow.per100 != null ? customRow.per100 : '—'}}</text>
           <block wx:if="{{customRow.impossible}}">
+            <text class="st-c2 st-no">—</text>
             <text class="st-c2 st-no">—</text>
             <text class="st-c2 st-no">—</text>
           </block>
           <block wx:else>
-            <text class="st-c2">
-              <text wx:if="{{hasTarget}}">{{customRow.targetRev || t.stressNoTarget}}</text>
-              <text wx:else>{{customRow.beRev || t.stressNoTarget}}</text>
-            </text>
-            <text class="st-c2">
-              <text wx:if="{{hasTarget}}">{{customRow.targetOrders || t.stressNoTarget}}{{t.stressOrdersUnit}}</text>
-              <text wx:else>{{customRow.orders}}{{t.stressOrdersUnit}}</text>
-            </text>
+            <view class="st-c2">
+              <text class="st-cell-main">{{customRow.beRev}}</text>
+              <text class="st-cell-sub">{{customRow.orders}}{{t.stressOrdersUnit}}</text>
+            </view>
+            <text class="st-c2 st-c2-pct">+{{customRow.revUp}}%</text>
+            <text class="st-c2 st-c2-pct">+{{customRow.ordUp}}%</text>
           </block>
         </view>
       </block>

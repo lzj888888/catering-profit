@@ -88,7 +88,7 @@
   min-height: 72rpx;
 }
 .st-c1 {
-  width: 120rpx;
+  width: 104rpx;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -177,6 +177,33 @@
   line-height: 1.55;
   padding: 12rpx 4rpx 0;
 }
+
+/* ===== 🔴 R896nzp：你现在的水平（首屏人话反馈）===== */
+.st-base-card {
+  background: #eef3fd;
+  border-left: 8rpx solid #2f6bd8;
+  border-radius: 12rpx;
+  padding: 20rpx 22rpx;
+  margin: 8rpx 0 4rpx;
+}
+.st-base-t { display: block; font-size: 25rpx; color: #5a6b82; }
+.st-base-v { display: block; font-size: 34rpx; font-weight: 800; color: #1e3a5f; margin-top: 8rpx; line-height: 1.4; }
+
+/* 表格总纲（把基线说出来） */
+.st-hint-lead {
+  font-size: 26rpx;
+  color: #4a4640;
+  line-height: 1.6;
+  padding: 0 4rpx 14rpx;
+}
+
+/* 单元格两行：主值 + 小字补充（要卖 2514 / 27单） */
+.st-cell-main { display: block; }
+.st-cell-sub { display: block; font-size: 22rpx; color: #938b80; margin-top: 2rpx; }
+
+/* 🔴 R896nzp：涨幅列单独缩字号 —— 「+1000%」6 字符 × 27rpx = 162rpx，
+   超过每列 149rpx 会溢出/换行。24rpx 下 144rpx 刚好放下。 */
+.st-c2-pct { font-size: 24rpx; }
 
 /* ===== 🔴 R896nzl：赔赚 / 倒推折叠块（从 A 页合并）===== */
 .st-fold {

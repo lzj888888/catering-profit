@@ -52,6 +52,13 @@ Page({
       stressColOrders: t.stressColOrders,
       stressColTarget: t.stressColTarget,
       stressColTargetOrders: t.stressColTargetOrders,
+      stressBaseTitle: t.stressBaseTitle,
+      stressBasePrefix: t.stressBasePrefix,
+      stressBaseMid: t.stressBaseMid,
+      stressTableLead: t.stressTableLead,
+      stressColPer100: t.stressColPer100,
+      stressColRevUp: t.stressColRevUp,
+      stressColOrdUp: t.stressColOrdUp,
       stressTagLoss: t.stressTagLoss,
       stressTagDanger: t.stressTagDanger,
       stressTagWarn: t.stressTagWarn,
@@ -221,6 +228,8 @@ Page({
     }
 
     const originalGross = round2(rev * g0 / 100); // 现在一天毛利额
+    // 🔴 R896nzp：现在一天卖几单 —— 后面每档的「单量要涨多少」都拿它当分母
+    const baseOrders = rev / price;
     // 🔴 R896nzj：临界折扣 = 1 − 毛利率（卖一单不亏现金的底线）
     const crit = 1 - g0 / 100;
     // 动态档位：固定 7/6/5/4 + 不打折 + 临界保本档（临界不在固定档里才插），按折扣降序
@@ -264,6 +273,16 @@ Page({
         row.beRev = r.revenueNeededYuan;
         row.orders = r.ordersNeeded;
         row.uplift = r.trafficUpliftPct;
+        // 🔴 R896nzp（豆包裁定 + 实测）：**营业额涨幅 ≠ 单量涨幅**，必须分开显示。
+        //   8 折：营业额只要 +26%，但单量要 +57%（因为每单从 120 降到 96）。
+        //   只给 +26% 会让老板以为「多来四分之一客人就够」，实际会差 218 元。
+        //   「折后每卖 100 元赚多少」比「毛利率 43.75%」好懂（老板知道卖100赚43.8）。
+        row.per100 = Math.round(r.newMarginPct * 10) / 10;
+        row.revUp = Math.round((r.revenueNeededYuan - rev) / rev * 100);
+        // 单量用未取整的精确值算涨幅，避免 ceil 带来的 ±1 单误差
+        const exactOrders = r.revenueNeededYuan / (price * tierD);
+        row.ordUp = Math.round((exactOrders - baseOrders) / baseOrders * 100);
+        row.baseOrders = Math.round(baseOrders);
         // 三级预警：活动后毛利率越低越危险；留 10% 安全边际
         // 🔴 R896nzg 交叉审计 D（P3）：恰好 10% 属安全底线，应判 danger，<10 会漏到 warn
         if (r.newMarginPct <= 0) row.verdict = t.stressImpossible;
@@ -332,6 +351,12 @@ Page({
           customRow.beRev = rc.revenueNeededYuan;
           customRow.orders = rc.ordersNeeded;
           customRow.uplift = rc.trafficUpliftPct;
+          // 🔴 R896nzp：跟普通档同一套双线口径（营业额涨幅 ≠ 单量涨幅）
+          customRow.per100 = Math.round(rc.newMarginPct * 10) / 10;
+          customRow.revUp = Math.round((rc.revenueNeededYuan - rev) / rev * 100);
+          const exactOrdersC = rc.revenueNeededYuan / (price * cd);
+          customRow.ordUp = Math.round((exactOrdersC - baseOrders) / baseOrders * 100);
+          customRow.baseOrders = Math.round(baseOrders);
           if (rc.newMarginPct <= 10) customRow.verdict = t.stressDanger;
           else if (rc.newMarginPct < g0 * 0.5) customRow.verdict = t.stressWarn;
           else customRow.verdict = t.stressSafe;
@@ -435,6 +460,13 @@ Page({
       customRow: customRow,
       customBad: customBad,
       hasTarget: targetRaw !== '',
+      // 🔴 R896nzp：首屏给人话反馈 —— 「你现在一天赚 X 元毛利，卖 Y 单」
+      //   让老板先确认「系统懂我了」，再看表格。这是李老师原话「你说清楚现在是什么水平」。
+      baseSummary: {
+        gp: originalGross,
+        orders: Math.round(baseOrders),
+        rev: rev,
+      },
       effect: effect,
       effectBlocked: effectBlocked,
       selectedKey: selKey,

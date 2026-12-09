@@ -2117,6 +2117,14 @@ const TERMS = {
     stressColTarget: '目标流水',
     // 🔴 R896nzl：动态 4 列 —— 填了目标毛利时第 3/4 列换成目标流水/目标单量
     stressColTargetOrders: '目标单量',
+    // 🔴 R896nzp（豆包+功夫会诊）：把基线说出来、双线展示（营业额涨幅≠单量涨幅）
+    stressBaseTitle: '你现在的水平',
+    stressBasePrefix: '一天赚 ',
+    stressBaseMid: ' 元毛利，卖 ',
+    stressTableLead: '每一档都是算「打这个折，活动日要卖多少，才跟现在赚一样多」。都是一个活动日的数，不是整个活动期。',
+    stressColPer100: '每100元赚',
+    stressColRevUp: '营业额多卖',
+    stressColOrdUp: '单量多卖',
     // 🔴 R896nzl：判定改成档位列下小标签（表格只留 4 列数据，避免挤）
     stressTagLoss: '亏',
     stressTagDanger: '危险',
