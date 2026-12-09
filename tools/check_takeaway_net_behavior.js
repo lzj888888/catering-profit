@@ -133,6 +133,25 @@ function scenario(inputText, resultText, wxmlText) {
     const backTw = back.find((x) => x.category === 'takeaway');
     out.E3 = !!backTw && backTw.rows.length === 1
       && String(backTw.rows[0].amountYuan) === String(api.fenToYuan(8888));
+
+    // ── G 旧账 qty 契约（Number('') === 0 陷阱；本批实测抓到 qty=0 凭空写回）──
+    const legacyNoQty = [{ category: 'takeaway', name: '外卖', amount_fen: 173456, sub_items: [
+      { sub_item: platforms[0], amount_fen: 123456 },
+      { sub_item: platforms[1], amount_fen: 50000 },
+    ] }];
+    const backNoQty = p.rebuildFromItems(TERMS.ledger.income, legacyNoQty, TERMS.ledger.incomeScope);
+    const payloadNoQty = p.buildItems(backNoQty).find((x) => x.category === 'takeaway');
+    out.G1 = !!payloadNoQty && payloadNoQty.sub_items.length === 2
+      && payloadNoQty.sub_items.every((si) => si.qty === undefined);
+    const legacyRealQty = [{ category: 'takeaway', name: '外卖', amount_fen: 173456, sub_items: [
+      { sub_item: platforms[0], amount_fen: 123456, qty: 120 },
+      { sub_item: platforms[1], amount_fen: 50000 },
+    ] }];
+    const backRealQty = p.rebuildFromItems(TERMS.ledger.income, legacyRealQty, TERMS.ledger.incomeScope);
+    const payloadRealQty = p.buildItems(backRealQty).find((x) => x.category === 'takeaway');
+    out.G2 = !!payloadRealQty && payloadRealQty.sub_items[0].qty === 120
+      && payloadRealQty.sub_items[1].qty === undefined;
+    out.G3 = out.B3 === true;   // initGroups 新账（本就没有 qty 字段）同样不得凭空写
   } catch (e) {
     out.FATAL = String(e && e.message || e);
   }
@@ -156,6 +175,8 @@ console.log('===== D 结果页展示（恒 100% 到手率已撤）=====');
 ['D1', 'D2', 'D3', 'D4'].forEach((k) => check(k, base[k] === true));
 console.log('===== E 旧账兼容（已删费用项 / 旧形态大类金额）=====');
 ['E1', 'E2', 'E3'].forEach((k) => check(k, base[k] === true));
+console.log('===== G 旧账 qty 契约（不臆造订单数）=====');
+['G1', 'G2', 'G3'].forEach((k) => check(k, base[k] === true));
 
 console.log('===== F 变异回灌（证明判据有牙，不是恒绿）=====');
 const MUT_NET = 'netFen: incomeFen,';
@@ -168,6 +189,10 @@ check('F2 变异「空行也送进云端」必须被 B1 抓红',
   scenario(inputSrc.replace(MUT_FILTER, '.filter(() => true)'), resultSrc, resultWxml).B1 === false);
 check('F3 变异「恢复恒 100% 到手率行」必须被 D4 抓红',
   scenario(inputSrc, resultSrc, resultWxml + '\n<view>{{settle.netRate}}%</view>').D4 === false);
+const MUT_QTY = "const qHas = qRaw !== undefined && qRaw !== null && String(qRaw).trim() !== '';";
+check('F5 变异「空 qty 被当成 0 写回」必须被 G1 抓红',
+  inputSrc.indexOf(MUT_QTY) >= 0 &&
+  scenario(inputSrc.replace(MUT_QTY, 'const qHas = true;'), resultSrc, resultWxml).G1 === false);
 check('F4 正常源码链路无异常（fail-closed）', !base.FATAL, base.FATAL || '无异常');
 
 console.log('\n===== 外卖净收入页面真跑守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');

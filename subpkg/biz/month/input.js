@@ -1360,7 +1360,13 @@ Page({
           .filter((r) => this._hasVal(r.amountYuan) || this._hasVal(r.qty))
           .map((r) => {
             const it = { sub_item: (r.subItem || '').trim(), amount_fen: api.yuanToFen(r.amountYuan) };
-            const q = Number(r.qty);
+            // 🔴 R896nzz 旧账兼容：rebuildFromItems 给「没有 qty 的老行」填 ''，
+            //   而 Number('') === 0 ⇒ 旧账只是打开再保存就会凭空写入 qty=0
+            //   （订单数输入框已随 gross 分项模式一并删除，老板看不见也改不了）。
+            //   只在 qty 真有值时才转换，落实 rebuildFromItems「不填、不臆造」的契约。
+            const qRaw = r.qty;
+            const qHas = qRaw !== undefined && qRaw !== null && String(qRaw).trim() !== '';
+            const q = qHas ? Number(qRaw) : NaN;
             if (Number.isInteger(q) && q >= 0) it.qty = q;
             return it;
           }),
