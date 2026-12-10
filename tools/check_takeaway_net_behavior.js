@@ -116,6 +116,33 @@ function scenario(inputText, resultText, wxmlText) {
     out.D3 = settle.net === api.fenToYuan(173456, 2);
     out.D4 = !/\{\{settle\.netRate\}\}|\{\{settle\.net\}\}/.test(wxmlText);  // 恒 100% 到手率不得复活
 
+    // ── H 预设平台全集常驻（R896nzu 真机 P0：读回只渲染填过的平台）──
+    // 🔴 为什么必须单独立一组：A1 只测了 **initGroups（空账）** 这一条路径，
+    //   而老板实际每天走的是 **rebuildFromItems（读回已有账）**。两条路径都过同一个装配口
+    //   这个假设从来没被验证过 —— 真机就是这样炸的：上月只在美团/淘宝卖过，这月京东整行消失，
+    //   外卖段又没有「+ 添加平台」⇒ 那个平台这辈子再也填不了。门禁 375/375 全绿。
+    const onlyTwo = [{ category: 'takeaway', name: '外卖', sub_items: [
+      { sub_item: platforms[0], amount_fen: 500000 },
+      { sub_item: platforms[1], amount_fen: 120000 },
+    ] }];
+    const backTwo = p.rebuildFromItems(TERMS.ledger.income, onlyTwo, TERMS.ledger.incomeScope)
+      .find((x) => x.category === 'takeaway');
+    out.H1 = !!backTwo && backTwo.rows.length === platforms.length;
+    out.H2 = !!backTwo && platforms.every((n, i) => backTwo.rows[i].subItem === n);
+    out.H3 = !!backTwo && backTwo.rows[0].amountYuan === '5000.00'
+      && backTwo.rows[1].amountYuan === '1200.00'
+      && backTwo.rows[2].amountYuan === '' && backTwo.rows[3].amountYuan === '';   // 没卖的留空，不臆造 0
+    // 老账（整类总额、无平台细项）不得因为铺全平台而丢钱 —— 归到兜底平台
+    const legacyLump = p.rebuildFromItems(TERMS.ledger.income,
+      [{ category: 'takeaway', name: '外卖', amount_fen: 888800 }], TERMS.ledger.incomeScope)
+      .find((x) => x.category === 'takeaway');
+    const lumpSum = legacyLump.rows.reduce((s, r) => s + (Number(r.amountYuan) || 0), 0);
+    out.H4 = legacyLump.rows.length === platforms.length && Math.round(lumpSum * 100) === 888800;
+    // 保存出去的仍是「只送填过的行」（空平台不往后端塞空 sub_item）
+    const onlyTwoOut = p.buildItems([{ category: 'takeaway', rows: backTwo.rows }])
+      .find((x) => x.category === 'takeaway');
+    out.H5 = !!onlyTwoOut && onlyTwoOut.sub_items.length === 2;
+
     // 旧账兼容：旧形态（无 sub_items 的大类金额）+ 已下线的 4 项费用名，仍要能校验与回读
     const legacyIncome = [{ category: 'takeaway', name: '外卖', amount_fen: 8888 }];
     const legacyExpense = [{ category: 'marketing', name: '营销', sub_items: [
@@ -131,8 +158,11 @@ function scenario(inputText, resultText, wxmlText) {
       && legacy.expenseItems.find((x) => x.category === 'marketing').amountFen === 1500;
     const back = p.rebuildFromItems(TERMS.ledger.income, legacyIncome, TERMS.ledger.incomeScope);
     const backTw = back.find((x) => x.category === 'takeaway');
-    out.E3 = !!backTw && backTw.rows.length === 1
-      && String(backTw.rows[0].amountYuan) === String(api.fenToYuan(8888));
+    // 🔴 R896nzu：原判据「读回只有 1 行且金额在首行」—— 那是「只渲染后端返回行」时代的口径。
+    //   铺全平台后必然是 4 行，金额归到兜底平台（其他外卖）。判据改为**语义级**：
+    //   行数 = 平台全集、金额合计 = 8888（一分不丢），这才是这条断言真正要守的东西。
+    const backSum = backTw ? backTw.rows.reduce((s, r) => s + Math.round((Number(r.amountYuan) || 0) * 100), 0) : -1;
+    out.E3 = !!backTw && backTw.rows.length === platforms.length && backSum === legacyIncome[0].amount_fen;
 
     // ── G 旧账 qty 契约（Number('') === 0 陷阱；本批实测抓到 qty=0 凭空写回）──
     const legacyNoQty = [{ category: 'takeaway', name: '外卖', amount_fen: 173456, sub_items: [
@@ -175,6 +205,8 @@ console.log('===== D 结果页展示（恒 100% 到手率已撤）=====');
 ['D1', 'D2', 'D3', 'D4'].forEach((k) => check(k, base[k] === true));
 console.log('===== E 旧账兼容（已删费用项 / 旧形态大类金额）=====');
 ['E1', 'E2', 'E3'].forEach((k) => check(k, base[k] === true));
+console.log('===== H 预设平台全集常驻（读回已有账也必须是 4 行）=====');
+['H1', 'H2', 'H3', 'H4', 'H5'].forEach((k) => check(k, base[k] === true));
 console.log('===== G 旧账 qty 契约（不臆造订单数）=====');
 ['G1', 'G2', 'G3'].forEach((k) => check(k, base[k] === true));
 
@@ -190,9 +222,40 @@ check('F2 变异「空行也送进云端」必须被 B1 抓红',
 check('F3 变异「恢复恒 100% 到手率行」必须被 D4 抓红',
   scenario(inputSrc, resultSrc, resultWxml + '\n<view>{{settle.netRate}}%</view>').D4 === false);
 const MUT_QTY = "const qHas = qRaw !== undefined && qRaw !== null && String(qRaw).trim() !== '';";
-check('F5 变异「空 qty 被当成 0 写回」必须被 G1 抓红',
-  inputSrc.indexOf(MUT_QTY) >= 0 &&
-  scenario(inputSrc.replace(MUT_QTY, 'const qHas = true;'), resultSrc, resultWxml).G1 === false);
+// 🔴 R896nzu：qty 现在有**两道**防线 —— ① 装配时捡回 qtyOf（否则读回就丢）
+//   ② buildItems 里 qHas 判空（空 qty 不得写成 0）。只变异 ② 已不能单独让 G1 变红
+//   （G1 走的是「读回后保存」，装配那道先挡住了）。⇒ 两条各变一次，都必须是 G1 抓红。
+//   ⚠️ ② 的变异改成**直接喂 buildItems 一个 qty:'' 的行** —— 上游已经挡住空串，
+//      但 buildItems 是独立导出面，它自己的契约必须单独守得住（纵深防御不能靠别人兜）。
+check('F5 变异「buildItems 把空 qty 当 0 写回」必须被抓红（直接喂 qty:"" 到 buildItems）',
+  inputSrc.indexOf(MUT_QTY) >= 0 && (() => {
+    const TP0 = (((TERMS.ledger.income.find((g) => g.category === 'takeaway') || {}).items) || [])[0];
+    const probe = (text) => {
+      const cfg2 = loadPage(INPUT_REL, text);
+      const pp = instance(cfg2);
+      const out = pp.buildItems([{ category: 'takeaway', label: '外卖', items: [],
+        rows: [{ subItem: TP0, amountYuan: '100', qty: '' }] }]);
+      const tw2 = out.find((x) => x.category === 'takeaway');
+      return !!(tw2 && tw2.sub_items[0] && tw2.sub_items[0].qty === undefined);
+    };
+    return probe(inputSrc) === true && probe(inputSrc.replace(MUT_QTY, 'const qHas = true;')) === false;
+  })(), '正常源码不写 qty；变异后写成 0/NaN');
+const MUT_QTY_KEEP = 'const o = qtyOf[r.subItem] !== undefined ? Object.assign({}, r, { qty: qtyOf[r.subItem] }) : r;';
+check('F5b 变异「装配时丢掉 qty（旧账订单数被清零）」必须被 G2 抓红',
+  inputSrc.indexOf(MUT_QTY_KEEP) >= 0 &&
+  scenario(inputSrc.replace(MUT_QTY_KEEP, 'const o = r;'), resultSrc, resultWxml).G2 === false);
+// F6：把外卖装配退回「只按后端返回的行铺」 —— 真机 P0 的原形，H1/H2 必须抓红
+const MUT_TW_ASSEMBLE = "else if (g.category === 'takeaway') out = this.decorateTakeoutRows(rows);";
+check('F6 变异「外卖退回只按后端返回铺行」必须被 H1 抓红',
+  inputSrc.indexOf(MUT_TW_ASSEMBLE) >= 0 &&
+  scenario(inputSrc.replace(MUT_TW_ASSEMBLE,
+    "else if (g.category === 'takeaway') out = markFixedRows(rows, g.items).map(ensureRid);"),
+    resultSrc, resultWxml).H1 === false);
+// F7：老账兜底失效（无名金额行被丢弃）—— H4 必须抓红
+const MUT_LUMP = "if (!n && a && fallback) return Object.assign({}, r, { subItem: fallback });";
+check('F7 变异「老账无名金额不归兜底平台（等于丢钱）」必须被 H4 抓红',
+  inputSrc.indexOf(MUT_LUMP) >= 0 &&
+  scenario(inputSrc.replace(MUT_LUMP, 'if (false) return r;'), resultSrc, resultWxml).H4 === false);
 check('F4 正常源码链路无异常（fail-closed）', !base.FATAL, base.FATAL || '无异常');
 
 console.log('\n===== 外卖净收入页面真跑守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');

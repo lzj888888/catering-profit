@@ -153,57 +153,17 @@ Page({
       dmChannelPh: TERMS.ledger.dineMode.channelPh,
       // round108 修复：渠道金额输入框的 placeholder（「填金额（元）」）此前取到 undefined ⇒ 空白
       dmAmtPh: TERMS.ledger.dineMode.amtPh,
-      // R85：外卖段（规范 §A.11）—— 模式开关 / 分项三框 / 粘贴 / 配平 / 带出 / 推广费取数路径
-      twSecTitle: TERMS.ledger.takeawayMode.secTitle,
-      twFast: TERMS.ledger.takeawayMode.fast,
-      twFastDesc: TERMS.ledger.takeawayMode.fastDesc,
-      twDetail: TERMS.ledger.takeawayMode.detail,
-      twDetailDesc: TERMS.ledger.takeawayMode.detailDesc,
-      twFastHint: TERMS.ledger.takeawayMode.fastHint,
-      twDetailHint: TERMS.ledger.takeawayMode.detailHint,
-      twSumLabel: TERMS.ledger.takeawayMode.sumLabel,
-      twSumAutoHint: TERMS.ledger.takeawayMode.sumAutoHint,
-    twTotalLabel: TERMS.ledger.takeawayMode.totalLabel,
-      twTotalAutoHint: TERMS.ledger.takeawayMode.totalAutoHint,
-      twFastPh: TERMS.ledger.takeawayMode.fastPh,
-      // 🔴 R505：net 默认单框 / gross 展开五格 的 track 切换文案与 net 单框专用句（原 fast/detail 文案保留，gross 展开复用 detail）
+      // ===== 外卖段（R896nzu 收敛：只留真正渲染的 6 个键）=====
+      // 🔴 R896nzu：原先这里映射了 40 个外卖键，其中 34 个对应的 UI（快速/分项切换、商品总价/打包费/补贴
+      //   三框、有效订单数、单均、账单配平、自动带出、gross 轨道）在 R896nzz 已整体删除，
+      //   wxml 里一个都没渲染 —— 属于「界面上看不见、但读代码以为功能还在」的假象来源。
+      //   ⚠️ 只删**映射**，terms.js 里的历史键保留（有守卫按键名读它们，且删了也不减包体）。
+      //   现在真正渲染的只有：口径句 / 金额占位 / 合计标签 / 折叠空态 / 推广费取数路径（费用侧用）。
       twNetHint: TERMS.ledger.takeawayMode.netHint,
       twNetPh: TERMS.ledger.takeawayMode.netPh,
-      twTrackSecTitle: TERMS.ledger.takeawayMode.trackSecTitle,
-      twTrackNet: TERMS.ledger.takeawayMode.trackNet,
-      twTrackNetDesc: TERMS.ledger.takeawayMode.trackNetDesc,
-      twTrackGross: TERMS.ledger.takeawayMode.trackGross,
-      twTrackGrossDesc: TERMS.ledger.takeawayMode.trackGrossDesc,
-      // round109：外卖**折叠态**的空态占位（一行都没填时显示）。页面零硬编码 ⇒ 必须在此映射。
+      twTotalLabel: TERMS.ledger.takeawayMode.totalLabel,
       twFoldEmpty: TERMS.ledger.takeawayMode.foldEmpty,
-      twGoodsField: TERMS.ledger.takeawayMode.goodsField,
-      twPackField: TERMS.ledger.takeawayMode.packField,
-      twSubsidyField: TERMS.ledger.takeawayMode.subsidyField,
-      twGoodsPh: TERMS.ledger.takeawayMode.goodsPh,
-      twPackPh: TERMS.ledger.takeawayMode.packPh,
-      twSubsidyPh: TERMS.ledger.takeawayMode.subsidyPh,
-      // R161-2：补贴框下的固定口径小字（商家承担补贴 = 三列相加，只抄一列会少扣钱）
-      twSubsidyNote: TERMS.ledger.takeawayMode.subsidyNote,
-      // R161-3：外卖专段顶部的防双记边界句
-      twBoundaryNote: TERMS.ledger.takeawayMode.boundaryNote,
-      // R161-1：第 4 个必填「有效订单数」+ 单均回显
-      twOrdersField: TERMS.ledger.takeawayMode.ordersField,
-      twOrdersPh: TERMS.ledger.takeawayMode.ordersPh,
-      twOrdersHint: TERMS.ledger.takeawayMode.ordersHint,
-      twOrdersTotalLabel: TERMS.ledger.takeawayMode.ordersTotalLabel,
-      twPerOrderLabel: TERMS.ledger.takeawayMode.perOrderLabel,
       cancel: TERMS.ledger.cancel,
-      twPerOrderHint: TERMS.ledger.takeawayMode.perOrderHint,
-      twScopeGuide: TERMS.ledger.takeawayMode.scopeGuide,
-      // R161-6：归月口径句（按账单日/订单完成时间归月，不要按结算日）—— 结算日通常晚 3 天会串月
-      twPeriodNote: TERMS.ledger.takeawayMode.periodNote,
-      twRecTitle: TERMS.ledger.takeawayMode.reconcileTitle,
-      twRecField: TERMS.ledger.takeawayMode.recField,
-      twRecPh: TERMS.ledger.takeawayMode.recPh,
-      twRecCalcHint: TERMS.ledger.takeawayMode.recCalcHint,
-      twRecNoInput: TERMS.ledger.takeawayMode.recNoInput,
-      twAutoCarryLabel: TERMS.ledger.takeawayMode.autoCarryLabel,
-      twAutoCarryHint: TERMS.ledger.takeawayMode.autoCarryHint,
       twPromoPathLabel: TERMS.ledger.takeawayMode.promoPathLabel,
       twPromoPathHint: TERMS.ledger.takeawayMode.promoPathHint,
       expenseItemNotes: TERMS.ledger.expenseItemNotes || {},
@@ -714,15 +674,8 @@ Page({
         if (!AmountInput.classifyAmount(rows[j].subsidy).readable) n++;
       }
     }
-    // 🔴 R425（队列 #31）：**分平台佣金小计**是独立 handler（onMkByPlat），不经 updateRow ⇒
-    //   上面两组 rows 的扫描**永远看不到它**。漏掉的后果不是"少提示一次"：
-    //   `syncMkPlat` 用 `mkByPlatTotal` 的合计（读不成的按 0）去**覆写营销段佣金行**
-    //   ⇒ 粘贴「12,000」= 佣金整行被清成 0.00，佣金虚低 ⇒ 利润虚高，全程零报错。
-    //   ⇒ 这份"不在 groups 里"的金额口径必须与两组 rows 一起计入同一个计数（同一句提示）。
-    const byPlat = this.data.twMkByPlat || [];
-    for (let k = 0; k < byPlat.length; k++) {
-      if (!AmountInput.classifyAmount(byPlat[k] && byPlat[k].amountYuan).readable) n++;
-    }
+    // 🔴 R896nzu：原先这里还体检「分平台佣金小计」(twMkByPlat) —— 该块随净额口径删除，
+    //   `this.data.twMkByPlat` 永远是 undefined ⇒ 这段循环恒不执行，是纯粹的假象代码。已删。
     // 🔴 R426（队列 #42）：直接消费不走 amountYuan 通道，这里单独体检。
     //   ⑥ 直接消费 directConsumeYuan（onDirectConsume 直接 setData）
     if (!AmountInput.classifyAmount(this.data.directConsumeYuan).readable) n++;
@@ -860,20 +813,74 @@ Page({
     });
   },
 
-  // 任意大类行装配（🔒 唯一入口）：堂食走渠道装配；其余大类只标「预设行不可删」（fixed）。
+  // 外卖平台行装配（🔒 唯一入口）：与堂食渠道**同一套语义** —— 预设平台全集常在、自定义平台留末尾、金额按名回填。
+  //
+  // 🔴 R896nzu（李老师 2026-12-10 真机）：「原来定的是四个（三加一个其他），我打开之后只有美团和京东」
+  //   根因：rebuildFromItems 只按后端返回的 sub_items 铺行 ⇒ 老板上月只在美团/淘宝卖过，
+  //   这月页面就只剩两行，京东/其他外卖**整行消失**；而外卖段又没有「+ 添加平台」
+  //   ⇒ 想恢复都恢复不了（只能改预设清单），等于这个平台这辈子用不了。
+  //   与堂食对比：堂食渠道走 normalizeDineRows「预设全集常驻」，从来没这个病 —— 缺的是同一套装配。
+  // ⚠️ 平台清单只来自 terms.js，本页不写死平台名（N1b 守）。
+  // ⚠️ 外卖没有「渠道别名/行内说明」的需求 ⇒ 第 3/4 个参数传空对象，语义与堂食一致但不多挂东西。
+  decorateTakeoutRows(rows) {
+    const def = TERMS.ledger.income.find((g) => g.category === 'takeaway');
+    const presets = (def && def.items) || [];
+    // 🔴 R896nzu：老账兼容 —— R896nzz 之前的账是「整类一个总额、没有平台细项」（sub_items 为空、amount_fen 有值），
+    //   rebuildFromItems 会给出一行「无名 + 金额」。铺全平台后它会变成 4 个空行 + 1 个没名字的数
+    //   ⇒ 老板看到一行没有平台名的 8888，会以为数据坏了。
+    //   归到**兜底平台**（清单最后一项「其他外卖」）：语义上也对（不知道哪个平台 = 其他），
+    //   钱一分不丢，老板可以再自己改到具体平台。与堂食同口径：金额永远不因为装配而消失。
+    const fallback = presets.length ? presets[presets.length - 1] : '';
+    const src = (Array.isArray(rows) ? rows : []).map((r) => {
+      if (!r) return r;
+      const n = (r.subItem || '').trim();
+      const a = String(r.amountYuan === undefined || r.amountYuan === null ? '' : r.amountYuan).trim();
+      if (!n && a && fallback) return Object.assign({}, r, { subItem: fallback });
+      return r;
+    });
+    const out = normalizeDineRows(src, presets, {}, {});
+    // 🔴 R896nzu：**必须把 qty 捡回来**。normalizeDineRows 只搬 subItem / amountYuan / fixed / custom / note
+    //   —— 它本来是给堂食写的，堂食没有订单数，所以从没暴露。
+    //   但外卖的历史账里 sub_items[].qty 是「有效订单数」（R162 引入，界面已删输入框但库里仍有值）。
+    //   若不管：读回 → 装配丢 qty → 保存时 buildItems 看不到 qty → **旧账订单数被静默清零**。
+    //   这与 round103 的「库存被保存一次清零」是同族事故（本仓头号危害：静默丢数据）。
+    //   ⇒ 按平台名把原行的 qty 贴回去；原行没有就不加（不臆造 0，G1 守）。
+    const qtyOf = {};
+    (Array.isArray(rows) ? rows : []).forEach((r) => {
+      const n = r && (r.subItem || '').trim();
+      if (n && r.qty !== undefined && r.qty !== null && String(r.qty).trim() !== '') qtyOf[n] = r.qty;
+    });
+    return out.map((r) => {
+      const o = qtyOf[r.subItem] !== undefined ? Object.assign({}, r, { qty: qtyOf[r.subItem] }) : r;
+      if (o && o.rid === undefined) {
+        const p2 = Object.assign({}, o);
+        // 预设平台用「t:<平台名>」天然稳定唯一；自定义平台用会话序号（更新时由 Object.assign 保留）
+        p2.rid = o.fixed ? ('t:' + o.subItem) : (_ridPrefix + (++_ridSeq));
+        return p2;
+      }
+      return o;
+    });
+  },
+
+  // 任意大类行装配（🔒 唯一入口）：堂食走渠道装配；外卖走平台装配；其余大类只标「预设行不可删」（fixed）。
   // ⚠️ 别在这里另写分支逻辑，堂食的渠道全集/别名规则只在 dineChannels.js 里（G11 守）。
   decorateRows(g, rows) {
-    let out = g.category === 'dine_in' ? this.decorateDineRows(rows) : markFixedRows(rows, g.items).map(ensureRid);
+    let out;
+    if (g.category === 'dine_in') out = this.decorateDineRows(rows);
+    else if (g.category === 'takeaway') out = this.decorateTakeoutRows(rows);
+    else out = markFixedRows(rows, g.items).map(ensureRid);
     // 🔴 R896nzz：删掉每行「去哪儿抄」的平台导航 —— 未经真机核验，且「结算金额」会引老板抄到账期账单。
     //   口径改由段顶一句统一说明（terms.takeawayMode.netHint / totalAutoHint）承载。
     // round217：费用组行内说明（`g.notesOn` 由构造处置位；收入组为 false ⇒ 这里天然 no-op）。
     //   ⚠️ 同样放在这个**唯一装配口**里 —— 初始化 / 读回 / 复制上月 / 加行 / 删行 / 铺常规科目 全过它，
     //      若在各自的 setData 点各补一遍，必然漏一处（round102 已踩过同款）。
     if (g.notesOn) out = out.map((r) => this.attachRowNote(r));
-    // round102（2026-09-22）· 顺带算两个**只读派生字段**（挂到 g 上；不入库、不影响 fixed）：
+    // round102（2026-09-22）：算一个**只读派生字段**（挂到 g 上；不入库、不影响 fixed）：
     //   · g.unused / g.unusedText —— 该类「还没用上的预设项」（供 WXML 底部提示行）
-    //   · g.mkPlatAfterRi —— 「分平台佣金小计」块该渲染在哪一行**之后**（营销组专用）
-    //   ⚠️ 放在这里是因为它正是所有 rows 变更路径的**唯一装配口**；散到各 setData 点必漏一处。
+    // 🔴 R896nzu：原第二个派生字段 `g.mkPlatAfterRi`（分平台佣金小计的渲染锚点）已删 ——
+    //   净额口径下营销段不再有「外卖平台佣金」这一项，那个块和它的锚点一起失去意义
+    //   （wxml 里从来没有消费它，只是每次装配都白算一遍）。
+    // ⚠️ 放在这里是因为它正是所有 rows 变更路径的**唯一装配口**；散到各 setData 点必漏一处。
     //   ⚠️ 因此调用方传进来的 g **必须是可写的页面对象**，不能是 terms 单源数组的元素（会污染单源）。
     const used = out.map((r) => (r.subItem || '').trim()).filter(Boolean);
     const items = g.items || [];
@@ -881,23 +888,7 @@ Page({
       ? [] : items.filter((n) => used.indexOf(n) < 0);
     g.unused = unused;
     g.unusedText = unused.join(TERMS.ledger.presetHintSep || '');
-    g.mkPlatAfterRi = this.calcMkPlatAfterRi(g, out);
     return out;
-  },
-
-  // round102：营销组「分平台佣金小计」块的渲染锚点（返回**行下标** —— WXML 在该行之后插块）
-  //   · 佣金项名单源 = takeawayMode.reconcileRoles.commission（页面零硬编码）
-  //   · 找不到（老板删了 / 从没加过）⇒ 退化为**末行之后** —— 块仍可见、功能不丢
-  //   · 非营销组 ⇒ -1（WXML 里 ri 永不等于 -1，自然不渲染）
-  calcMkPlatAfterRi(g, rows) {
-    if (g.category !== 'marketing') return -1;
-    const name = ((TERMS.ledger.takeawayMode || {}).reconcileRoles || {}).commission || '';
-    const list = rows || [];
-    if (name) {
-      const ri = list.findIndex((r) => r.subItem === name);
-      if (ri >= 0) return ri;
-    }
-    return list.length - 1;
   },
 
   // round217：给单行挂 / 换「行内说明」（纯只读派生字段，不入库）。

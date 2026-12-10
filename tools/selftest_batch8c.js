@@ -234,9 +234,13 @@ check('ModuleA 收入口径铁律段在位（T5 决策留痕）',
 // ⚠️ R500：原判据钉的是**字面量**「平台佣金与配送费不要在这里扣」⇒ R497/R500 改文案（语义完全不变）就假红。
 //   本仓 R297 第二轮教训：判据要判**语义**、别钉字面量。改为真读 TERMS 判三要素：
 //   ① 提到「营销费用」② 明说佣金/配送「不要在这里扣/加减」③ 点名佣金或配送费。
+// 🔴 R896nzu 翻向（第三次改口径，判据仍钉语义）：收入侧现在填的是**平台扣完费用的净额**，
+//   「佣金记到营销费用去扣」这句话本身已经不成立了（再记就扣两遍）。
+//   本条真正守的东西没变：**同一笔平台费用只准扣一次**。
+//   ⇒ 判据改为：明确「到手净额已扣过」+ 明确「不要重复记到费用里」+ 仍点名佣金/配送。
 const takeawayScopeT = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.ledger.incomeScope.takeaway || '';
-check('外卖口径指向「费用 · 营销」（不重复扣）',
-  /营销费用/.test(takeawayScopeT) && /(不要在这里扣|不要在这里加减)/.test(takeawayScopeT) && /(佣金|配送费)/.test(takeawayScopeT));
+check('外卖口径说明「到手净额已扣过平台费用，不得重复记」（同一笔只扣一次）',
+  /(扣过|扣完)/.test(takeawayScopeT) && /(不要|不得|别再).*(记|扣)/.test(takeawayScopeT) && /(佣金|配送费)/.test(takeawayScopeT));
 check('terms 有 expenseScope（费用四类口径）', /expenseScope: \{/.test(terms) && /operation: '包括房租/.test(terms));
 check('运营口径含「不包括设备与装修（走摊销资产）」', /不包括设备与装修购置/.test(terms));
 check('其他口径含「加盟费金额大走摊销资产」', /加盟费\/品牌使用费金额大请走「摊销资产」/.test(terms));

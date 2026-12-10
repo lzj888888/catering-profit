@@ -153,54 +153,33 @@
       </view>
     </block>
 
-    <!-- ===== 外卖（R85 · 规范 §A.11）：快速 / 分项 模式开关（严格互斥二选一）=====
-         round109（李老师真机「外卖那个一直是全部显示全部的状态，可以把外卖也做成折叠吗？」）：
-         本块原来**不受 g.expanded 控制** —— 标题行明明有 ▾/▸，但内容块压根不读它，
-         点下去只有符号翻转、内容纹丝不动（「假开关」）。
-         现在接上真折叠：展开 = 完整录入（本块）；折叠 = 只读摘要（紧随其后的 elif 分支）。
+    <!-- ===== 外卖（R896nzu 已收敛：每平台一个「本月到手」金额框，没有模式开关、没有分项）=====
+         round109（李老师真机「外卖一直是全部显示的状态，可以做成折叠吗？」）：接真折叠 ——
+         展开 = 录入（本块）；折叠 = 只读摘要（紧随其后的 elif 分支）。
          ⚠️ 条件必须写成「takeaway && g.expanded」并**排在摘要分支之前** —— wx:elif 按顺序匹配。 -->
     <block wx:elif="{{g.category === 'takeaway' && g.expanded}}">
-      <!-- 🔴 R896nzz：段顶两句统一口径（包装耗材走费用端 / 按本月卖出、不按银行到账）。 -->
-      <view class="tw-boundary">{{t.twBoundaryNote}}</view>
+      <!-- 🔴 R896nzu（李老师 2026-12-10：「文案说的也不好」）：原先是 2 段常显 + 2 个折叠块，
+           四句反复讲同一件事（本月卖出 / 不按到账 / 耗材走费用），外卖段还没开始填就先读了四行字。
+           现在只留**一句常显口径**，讲全四要素；平台行直接就在下面，一眼可填。
+           ⚠️ 口径词一个都不能少（本月卖出 / 扣完费用 / 不按到账 / 耗材走费用）—— 由 check_takeaway_net N5c 守。 -->
+      <view class="tw-boundary">{{t.twNetHint}}</view>
 
-      <view class="tw-period">{{t.twPeriodNote}}</view>
-
-      <!-- 🔴 R896nzz：唯一录入方式 —— 每平台 1 个「本月到手」金额框；不写死平台菜单 / 字段名。 -->
-      <block>
-        <view class="hint-fold">
-        <view class="hint-fold-head" data-key="twNetHint" bindtap="onToggleHintFold">
-          <text class="hint-fold-guide">{{hintFold.twNetHint ? t.hintFoldHide : t.hintFoldShow}}</text>
-          <text class="hint-fold-arrow">{{hintFold.twNetHint ? '▾' : '▸'}}</text>
+      <!-- 每平台 1 个「本月到手」金额框；平台清单来自 terms 单源，恒常驻 4 行（含没卖的，留空即可）。 -->
+      <view class="dine-item" wx:for="{{g.rows}}" wx:key="rid" wx:for-item="r" wx:for-index="ri">
+        <view class="dine-line1"><text class="dine-name">{{r.subItem}}</text></view>
+        <view class="dine-line2">
+          <input class="val-input dine-amt" type="digit" confirm-type="done" value="{{r.amountYuan}}"
+            placeholder="{{t.twNetPh}}" data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}"
+            bindinput="onSubAmount" disabled="{{readOnly}}"
+            adjust-position="{{true}}" cursor-spacing="20" />
         </view>
-        <view class="hint-fold-body" wx:if="{{hintFold.twNetHint}}">{{t.twNetHint}}</view>
       </view>
-        <view class="dine-item" wx:for="{{g.rows}}" wx:key="rid" wx:for-item="r" wx:for-index="ri">
-          <view class="dine-line1"><text class="dine-name">{{r.subItem}}</text></view>
-          <view class="dine-line2">
-            <input class="val-input dine-amt" type="digit" confirm-type="done" value="{{r.amountYuan}}"
-              placeholder="{{t.twNetPh}}" data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}"
-              bindinput="onSubAmount" disabled="{{readOnly}}"
-              adjust-position="{{true}}" cursor-spacing="20" />
-          </view>
-          <!-- 🔴 R896nzz：删掉每平台「去哪儿抄」导航（未核验 + 「结算金额」会把老板引到账期账单）。
-               口径统一由上方 twNetHint / twTotalAutoHint 两句承载。 -->
-        </view>
-        <!-- 汇总（R119：各平台填完后给「合计 + 已填平台数」；合计只回显，不写入金额） -->
-        <view class="dine-sum">
-          <text class="dine-sum-lbl">{{t.twTotalLabel}}</text>
-          <text class="dine-sum-val">{{takeoutSumYuan}}</text>
-        </view>
-        <view class="hint">{{takeoutFilledText}}</view>
-        <view class="hint-fold">
-          <view class="hint-fold-head" data-key="twTotalAutoHint" bindtap="onToggleHintFold">
-            <text class="hint-fold-guide">{{hintFold.twTotalAutoHint ? t.hintFoldHide : t.hintFoldShow}}</text>
-            <text class="hint-fold-arrow">{{hintFold.twTotalAutoHint ? '▾' : '▸'}}</text>
-          </view>
-          <view class="hint-fold-body" wx:if="{{hintFold.twTotalAutoHint}}">{{t.twTotalAutoHint}}</view>
-        </view>
-        <!-- T3′（round97）：快速模式轻量自查 —— 零依赖判据（不看补贴，只看营销段是否记了佣金/配送费） -->
-      </block>
-
+      <!-- 汇总：各平台相加 + 已填平台数（合计只回显，不写入金额、不入库） -->
+      <view class="dine-sum">
+        <text class="dine-sum-lbl">{{t.twTotalLabel}}</text>
+        <text class="dine-sum-val">{{takeoutSumYuan}}</text>
+      </view>
+      <view class="hint">{{takeoutFilledText}}</view>
     </block>
 
     <!-- round109：外卖**折叠态** —— 只读摘要（各平台已填金额 + 合计），点标题行展开才录入。
@@ -313,9 +292,12 @@
       </view>
       <view class="sub-line2">
         <text class="sub-amt-lbl">{{g.expanded ? t.amount : g.label + t.classTotalSuffix}}</text>
+        <!-- 🔴 R896nzu：原 disabled 里还挂着 `twMkByPlatActive && gi === twMkRowGi && ri === twMkRowRi`
+             —— 分平台佣金小计块已随净额口径删除，这三个变量全都不存在（永远 undefined）
+             ⇒ 条件恒为 false，是个「看着像有联动、实际什么也没做」的死代码。已删。 -->
         <input class="val-input" type="digit" confirm-type="done" value="{{r.amountYuan}}"
           data-kind="expense" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubAmount"
-          disabled="{{readOnly || (twMkByPlatActive && gi === twMkRowGi && ri === twMkRowRi)}}"  adjust-position="{{true}}" cursor-spacing="20" />
+          disabled="{{readOnly}}"  adjust-position="{{true}}" cursor-spacing="20" />
       </view>
       <!-- R85 引入 / round217 放开：各费用细项的「行内说明」（由 js 按 terms.expenseItemNotes 预计算挂到 r.note / r.promo，页面不写死项名）。
            ⚠️ 原先判据写死 `g.category === 'marketing'` ⇒ 运营类就算配了注也渲染不出来；现改为「有注就渲染」（组内无注自然不显示）。 -->
