@@ -404,9 +404,21 @@ check('R494c-① 删除落数据的 doDeleteRow 自动收起 ×：按 kind 收�
   /doDeleteRow\(kind, gidx, ridx\) \{[\s\S]{0,900}?\[kind === 'income' \? 'incomeEditGi' : 'expenseEditGi'\]: -1/.test(dinJs));
 check('R494c-② 「完成删除」文案已从三处彻底移除（页面 / 逻辑 / 文案单源）',
   !/expenseDelDone/.test(dinWxml) && !/expenseDelDone/.test(dinJs) && !/expenseDelDone/.test(terms));
-check('R494c-③ 删除态改用**颜色**表达：按钮挂 is-del-on 且文案恒为 t.expenseDelItem（无三元换字）',
+// 🔴🔴 R902 翻向（李老师 2026-12-10 真机反馈）：
+//   「有些老板点到这里，取消删除 他不知道 再点一次 删除细项就取消了，很多老板不知」
+//   R494c 当时判「文案恒为 t.expenseDelItem、无三元换字」，理由是"只靠颜色就够了"。
+//   实测不够：老板看不出"再点一下就是退出"，取消删除后就卡在每行都有 × 的状态。
+//   ⇒ 判据从「文案必须恒定」翻向「**文案必须能表达退出**」，且**颜色仍要保留**（双重，不加一减一）。
+//   ⚠️ 不是放松：原先"有颜色 + 文案不变"就过（恒定文案本身就是缺陷载体）；
+//      现在要求「颜色在 + 三处都切换 + 两个键不能写成同一句」，识别力更强。
+check('R902-① 删除态颜色表达仍在（收入/费用两侧都挂 is-del-on；不加一减一）',
   /class="btn-small ghost subop-btn subop-del \{\{expenseEditGi === gi \? 'is-del-on' : ''\}\}"/.test(dinWxml)
-  && !/expenseEditGi === gi \? t\./.test(dinWxml));
+  && /class="btn-small ghost subop-btn subop-del \{\{incomeEditGi === gi \? 'is-del-on' : ''\}\}"/.test(dinWxml));
+check('R902-② 删除态文案与常态不同（三处按钮都切到 t.delModeExit）',
+  (dinWxml.match(/\{\{(?:incomeEditGi|expenseEditGi) === gi \? t\.delModeExit :/g) || []).length === 3);
+check('R902-③ 「退出删除」走单源且不等于常态文案（防两个键写成同一句）',
+  /delModeExit: '[^']+'/.test(terms)
+  && !/delModeExit: '- 删除细项'/.test(terms) && !/delModeExit: '- 删除渠道'/.test(terms));
 check('R494c-④ 两枚按钮等宽恒在一行（nowrap + flex 1 1 0），且触控高度仍守 88rpx 红线',
   /\.group-ops-inline \{[^}]*flex-wrap: nowrap/.test(dinWxss)
   && /\.group-ops-inline \.btn-small \{[^}]*flex: 1 1 0/.test(dinWxss)
@@ -418,11 +430,10 @@ check('G11d 堂食渠道的 × 仍带 !r.fixed（那里的预设渠道确实会�
 // R496（2026-10-25 李老师：「收入侧也可以套用同一套」）：收入两处（其他收入组=细项 / 堂食组=渠道）
 //   必须与费用侧同款 —— 并排等宽胶囊 + is-del-on 表达删除态 + 文案恒定（无三元换字）。
 //   为什么单独立腿：收入与费用是两套 wx:for 分支，「费用改好了收入没跟上」是典型的改一半不报错。
-check('R496 收入侧两枚按钮同款：并排 subop-btn + is-del-on 表达删除态 + 文案恒为 t.incomeDelItem / t.incomeDelChannel',
+check('R496/R902 收入侧两枚按钮同款：并排 subop-btn + is-del-on + 删除态切「退出删除」（与费用侧同一套）',
   (dinWxml.match(/class="btn-small ghost subop-btn subop-del \{\{incomeEditGi === gi \? 'is-del-on' : ''\}\}"/g) || []).length === 2
-  && /catchtap="toggleIncomeEdit">\{\{t\.incomeDelItem\}\}/.test(dinWxml)
-  && /catchtap="toggleIncomeEdit">\{\{t\.incomeDelChannel\}\}/.test(dinWxml)
-  && !/incomeEditGi === gi \? t\./.test(dinWxml));
+  && /catchtap="toggleIncomeEdit">\{\{incomeEditGi === gi \? t\.delModeExit : t\.incomeDelItem\}\}/.test(dinWxml)
+  && /catchtap="toggleIncomeEdit">\{\{incomeEditGi === gi \? t\.delModeExit : t\.incomeDelChannel\}\}/.test(dinWxml));
 check('G11d 预设行名以纯文本渲染（不可编辑）',
   (dinWxml.match(/class="sub-item-fixed" wx:elif="\{\{g\.expanded\}\}"/g) || []).length === 2);
 

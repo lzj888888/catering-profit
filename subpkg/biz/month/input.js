@@ -70,6 +70,7 @@ Page({
       expenseDelItem: TERMS.ledger.expenseDelItem,
       // R496（2026-10-25）：收入侧套用同一套 —— 其他收入组叫「细项」、堂食组叫「渠道」（两者不是一回事）
       incomeDelItem: TERMS.ledger.incomeDelItem,
+      delModeExit: TERMS.ledger.delModeExit,   // R902：删除态时按钮改显示「退出删除」
       incomeDelChannel: TERMS.ledger.incomeDelChannel,
       carryBtn: TERMS.ledger.carryBtn,
       carryOverwrite: TERMS.ledger.carryOverwrite,

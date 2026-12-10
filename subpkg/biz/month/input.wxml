@@ -161,7 +161,7 @@
       <view class="group-ops group-ops-inline">
         <button class="btn-small ghost subop-btn" data-kind="income" data-gidx="{{gi}}" catchtap="addRow">{{t.dmAddChannel}}</button>
         <button class="btn-small ghost subop-btn subop-del {{incomeEditGi === gi ? 'is-del-on' : ''}}"
-          wx:if="{{!readOnly}}" data-gidx="{{gi}}" catchtap="toggleIncomeEdit">{{t.incomeDelChannel}}</button>
+          wx:if="{{!readOnly}}" data-gidx="{{gi}}" catchtap="toggleIncomeEdit">{{incomeEditGi === gi ? t.delModeExit : t.incomeDelChannel}}</button>
       </view>
     </block>
 
@@ -257,7 +257,7 @@
         <button class="btn-small ghost subop-btn" data-kind="income" data-gidx="{{gi}}" catchtap="addRow">{{t.addSubItem}}</button>
         <button class="btn-small ghost subop-btn subop-del {{incomeEditGi === gi ? 'is-del-on' : ''}}"
           wx:if="{{!readOnly && g.rows.length > 1}}" data-gidx="{{gi}}"
-          catchtap="toggleIncomeEdit">{{t.incomeDelItem}}</button>
+          catchtap="toggleIncomeEdit">{{incomeEditGi === gi ? t.delModeExit : t.incomeDelItem}}</button>
       </view>
     </block>
   </view>
@@ -365,7 +365,7 @@
       <button class="btn-small ghost subop-btn" data-kind="expense" data-gidx="{{gi}}" catchtap="onOpenPresetPick">{{t.addSubItem}}</button>
       <button class="btn-small ghost subop-btn subop-del {{expenseEditGi === gi ? 'is-del-on' : ''}}"
         wx:if="{{!readOnly && g.rows.length > 1}}" data-gidx="{{gi}}"
-        catchtap="toggleExpenseEdit">{{t.expenseDelItem}}</button>
+        catchtap="toggleExpenseEdit">{{expenseEditGi === gi ? t.delModeExit : t.expenseDelItem}}</button>
     </view>
   </view>
 
