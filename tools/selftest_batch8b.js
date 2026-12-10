@@ -794,6 +794,28 @@ check('G12-5 R500 挂账注必须说「当月算收入」且「收回不再记�
 check('G12-6 R500 折叠提示体必须 white-space:pre-wrap（否则「从哪抄」的分段全塌成一行）',
   /\.hint-fold-body\s*\{[^}]*white-space:\s*pre-wrap/.test(dinWxss));
 
+// ===== G13 · 可点元素热区 >=88rpx（R904）=====
+// 由来：R900/R901 把「行内注释」收进组头「怎么填」，但那个入口只有 padding 8/12rpx
+//   => 实际高度 约55rpx，老板得瞄着点。李老师当年抱怨的正是「点不准」（行尾 × 被误触删行）。
+// 为什么 ad-gates 的 G2 抓不到：G2 只扫 pages/ 的 wxss、且只判「写了但 <88rpx」，
+//   subpkg/ 不扫、**没写 min-height 的更不管** => 这个洞是结构性的，只能在这里补。
+// 判据必须 strip 注释再匹配：否则注释里写一句 min-height: 88rpx 就能骗过守卫（本轮差点踩）。
+const dinWxssNoC = dinWxss.split('/*').map((x, i) => (i === 0 ? x : x.slice(x.indexOf('*/') + 1))).join('');
+const ruleOf = (cls) => (dinWxssNoC.match(new RegExp('[.]' + cls + '[ ]*[{][^}]*[}]')) || [''])[0];
+const groupHeadRule = ruleOf('group-head');
+const noteEntryRule = ruleOf('note-entry');
+const TALL = /min-height:[ ]*(8[8-9]|9[0-9]|[1-9][0-9][0-9]+)rpx/;
+check('G13-① 组头（展开/收起热区）min-height >=88rpx',
+  TALL.test(groupHeadRule), groupHeadRule.replace(/[ ]+/g, ' ').slice(0, 80));
+check('G13-② 「怎么填」入口 min-height >=88rpx（不许靠 padding 撑出 55rpx 的小目标）',
+  TALL.test(noteEntryRule), noteEntryRule.replace(/[ ]+/g, ' ').slice(0, 90));
+check('G13-③ 「怎么填」用 flex 垂直居中（否则 min-height 涨了字却贴顶）',
+  /display:[ ]*flex/.test(noteEntryRule) && /align-items:[ ]*center/.test(noteEntryRule));
+check('G13-④ 「怎么填」是可点文字 => 字号 >=28rpx（AD G1 同档，26rpx 太小）',
+  /font-size:[ ]*(2[8-9]|[3-9][0-9])rpx/.test(noteEntryRule));
+check('G13-⑤ 折叠提示头（从哪抄）热区 >=88rpx 不回退',
+  TALL.test(ruleOf('hint-fold-head')));
+
 console.log('');
 console.log('===== 门禁预检 =====');
 check('K11 双副本逐字一致', terms === termsSpec);

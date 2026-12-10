@@ -28,7 +28,11 @@
 
 /* A2：大类组（收入/费用二级细项） */
 .group { background: #FFFDF8; border-radius: 12rpx; margin-bottom: 16rpx; padding: 8rpx 24rpx; }
-.group-head { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 0; }
+/* 🔴 R904：组头高度交给子元素撑（min-height 88rpx 而非 padding 撑）。
+   原来 padding: 20rpx 0 + 内容 55rpx ≈ 95rpx，其中「怎么填」自己只有 55rpx 高
+   ⇒ 老板点它要瞄（李老师原话抱怨的正是「点不准」，见当年行尾 ×  被误触删行）。
+   现在：组头 = 88rpx（略矮），「怎么填」等于整行高 ⇒ 热区 88rpx，且不撑高页面。 */
+.group-head { display: flex; justify-content: space-between; align-items: center; min-height: 88rpx; padding: 0; }
 .g-label { font-size: 30rpx; font-weight: 600; color: #2B2620; }
 .g-toggle { font-size: 28rpx; color: #1e3a5f; }
 /* 2026-09-20 改两行：行①细项名 + ×；行②金额（整行宽、带边框）
@@ -142,8 +146,12 @@
    现在默认零占位，点组头才一次列全本组说明。 */
 .note-entry {
   flex: 0 0 auto; margin-left: auto;   /* 贴右，紧挨展收箭头 */
-  font-size: 26rpx; color: #1e3a5f;
-  padding: 8rpx 12rpx;                  /* 加大热区（不设 min-height，避免撑高组头） */
+  font-size: 28rpx; color: #1e3a5f;    /* R904：26 → 28rpx（可点文字守 AD G1 的 28rpx 档） */
+  /* 🔴 R904：**热区 88rpx**（原 padding 8/12rpx ⇒ 只有 55rpx 高，得瞄着点）。
+     靠 display:flex + min-height 撑满组头整行高，不额外增加页面高度（组头本身 88rpx）。
+     ⚠️ 与 ▸ 箭头相邻：误点最多把组展开/收起，不会改数据 —— 与当年行尾 ×（误点即删行）性质不同。 */
+  min-height: 88rpx; display: flex; align-items: center;
+  padding: 0 16rpx;
 }
 .item-notes {
   padding: 4rpx 0 10rpx; border-top: 1rpx dashed #F3ECDF;
@@ -297,20 +305,11 @@
 .dine-sum-lbl { font-size: 28rpx; color: #776C5E; }
 .dine-sum-val { font-size: 34rpx; font-weight: 600; color: #1e3a5f; }
 
-/* P0#3：新手/老手模式切换（分段控件，复用 dm-opt 视觉语言；字号一律 ≥28rpx） */
-.im-wrap { padding: 4rpx 0 8rpx; }
-.im-sec { font-size: 28rpx; color: #776C5E; padding: 0 0 10rpx 8rpx; }
-.im-opts { display: flex; gap: 12rpx; }
-.im-opt {
-  flex: 1; min-width: 0; padding: 16rpx 14rpx; border-radius: 12rpx;
-  border: 2rpx solid #e3eaf2; background: #FFFDF8;
-}
-.im-opt.on { border: 2rpx solid #1e3a5f; background: #F5EBD8; }
-.im-h { font-size: 28rpx; font-weight: 600; color: #1e3a5f; }
-.im-d { font-size: 28rpx; color: #776C5E; margin-top: 6rpx; }
-.im-tip { font-size: 28rpx; color: #6B6157; line-height: 1.5; padding: 6rpx 8rpx 4rpx; }
-.im-expand { padding: 16rpx 0 4rpx; }
-.btn-block { width: 100%; min-height: 88rpx; }
+/* 🔴 R904：`.im-*`（新手/老手模式卡片）+ `.btn-block` 已删 —— R903 移除了模式 UI，
+   本页零引用（`.im-*` 在菜品卡片页 subpkg/biz/card/edit.wxss 有独立一套，不受影响；
+   `.btn-block` 各页各自定义，本页已无调用点）。
+   ⚠️ 为什么现在才清：R903 只删了 wxml/terms，样式留在原处 —— 属于「看得见但用不上」的死码，
+   留着会让下一个改样式的人以为这些类还有效（R897 删死变量时同一个理由）。 */
 
 .start-card { background: #f0f6ff; border-radius: 12rpx; padding: 20rpx 24rpx; margin: 0 0 20rpx; }
 .start-title { font-size: 30rpx; color: #1e3a5f; font-weight: 600; line-height: 1.5; }
