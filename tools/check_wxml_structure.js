@@ -30,6 +30,18 @@
 //   R336 实测：全量门禁 186/186 全绿，但真机预览当场编译失败 —— 判据 A/B 都抓不到这种"结构合法但语义非法"。
 //   实现：对骨架化文本做单趟 tag 栈，每个栈帧记住"上一个元素是否带 if/elif"。
 //
+// 【判据 D · 段标题不得被循环包住】（R897 真机事故新增 · 2026-12-10）
+//   事故形态：李老师真机看到「这两笔钱怎么算」**重复出现好几次**。
+//   根因：`input.wxml` 的 `<view class="sub-block" wx:for="{{g.rows}}">` **少了一个 </view>**
+//        ⇒ 本该在费用段末尾关掉的 `group`（`wx:for="{{expenseGroups}}"`）一直没闭合，
+//        「核算方式 / 一次性投入 / 添加细项弹窗」全被吞进**费用组循环**里，按组数重复渲染。
+//   ⚠️ 关键：**标签总数是配平的（131 开 / 131 闭）**，判据 B 因此全绿 ——
+//      这就是「结构失衡却 375/375 通过」的原因。缺的不是标签，是**位置**。
+//   判据：`class="sec"`（精确类名，不含 `dm-sec` / `sc-sec` 这类前缀变体）是**页面级段标题**，
+//       结构上绝不该被任何 `wx:for` 祖先包住。命中即判红，并打印祖先链。
+//   为什么不用宽泛的 `/sec/`：堂食段 `dm-sec`(L82) 与展示页 `sc-sec` 确实在循环内且**合法**
+//       （收入段本就按组循环），宽判据会大量误报 ⇒ 判据必须有牙且不咬错人。
+//
 // ============ 骨架化（抹内容但**保行号**）============
 // 抹 `{{…}}`（跨行、非贪婪）与 `<!--…-->`，替换为**等长空格但保留 \n**：
 //   ⇒ 行号/列位与源文件一一对应，报警不漂移。
@@ -58,6 +70,10 @@ const SCAN_DIRS = ['pages', 'subpkg', 'miniprogram', 'components'];
 const EXCLUDED_DIRS = new Set(['node_modules', '.git', '.workbuddy', 'review']);
 
 const MIN_FILES = 10;
+
+// 判据 D 下界：全仓 class="sec" 的个数下界。实测 3 个（input.wxml 收入/费用/核算方式各一）。
+// 若扫到 0 ⇒ 判据被写空/正则被改坏 ⇒ 判红，防「恒绿」。
+const MIN_SEC = 3;
 
 // 锚点：必须出现在扫描结果里。`subpkg/biz/month/input.wxml` = 本次事故现场。
 const ANCHORS = [
@@ -145,11 +161,53 @@ function checkElseAdjacency(relName, sk) {
   return out;
 }
 
+// —— 判据 D：class="sec" 不得被 wx:for 祖先包住（R897 真机「重复渲染」事故）——
+function checkSecNotInLoop(relName, sk) {
+  const out = [];
+  const re = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+  const stack = [];
+  let hits = 0;
+  let m;
+  while ((m = re.exec(sk))) {
+    const closing = m[1] === '/';
+    const tag = m[2];
+    const attrs = m[3] || '';
+    const selfClose = m[4] === '/';
+    if (closing) {
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (stack[i].tag === tag) { stack.length = i; break; }
+      }
+      continue;
+    }
+    const cls = (attrs.match(/class="([^"]*)"/) || [])[1] || '';
+    const classes = cls.trim().split(/\s+/);
+    const hasFor = /\bwx:for\s*=/.test(attrs);
+    // 精确类名 `sec`：不含 dm-sec / sc-sec 等前缀变体（那些在循环内是合法的）
+    if (classes.indexOf('sec') >= 0) {
+      hits++;
+      const forAnc = stack.filter((x) => x.hasFor);
+      if (forAnc.length) {
+        out.push({
+          rel: relName,
+          line: lineOf(sk, m.index),
+          msg: '<view class="sec"> 段标题被 wx:for 循环包住'
+            + '（祖先：' + forAnc.map((x) => '<' + x.tag + '>@L' + x.line).join(' > ') + '）'
+            + ' ⇒ 会按循环次数重复渲染',
+        });
+      }
+    }
+    if (!selfClose && !VOID_TAGS.has(tag)) stack.push({ tag, hasFor, line: lineOf(sk, m.index) });
+  }
+  return { out, hits };
+}
+
 const aHits = [];   // 判据 A
 const bErrs = [];   // 判据 B
 const cErrs = [];   // 判据 C
+const dErrs = [];   // 判据 D
 const anchorSeen = new Set();
 let files = 0;
+let dScanned = 0;   // 判据 D 实际扫到的 class="sec" 个数（下界护栏：防判据被写空）
 
 for (const r of list) {
   if (ANCHORS.indexOf(r) >= 0) anchorSeen.add(r);
@@ -165,6 +223,9 @@ for (const r of list) {
   const sk = skeleton(src);
   const skLines = sk.split('\n');
   cErrs.push(...checkElseAdjacency(r, sk));
+  const dRes = checkSecNotInLoop(r, sk);
+  dErrs.push(...dRes.out);
+  dScanned += dRes.hits;
 
   // —— 判据 A：裸属性行 ——
   for (let i = 0; i < skLines.length; i++) {
@@ -232,11 +293,16 @@ const missingAnchors = ANCHORS.filter((a) => !anchorSeen.has(a));
 if (missingAnchors.length) {
   guard.push(`未命中锚点文件 ${missingAnchors.length} 个：${missingAnchors.join('、')}—— 扫描面已失守，判红`);
 }
+// 判据 D 下界：全仓至少能扫到若干个 class="sec"。若为 0 ⇒ 判据形同废纸（正则被改坏），判红。
+if (dScanned < MIN_SEC) {
+  guard.push(`判据 D 只扫到 ${dScanned} 个 class="sec"（下界 ${MIN_SEC}）—— 判据疑似被写空，判红`);
+}
 
-const bad = aHits.length > 0 || bErrs.length > 0 || cErrs.length > 0 || guard.length > 0;
+const bad = aHits.length > 0 || bErrs.length > 0 || cErrs.length > 0 || dErrs.length > 0 || guard.length > 0;
 
 process.stdout.write(`\n[wxml-struct R123] 扫描 ${list.length} 个 .wxml`
-  + `（判据 A 裸属性行 / 判据 B 标签配平；排除：${[...EXCLUDED_DIRS].join(' / ')}）\n`);
+  + `（判据 A 裸属性行 / B 标签配平 / C if-else 相邻 / D 段标题不得在循环内；`
+  + `排除：${[...EXCLUDED_DIRS].join(' / ')}）\n`);
 
 if (bad) {
   for (const g of guard) process.stdout.write(`  ❌ 护栏：${g}\n`);
@@ -251,16 +317,19 @@ if (bad) {
   for (const e of cErrs) {
     process.stdout.write(`  ❌ ${e.rel}:${e.line} ${e.msg}\n`);
   }
+  for (const e of dErrs) {
+    process.stdout.write(`  ❌ ${e.rel}:${e.line} ${e.msg}\n`);
+  }
 } else {
   process.stdout.write(`✅ ${files} 个 .wxml 结构完好`
-    + `（裸属性行 0；锚点 ${anchorSeen.size}/${ANCHORS.length} 个、下界 ${MIN_FILES} 满足；R123）\n`);
+    + `（裸属性行 0；段标题进循环 0；锚点 ${anchorSeen.size}/${ANCHORS.length} 个、下界 ${MIN_FILES} 满足；R123/R897）\n`);
 }
 
 // 🔒 R69 收尾行：`verify_all.js` 要求套件输出末尾 3 个非空行含「N 通过」，
-//   否则判「疑似提前退出」。本守卫两条判据（A/B）+ 一条护栏 ⇒ 通过数 = 2 或 0。
-const failCount = aHits.length + bErrs.length + cErrs.length + guard.length;
+//   否则判「疑似提前退出」。四条判据（A/B/C/D）+ 一条护栏 ⇒ 通过数 = 4 或 0。
+const failCount = aHits.length + bErrs.length + cErrs.length + dErrs.length + guard.length;
 process.stdout.write(bad
-  ? `❌ WXML 结构守卫：0 通过 / ${failCount} 失败（裸属性行 ${aHits.length} / 标签问题 ${bErrs.length} / if-else 相邻 ${cErrs.length} / 护栏 ${guard.length}）\n`
-  : `✅ WXML 结构守卫：3 通过 / 0 失败（R123 判据 A/B + R336 判据 C）\n`);
+  ? `❌ WXML 结构守卫：0 通过 / ${failCount} 失败（裸属性行 ${aHits.length} / 标签问题 ${bErrs.length} / if-else 相邻 ${cErrs.length} / 段标题进循环 ${dErrs.length} / 护栏 ${guard.length}）\n`
+  : `✅ WXML 结构守卫：4 通过 / 0 失败（R123 判据 A/B + R336 判据 C + R897 判据 D）\n`);
 
 process.exit(bad ? 1 : 0);

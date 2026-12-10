@@ -312,6 +312,7 @@
           <view class="hint-fold-body" wx:if="{{hintFold.twPromoPathHint}}">{{t.twPromoPathHint}}</view>
         </view>
       </view>
+    </view>
     <!-- round102：未用预设项只读提示（点它直开预设面板）—— 补「添加」这条腿的可发现性 -->
     <view class="hint preset-hint" wx:if="{{g.expanded && g.unusedText}}" data-kind="expense" data-gidx="{{gi}}"
       catchtap="onOpenPresetPick">{{t.presetHintPrefix}}{{g.unusedText}}</view>
@@ -411,6 +412,5 @@
       </view>
       </view>
     </view>
-  </view>
 </view>
 <view wx:else class="container"><view class="muted">{{t.loading}}</view></view>
