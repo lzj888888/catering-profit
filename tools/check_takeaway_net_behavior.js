@@ -116,7 +116,7 @@ function scenario(inputText, resultText, wxmlText) {
     out.D3 = settle.net === api.fenToYuan(173456, 2);
     out.D4 = !/\{\{settle\.netRate\}\}|\{\{settle\.net\}\}/.test(wxmlText);  // 恒 100% 到手率不得复活
 
-    // ── H 预设平台全集常驻（R896nzu 真机 P0：读回只渲染填过的平台）──
+    // ── H 预设平台全集常驻（R897 真机 P0：读回只渲染填过的平台）──
     // 🔴 为什么必须单独立一组：A1 只测了 **initGroups（空账）** 这一条路径，
     //   而老板实际每天走的是 **rebuildFromItems（读回已有账）**。两条路径都过同一个装配口
     //   这个假设从来没被验证过 —— 真机就是这样炸的：上月只在美团/淘宝卖过，这月京东整行消失，
@@ -158,7 +158,7 @@ function scenario(inputText, resultText, wxmlText) {
       && legacy.expenseItems.find((x) => x.category === 'marketing').amountFen === 1500;
     const back = p.rebuildFromItems(TERMS.ledger.income, legacyIncome, TERMS.ledger.incomeScope);
     const backTw = back.find((x) => x.category === 'takeaway');
-    // 🔴 R896nzu：原判据「读回只有 1 行且金额在首行」—— 那是「只渲染后端返回行」时代的口径。
+    // 🔴 R897：原判据「读回只有 1 行且金额在首行」—— 那是「只渲染后端返回行」时代的口径。
     //   铺全平台后必然是 4 行，金额归到兜底平台（其他外卖）。判据改为**语义级**：
     //   行数 = 平台全集、金额合计 = 8888（一分不丢），这才是这条断言真正要守的东西。
     const backSum = backTw ? backTw.rows.reduce((s, r) => s + Math.round((Number(r.amountYuan) || 0) * 100), 0) : -1;
@@ -222,7 +222,7 @@ check('F2 变异「空行也送进云端」必须被 B1 抓红',
 check('F3 变异「恢复恒 100% 到手率行」必须被 D4 抓红',
   scenario(inputSrc, resultSrc, resultWxml + '\n<view>{{settle.netRate}}%</view>').D4 === false);
 const MUT_QTY = "const qHas = qRaw !== undefined && qRaw !== null && String(qRaw).trim() !== '';";
-// 🔴 R896nzu：qty 现在有**两道**防线 —— ① 装配时捡回 qtyOf（否则读回就丢）
+// 🔴 R897：qty 现在有**两道**防线 —— ① 装配时捡回 qtyOf（否则读回就丢）
 //   ② buildItems 里 qHas 判空（空 qty 不得写成 0）。只变异 ② 已不能单独让 G1 变红
 //   （G1 走的是「读回后保存」，装配那道先挡住了）。⇒ 两条各变一次，都必须是 G1 抓红。
 //   ⚠️ ② 的变异改成**直接喂 buildItems 一个 qty:'' 的行** —— 上游已经挡住空串，

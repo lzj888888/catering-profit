@@ -153,8 +153,8 @@ Page({
       dmChannelPh: TERMS.ledger.dineMode.channelPh,
       // round108 修复：渠道金额输入框的 placeholder（「填金额（元）」）此前取到 undefined ⇒ 空白
       dmAmtPh: TERMS.ledger.dineMode.amtPh,
-      // ===== 外卖段（R896nzu 收敛：只留真正渲染的 6 个键）=====
-      // 🔴 R896nzu：原先这里映射了 40 个外卖键，其中 34 个对应的 UI（快速/分项切换、商品总价/打包费/补贴
+      // ===== 外卖段（R897 收敛：只留真正渲染的 6 个键）=====
+      // 🔴 R897：原先这里映射了 40 个外卖键，其中 34 个对应的 UI（快速/分项切换、商品总价/打包费/补贴
       //   三框、有效订单数、单均、账单配平、自动带出、gross 轨道）在 R896nzz 已整体删除，
       //   wxml 里一个都没渲染 —— 属于「界面上看不见、但读代码以为功能还在」的假象来源。
       //   ⚠️ 只删**映射**，terms.js 里的历史键保留（有守卫按键名读它们，且删了也不减包体）。
@@ -674,7 +674,7 @@ Page({
         if (!AmountInput.classifyAmount(rows[j].subsidy).readable) n++;
       }
     }
-    // 🔴 R896nzu：原先这里还体检「分平台佣金小计」(twMkByPlat) —— 该块随净额口径删除，
+    // 🔴 R897：原先这里还体检「分平台佣金小计」(twMkByPlat) —— 该块随净额口径删除，
     //   `this.data.twMkByPlat` 永远是 undefined ⇒ 这段循环恒不执行，是纯粹的假象代码。已删。
     // 🔴 R426（队列 #42）：直接消费不走 amountYuan 通道，这里单独体检。
     //   ⑥ 直接消费 directConsumeYuan（onDirectConsume 直接 setData）
@@ -815,7 +815,7 @@ Page({
 
   // 外卖平台行装配（🔒 唯一入口）：与堂食渠道**同一套语义** —— 预设平台全集常在、自定义平台留末尾、金额按名回填。
   //
-  // 🔴 R896nzu（李老师 2026-12-10 真机）：「原来定的是四个（三加一个其他），我打开之后只有美团和京东」
+  // 🔴 R897（李老师 2026-12-10 真机）：「原来定的是四个（三加一个其他），我打开之后只有美团和京东」
   //   根因：rebuildFromItems 只按后端返回的 sub_items 铺行 ⇒ 老板上月只在美团/淘宝卖过，
   //   这月页面就只剩两行，京东/其他外卖**整行消失**；而外卖段又没有「+ 添加平台」
   //   ⇒ 想恢复都恢复不了（只能改预设清单），等于这个平台这辈子用不了。
@@ -825,7 +825,7 @@ Page({
   decorateTakeoutRows(rows) {
     const def = TERMS.ledger.income.find((g) => g.category === 'takeaway');
     const presets = (def && def.items) || [];
-    // 🔴 R896nzu：老账兼容 —— R896nzz 之前的账是「整类一个总额、没有平台细项」（sub_items 为空、amount_fen 有值），
+    // 🔴 R897：老账兼容 —— R896nzz 之前的账是「整类一个总额、没有平台细项」（sub_items 为空、amount_fen 有值），
     //   rebuildFromItems 会给出一行「无名 + 金额」。铺全平台后它会变成 4 个空行 + 1 个没名字的数
     //   ⇒ 老板看到一行没有平台名的 8888，会以为数据坏了。
     //   归到**兜底平台**（清单最后一项「其他外卖」）：语义上也对（不知道哪个平台 = 其他），
@@ -839,7 +839,7 @@ Page({
       return r;
     });
     const out = normalizeDineRows(src, presets, {}, {});
-    // 🔴 R896nzu：**必须把 qty 捡回来**。normalizeDineRows 只搬 subItem / amountYuan / fixed / custom / note
+    // 🔴 R897：**必须把 qty 捡回来**。normalizeDineRows 只搬 subItem / amountYuan / fixed / custom / note
     //   —— 它本来是给堂食写的，堂食没有订单数，所以从没暴露。
     //   但外卖的历史账里 sub_items[].qty 是「有效订单数」（R162 引入，界面已删输入框但库里仍有值）。
     //   若不管：读回 → 装配丢 qty → 保存时 buildItems 看不到 qty → **旧账订单数被静默清零**。
@@ -877,7 +877,7 @@ Page({
     if (g.notesOn) out = out.map((r) => this.attachRowNote(r));
     // round102（2026-09-22）：算一个**只读派生字段**（挂到 g 上；不入库、不影响 fixed）：
     //   · g.unused / g.unusedText —— 该类「还没用上的预设项」（供 WXML 底部提示行）
-    // 🔴 R896nzu：原第二个派生字段 `g.mkPlatAfterRi`（分平台佣金小计的渲染锚点）已删 ——
+    // 🔴 R897：原第二个派生字段 `g.mkPlatAfterRi`（分平台佣金小计的渲染锚点）已删 ——
     //   净额口径下营销段不再有「外卖平台佣金」这一项，那个块和它的锚点一起失去意义
     //   （wxml 里从来没有消费它，只是每次装配都白算一遍）。
     // ⚠️ 放在这里是因为它正是所有 rows 变更路径的**唯一装配口**；散到各 setData 点必漏一处。

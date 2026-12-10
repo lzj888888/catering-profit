@@ -76,7 +76,7 @@
 .group-ops .btn-small { margin-top: 0; }
 
 /* R85 · 外卖段（规范 §A.11） */
-/* 🔴 R896nzu：本段原有一批随功能删除后**再无人引用**的样式（tw-detail-row / tw-plat-name /
+/* 🔴 R897：本段原有一批随功能删除后**再无人引用**的样式（tw-detail-row / tw-plat-name /
    tw-fields / tw-field / tw-field-head / tw-field-lbl / paste-btn / tw-subtotal / tw-rec* /
    tw-field-note / tw-period / tw-plat-hint / dine-qty），已整批删除 ——
    它们是 R896nzz 删掉分项三框 / 粘贴入口 / 账单配平 / 订单数后留下的空壳。
@@ -196,7 +196,7 @@
 .dine-line2 { display: flex; align-items: center; margin-top: 8rpx; }
 .dine-line2 .val-input { flex: 1 1 auto; width: auto; text-align: right; font-size: 34rpx; }
 .dine-amt { flex: 1 1 auto; width: auto; font-size: 34rpx; text-align: right; }
-/* 🔴 R896nzu：`.dine-qty`（有效订单数输入框）已随净额口径删除 —— 订单数不再录入、页面零引用。 */
+/* 🔴 R897：`.dine-qty`（有效订单数输入框）已随净额口径删除 —— 订单数不再录入、页面零引用。 */
 
 /* 合计：由各渠道相加自动算出，不可手填 */
 .dine-sum {

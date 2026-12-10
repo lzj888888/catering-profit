@@ -168,7 +168,7 @@ if (!wxml || !js || !wxss || !terms) {
 const folds = parseFolds(wxml || '');
 const EXPECT = [
   // —— J1（R234，2026-10-07）：首批高价值长提示（466 字）——
-  // 🔴 R896nzu 翻向：`twNetHint` / `twTotalAutoHint` 两项**已从折叠块改为常显**。
+  // 🔴 R897 翻向：`twNetHint` / `twTotalAutoHint` 两项**已从折叠块改为常显**。
   //   原因：外卖段原来有 2 段常显 + 2 个折叠块，四句反复讲同一件事（本月卖出 / 不按到账 / 耗材走费用），
   //   老板还没开始填就先读四行字（李老师 2026-12-10 真机：「文案说的也不好」）。
   //   收敛为**一句常显口径**（twNetHint 直接铺在段顶），twTotalAutoHint 整个删除。

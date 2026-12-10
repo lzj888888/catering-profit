@@ -351,7 +351,7 @@ check('G11d 非堂食预设行标 fixed=true（预设有清单，删了会自己
 check('G11d 非堂食自定义行 fixed=false（可改名可删）',
   markedRows[1] && markedRows[1].fixed === false);
 check('G11d 非堂食行装配也走唯一入口（不再各自拼装）',
-  // 🔴 R896nzu 翻向：外卖**不再走 markFixedRows**，改走与堂食同语义的 decorateTakeoutRows（预设全集常驻）。
+  // 🔴 R897 翻向：外卖**不再走 markFixedRows**，改走与堂食同语义的 decorateTakeoutRows（预设全集常驻）。
   //   原判据钉的是「其余大类一律 markFixedRows」，外卖铺全平台后被它判红。
   //   守卫意图不变 —— 「不许各自拼装、必须过 decorateRows 这一个装配口」，三条分支都要点出来。
   /decorateRows\(g, rows\) \{[\s\S]{0,220}?g\.category === 'dine_in'\) out = this\.decorateDineRows\(rows\);[\s\S]{0,120}?g\.category === 'takeaway'\) out = this\.decorateTakeoutRows\(rows\);[\s\S]{0,120}?out = markFixedRows\(rows, g\.items\)/.test(dinJs));
@@ -415,7 +415,7 @@ check('G11d 预设行名以纯文本渲染（不可编辑）',
 // 为什么需要这组：本轮三处改动都能「改一半」而不报错 —— 放开删除键却忘了提示行（老板仍看不全）、
 //   小计块移了位却没接上定位字段（块直接消失）、派生字段算了却没人用（提示行永远空）。
 //   故每一条都配方向性判据（含条件与取值来源），不是只判「字符串出现过」。
-// 🔴 R896nzu 翻向：原判据要求「两个只读派生字段（unusedText / mkPlatAfterRi）都在」。
+// 🔴 R897 翻向：原判据要求「两个只读派生字段（unusedText / mkPlatAfterRi）都在」。
 //   `mkPlatAfterRi` 是「分平台佣金小计块」的渲染锚点，而净额口径下营销段已无「外卖平台佣金」这一项，
 //   那个块连同锚点一起下线的（wxml 从没消费过它）。⇒ 判据只留 unusedText，
 //   并**加一条反腿**：mkPlatAfterRi 不许复活（复活即意味着有人以为分平台佣金还在）。
@@ -448,7 +448,7 @@ const r102GoIdx = r102GoM ? r102GoM.index : -1;
 const r102Win = r102GoIdx >= 0 ? dinWxml.slice(r102GoIdx, r102GoIdx + 300) : '';
 check('R102-⑤ 小计块已移出「段末操作区」（group-ops 首 300 字符内不含 mk-plat）',
   r102GoIdx >= 0 && r102Win.indexOf('mk-plat') < 0);
-// 🔴 R896nzu 翻向：原判据要求页面里存在「按 reconcileRoles.commission 定位佣金行」的代码。
+// 🔴 R897 翻向：原判据要求页面里存在「按 reconcileRoles.commission 定位佣金行」的代码。
 //   那套「分平台佣金小计 → 自动覆写营销段佣金行」已被净额口径整体删除（收入填的就是扣完的净额）。
 //   ⇒ 判据改为**反腿**：不许再出现该定位逻辑（复活即意味着佣金会被重复扣一次）。
 //   守卫意图（页面零硬编码项名）由 check_takeaway_net N1b 继续守。
@@ -740,7 +740,7 @@ console.log('—— G12 R500 堂食采集引导（从哪抄 + 三不抄 + 换行
 const scopeIn = T.ledger.incomeScope || {};
 const dmT = T.ledger.dineMode || {};
 const notesT = T.ledger.channelNotes || {};
-// 🔴 R896nzu 翻向（**再次改口径，不是放宽判据**）：
+// 🔴 R897 翻向（**再次改口径，不是放宽判据**）：
 //   R500 时代的要求是「说优惠前总额、禁止教三项相加」—— 因为那时收入填优惠前总额、补贴另走费用扣。
 //   R896nzz 之后收入直接填**平台扣完费用的净额**，于是「优惠前总额 / 三项相加」两种说法**都不再适用**。
 //   本条真正要守的东西从未变过：**不许教老板把补贴那笔钱算两遍**（重复扣 = 利润虚低/虚高，静默错账）。
