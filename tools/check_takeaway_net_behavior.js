@@ -143,6 +143,53 @@ function scenario(inputText, resultText, wxmlText) {
       .find((x) => x.category === 'takeaway');
     out.H5 = !!onlyTwoOut && onlyTwoOut.sub_items.length === 2;
 
+    // ── I 草稿回填也必须过装配口（R897 P0 第二例：真机带着旧草稿）──
+    // 🔴 为什么 H 组没抓住：H 测的是 `rebuildFromItems`（云端读回），而真机还有**第三条入口** ——
+    //   本地草稿 `applyDraftFromStorage()`。它原本 setData 直接覆盖 incomeGroups / expenseGroups，
+    //   **绕过了唯一的装配口**。老板手机上一定存着上一版留下的旧草稿（外卖 2 行），
+    //   于是即便云端返回 4 行、initGroups 也铺 4 行，草稿一覆盖照样变回 2 行。
+    //   ⇒ 李老师截图「外卖体现的还是两个」正是这条路径；桩真跑前两条路径全是绿的。
+    //   判据：喂一份「旧版草稿」（外卖只有 2 行、无 rid、无 notesOn），回填后必须仍是 4 行全集。
+    {
+      const p2 = instance(ic);
+      p2.initGroups();
+      // 伪造旧草稿：模拟上一版存下来的形态（只有卖过的 2 个平台、无 rid / 无 notesOn）
+      const legacyGroups = (p2.data.incomeGroups || []).map((x) => (
+        x.category !== 'takeaway' ? x : Object.assign({}, x, {
+          rows: [
+            { subItem: platforms[0], amountYuan: '5000.00' },
+            { subItem: platforms[1], amountYuan: '2500.00' },
+          ],
+        })
+      ));
+      // ★ 调的是生产代码里的真实方法（不是抄一份算法）—— 抄一份就测不到真实现
+      const draftOut = p2.rehydrateGroups(legacyGroups, TERMS.ledger.income);
+      const twDraft = draftOut.find((x) => x.category === 'takeaway');
+      out.I1 = !!twDraft && twDraft.rows.length === platforms.length;
+      out.I2 = !!twDraft && twDraft.rows.length === platforms.length
+        && platforms.every((n, i) => twDraft.rows[i] && twDraft.rows[i].subItem === n);
+      out.I3 = !!twDraft && twDraft.rows.length > 1
+        && twDraft.rows[0].amountYuan === '5000.00' && twDraft.rows[1].amountYuan === '2500.00';
+      // 装配口负责的派生字段必须齐（rid 唯一、fixed 标记）—— 草稿路径也不能少
+      out.I4 = !!twDraft && twDraft.rows.every((x) => !!x.rid)
+        && new Set(twDraft.rows.map((x) => x.rid)).size === twDraft.rows.length
+        && twDraft.rows.every((x) => x.fixed === true);
+      // 🔴 I5：**旧草稿里的 items 也是旧的**（R896nzz 扩清单之前只存了 2 项）。
+      //   items 是「预设全集」的真相源，属于 terms，不属于草稿 —— 若让草稿的 items 赢，
+      //   `g.unused`（「还没加的有：京东外卖、其他外卖」这行提示）会少算两个平台，
+      //   老板永远看不到它们。⇒ 回填后 items 必须等于 terms 全集。
+      const legacyItems = (p2.data.incomeGroups || []).find((x) => x.category === 'takeaway');
+      const legacyWithStaleItems = legacyGroups.map((x) => (
+        x.category !== 'takeaway' ? x : Object.assign({}, x, { items: platforms.slice(0, 2) })
+      ));
+      const staleOut = p2.rehydrateGroups(legacyWithStaleItems, TERMS.ledger.income)
+        .find((x) => x.category === 'takeaway');
+      out.I5 = !!staleOut && Array.isArray(staleOut.items)
+        && staleOut.items.length === platforms.length
+        && platforms.every((n, i) => staleOut.items[i] === n)
+        && !!legacyItems;   // 前提：terms 侧确实有这组（防两边都空导致恒真）
+    }
+
     // 旧账兼容：旧形态（无 sub_items 的大类金额）+ 已下线的 4 项费用名，仍要能校验与回读
     const legacyIncome = [{ category: 'takeaway', name: '外卖', amount_fen: 8888 }];
     const legacyExpense = [{ category: 'marketing', name: '营销', sub_items: [
@@ -207,6 +254,8 @@ console.log('===== E 旧账兼容（已删费用项 / 旧形态大类金额）==
 ['E1', 'E2', 'E3'].forEach((k) => check(k, base[k] === true));
 console.log('===== H 预设平台全集常驻（读回已有账也必须是 4 行）=====');
 ['H1', 'H2', 'H3', 'H4', 'H5'].forEach((k) => check(k, base[k] === true));
+console.log('===== I 草稿回填也必须过装配口（真机带旧草稿 P0）=====');
+['I1', 'I2', 'I3', 'I4', 'I5'].forEach((k) => check(k, base[k] === true));
 console.log('===== G 旧账 qty 契约（不臆造订单数）=====');
 ['G1', 'G2', 'G3'].forEach((k) => check(k, base[k] === true));
 
@@ -256,7 +305,22 @@ const MUT_LUMP = "if (!n && a && fallback) return Object.assign({}, r, { subItem
 check('F7 变异「老账无名金额不归兜底平台（等于丢钱）」必须被 H4 抓红',
   inputSrc.indexOf(MUT_LUMP) >= 0 &&
   scenario(inputSrc.replace(MUT_LUMP, 'if (false) return r;'), resultSrc, resultWxml).H4 === false);
+// F8：草稿回填退回「整组原样覆盖」—— 真机 P0 的原形，I1/I2 必须抓红
+const MUT_REHY = 'o.rows = this.decorateRows(o, Array.isArray(g.rows) ? g.rows : []);';
+check('F8 变异「草稿回填绕过装配口（整组原样覆盖）」必须被 I1/I2 抓红',
+  inputSrc.indexOf(MUT_REHY) >= 0 && (() => {
+    const m = scenario(inputSrc.replace(MUT_REHY, 'o.rows = Array.isArray(g.rows) ? g.rows : [];'),
+      resultSrc, resultWxml);
+    return m.I1 === false && m.I2 === false;
+  })());
 check('F4 正常源码链路无异常（fail-closed）', !base.FATAL, base.FATAL || '无异常');
-
+// F9：items 让草稿赢（旧草稿只存了 2 个平台名）—— I5 必须抓红
+//   这是「预设全集的真相源必须属于 terms」的反向腿：装配口若把 g.items 放在 def.items 前面，
+//   老板永远看不到「还没加的有：京东外卖、其他外卖」这行提示（items 少 2 项）。
+const MUT_ITEMS = 'const items = (def && def.items) || g.items || [];';
+check('F9 变异「items 让旧草稿赢（预设全集缩水）」必须被 I5 抓红',
+  inputSrc.indexOf(MUT_ITEMS) >= 0 &&
+  scenario(inputSrc.replace(MUT_ITEMS, 'const items = g.items || (def && def.items) || [];'),
+    resultSrc, resultWxml).I5 === false);
 console.log('\n===== 外卖净收入页面真跑守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

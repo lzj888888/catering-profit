@@ -405,10 +405,10 @@
           data-name="{{item}}" catchtap="onPickPreset">{{item}}</view>
         <view class="preset-item custom" data-name="" catchtap="onPickPreset">{{t.presetPickCustom}}</view>
       </view>
-      </view>
       <view class="hint" wx:if="{{presetPick.list.length === 0}}">{{t.presetPickEmpty}}</view>
       <view class="paste-ops">
         <button class="btn-small ghost" catchtap="closePresetPick">{{t.cancel}}</button>
+      </view>
       </view>
     </view>
   </view>

@@ -515,26 +515,6 @@ Page({
     }
   },
 
-  // ===== R302：外卖到手账（M1 已录数反算 · 零新增输入 · 零云函数改动）=====
-
-  /**
-   * 由 M1 **已录入**的明细反算「外卖到手账」。
-   *
-   * 🔴 为什么做它（R300 决策 §2「D 主」）：京东/美团的《商品销量》表拿不到、且**平台 App 上老板每天
-   *   看的就是汇总级**（营业额 / 回款）。⇒ 把 M1 已录的外卖整体口径用起来，给他看得懂的粒度。
-   *   **不新增输入、不新建页面**（否则与 M1 重复 ⇒ 第二套口径，本仓最贵的病）。
-   *
-   * 分工：本函数只做两件事 —— ①用**术语单源**把"哪一个费用项是佣金/配送费/补贴"认出来；
-   *   ②把分整数喂给 `settleSummary`。**金额口径全在 utils/takeaway.js**（纯函数，可单测）。
-   *
-   * ⚠️ 项名单源：`TERMS.ledger.takeawayMode.reconcileRoles`（佣金/配送费/配送补贴）+
-   *   `TERMS.semantic.expenseMktSubsidy`（商家承担补贴）—— **页面零中文字面量**（守 check_page_terms 判据③）。
-   *   收入侧用**机器值** `category === 'takeaway'`（与 `subpkg/biz/month/input.js` 同一判据）。
-   *
-   * @param {Array} incItems getLedger 出参 `income_items`（含 sub_items）
-   * @param {Array} expItems getLedger 出参 `expense_items`
-   * @returns {object} 给 wxml 的展示对象（`has:false` ⇒ 不渲染）
-   */
   /**
    * 🔴 R813（队列 #163）：顶部「本月经营结论」那句话 —— 交给引擎判，本页只取话。
    *
@@ -746,6 +726,29 @@ Page({
     return n;
   },
 
+  // ===== R302：外卖到手账（M1 已录数反算 · 零新增输入 · 零云函数改动）=====
+
+  /**
+   * 由 M1 **已录入**的明细反算「外卖到手账」。
+   *
+   * 🔴 为什么做它（R300 决策 §2「D 主」）：京东/美团的《商品销量》表拿不到、且**平台 App 上老板每天
+   *   看的就是汇总级**（营业额 / 回款）。⇒ 把 M1 已录的外卖整体口径用起来，给他看得懂的粒度。
+   *   **不新增输入、不新建页面**（否则与 M1 重复 ⇒ 第二套口径，本仓最贵的病）。
+   *
+   * 🔴 R896nzz 净额口径（推翻本函数初版的「到手 = 收入 − 佣金 − 配送费 + 补贴」算法）：
+   *   M1 现在只让老板填**每平台「本月到手」一个数**（平台扣完佣金/配送费/活动补贴之后的净额）。
+   *   ⇒ 到手 = 收入本身，**这里不再做任何二次扣减**，也不再去术语表里认佣金/配送费/补贴。
+   *   若还照初版算：老板填的已是净额，页面再扣一遍佣金 ⇒ **同一笔费用扣两次**，到手额虚低。
+   *   ⇒ 因此本函数**不再调用 `utils/takeaway.js::settleSummary`**（那个函数连同 reconcileRoles
+   *     认名逻辑已随 R896nzz 一并退出对外暴露），金额口径就是「收入求和」这一句。
+   *
+   * 收入侧判据：**机器值** `category === 'takeaway'`（与 `subpkg/biz/month/input.js` 同一判据，
+   *   页面零中文字面量，守 check_page_terms 判据③）。
+   *
+   * @param {Array} incItems getLedger 出参 `income_items`（含 sub_items）
+   * @param {Array} expItems getLedger 出参 `expense_items`（净额口径下不参与，仅留签名兼容）
+   * @returns {object} 给 wxml 的展示对象（`has:false` ⇒ 不渲染）
+   */
   buildSettle(incItems, expItems) {
     const twRows = (incItems || []).filter((x) => x && x.category === 'takeaway');
     const incomeFen = twRows.reduce((s, x) => s + (Number(x.amount_fen) || 0), 0);

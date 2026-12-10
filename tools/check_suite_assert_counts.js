@@ -366,6 +366,13 @@ const CASES = [
   { key: 'price_variance', rel: 'utils/priceVariance.selftest.js' }, // 19 条（R755 第三期：量价恒等式 + 掩盖场景必须拆出来）
   { key: 'consume_store', rel: 'utils/consumeStore.selftest.js' }, // 32 条（R757 T1：坏数据不白屏 + 上云接线）（恒等式 + 四种算不了 + 反恒真 + 文案键存在性）
   { key: 'consume_dualwrite', rel: 'tools/check_consume_dualwrite.js' }, // 14 条（R757 交叉审计：三个真丢数据洞 + 变异回灌）
+  // R897 新增：外卖净额录入两条守卫纳入断言数下界保护。
+  //   为什么必须受守：外卖段是「钱」的入口，它的核心证明力全在变异腿（8 条）——
+  //   删掉 I 组 4 条「草稿回填也必须过装配口」，`applyDraftFromStorage` 重新绕过装配口时
+  //   判据仍全绿，而真机（带着旧草稿）必然复现「只有 2 行」。
+  //   这正是 R897 真机事故的复发点，只有本守卫能发现。
+  { key: 'check_takeaway_net', rel: 'tools/check_takeaway_net.js' }, // 22 条（N1-N7：导出面收口 + 18 个死函数不得复活 + 反向腿）
+  { key: 'check_takeaway_net_behavior', rel: 'tools/check_takeaway_net_behavior.js' }, // 43 条（A-H 页面桩真跑 7 条装配路径 + I 草稿回填 4 + 8 条变异回灌）
   { key: 'promo_calc', rel: 'utils/promoCalc.selftest.js' }, // 106 条（R764 补 20：每满/封顶 + 赠品成本口径 + 第四段效果评估 + 页面接线；R763 补 4：满减客单价 note/推导式 + 页面接线；R761 补 18：券口径纠偏+限用提示+第三段反算）（R757 10 类折算 + R759 折扣换算独立入口/推导式 11 条；国外基准对拍 + 流水≠客流）
 ];
 

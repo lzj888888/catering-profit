@@ -44,10 +44,24 @@ check("N2d 订单数输入框已删（无 dine-qty）",
 // ── N3 智能粘贴已删 ──
 check("N3 粘贴入口已删（无 paste-btn / openPaste）",
   !inputWxml.includes("paste-btn") && !inputJs.includes("openPaste"));
-// 导出面收口即可：函数体留着不伤（互相引用），但外部 require 不到。
-check("N3b 粘贴解析函数已从 utils/takeaway.js 导出面移除",
-  !/extractPaste\s*,/.test(takeawaySrc.slice(takeawaySrc.indexOf("module.exports")))
-  && !/pasteFillValue/.test(takeawaySrc.slice(takeawaySrc.indexOf("module.exports"))));
+// 🔴 R897：判据从「导出面收口」升级为「函数体也不许复活」。
+//   原判据只查 `module.exports` 之后那段里没有 extractPaste / pasteFillValue ——
+//   但 R896nzz 之后那 19 个函数**整体已无调用方**，`settleSummary` 也不再被 result.js 调，
+//   留着函数体就是"读代码以为分项/粘贴还在"的假象（李老师真机反馈"好多都没实现"的同族根因）。
+//   ⇒ R897 把函数体物理删除，本判据改为**全文不得出现这些符号**（含注释以外的代码），
+//     并加一条反向腿：filledLabel 必须仍在（防删过头把唯一在用的函数也删了）。
+const TAKEAWAY_DEAD_FNS = [
+  "pickTakeawayMode", "takeawayModeKey", "snapshotDetail", "restoreDetail",
+  "subtotalOf", "qtyTotal", "perOrderYuan", "extractPaste", "stripNonMoney",
+  "firstNumber", "pasteFillValue", "pasteFilledFromTotal", "subsidyTotal",
+  "expectedReceivable", "reconcile", "mkByPlatTotal", "mkByPlatFilled", "settleSummary",
+];
+const revived = TAKEAWAY_DEAD_FNS.filter((fn) => new RegExp("\\b" + fn + "\\b").test(takeawaySrc));
+check("N3b 外卖分项/粘贴/配平函数体已物理删除（不得复活）",
+  revived.length === 0, revived.length ? "复活: " + revived.join(",") : "18 个全无");
+check("N3c 反向腿：filledLabel 仍在（防删过头）",
+  /function\s+filledLabel\s*\(/.test(takeawaySrc)
+  && /module\.exports\s*=\s*\{\s*filledLabel\s*,?\s*\}/.test(takeawaySrc));
 
 // ── N4 费用项已删（防双扣） ──
 const expNames = TERMS.ledger.expense.flatMap((g) => g.items || []);

@@ -263,9 +263,16 @@ Page({
     // 🔴 草稿必须属于**当前店铺**：切店后老草稿仍躺在本地，若照读 ⇒ 把 A 店填了一半的数
     //   当 B 店的初始值，老板一点保存就把 A 店数据写进 B 店账本（跨店污染，事后难查）。
     if (!draft || this.data.saved || draft.shop_id !== sid) return;
+    // 🔴 R897 P0（李老师真机 2026-12-10：「外卖这块体现的还是两个，不是4项」）：
+    //   原先这里把 draft.incomeGroups / expenseGroups **整组原样 setData** —— 绕过了
+    //   `decorateRows` 这个唯一装配口。后果：本地草稿是**旧版**（外卖只有 2 行）时，
+    //   草稿一覆盖，页面就永远是 2 行，`rebuildFromItems` 铺的 4 行当场被冲掉。
+    //   比"上次没修好"更隐蔽：桩真跑 initGroups / rebuildFromItems 两条路径都是 4 行、门禁全绿，
+    //   只有真机带草稿才复现 —— 因为真机上一定存着上一版留下的旧草稿。
+    //   ⇒ 草稿里的每一组都必须**重新过装配口**（见 rehydrateGroups）。
     this.setData({
-      incomeGroups: draft.incomeGroups || this.data.incomeGroups,
-      expenseGroups: draft.expenseGroups || this.data.expenseGroups,
+      incomeGroups: draft.incomeGroups ? this.rehydrateGroups(draft.incomeGroups, TERMS.ledger.income) : this.data.incomeGroups,
+      expenseGroups: draft.expenseGroups ? this.rehydrateGroups(draft.expenseGroups, TERMS.ledger.expense) : this.data.expenseGroups,
       directConsumeYuan: draft.directConsumeYuan !== undefined ? draft.directConsumeYuan : this.data.directConsumeYuan,
       dineDetailRows: draft.dineDetailRows ? draft.dineDetailRows.map((r) => ({ subItem: r.subItem || '', amountYuan: r.amountYuan || '', fixed: !!r.fixed, note: r.note || '' })) : this.data.dineDetailRows,
     });
@@ -858,6 +865,36 @@ Page({
         p2.rid = o.fixed ? ('t:' + o.subItem) : (_ridPrefix + (++_ridSeq));
         return p2;
       }
+      return o;
+    });
+  },
+
+  /**
+   * 🔴 R897：把**已存在的组**（本地草稿 / 任何外部来源）重新过一遍装配口。
+   *
+   * 为什么必须存在（真机 P0 第二例）：`applyDraftFromStorage` 原先直接 setData 草稿里的 groups，
+   *   等于绕过 `decorateRows`。旧草稿里外卖只有 2 行 ⇒ 覆盖后页面永远是 2 行（李老师截图现象）。
+   *   这与「initGroups / rebuildFromItems 都走装配口」是同一纪律的另一半：**入口有多少个，
+   *   装配口就得覆盖多少个**。本仓的装配路径现有 7 条：initGroups / rebuildFromItems /
+   *   复制上月 / 加行 / 删行 / 铺常规科目 / **草稿回填**。
+   *
+   * @param {Array} groups 已存的组数组（可能来自旧版本，字段不全）
+   * @param {Array} defs 对应侧（income / expense）的 terms 定义，用来补 items 与 notesOn
+   * @returns {Array} 装配后的组数组（rows 已铺全集、带 rid / fixed / note）
+   */
+  rehydrateGroups(groups, defs) {
+    return (Array.isArray(groups) ? groups : []).map((g) => {
+      if (!g) return g;
+      const def = (defs || []).find((d) => d.category === g.category);
+      // 🔴 items 必须**优先取 terms 单源**，不能反过来让草稿里的旧 items 赢：
+      //   旧草稿可能是在平台清单还没扩到 4 项时写的（items 只有 2 项），
+      //   若拿它当准，`g.unused`（还没用上的平台提示）会少算两个平台。
+      //   items 是「预设全集」的唯一真相源，属于 terms，不属于草稿。
+      const items = (def && def.items) || g.items || [];
+      const o = Object.assign({}, g, { items, rows: [] });
+      // notesOn 语义由构造处置位：费用组挂行内说明、收入组不挂（见 initGroups）
+      if (o.notesOn === undefined) o.notesOn = defs === TERMS.ledger.expense;
+      o.rows = this.decorateRows(o, Array.isArray(g.rows) ? g.rows : []);
       return o;
     });
   },
