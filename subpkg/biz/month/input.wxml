@@ -32,21 +32,14 @@
     <view class="muted" wx:if="{{recurringOn}}">{{t.recurringHint}}</view>
   </view>
 
-  <!-- P0#3：新手/老手模式切换（仅存本地；新手折叠非核心科目） -->
-  <view class="im-wrap">
-    <view class="im-sec">{{t.inputModeTitle}}</view>
-    <view class="im-opts">
-      <view class="im-opt {{inputMode === 'novice' ? 'on' : ''}}" data-val="novice" bindtap="onPickInputMode">
-        <view class="im-h">{{inputMode === 'novice' ? '✓ ' : ''}}{{t.inputModeNovice}}</view>
-        <view class="im-d">{{t.inputModeNoviceDesc}}</view>
-      </view>
-      <view class="im-opt {{inputMode === 'pro' ? 'on' : ''}}" data-val="pro" bindtap="onPickInputMode">
-        <view class="im-h">{{inputMode === 'pro' ? '✓ ' : ''}}{{t.inputModePro}}</view>
-        <view class="im-d">{{t.inputModeProDesc}}</view>
-      </view>
-    </view>
-  </view>
-  <view class="im-tip" wx:if="{{inputMode === 'novice' && !showMore}}">{{t.noviceTip}}</view>
+  <!-- 🔴 R903（李老师 2026-12-10 第三问：「新手和老手的区别是什么？就用一个还是两个都保留更好？」）
+       原来两个卡片「新手 / 老手」：新手只渲染核心 4 组（堂食/外卖/运营/人工），老手渲染全部 7 组。
+       去掉它的三个理由：
+         ① **「新手」是负面标签** —— 老板打开看到自己被归成新手不舒服；填了三个月还叫新手更怪；
+         ② **多了一次判断** —— "我是新手还是老手"这个问题不该让老板花脑子；
+         ③ **能力本来就有** —— 每个组本来就能折叠，非核心组"显示标题 + 默认折叠"效果一样，
+            还少一个开关，而且**不会漏填**（标题都在，点一下就能展开）。
+       ⇒ 现在：7 组全部渲染，非核心组默认折叠（`expanded: false` 由 initGroups 置位）。 -->
 
   <!-- 收入（A2：大类 → 二级细项；E1：引导文案）
        R234/J1：47 字长提示收进折叠块（原先平铺占 2 行） -->
@@ -59,7 +52,7 @@
     <view class="hint-fold-body" wx:if="{{hintFold.incomeHint}}">{{t.incomeHint}}</view>
   </view>
 
-  <view class="group" wx:if="{{inputMode === 'pro' || showMore || g.core}}" wx:for="{{incomeGroups}}" wx:key="category" wx:for-item="g" wx:for-index="gi">
+  <view class="group" wx:for="{{incomeGroups}}" wx:key="category" wx:for-item="g" wx:for-index="gi">
     <!-- 堂食由「快速 / 分项」模式开关接管，不再用手风琴展开 -->
     <view class="group-head" wx:if="{{g.category === 'dine_in'}}">
       <text class="g-label">{{g.label}}</text>
@@ -277,7 +270,7 @@
     <view class="hint-fold-body" wx:if="{{hintFold.expenseHint}}">{{t.expenseHint}}</view>
   </view>
 
-  <view class="group" wx:if="{{inputMode === 'pro' || showMore || g.core}}" wx:for="{{expenseGroups}}" wx:key="category" wx:for-item="g" wx:for-index="gi">
+  <view class="group" wx:for="{{expenseGroups}}" wx:key="category" wx:for-item="g" wx:for-index="gi">
     <view class="group-head" data-kind="expense" data-idx="{{gi}}" bindtap="onToggleGroup">
       <text class="g-label">{{g.label}}</text>
       <!-- 🔴 R900：注释从"每行下面一行小字"改成"组头一个入口"。
@@ -367,11 +360,6 @@
         wx:if="{{!readOnly && g.rows.length > 1}}" data-gidx="{{gi}}"
         catchtap="toggleExpenseEdit">{{expenseEditGi === gi ? t.delModeExit : t.expenseDelItem}}</button>
     </view>
-  </view>
-
-  <!-- P0#3：新手模式下一键展开被折叠的非核心科目（其他收入/营销/其他费用） -->
-  <view class="im-expand" wx:if="{{inputMode === 'novice' && !showMore}}">
-    <button class="btn ghost btn-block" bindtap="onExpandAll">{{t.expandAllBtn}}</button>
   </view>
 
   <!-- 核算方式（2026-09-20：库存/摊销开关从店铺设置页迁入此处，就地二选一） -->

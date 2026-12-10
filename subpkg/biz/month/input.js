@@ -47,9 +47,8 @@ const TAKEOUT_FOLD_KEY = 'takeout_fold_';
 // round217：保存前「缺项软提示」的"该月已提示过"记忆键（仅存本地）。
 //   ⚠️ 与草稿/模式键一样只存本地：换设备会再提示一次 —— 可接受（提示是软的，不阻断保存）。
 const MISS_WARN_KEY = 'miss_warn_';
-// P0#3（2026-10-11）：新手/老手模式记忆键（仅存本地；复用 DINE_MODE_KEY 同族约定）。
-//   新手 = 只渲染 core 组（堂食/外卖/运营/人工），折叠其他收入/营销/其他费用。
-const INPUT_MODE_KEY = 'input_mode_';
+// 🔴 R903：`INPUT_MODE_KEY` 已删 —— 新手/老手模式移除（李老师 2026-12-10 第三问），
+//   连带 input_mode_* 的本地记忆读写一起去掉。老用户本地残留的这个键不再被读，无副作用。
 
 Page({
   data: {
@@ -177,20 +176,12 @@ Page({
       twPromoPathLabel: TERMS.ledger.takeawayMode.promoPathLabel,
       twPromoPathHint: TERMS.ledger.takeawayMode.promoPathHint,
       expenseItemNotes: TERMS.ledger.expenseItemNotes || {},
-      // P0#3：新手/老手模式
-      inputModeTitle: TERMS.ledger.inputModeTitle,
-      inputModeNovice: TERMS.ledger.inputModeNovice,
-      inputModeNoviceDesc: TERMS.ledger.inputModeNoviceDesc,
-      inputModePro: TERMS.ledger.inputModePro,
-      inputModeProDesc: TERMS.ledger.inputModeProDesc,
-      expandAllBtn: TERMS.ledger.expandAllBtn,
-      noviceTip: TERMS.ledger.noviceTip,
       cur: '¥',
       loading: TERMS.ui.loading,
     },
-    // P0#3：新手/老手模式（仅存本地；默认新手，折叠非核心科目）
-    inputMode: 'novice',
-    showMore: false,
+    // 🔴 R903：新手/老手模式已移除（李老师 2026-12-10 第三问）——
+    //   现在 7 组全部渲染，非核心组默认折叠由 initGroups 的 expanded:false 表达，
+    //   不再需要 inputMode / showMore 两个状态位。
     // R494b（2026-10-25）：本组删除态 = 组下标；-1 = 全关（默认）。
     //   为什么用下标而不是布尔：删除键与「+ 添加细项」并排（李老师要求），若用全局布尔，
     //   点任一组就会让**四组同时**冒出一片 ×，反而更乱 ⇒ 只让当前这一组进入删除态。
@@ -252,9 +243,9 @@ Page({
 
   onLoad(q) {
     const month = (q && q.month) || ui.nowMonth();
-    // P0#3：读入新手/老手模式（仅存本地；读不到回默认 'novice'）
+    // R903：不再读 inputMode（模式已移除）
     // 切月/重进一律退出删除态：避免上次留下的「可删」状态跨月串台
-    this.setData({ month, inputMode: this.loadInputMode() || 'novice', expenseEditGi: -1, incomeEditGi: -1 });
+    this.setData({ month, expenseEditGi: -1, incomeEditGi: -1 });
     this.initGroups();
     this.load();
   },
@@ -1039,37 +1030,6 @@ Page({
       if (v === 'fast' || v === 'detail') return v;
     } catch (e) { /* 读不到 → 由数据推断 */ }
     return null;
-  },
-
-  // P0#3：新手/老手模式记忆（仅存本地；换设备/清缓存回默认 'novice'）。
-  //   ⚠️ 与 DINE_MODE_KEY 同族：按 shopId 区分，不同店各自记偏好。
-  inputModeKey() {
-    const app = getApp();
-    const shopId = (app && app.globalData && app.globalData.shop_id) || '';
-    return INPUT_MODE_KEY + shopId;
-  },
-  saveInputMode(m) { try { wx.setStorageSync(this.inputModeKey(), m); } catch (e) { /* 存不了不影响填表 */ } },
-  loadInputMode() {
-    try {
-      const v = wx.getStorageSync(this.inputModeKey());
-      if (v === 'novice' || v === 'pro') return v;
-    } catch (e) { /* 读不到 → 默认 novice */ }
-    return null;
-  },
-  onPickInputMode(e) {
-    if (this.data.readOnly) {
-      wx.showModal({ title: TERMS.inputPage.archiveReadonly, content: TERMS.inputPage.confirmLocked, showCancel: false });
-      return;
-    }
-    const val = e.currentTarget.dataset.val === 'pro' ? 'pro' : 'novice';
-    if (this.data.inputMode === val) return;
-    // 切模式即重置 showMore：老手本就全显、新手回到折叠态（让状态可预期）
-    this.setData({ inputMode: val, showMore: false });
-    this.saveInputMode(val);
-  },
-  // 新手模式下一键展开被折叠的非核心科目（仅本会话；不写库、不持久）
-  onExpandAll() {
-    this.setData({ showMore: true });
   },
 
   onPickDineMode(e) {

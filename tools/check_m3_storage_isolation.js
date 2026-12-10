@@ -400,19 +400,22 @@ function collectAsync() {
 const s6 = new Map();
 const A7 = loadPage('subpkg/biz/month/input.js', s6, A_SHOP, {});
 A7.data.month = MONTH;
-A7.saveDineMode('detail'); A7.saveInputMode('pro');
+// 🔴 R903：M1 的新手/老手模式已移除（input_mode_ 键连同 saveInputMode/loadInputMode 一起删）
+//   ⇒ 这里的对照组从 4 个按 shop 拼的 key 变 **3 个**（dineMode / takeoutFold / missWarn）。
+//   ⚠️ 不是"少测一个"就放过：3 个都仍逐项断言 B 店读不到、A 店原样读回，隔离语义不变。
+A7.saveDineMode('detail');
 A7.saveTakeoutFold(true); A7.markMissingWarned();
 const B7 = loadPage('subpkg/biz/month/input.js', s6, B_SHOP, {});
 B7.data.month = MONTH;
-const bVals = [B7.loadDineMode(), B7.loadInputMode(), B7.loadTakeoutFold(), B7.missingWarned()];
+const bVals = [B7.loadDineMode(), B7.loadTakeoutFold(), B7.missingWarned()];
 const A8 = loadPage('subpkg/biz/month/input.js', s6, A_SHOP, {});
 A8.data.month = MONTH;
-const aBack = [A8.loadDineMode(), A8.loadInputMode(), A8.loadTakeoutFold(), A8.missingWarned()];
-ok('B-⑨ S6 对照组：4 个按 shop 拼的 key，B 店一个都读不到（不误伤）',
-  bVals[0] === null && bVals[1] === null && bVals[2] === false && bVals[3] === false,
+const aBack = [A8.loadDineMode(), A8.loadTakeoutFold(), A8.missingWarned()];
+ok('B-⑨ S6 对照组：3 个按 shop 拼的 key，B 店一个都读不到（不误伤）',
+  bVals[0] === null && bVals[1] === false && bVals[2] === false,
   JSON.stringify(bVals));
-ok('B-⑩ S6 对照：切回 A 店 4 个值原样读回（证明修法现成、不是新设计）',
-  JSON.stringify(aBack) === JSON.stringify(['detail', 'pro', true, true]), JSON.stringify(aBack));
+ok('B-⑩ S6 对照：切回 A 店 3 个值原样读回（证明修法现成、不是新设计）',
+  JSON.stringify(aBack) === JSON.stringify(['detail', true, true]), JSON.stringify(aBack));
 
 // ============================================================
 // C. 结构判据
@@ -471,8 +474,10 @@ ok('D-① 坏样本：假清单（漏扫 subpkg）会被 A-① 判红',
   jsFiles(['pages', 'utils', 'miniprogram', 'cloudfunctions']).length < jsFiles(SCAN_DIRS).length);
 ok('D-② 坏样本：把归类表清空 ⇒ A-⑤ 必红（判据不是恒真）',
   (() => { const empty = new Set(); return allCalls.some((c) => !empty.has(normArg(c.arg))); })());
-ok('D-③ 好样本：4 个按 shop 的 key 确实给了与全局 key 相反的结论（B-⑨ 不是摆设）',
-  bVals.filter((v) => v === null || v === false).length === 4);
+// R903：对照组由 4 key 变 3 key（M1 input_mode_ 已删）⇒ 下界跟着改成 3，语义不变
+//   （要求"每一个都给出与全局 key 相反的结论"，不是"凑够 3 个"）。
+ok('D-③ 好样本：3 个按 shop 的 key 全部给出与全局 key 相反的结论（B-⑨ 不是摆设）',
+  bVals.filter((v) => v === null || v === false).length === 3);
 ok('D-④ 反恒真：无店态 shopKey 落 __NO_SHOP__ 独立格，与任何真实店都不互串',
   SS.shopKey('X', '') !== SS.shopKey('X', A_SHOP)
   && SS.shopKey('X', '').indexOf('__NO_SHOP__') >= 0);
