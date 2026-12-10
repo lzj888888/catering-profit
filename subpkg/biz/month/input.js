@@ -55,6 +55,11 @@ Page({
   data: {
     // R419：读不成数字的金额行数（>0 时页面顶部提示；只提示不改数）
     badAmountCount: 0,
+    // 🔴 R899d：读不成金额的**具体格子**与原因（key = `${组}-${行}`），用于就地描红 + 框下小字。
+    //   原来只有汇总数字，老板得在 12 个框里自己找 —— 那正是「怕填错、所以慢」的根源。
+    incBad: {},
+    expBad: {},
+    directBad: '',
     t: {
       title: TERMS.inputPage.title,
       // R419：金额栏读不成数字的提示（与 M2 测算页共用 TERMS.ui 里的同一句）
@@ -103,6 +108,10 @@ Page({
       hintFoldShow: TERMS.ledger.hintFoldShow,
       hintFoldHide: TERMS.ledger.hintFoldHide,
       classTotalSuffix: TERMS.ledger.classTotalSuffix,
+      // R900：组头「怎么填」入口文案（注释从逐行占位改为组级展开）
+      itemNoteShow: TERMS.ledger.itemNoteShow,
+      itemNoteHide: TERMS.ledger.itemNoteHide,
+      amountPh: TERMS.ledger.amountPh,   // R900：单行行的金额框 placeholder
       presetHintPrefix: TERMS.ledger.presetHintPrefix,
       // 核算方式（2026-09-20：库存 / 摊销开关从店铺设置页迁入本页，就地二选一）
       cmSecTitle: TERMS.calcMethod.secTitle,
@@ -330,6 +339,7 @@ Page({
         scopeOpen: false,   // 2026-09-21：口径句默认收起（李老师反馈原样展开太占地方）
         expanded: false,
         notesOn: !!notesMap,   // round217：该组细项挂不挂行内说明（收入组 false ⇒ decorateRows 里天然 no-op）
+        notesOpen: false,      // R900：组头「怎么填」默认收起（口径说明不占行）
         rows: [],
       };
       g.rows = this.decorateRows(g, raw);
@@ -519,6 +529,7 @@ Page({
         scopeOpen: false,   // 与 initGroups 一致：读回后端数据也默认收起
         expanded,
         notesOn: !!notesMap,   // round217：见 initGroups —— 费用组挂行内说明，收入组不挂
+        notesOpen: false,      // R900：同 initGroups —— 默认收起，点组头才展开
         rows: [],
       };
       g.rows = this.decorateRows(g, rows);
@@ -670,24 +681,46 @@ Page({
    */
   checkAmounts() {
     let n = 0;
-    const groups = (this.data.incomeGroups || []).concat(this.data.expenseGroups || []);
-    for (let i = 0; i < groups.length; i++) {
-      const rows = groups[i].rows || [];
-      for (let j = 0; j < rows.length; j++) {
-        if (!AmountInput.classifyAmount(rows[j].amountYuan).readable) n++;
-        // R426（队列 #42）：快速模式的「平台补贴」写在 subsidy（不是 amountYuan）
-        //   ⇒ onFastSubsidy 虽然走了 updateRow，但 updateRow 的触发条件只认 patch.amountYuan
-        //   ⇒ 这一格永远是"体检静默跳过"。判据要盯"这格是不是钱"，不是盯字段名。
-        if (!AmountInput.classifyAmount(rows[j].subsidy).readable) n++;
-      }
-    }
+    // 🔴 R899d：不只数「有几处」，还要**记住是哪一格、为什么读不成**。
+    //   原先只汇总成 badAmountCount 一个数字 ⇒ 老板看到「有 3 处金额栏读不成数字」，
+    //   得在 12 个框里自己找 ⇒ 这正是他说「怕填错了会慢下来」的那部分。
+    //   key = `${组下标}-${行下标}`，与 wxml 的 `expBad[gi + '-' + ri]` 对齐。
+    const KINDS = TERMS.ledger.amountBadKind || {};
+    const tipOf = (v) => {
+      const r = AmountInput.classifyAmount(v);
+      if (r.readable) return '';                                  // 空值也算 readable（没填不算错）
+      return KINDS[r.state] || KINDS.other || '这个数读不出来';
+    };
+    const incBad = {}, expBad = {};
+    const scan = (groups, bag) => {
+      (groups || []).forEach((g, gi) => {
+        (g.rows || []).forEach((r, ri) => {
+          const ta = tipOf(r.amountYuan);
+          if (ta) { n++; bag[gi + '-' + ri] = ta; }
+          // R426（队列 #42）：快速模式的「平台补贴」写在 subsidy（不是 amountYuan）
+          //   ⇒ onFastSubsidy 虽然走了 updateRow，但 updateRow 的触发条件只认 patch.amountYuan
+          //   ⇒ 这一格永远是"体检静默跳过"。判据要盯"这格是不是钱"，不是盯字段名。
+          const ts = tipOf(r.subsidy);
+          if (ts) { n++; if (!ta) bag[gi + '-' + ri] = ts; }        // 同一行两处都错时只显示第一条
+        });
+      });
+    };
+    scan(this.data.incomeGroups, incBad);
+    scan(this.data.expenseGroups, expBad);
     // 🔴 R897：原先这里还体检「分平台佣金小计」(twMkByPlat) —— 该块随净额口径删除，
     //   `this.data.twMkByPlat` 永远是 undefined ⇒ 这段循环恒不执行，是纯粹的假象代码。已删。
     // 🔴 R426（队列 #42）：直接消费不走 amountYuan 通道，这里单独体检。
     //   ⑥ 直接消费 directConsumeYuan（onDirectConsume 直接 setData）
-    if (!AmountInput.classifyAmount(this.data.directConsumeYuan).readable) n++;
-    // 只在数量变化时 setData（避免每次按键都触发一次渲染）
-    if (n !== this.data.badAmountCount) this.setData({ badAmountCount: n });
+    const directBad = tipOf(this.data.directConsumeYuan);
+    if (directBad) n++;
+    // 只在**内容真的变了**时 setData（避免每次按键都触发一次渲染）。
+    //   ⚠️ 比原先的「数量变化才刷」更严：数量不变但"错的是哪一格"变了（比如修好 A 又弄错 B）
+    //      也必须刷新，否则描红会停在旧位置 —— 那是比不描红更坏的误导。
+    const sig = JSON.stringify([incBad, expBad, directBad, n]);
+    if (sig !== this._badSig) {
+      this._badSig = sig;
+      this.setData({ incBad, expBad, directBad, badAmountCount: n });
+    }
     // 🔴 R600：**必须把计数返回出去**。原先只写 data、无返回值 ⇒ 保存前拿不到数字，
     //   只能靠页顶横幅提示；而保存按钮在页底、横幅在页顶 ⇒ 老板看不见 ⇒ 等于静默按 0 存。
     return n;
@@ -925,7 +958,44 @@ Page({
       ? [] : items.filter((n) => used.indexOf(n) < 0);
     g.unused = unused;
     g.unusedText = unused.join(TERMS.ledger.presetHintSep || '');
+    // 🔴 R900（李老师 2026-12-10）：「好多注释，把行跟行都给间隔开了，整篇感觉不停往下走、松松垮垮」。
+    //   ⇒ 行内说明（`exp-note`）**不再逐行渲染**，改为在组头挂一个「怎么填」入口，
+    //     点开一次性列全本组各科目的说明。默认态零占位 ⇒ 一行就是一个科目 + 一个金额框。
+    //   为什么是"组级"而不是"行级小图标"：老板抱怨的正是误点（当年行尾 × 就是这么被点掉的），
+    //     再往每行塞可点小图标等于重开同一个坑。组头一个入口，离金额框最远。
+    //   ⚠️ 仍在**唯一装配口**里算：初始化 / 读回 / 复制上月 / 加行 / 删行 / 铺常规科目 全过这里。
+    if (g.notesOn) {
+      const seenName = {};
+      const noteList = [];
+      out.forEach((r) => {
+        const n = (r.subItem || '').trim();
+        if (!n || !r.note || seenName[n]) return;
+        seenName[n] = 1;
+        noteList.push({ name: n, note: r.note, promo: !!r.promo });
+      });
+      g.noteList = noteList;
+      g.hasNotes = noteList.length > 0;
+      // R900：`twPromoPathHint` 的折叠入口原来嵌在行内注释里，注释搬到组级后要跟着搬，
+      //   否则该提示就"消失"了（check_hint_fold 的 A6/S2 会当场报红 —— 它就是这么发现的）。
+      g.hasPromo = noteList.some((x) => x.promo);
+    } else {
+      g.noteList = [];
+      g.hasNotes = false;
+      g.hasPromo = false;
+    }
     return out;
+  },
+
+  // R900：组头「怎么填」开合（只影响展示，不动任何金额/口径）
+  onToggleItemNotes(e) {
+    const kind = e.currentTarget.dataset.kind;
+    const idx = Number(e.currentTarget.dataset.idx);
+    const key = kind === 'income' ? 'incomeGroups' : 'expenseGroups';
+    const groups = this.data[key].slice();
+    const g = Object.assign({}, groups[idx]);
+    g.notesOpen = !g.notesOpen;
+    groups[idx] = g;
+    this.setData({ [key]: groups });
   },
 
   // round217：给单行挂 / 换「行内说明」（纯只读派生字段，不入库）。
@@ -1273,6 +1343,62 @@ Page({
     this.setData({ expenseGroups: groups });
   },
 
+  // ===== R899d · 「整类合计」与「细项明细」并存 ⇒ 保存前必须问 =====
+  //   病灶（页面桩真跑复现，非推断）：
+  //     折叠态填「运营费用合计」= 5000 → 展开，那 5000 仍在 rows[0]（subItem 为空）
+  //     → 点「+ 添加细项」加「水费」= 2000 → buildItems 按「有金额就提交」过滤
+  //     ⇒ 提交 [{'',5000}, {'水费',2000}] = ¥7000（老板以为填的是 5000）
+  //   根因：`buildItems` 不区分「整类合计行」与「细项行」，两者语义互斥却都能落库。
+  //   🔴 为什么现在才暴露：首月 ensureRecurring 把核心组默认展开，老板直接填细项，走不到这条路。
+  //      一旦「首月默认折叠」（方案 C）上线，这条就成了主路径 ⇒ 必须先修。
+  //   为什么问而不是自动选：两种意图都可能为真，静默选任一边都会丢掉老板要的数。
+  detectTotalDetailConflict(groups) {
+    const out = [];
+    (groups || []).forEach((g, gi) => {
+      const rows = g.rows || [];
+      // 「整类合计行」= 没名字、有金额。同一组正常只有一行，取第一行即可。
+      const totalRow = rows.find((r) => !String(r.subItem || '').trim() && this._hasVal(r.amountYuan));
+      if (!totalRow) return;
+      // 「细项行」= 有名字、有金额（或数量）。没名字没金额的空行不算。
+      const detailRows = rows.filter((r) => {
+        const n = String(r.subItem || '').trim();
+        return !!n && (this._hasVal(r.amountYuan) || this._hasVal(r.qty));
+      });
+      if (!detailRows.length) return;
+      let detailFen = 0;
+      detailRows.forEach((r) => { detailFen += api.yuanToFen(r.amountYuan); });
+      out.push({
+        gi,
+        label: g.label,
+        totalFen: api.yuanToFen(totalRow.amountYuan),
+        detailFen,
+        names: detailRows.map((r) => String(r.subItem).trim()),
+      });
+    });
+    return out;
+  },
+
+  // 按老板的选择清掉另一半：byDetail=true ⇒ 清「整类合计行」；否则清「细项行」。
+  //   ⚠️ 只清金额、不删行 —— 删行是破坏性的且会被「至少留一行」护栏拦住；
+  //      清金额后那些行变成空行，`buildItems` 自然跳过（它按「有金额」过滤）。
+  resolveTotalDetailConflict(key, gi, byDetail) {
+    const groups = (this.data[key] || []).slice();
+    const g = Object.assign({}, groups[gi]);
+    const rows = (g.rows || []).map((r) => Object.assign({}, r));
+    if (byDetail) {
+      // 清整类合计行：名字为空且原来有金额的那一行
+      rows.forEach((r) => { if (!String(r.subItem || '').trim() && this._hasVal(r.amountYuan)) r.amountYuan = ''; });
+    } else {
+      // 清细项行：把有名字的行的金额/数量清空（名字保留，老板还能看见自己填过哪几项）
+      rows.forEach((r) => {
+        if (String(r.subItem || '').trim()) { r.amountYuan = ''; if (this._hasVal(r.qty)) r.qty = ''; }
+      });
+    }
+    g.rows = this.decorateRows(g, rows);
+    groups[gi] = g;
+    this.setData({ [key]: groups });
+  },
+
   // 归档守卫 + 保存（保存时带已有库存数据，避免丢失）
   onSave() {
     if (this.data.readOnly) {
@@ -1307,6 +1433,43 @@ Page({
         cancelText: TERMS.ui.amountBadSaveAnyway,
         success: (r) => { if (r.cancel) proceed(); },   // 「仍保存」⇒ 照常走后续（缺项提示 / 归档确认）
         fail: () => proceed(),                          // 弹窗失败绝不阻断保存（与缺项提示同一条纪律）
+      });
+      return;
+    }
+    // 🔴 R899d：**「整类合计」与「细项明细」并存**时必须问口径。
+    //   详见 detectTotalDetailConflict 的注释（折叠态填合计 → 展开加细项 ⇒ 两者都提交、金额翻倍）。
+    //   为什么放在 badN 之后：读不成的金额先修（那是"这格根本不是数"），冲突是"两个都对但重复了"。
+    const conflicts = this.detectTotalDetailConflict(this.data.incomeGroups)
+      .map((c) => Object.assign({ key: 'incomeGroups' }, c))
+      .concat(this.detectTotalDetailConflict(this.data.expenseGroups)
+        .map((c) => Object.assign({ key: 'expenseGroups' }, c)));
+    if (conflicts.length) {
+      // 防极端：若同一批冲突在清过一次后仍然存在（resolve 失效），停手并交回老板，不递归到死
+      const sig = conflicts.map((c) => c.key + ':' + c.gi).join(',');
+      if (this._conflictSig === sig) {
+        this._conflictSig = '';
+        wx.showToast({ title: TERMS.ledger.totalDetailLoopStop, icon: 'none' });
+        return;
+      }
+      this._conflictSig = sig;
+      const one = conflicts.length === 1;
+      const first = conflicts[0];
+      wx.showModal({
+        title: TERMS.ledger.totalDetailTitle,
+        content: one
+          ? TERMS.ledger.totalDetailBody(first.label, '¥' + api.fenToYuan(first.totalFen, 2),
+            '¥' + api.fenToYuan(first.detailFen, 2), first.names.join(TERMS.ledger.presetHintSep || '、'))
+          : TERMS.ledger.totalDetailBodyMulti(conflicts.map((c) => c.label).join(TERMS.ledger.presetHintSep || '、')),
+        confirmText: TERMS.ledger.totalDetailByDetail,   // 「按明细」⇒ 清掉合计行
+        cancelText: TERMS.ledger.totalDetailByTotal,     // 「按合计」⇒ 清掉明细行的金额
+        success: (r) => {
+          const byDetail = !!r.confirm;
+          conflicts.forEach((c) => this.resolveTotalDetailConflict(c.key, c.gi, byDetail));
+          this._conflictSig = '';
+          this.onSave();   // 处理完重走一遍（此时应已无冲突；_conflictSig 兜底防死循环）
+        },
+        // 弹窗失败 ⇒ **不保存**（fail-closed）：宁可让老板再点一次，也不能按没确认的口径落库
+        fail: () => { this._conflictSig = ''; wx.showToast({ title: TERMS.ledger.totalDetailLoopStop, icon: 'none' }); },
       });
       return;
     }

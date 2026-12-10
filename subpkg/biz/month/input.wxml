@@ -212,26 +212,28 @@
             之后**是过期引用** ⇒ 改读它会静默退回"预设名可编辑、标丢失"（R297 的 M1-B1 就是这么回归的）。
             `selftest_batch8b` 已加钉子：`input.js` 里 `g.showRows =` **不得复活**。 -->
     <block wx:else>
-      <view class="sub-block" wx:for="{{g.rows}}" wx:key="rid" wx:if="{{g.expanded || ri === 0}}"
+      <!-- 🔴 R900：与费用侧同一套 —— 名字和金额并排一行，删除态 × 放行首（离金额框最远）。 -->
+      <view class="sub-block sub-block-1line" wx:for="{{g.rows}}" wx:key="rid" wx:if="{{g.expanded || ri === 0}}"
         wx:for-item="r" wx:for-index="ri">
-        <view class="sub-line1">
-          <!-- 预设细项（fixed）：**名字**固定（防同一笔费用两个名字），但**可以删** ——
-               round102（2026-09-22）修正：原判据「名字在预设清单里就不给删除键」的立论
-               「清单是单一数据源，装配时必然补回」**实测不成立**（装配口只铺空行 / 只按后端数据重建，
-               从不补回预设项），故放开删除键、只留「至少留一行」护栏（规范 A.2：费用项支持老板自定义增删）。
-               ⚠️ 堂食渠道行是**例外**：那里的预设渠道确实会被补回，仍不给删除键（G10j 守）。 -->
-          <input class="sub-item-inp" wx:if="{{g.expanded && !r.fixed}}" value="{{r.subItem}}" placeholder="{{t.subItemPh}}"
-            data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubItem" disabled="{{readOnly}}" />
-          <text class="sub-item-fixed" wx:elif="{{g.expanded}}">{{r.subItem}}</text>
-          <!-- R496：挂本组删除态闸门 incomeEditGi === gi（与费用侧同口径：默认态不渲染 ×） -->
-          <button class="btn-del" wx:if="{{g.expanded && g.rows.length > 1 && incomeEditGi === gi}}"
-            data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" catchtap="delRow">{{t.delSubItem}}</button>
+        <view class="sub-row">
+          <!-- R900：× 收进名字格（理由同费用侧：A1 硬判据禁止 val-input 与 button 同父） -->
+          <view class="sub-name-cell">
+            <button class="btn-del btn-del-head" wx:if="{{g.expanded && g.rows.length > 1 && incomeEditGi === gi}}"
+              data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" catchtap="delRow">{{t.delSubItem}}</button>
+            <!-- 预设细项（fixed）：名字固定、可删（同费用侧口径） -->
+            <input class="sub-item-inp" wx:if="{{g.expanded && !r.fixed}}" value="{{r.subItem}}" placeholder="{{t.subItemPh}}"
+              data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubItem" disabled="{{readOnly}}" />
+            <text class="sub-item-fixed" wx:elif="{{g.expanded}}">{{r.subItem}}</text>
+            <!-- 折叠态：整类一行，左侧「XX合计」 -->
+            <text class="sub-amt-lbl" wx:if="{{!g.expanded}}">{{g.label + t.classTotalSuffix}}</text>
+          </view>
+          <!-- 🔴 R899d：读不成的那一格就地描红；R900：行内不重复写「金额（元）」 -->
+          <input class="val-input sub-amt {{incBad[gi + '-' + ri] ? 'is-bad' : ''}}" type="digit" confirm-type="done"
+            value="{{r.amountYuan}}" placeholder="{{t.amountPh}}"
+            data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubAmount"
+            disabled="{{readOnly}}"  adjust-position="{{true}}" cursor-spacing="20" />
         </view>
-        <view class="sub-line2">
-          <text class="sub-amt-lbl">{{g.expanded ? t.amount : g.label + t.classTotalSuffix}}</text>
-          <input class="val-input" type="digit" confirm-type="done" value="{{r.amountYuan}}"
-            data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubAmount" disabled="{{readOnly}}"  adjust-position="{{true}}" cursor-spacing="20" />
-        </view>
+        <view class="bad-tip" wx:if="{{incBad[gi + '-' + ri]}}">{{incBad[gi + '-' + ri]}}</view>
       </view>
       <!-- round102：未用预设项只读提示（点它直开预设面板）—— 补「添加」这条腿的可发现性 -->
       <view class="hint preset-hint" wx:if="{{g.expanded && g.unusedText}}" data-kind="income" data-gidx="{{gi}}"
@@ -264,7 +266,28 @@
   <view class="group" wx:if="{{inputMode === 'pro' || showMore || g.core}}" wx:for="{{expenseGroups}}" wx:key="category" wx:for-item="g" wx:for-index="gi">
     <view class="group-head" data-kind="expense" data-idx="{{gi}}" bindtap="onToggleGroup">
       <text class="g-label">{{g.label}}</text>
+      <!-- 🔴 R900：注释从"每行下面一行小字"改成"组头一个入口"。
+           李老师原话：「好多注释，把行跟行都给间隔开了，整篇感觉不停往下走、松松垮垮」。
+           为什么不做行尾小图标：他抱怨的正是误点（当年行尾 × 就是这么被点掉的），
+           再往每行塞可点图标等于重开同一个坑。组头这个位置离金额框最远，且一屏只有一处。 -->
+      <text class="note-entry" wx:if="{{g.hasNotes}}" data-kind="expense" data-idx="{{gi}}"
+        catchtap="onToggleItemNotes">{{g.notesOpen ? t.itemNoteHide : t.itemNoteShow}}</text>
       <text class="g-toggle">{{g.expanded ? '▾' : '▸'}}</text>
+    </view>
+    <!-- R900：本组各科目的填写说明（点组头「怎么填」才展开，默认零占位） -->
+    <view class="item-notes" wx:if="{{g.notesOpen && g.hasNotes}}">
+      <view class="item-note" wx:for="{{g.noteList}}" wx:key="name" wx:for-item="nt">
+        <text class="item-note-name">{{nt.name}}</text>
+        <text class="item-note-body {{nt.promo ? 'promo' : ''}}">{{nt.note}}</text>
+      </view>
+      <!-- R900：营销组的「推广费去哪看 / 佣金怎么分列」原来嵌在行内注释里，随注释一起搬到本区 -->
+      <view wx:if="{{g.hasPromo}}" class="hint-fold">
+        <view class="hint-fold-head" data-key="twPromoPathHint" bindtap="onToggleHintFold">
+          <text class="hint-fold-guide">{{hintFold.twPromoPathHint ? t.hintFoldHide : t.hintFoldShow}}</text>
+          <text class="hint-fold-arrow">{{hintFold.twPromoPathHint ? '▾' : '▸'}}</text>
+        </view>
+        <view class="hint-fold-body" wx:if="{{hintFold.twPromoPathHint}}">{{t.twPromoPathHint}}</view>
+      </view>
     </view>
     <!-- E2 + 2026-09-21：该类的「包括 / 不包括」口径 —— 收进折叠块，默认只留一行引导语 -->
     <view class="scope-fold" wx:if="{{g.scope}}">
@@ -277,41 +300,42 @@
 
     <!-- 🔴 R297-⑥（M1-B1）：同收入侧 —— 渲染源恒为已装饰的 `g.rows`，折叠用 `wx:if` 数据表达式。
          原式 `{{g.expanded ? g.rows : g.rows.slice(0, 1)}}` 在模板里调 `slice` ⇒ 费用细项整段不渲染。 -->
-    <view class="sub-block" wx:for="{{g.rows}}" wx:key="rid" wx:if="{{g.expanded || ri === 0}}"
+    <!-- 🔴 R900（李老师 2026-12-10）：**一行一个科目** —— 名字和金额并排，不再上下两行。
+         他原话：「肯定是一行在一起肯定是最好了」「一行一行都什么费用对吧，你往里一填」。
+         当年改两行的真实原因（round57 注释）是「一行三控件时金额框仅 220rpx，点中间数字易误删」
+         —— 那个「易误删」指的是**行尾常驻的删除键**，不是金额框本身。
+         ⚠️ 而 R494b/c（2026-10-25）已把删除键改成「点『- 删除细项』才出现」+ 点完还要二次确认
+         ⇒ **当年的误删前提已经不存在**，所以单行化不会再踩同一个坑。
+         再补一层保险：删除态时 × 放在**行首**（离金额框最远），拇指在右边填数碰不到它。 -->
+    <view class="sub-block sub-block-1line" wx:for="{{g.rows}}" wx:key="rid" wx:if="{{g.expanded || ri === 0}}"
       wx:for-item="r" wx:for-index="ri">
-      <view class="sub-line1">
-        <!-- 预设细项（fixed）：名字固定、但可删（同收入侧口径，G11d 守） -->
-        <input class="sub-item-inp" wx:if="{{g.expanded && !r.fixed}}" value="{{r.subItem}}" placeholder="{{t.subItemPh}}"
-          data-kind="expense" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubItem" disabled="{{readOnly}}" />
-        <text class="sub-item-fixed" wx:elif="{{g.expanded}}">{{r.subItem}}</text>
-        <!-- round189：复制上月带出来的行标「沿用 / 要核对」（只读派生标记，不入库） -->
-        <text class="muted" wx:if="{{g.expanded && r.tag === 'check'}}">{{t.needCheck}}</text>
-        <text class="muted" wx:elif="{{g.expanded && r.tag === 'fixed'}}">{{t.fixedTag}}</text>
-        <button class="btn-del" wx:if="{{g.expanded && g.rows.length > 1 && expenseEditGi === gi}}"
-          data-kind="expense" data-gidx="{{gi}}" data-ridx="{{ri}}" catchtap="delRow">{{t.delSubItem}}</button>
-      </view>
-      <view class="sub-line2">
-        <text class="sub-amt-lbl">{{g.expanded ? t.amount : g.label + t.classTotalSuffix}}</text>
-        <!-- 🔴 R897：原 disabled 里还挂着 `twMkByPlatActive && gi === twMkRowGi && ri === twMkRowRi`
-             —— 分平台佣金小计块已随净额口径删除，这三个变量全都不存在（永远 undefined）
-             ⇒ 条件恒为 false，是个「看着像有联动、实际什么也没做」的死代码。已删。 -->
-        <input class="val-input" type="digit" confirm-type="done" value="{{r.amountYuan}}"
+      <view class="sub-row">
+        <!-- 🔴 R900：× 收进「名字格」内（不是金额框的兄弟）——
+             check_amount_input_row 的 A1 硬判据禁止 val-input 与 button 同父，
+             那是当年「金额框被按钮挤窄、点数字误触删除键」事故的守卫，不可放宽。
+             放进名字格后：× 仍在视觉最左（离金额框最远），而金额框的兄弟只剩名字格 ⇒ 两条都满足。 -->
+        <view class="sub-name-cell">
+          <button class="btn-del btn-del-head" wx:if="{{g.expanded && g.rows.length > 1 && expenseEditGi === gi}}"
+            data-kind="expense" data-gidx="{{gi}}" data-ridx="{{ri}}" catchtap="delRow">{{t.delSubItem}}</button>
+          <!-- 预设细项（fixed）：名字固定、但可删（同收入侧口径，G11d 守） -->
+          <input class="sub-item-inp" wx:if="{{g.expanded && !r.fixed}}" value="{{r.subItem}}" placeholder="{{t.subItemPh}}"
+            data-kind="expense" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubItem" disabled="{{readOnly}}" />
+          <text class="sub-item-fixed" wx:elif="{{g.expanded}}">{{r.subItem}}</text>
+          <!-- 折叠态：整类一行，左侧是「XX合计」 -->
+          <text class="sub-amt-lbl" wx:if="{{!g.expanded}}">{{g.label + t.classTotalSuffix}}</text>
+          <!-- round189：复制上月带出来的行标「沿用 / 要核对」（只读派生标记，不入库） -->
+          <text class="muted row-tag" wx:if="{{g.expanded && r.tag === 'check'}}">{{t.needCheck}}</text>
+          <text class="muted row-tag" wx:elif="{{g.expanded && r.tag === 'fixed'}}">{{t.fixedTag}}</text>
+        </view>
+        <!-- 🔴 R899d：读不成金额的那一格**就地描红**（原来只有页顶横幅报个总数，老板要在 12 个框里自己找）。
+             🔴 R900：行内不再写「金额（元）」标签（每个框重复一次太啰嗦），改用 placeholder。 -->
+        <input class="val-input sub-amt {{expBad[gi + '-' + ri] ? 'is-bad' : ''}}" type="digit" confirm-type="done"
+          value="{{r.amountYuan}}" placeholder="{{t.amountPh}}"
           data-kind="expense" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubAmount"
           disabled="{{readOnly}}"  adjust-position="{{true}}" cursor-spacing="20" />
       </view>
-      <!-- R85 引入 / round217 放开：各费用细项的「行内说明」（由 js 按 terms.expenseItemNotes 预计算挂到 r.note / r.promo，页面不写死项名）。
-           ⚠️ 原先判据写死 `g.category === 'marketing'` ⇒ 运营类就算配了注也渲染不出来；现改为「有注就渲染」（组内无注自然不显示）。 -->
-      <view class="exp-note {{r.promo ? 'promo' : ''}}" wx:if="{{r.note}}">
-        {{r.note}}
-        <text wx:if="{{r.promo}}" class="promo-path">{{t.twPromoPathLabel}}</text>
-        <view wx:if="{{r.promo}}" class="hint-fold">
-          <view class="hint-fold-head" data-key="twPromoPathHint" bindtap="onToggleHintFold">
-            <text class="hint-fold-guide">{{hintFold.twPromoPathHint ? t.hintFoldHide : t.hintFoldShow}}</text>
-            <text class="hint-fold-arrow">{{hintFold.twPromoPathHint ? '▾' : '▸'}}</text>
-          </view>
-          <view class="hint-fold-body" wx:if="{{hintFold.twPromoPathHint}}">{{t.twPromoPathHint}}</view>
-        </view>
-      </view>
+      <!-- R899d：框下一行小字说清「为什么读不出来」，把"哪里错、错在哪"一起给到 -->
+      <view class="bad-tip" wx:if="{{expBad[gi + '-' + ri]}}">{{expBad[gi + '-' + ri]}}</view>
     </view>
     <!-- round102：未用预设项只读提示（点它直开预设面板）—— 补「添加」这条腿的可发现性 -->
     <view class="hint preset-hint" wx:if="{{g.expanded && g.unusedText}}" data-kind="expense" data-gidx="{{gi}}"

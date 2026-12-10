@@ -368,7 +368,9 @@ check('G11d 非堂食行装配也走唯一入口（不再各自拼装）',
 //   ⚠️ 判据改成「先抽出全部 wx:if 条件再逐条判」而不是钉整串字面量：
 //      钉字面量的写法每加一个修饰条件就红一次（本轮已第 N 次），且**容易把"加了但加错侧"判成绿**。
 // ⚠️ R68（形状守卫）：顶层**多行链式调用**会被判「无法定界」并 fail-closed ⇒ 必须写成单行。
-const delIfConds = (dinWxml.match(/class="btn-del" wx:if="\{\{([^"]*)\}\}"/g) || []).map((s) => s.replace(/^class="btn-del" wx:if="\{\{/, '').replace(/\}\}"$/, ''));
+// 🔴 R900：× 从行尾移到**行首**（李老师真机反馈的误删根因）⇒ 类名多一个修饰类 `btn-del-head`。
+//   判据只放宽**类名字面量**（允许可选修饰类），不放宽语义 —— 三处、闸门、护栏、分侧四条一个不减。
+const delIfConds = (dinWxml.match(/class="btn-del(?: btn-del-head)?" wx:if="\{\{([^"]*)\}\}"/g) || []).map((s) => s.replace(/^class="btn-del(?: btn-del-head)?" wx:if="\{\{/, '').replace(/\}\}"$/, ''));
 check('G11d/R496 三处 × **无一常驻**，全部挂本组删除态闸门（收入 incomeEditGi / 费用 expenseEditGi === gi）',
   delIfConds.length === 3 && delIfConds.every((c) => /(incomeEditGi|expenseEditGi) === gi/.test(c)));
 check('G11d/R496 「至少留一行」护栏仍在（g.rows.length > 1 恰好两处：其他收入 + 费用；堂食渠道不适用）',

@@ -35,6 +35,44 @@
    原一行三控件时金额框仅 220rpx，点中间数字易误删、边框不明显 —— 李老师真机反馈。 */
 /* R494：纵向收紧 —— 原 14rpx 上下留白 + 行间 12rpx，7 项累计近百 px 空白，李老师反馈「松散」。 */
 .sub-block { padding: 10rpx 0; border-top: 1rpx solid #F3ECDF; }
+/* ===== 🔴 R900：单行布局（李老师 2026-12-10「肯定是一行在一起肯定是最好了」）=====
+   为什么现在能改回单行：当年（round57）改两行是因为「一行三控件时金额框仅 220rpx，
+   点中间数字易误删」，那个误删指的是**行尾常驻删除键**；R494b/c 已把它改成
+   「点『- 删除细项』才出现」+ 二次确认 ⇒ 误删前提消失。
+   本版再加一层：删除态时 × 移到**行首**（.btn-del-head），离金额框最远。
+   ⚠️ 行高守 AD G2 的 88rpx 下限（可点元素），下面 min-height 即为此设，勿调小。 */
+.sub-block-1line { padding: 6rpx 0; }
+.sub-row {
+  display: flex; align-items: center; gap: 12rpx;
+  min-height: 88rpx;            /* AD G2 触控红线：不低于此值，否则门禁转红 */
+}
+/* 名字格：× / 细项名 / 行标 都收在这一格内。
+   🔴 为什么必须单独包一层：check_amount_input_row 的 A1 硬判据禁止「val-input 与 button 同父」
+      （那是 2026-09-20「金额框被按钮挤窄、点数字误触删除键」事故的守卫）。
+      包一层后，金额框的兄弟只剩这一格 ⇒ 判据通过，而 × 仍视觉最左（离金额框最远）。 */
+.sub-name-cell {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 10rpx;
+}
+/* 名字区：可编辑 input 与只读 text 同字号同内边距（缺一条就会左右错位，2026-09-21 踩过） */
+.sub-block-1line .sub-item-inp,
+.sub-block-1line .sub-item-fixed {
+  flex: 1 1 auto; min-width: 0; font-size: 30rpx; color: #2B2620;
+}
+.sub-block-1line .sub-item-inp { padding: 10rpx 16rpx; background: #f7f9fc; border-radius: 10rpx; }
+.sub-block-1line .sub-item-fixed { padding: 10rpx 0; }
+/* 行标（沿用 / 要核对）与折叠态「XX合计」：不参与伸缩，避免挤掉名字 */
+.row-tag { flex: 0 0 auto; font-size: 26rpx; color: #776C5E; }
+.sub-block-1line .sub-amt-lbl { flex: 0 0 auto; font-size: 28rpx; color: #776C5E; }
+/* 金额框：固定 230rpx（够放 12345.67 这类 5 位整数 + 2 位小数，含 padding 与边框）
+   ⚠️ 别压到 200rpx 以下 —— 输入 5 位数会看不到末位。 */
+.sub-amt {
+  flex: 0 0 230rpx; width: 230rpx; text-align: right;
+  font-size: 34rpx; padding: 12rpx 18rpx;
+  border: 2rpx solid #DCD2C0; border-radius: 10rpx; background: #FFFDF8;
+}
+/* 删除态 × 放行首（R900 新增；原 .btn-del 是行尾定位，两者共存互不影响） */
+.btn-del-head { width: 64rpx; min-height: 88rpx; height: 88rpx; line-height: 84rpx; font-size: 30rpx; }
 .sub-line1 { display: flex; align-items: center; gap: 10rpx; }
 .sub-item-inp {
   flex: 1; min-width: 0; font-size: 30rpx; color: #2B2620;
@@ -97,6 +135,39 @@
 .exp-note { font-size: 28rpx; color: #776C5E; padding: 2rpx 0 6rpx 20rpx; line-height: 1.5; }
 .exp-note.promo { color: #b45309; }
 .promo-path { font-weight: 600; }
+
+/* ===== 🔴 R900：组头「怎么填」入口 + 组级说明列表 =====
+   Why：9 条科目说明原来各自挂在行下面（每条 20-50 字、占 1-2 行），一屏被切成十几段 ——
+        李老师原话「好多注释，把行跟行都给间隔开了，整篇感觉不停往下走、松松垮垮」。
+   现在默认零占位，点组头才一次列全本组说明。 */
+.note-entry {
+  flex: 0 0 auto; margin-left: auto;   /* 贴右，紧挨展收箭头 */
+  font-size: 26rpx; color: #1e3a5f;
+  padding: 8rpx 12rpx;                  /* 加大热区（不设 min-height，避免撑高组头） */
+}
+.item-notes {
+  padding: 4rpx 0 10rpx; border-top: 1rpx dashed #F3ECDF;
+}
+.item-note { padding: 4rpx 0; display: flex; gap: 10rpx; align-items: flex-start; }
+.item-note-name { flex: 0 0 auto; font-size: 26rpx; color: #2B2620; font-weight: 600; }
+.item-note-body { flex: 1 1 auto; font-size: 26rpx; color: #776C5E; line-height: 1.5; }
+.item-note-body.promo { color: #b45309; }
+
+/* 🔴 R899d：读不成金额的那一格就地描红 + 框下说明
+   Why：原先只有页顶横幅报「有 N 处金额栏读不成数字」，老板要在 12 个框里自己找 ——
+        这正是「怕填错了会慢下来」的机制性来源。改成"指到那一格、说清为什么"。
+   ⚠️ 只改颜色与边框，**不动高度与字号**（不改版式、不reflow、不影响触控热区 88rpx 红线）。
+   ⚠️ 颜色取本页既有警示色族（.exp-note.promo 的 #b45309 / 浅底 #fdf6ec），不引入新色。 */
+.val-input.is-bad {
+  border-color: #c0392b;
+  background: #fdf1ef;
+}
+.bad-tip {
+  font-size: 28rpx;          /* ⚠️ 守 AD G1 红线（本页 .exp-note 同为 28rpx，不另开小号档） */
+  color: #c0392b;
+  padding: 2rpx 0 6rpx 20rpx;
+  line-height: 1.5;
+}
 
 /* R85 · 粘贴面板 */
 /* round107：inset 简写（四向归一）在部分 WebView 内核不被 WXSS 支持 ⇒ 遮罩丢失定位（同 amortize.wxss 的 .mask）。
