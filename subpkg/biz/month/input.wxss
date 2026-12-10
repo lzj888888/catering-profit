@@ -269,6 +269,26 @@
 .dine-amt { flex: 1 1 auto; width: auto; font-size: 34rpx; text-align: right; }
 /* 🔴 R897：`.dine-qty`（有效订单数输入框）已随净额口径删除 —— 订单数不再录入、页面零引用。 */
 
+/* ===== 🔴 R900：堂食渠道 / 外卖平台 也改一行 =====
+   2026-09-21 那轮改两行是「一行三列把渠道名挤成竖排、金额框只剩 240rpx」；
+   现在金额框固定 230rpx + 两侧留白收紧 + × 收进名字格且只在删除态出现 ⇒ 三个挤点都解了。
+   ⚠️ 渠道名最长「个人/单位挂账消费」9 字 ≈270rpx；702 − 230 − 12 = 460rpx 够放，
+      且 .dine-name 已有 ellipsis 兜底（真超了也是省略号，不会竖排）。 */
+.dine-item-1line { padding: 6rpx 0; }
+.dine-row {
+  display: flex; align-items: center; gap: 12rpx;
+  min-height: 88rpx;            /* AD G2 触控红线 */
+}
+.dine-name-cell {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 10rpx;
+}
+/* 单行态金额框固定宽（与 .sub-amt 同口径，别压到 200rpx 以下 —— 5 位数会看不到末位） */
+.dine-row .dine-amt {
+  flex: 0 0 230rpx; width: 230rpx;
+  font-size: 34rpx; padding: 12rpx 18rpx; text-align: right;
+}
+
 /* 合计：由各渠道相加自动算出，不可手填 */
 .dine-sum {
   display: flex; justify-content: space-between; align-items: center;

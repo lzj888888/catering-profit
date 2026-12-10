@@ -63,6 +63,18 @@
     <!-- 堂食由「快速 / 分项」模式开关接管，不再用手风琴展开 -->
     <view class="group-head" wx:if="{{g.category === 'dine_in'}}">
       <text class="g-label">{{g.label}}</text>
+      <!-- 🔴 R900：渠道说明（储值不算收入 / 挂账当月算 / 刷卡含云闪付…）原来挂在每个渠道行下面，
+           跟费用侧同一个毛病「把行跟行间隔开」。收进组头，默认不占位。
+           ⚠️ 只在「分项渠道录入」模式显示 —— 快速模式只有一个总额框，没有渠道，说了反而添乱。 -->
+      <text class="note-entry" wx:if="{{g.hasNotes && dineMode === 'detail'}}" data-kind="income" data-idx="{{gi}}"
+        catchtap="onToggleItemNotes">{{g.notesOpen ? t.itemNoteHide : t.itemNoteShow}}</text>
+    </view>
+    <!-- R900：堂食渠道说明（点「怎么填」才展开） -->
+    <view class="item-notes" wx:if="{{g.notesOpen && g.hasNotes && dineMode === 'detail'}}">
+      <view class="item-note" wx:for="{{g.noteList}}" wx:key="name" wx:for-item="nt">
+        <text class="item-note-name">{{nt.name}}</text>
+        <text class="item-note-body">{{nt.note}}</text>
+      </view>
     </view>
     <view class="group-head" wx:else data-kind="income" data-idx="{{gi}}" bindtap="onToggleGroup">
       <text class="g-label">{{g.label}}</text>
@@ -118,22 +130,22 @@
         </view>
         <view class="hint-fold-body" wx:if="{{hintFold.dmDetailHintF}}">{{t.dmDetailHint}}</view>
       </view>
-      <view class="dine-item" wx:for="{{g.rows}}" wx:key="rid" wx:for-item="r" wx:for-index="ri">
-        <!-- 2026-09-21 李老师真机反馈：原一行三列把渠道名挤成竖排、金额框只剩 240rpx
-             ⇒ 改两行：行① 渠道名（整行，永不竖排）+ ×；行② 金额（整行宽，好点好改） -->
-        <view class="dine-line1">
-          <input wx:if="{{!r.fixed}}" class="dine-name inp" value="{{r.subItem}}" placeholder="{{t.dmChannelPh}}"
-            data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubItem" disabled="{{readOnly}}" />
-          <text wx:else class="dine-name">{{r.subItem}}</text>
-          <!-- 预设渠道（fixed）不给删除键：清单是单一数据源，装配时必然补回，
-               给了 × 只会让人以为「删不掉」（G10j 守）；自定义渠道行仍可删。
-               R496：与费用侧同口径 —— 再挂本组删除态闸门 incomeEditGi === gi，
-               默认态不渲染 ×（上滑/敲空白/滚屏都碰不到）。 -->
-          <button class="btn-del" wx:if="{{!r.fixed && incomeEditGi === gi}}"
-            data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" catchtap="delRow">{{t.delSubItem}}</button>
-        </view>
-        <view class="dine-note" wx:if="{{r.note}}">{{r.note}}</view>
-        <view class="dine-line2">
+      <!-- 🔴 R900：渠道行也改**一行**（与费用侧同一套）。
+           2026-09-21 那轮改两行的原因是「一行三列把渠道名挤成竖排、金额框只剩 240rpx」——
+           现在两侧留白收紧、金额框固定 230rpx、删除键收进名字格且只在删除态出现，
+           三个挤点都解决了。⚠️ 最长的渠道名 9 个字 ≈270rpx，
+           702 − 230 − 12 = 460rpx 够放，不会竖排（真超了也有 ellipsis 兜底）。
+           🔴 注释里不写具体渠道名 —— G10h 守「清单只认 terms.js」，写了会判红（本轮踩过）。 -->
+      <view class="dine-item dine-item-1line" wx:for="{{g.rows}}" wx:key="rid" wx:for-item="r" wx:for-index="ri">
+        <view class="dine-row">
+          <!-- × 收进名字格（check_amount_input_row 的 A1：val-input 不得与 button 同父） -->
+          <view class="dine-name-cell">
+            <button class="btn-del btn-del-head" wx:if="{{!r.fixed && incomeEditGi === gi}}"
+              data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" catchtap="delRow">{{t.delSubItem}}</button>
+            <input wx:if="{{!r.fixed}}" class="dine-name inp" value="{{r.subItem}}" placeholder="{{t.dmChannelPh}}"
+              data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}" bindinput="onSubItem" disabled="{{readOnly}}" />
+            <text wx:else class="dine-name">{{r.subItem}}</text>
+          </view>
           <input class="val-input dine-amt" type="digit" confirm-type="done" value="{{r.amountYuan}}"
             placeholder="{{t.dmAmtPh}}" data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}"
             bindinput="onSubAmount" disabled="{{readOnly}}"
@@ -164,10 +176,12 @@
            ⚠️ 口径词一个都不能少（本月卖出 / 扣完费用 / 不按到账 / 耗材走费用）—— 由 check_takeaway_net N5c 守。 -->
       <view class="tw-boundary">{{t.twNetHint}}</view>
 
-      <!-- 每平台 1 个「本月到手」金额框；平台清单来自 terms 单源，恒常驻 4 行（含没卖的，留空即可）。 -->
-      <view class="dine-item" wx:for="{{g.rows}}" wx:key="rid" wx:for-item="r" wx:for-index="ri">
-        <view class="dine-line1"><text class="dine-name">{{r.subItem}}</text></view>
-        <view class="dine-line2">
+      <!-- 每平台 1 个「本月到手」金额框；平台清单来自 terms 单源，恒常驻 4 行（含没卖的，留空即可）。
+           🔴 R900：改**一行**（平台名 + 金额并排）。平台名最长「淘宝闪购」4 字，本来就不挤；
+                两行的唯一"理由"是跟堂食渠道保持同构，现在两侧一起改单行，仍同构。 -->
+      <view class="dine-item dine-item-1line" wx:for="{{g.rows}}" wx:key="rid" wx:for-item="r" wx:for-index="ri">
+        <view class="dine-row">
+          <view class="dine-name-cell"><text class="dine-name">{{r.subItem}}</text></view>
           <input class="val-input dine-amt" type="digit" confirm-type="done" value="{{r.amountYuan}}"
             placeholder="{{t.twNetPh}}" data-kind="income" data-gidx="{{gi}}" data-ridx="{{ri}}"
             bindinput="onSubAmount" disabled="{{readOnly}}"

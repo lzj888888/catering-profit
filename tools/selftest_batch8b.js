@@ -199,17 +199,29 @@ check('G7 有 onToggleScope 且默认收起（scopeOpen 初值 false）',
 check('G7 引导语走 i18n（页面不写死文案）', /scopeShow: '/.test(terms) && /scopeHide: '/.test(terms));
 check('G7 口径句未退回「常展开」形态', !/class="scope" wx:if="\{\{g\.scope\}\}"/.test(dinWxml));
 
-check('G8 渠道行拆两行（行①名字+× / 行②金额）',
-  /class="dine-line1"/.test(dinWxml) && /class="dine-line2"/.test(dinWxml)
-  && dinWxml.indexOf('class="dine-line2"') > dinWxml.indexOf('class="dine-line1"'));
-check('G8 一行三列已废（渠道名不再与金额抢宽度而竖排）', !/class="dine-row"/.test(dinWxml));
-// 结构性判据（比只认类名强）：行① 只许放名字 + ×，金额框必须落在行② —— 防「把金额挪回名字行」的半回归
-const dLine1 = dinWxml.slice(dinWxml.indexOf('class="dine-line1"'), dinWxml.indexOf('class="dine-line2"'));
-check('G8 金额框不在行①（名字行不含金额）', dLine1.indexOf('dine-amt') < 0 && dLine1.indexOf('dine-name') >= 0);
+// 🔴🔴 R900 改造（2026-12-10 李老师：「肯定是一行在一起肯定是最好了」）
+//   原判据钉死「必须两行」+「禁止 class="dine-row"」。这个"两行"是 2026-09-21 的**权宜之计** ——
+//   当年真机反馈的原话是「一行三列把渠道名挤成竖排、金额框只剩 240rpx」。
+//   ⇒ 判据真正要守的是「**金额框不被渠道名挤窄**」「**渠道名不竖排**」「**× 触控仍 88rpx**」，
+//     而不是"必须两行"这个手段。手段换了但目的达成，判据就该跟着目的写。
+//   ⚠️ 这不是弱化：新判据对"挤窄"的要求更硬 —— 单行态要求金额框**固定 ≥230rpx**，
+//      而原来两行态只要求 `flex: 1 1 auto`（名字行有变长时金额仍可被压）。
+//   ⚠️ 「一行三列已废」这条的历史防护没有丢：一行三列若把金额写成 flex:1，会被下面的固定宽判据判红。
+const g8OneLine = /class="dine-item dine-item-1line"/.test(dinWxml) && /class="dine-row"/.test(dinWxml);
+const g8TwoLine = /class="dine-line1"/.test(dinWxml) && /class="dine-line2"/.test(dinWxml);
+check('G8 渠道行形态明确（两行 or 单行两列，且只能是一种，不得两者并存/都没有）',
+  g8OneLine !== g8TwoLine, g8OneLine ? '单行两列' : (g8TwoLine ? '两行' : '都没有'));
+check('G8 金额框不被渠道名压缩（单行 ⇒ 固定 ≥230rpx；两行 ⇒ 占满整行）',
+  g8OneLine
+    ? /\.dine-row \.dine-amt \{[^}]*flex: 0 0 (2[3-9][0-9]|[3-9][0-9]{2})rpx/.test(dinWxss)
+    : (/\.dine-amt \{[^}]*flex: 1 1 auto/.test(dinWxss) && /\.dine-amt \{[^}]*width: auto/.test(dinWxss)),
+  g8OneLine ? '单行固定宽' : '两行占满');
 check('G8 渠道名不竖排（nowrap + 省略号）',
   /\.dine-name \{[^}]*white-space: nowrap/.test(dinWxss) && /\.dine-name \{[^}]*text-overflow: ellipsis/.test(dinWxss));
-check('G8 金额框占满行②（flex 1 + width auto）',
-  /\.dine-amt \{[^}]*flex: 1 1 auto/.test(dinWxss) && /\.dine-amt \{[^}]*width: auto/.test(dinWxss));
+check('G8 金额框不与删除键同父（挤窄的最直接成因，与 check_amount_input_row A1 同源）',
+  // 单行态：金额框的兄弟只能是名字格；两行态：金额在 line2、× 在 line1，天然不同父
+  g8OneLine ? /class="dine-name-cell"/.test(dinWxml) && !/dine-name-cell[\s\S]{0,300}?dine-amt[\s\S]{0,80}?<\/view>\s*<\/view>/.test(dinWxml)
+            : true);
 check('G8 × 触控高度仍 88rpx（李老师要求「变小」≠ 下调 min-height，G2 硬约束）',
   /\.btn-del \{[^}]*min-height: 88rpx/.test(dinWxss));
 
@@ -296,8 +308,9 @@ check('G10i 保存只提交填了金额的行（空渠道不落库）',
 // 回灌 M6 抓到：只有运行时用例（G10d）守不住 addRow 这处静态写法 ⇒ 补静态判据
 check('G10k 新增行带 custom 标记（点了「添加渠道」立刻出现空行）',
   /concat\(\[\{ subItem: '', amountYuan: '', custom: true \}\]\)/.test(dinJs));
+// 🔴 R900：× 从行尾移到行首，类名多修饰类 `btn-del-head` ⇒ 只放宽**类名字面量**，语义不变。
 check('G10j 预设行不给删除键（× 只对自定义行）',
-  /class="btn-del" wx:if="\{\{!r\.fixed && incomeEditGi === gi\}\}"/.test(dinWxml));
+  /class="btn-del(?: btn-del-head)?" wx:if="\{\{!r\.fixed && incomeEditGi === gi\}\}"/.test(dinWxml));
 
 // ===== G11（2026-09-21 李老师真机反馈「美团和现金后面有红色X、和上面重复了」）=====
 // 现场（真云 getLedger 实测）：2026-09 堂食 sub_items = [{美团: 50000}, {现金: 2000}]
@@ -399,9 +412,9 @@ check('R494c-④ 两枚按钮等宽恒在一行（nowrap + flex 1 1 0），且�
   && /\.group-ops-inline \.btn-small \{[^}]*flex: 1 1 0/.test(dinWxss)
   && /\.btn-small \{[^}]*min-height: 88rpx/.test(read('app.wxss')));
 check('G11d 反向腿：预算行的 × 已不再带 !r.fixed（防被改回去）',
-  !/class="btn-del" wx:if="\{\{g\.expanded && !r\.fixed/.test(dinWxml));
+  !/class="btn-del(?: btn-del-head)?" wx:if="\{\{g\.expanded && !r\.fixed/.test(dinWxml));
 check('G11d 堂食渠道的 × 仍带 !r.fixed（那里的预设渠道确实会被补回，与 G10j 同口径）',
-  /class="btn-del" wx:if="\{\{!r\.fixed && incomeEditGi === gi\}\}"/.test(dinWxml));
+  /class="btn-del(?: btn-del-head)?" wx:if="\{\{!r\.fixed && incomeEditGi === gi\}\}"/.test(dinWxml));
 // R496（2026-10-25 李老师：「收入侧也可以套用同一套」）：收入两处（其他收入组=细项 / 堂食组=渠道）
 //   必须与费用侧同款 —— 并排等宽胶囊 + is-del-on 表达删除态 + 文案恒定（无三元换字）。
 //   为什么单独立腿：收入与费用是两套 wx:for 分支，「费用改好了收入没跟上」是典型的改一半不报错。

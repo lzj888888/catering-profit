@@ -964,25 +964,23 @@ Page({
     //   为什么是"组级"而不是"行级小图标"：老板抱怨的正是误点（当年行尾 × 就是这么被点掉的），
     //     再往每行塞可点小图标等于重开同一个坑。组头一个入口，离金额框最远。
     //   ⚠️ 仍在**唯一装配口**里算：初始化 / 读回 / 复制上月 / 加行 / 删行 / 铺常规科目 全过这里。
-    if (g.notesOn) {
-      const seenName = {};
-      const noteList = [];
-      out.forEach((r) => {
-        const n = (r.subItem || '').trim();
-        if (!n || !r.note || seenName[n]) return;
-        seenName[n] = 1;
-        noteList.push({ name: n, note: r.note, promo: !!r.promo });
-      });
-      g.noteList = noteList;
-      g.hasNotes = noteList.length > 0;
-      // R900：`twPromoPathHint` 的折叠入口原来嵌在行内注释里，注释搬到组级后要跟着搬，
-      //   否则该提示就"消失"了（check_hint_fold 的 A6/S2 会当场报红 —— 它就是这么发现的）。
-      g.hasPromo = noteList.some((x) => x.promo);
-    } else {
-      g.noteList = [];
-      g.hasNotes = false;
-      g.hasPromo = false;
-    }
+    // 🔴 R900：**不按 g.notesOn 判**，按「这一行实际有没有 r.note」判。
+    //   原逻辑只服务费用组（notesOn 由构造处置位），但堂食渠道的说明是 normalizeDineRows
+    //   直接挂到 row.note 的（走 channelNotes），与 notesOn 无关 ⇒ 按 notesOn 判会漏掉堂食那 4 条。
+    //   ⇒ 统一改成「有 note 就收集」，收入/费用同一套；无 note 的组自然得到空数组。
+    const noteList = [];
+    const seenName = {};
+    out.forEach((r) => {
+      const n = (r.subItem || '').trim();
+      if (!n || !r.note || seenName[n]) return;
+      seenName[n] = 1;
+      noteList.push({ name: n, note: r.note, promo: !!r.promo });
+    });
+    g.noteList = noteList;
+    g.hasNotes = noteList.length > 0;
+    // `twPromoPathHint` 的折叠入口原来嵌在行内注释里，注释搬到组级后要跟着搬，
+    //   否则该提示就"消失"了（check_hint_fold 的 A6/S2 会当场报红 —— 它就是这么发现的）。
+    g.hasPromo = noteList.some((x) => x.promo);
     return out;
   },
 
