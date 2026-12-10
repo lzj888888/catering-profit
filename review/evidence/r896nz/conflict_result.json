@@ -1,0 +1,31 @@
+{
+ "A": {
+  "portionG": 230,
+  "priceYuan": 10,
+  "target": 20,
+  "costYuan": "8.70",
+  "marginPct": 13,
+  "suggestYuan": "10.88",
+  "priceFen": 1000
+ },
+ "B": {
+  "target": 60,
+  "priceYuan": 10,
+  "clearedOnEdit": true,
+  "costYuan": "8.70",
+  "marginPct": 13,
+  "suggestYuan": "21.75"
+ },
+ "C": {
+  "priceYuan": 20,
+  "target": 60,
+  "costYuan": "8.70",
+  "marginPct": 56.5,
+  "suggestYuan": "21.75"
+ },
+ "D": {
+  "portionG": 500,
+  "costYuan": "4.00",
+  "suggestYuan": "10.00"
+ }
+}

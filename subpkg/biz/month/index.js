@@ -48,20 +48,17 @@ Page({
       archivedLock: TERMS.ui.archivedLock,
       graceArchive: TERMS.ui.graceArchive,
       // R611：归档按钮是条件渲染，不解释会被当成功能丢失。只加说明，不动判据。
-      archiveHintNoPrev: TERMS.ui.archiveHintNoPrev,
       archiveHintLocked: TERMS.ui.archiveHintLocked,
       goInput: TERMS.nav.goInput,
       goInventory: TERMS.nav.goInventory,
       goAmortize: TERMS.nav.goAmortize,
       goResult: TERMS.nav.goResult,
       archiveNow: TERMS.nav.archiveNow,
-      archivePrev: TERMS.nav.archivePrev,
       clearMonth: TERMS.nav.clearMonth,
       clearMonthTitle: TERMS.nav.clearMonthTitle,
       clearMonthConfirm: TERMS.nav.clearMonthConfirm,
       clearMonthDone: TERMS.nav.clearMonthDone,
       confirmArchive: TERMS.ui.confirmArchive,
-      confirmArchivePrev: TERMS.ui.confirmArchivePrev,
       // 🔴 R516：归档点错月的自救（云函数早已支持 archive:false，缺的只是前端入口文案）
       unarchive: TERMS.nav.unarchive,
       confirmUnarchive: TERMS.ui.confirmUnarchive,
@@ -94,8 +91,6 @@ Page({
     isArchive: false,
     archivedAtMs: 0,
     canArchive: false,
-    prevMonth: '',
-    canArchivePrev: false,
     switches: {},
     result: null,
     loading: true,
@@ -202,14 +197,10 @@ Page({
       });
       // 归档状态：次月 1 日起软提示（待归档徽标）；归档月只读标识
       const canArchive = !d.is_archive && !!d.account_id;
-      // P1：一键归档上月 —— 取「上一月」归档态，给老板每月初一键归档上月（复用 archiveMonth）
-      const prevM = ui.prevMonth(month);
-      let canArchivePrev = false;
-      try {
-        const pd = await api.call('getLedger', { month: prevM });
-        canArchivePrev = !pd.is_archive && !!pd.account_id;
-      } catch (e) { canArchivePrev = false; }
-      this.setData({ canArchive, prevMonth: prevM, canArchivePrev });
+      // 🔴 R898：删掉「一键归档上月」—— 它每次都多打一次 getLedger(上月)（本页首屏 2 个请求变 1 个），
+      //   换来的能力是 0（月份选择器就在同屏，切到上月点「扎账」完全等效，且用桩真跑验证过：
+      //   历史月 canArchive=true、提交的 month 就是该历史月）。少一个按钮，也少一处"扎哪个月"的歧义。
+      this.setData({ canArchive });
     } catch (e) {
       // 🔴 R835：失败**必须**与「没账本」区分开。原来只 toast 一下，页面仍是空态卡
       //   ⇒ 老板看到「本月还没有账本，先去录入收入与费用吧」，第一反应是「我的账没了」。
@@ -255,7 +246,7 @@ Page({
             });
             return;
           }
-          wx.showToast({ title: TERMS.ui.archivedDone, icon: 'success' });
+          wx.showToast({ title: TERMS.ui.archivedDone(this.data.curMonth), icon: 'success' });
           this.loadMonth(this.data.curMonth);
         } catch (e) { api.toastError(e); }
       },
@@ -287,35 +278,6 @@ Page({
           )).sort().reverse();
           this.setData({ months, monthIndex: Math.max(0, months.indexOf(m)) });
           this.loadMonth(m);
-        } catch (e) { api.toastError(e); }
-      },
-    });
-  },
-
-  // P1：一键归档上月（复用 archiveMonth，归档「上一月」）
-  onArchivePrev() {
-    const m = this.data.prevMonth;
-    if (!m) return;
-    wx.showModal({
-      title: TERMS.nav.archivePrev,
-      content: (TERMS.ui.confirmArchivePrev || '').replace('{m}', m),
-      confirmColor: '#1e3a5f',
-      success: async (r) => {
-        if (!r.confirm) return;
-        try {
-          const res = await api.call('archiveMonth', { month: m, archive: true });
-          // 🔴 R839：同 onArchive —— 台账改动未重存时不许归档（否则封的是旧数）
-          if (res && res.need_resave) {
-            wx.showModal({
-              title: TERMS.ui.archiveNeedResaveTitle,
-              content: String(TERMS.ui.archiveNeedResave || '').replace('{n}', res.stale_count || ''),
-              showCancel: false,
-              confirmColor: '#1e3a5f',
-            });
-            return;
-          }
-          wx.showToast({ title: TERMS.ui.archivedDone, icon: 'success' });
-          this.loadMonth(this.data.curMonth);
         } catch (e) { api.toastError(e); }
       },
     });

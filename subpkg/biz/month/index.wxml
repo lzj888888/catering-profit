@@ -22,9 +22,10 @@
       {{t.archivedLock}}<text wx:if="{{archivedAtMs}}">（{{t.graceArchive}}）</text>
     </view>
     <view wx:if="{{canArchive}}" class="hint">{{t.pendingArchive}} · {{t.goResult}}</view>
-    <!-- R611 真机反馈：三个归档按钮一个没删，是条件渲染；不解释会被当成功能丢失。
-         只加说明，canArchive / canArchivePrev / isArchive 三个判据一个都不改。 -->
-    <view wx:if="{{canArchive && !canArchivePrev}}" class="archive-note">{{t.archiveHintNoPrev}}</view>
+    <!-- R611 真机反馈：归档按钮是条件渲染；不解释会被当成功能丢失。
+         R898：原来还多一条「上月还没记账，所以这里只显示「扎账」」的说明 —— 那是为
+         「扎账上月」按钮做铺垫的。按钮已删（切到上月点「扎账」等效，见 onArchive 注释），
+         这句铺垫就成了**恒真的假话**（永远只显示「扎账」），只会让老板以为少了东西 ⇒ 一并删除。 -->
     <view wx:if="{{isArchive}}" class="archive-note">{{t.archiveHintLocked}}</view>
   </view>
 
@@ -102,8 +103,15 @@
     <button class="btn ghost" bindtap="goResult">{{t.goResult}}</button>
     <!-- 🔴 R845：变更记录入口。留痕的价值一半在「能查」—— 没有入口等于没留 -->
     <button class="btn ghost" bindtap="goChanges">{{t.changes}}</button>
+    <!-- 🔴 R898：这里原来并排两个「扎账」按钮（扎账 / 扎账上月）。
+         两家独立复核一致结论：`扎账上月` **100% 冗余** —— 月份选择器就在同一屏顶部，
+         切到上月再点「扎账」完全等效，且桩真跑已验证历史月 canArchive=true、提交的
+         month 就是该历史月。而它带来的代价是实打实的：
+           ① 同一个词（扎账）两个按钮，老板必须先判断"扎的是哪个月"才敢点；
+           ② 每进一次本页都要多打一次 getLedger(上月)，只为算这个按钮显不显示
+              （首屏请求 2 个变 1 个，弱网下就是一次看得见的等待）。
+         ⇒ 只留一个「扎账」，扎的永远是**当前选中月**（标题栏那行月份就是它）。 -->
     <button class="btn ghost" wx:if="{{canArchive}}" bindtap="onArchive">{{t.archiveNow}}</button>
-    <button class="btn ghost" wx:if="{{canArchivePrev}}" bindtap="onArchivePrev">{{t.archivePrev}}</button>
     <!-- 🔴 R516：归档点错月的自救入口。云函数早就支持 archive:false，前端此前没有入口
          ⇒ 归档错月只能改库，且 saveLedger 报「先取消归档再改」时无按钮可点。 -->
     <button class="btn ghost" wx:if="{{isArchive}}" bindtap="onUnarchive">{{t.unarchive}}</button>

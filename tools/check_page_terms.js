@@ -514,13 +514,21 @@
   const must = [
     ['archiveNow', '扎账'],
     ['unarchive', '取消扎账'],
-    ['archivePrev', '扎账上月'],
+    // 🔴 R898：`archivePrev`（扎账上月）已随按钮删除 —— 两家独立复核一致：该功能 100% 冗余
+    //   （月份选择器同屏，切到上月点「扎账」等效），且歧义成本大于收益。
+    //   ⇒ 这条判据从「必须存在」改为「必须不存在」，防止有人凭印象把它加回来。
   ];
   must.forEach(([k, v]) => {
     const re = new RegExp(k + ":\\s*'" + v + "'");
     check('9-' + k + ' 必须是「' + v + '」（不得回退成结账）', re.test(TERMS_SRC),
       re.test(TERMS_SRC) ? '已就位' : '未命中');
   });
+  // R898 防腐化：扎账上月入口不得复活（复活 = 扎哪个月歧义重现 + 每次多打一次 getLedger）
+  check('9-R898 「扎账上月」入口不得复活（archivePrev / onArchivePrev / canArchivePrev 三者皆无）',
+    !/archivePrev\s*:/.test(TERMS_SRC)
+    && !/onArchivePrev\s*\(/.test(fs.readFileSync(path.join(ROOT, 'subpkg/biz/month/index.js'), 'utf8'))
+    && !/canArchivePrev/.test(fs.readFileSync(path.join(ROOT, 'subpkg/biz/month/index.wxml'), 'utf8')),
+    '三个残留点均已清除');
   const protect = ['堂食已结账折后额', '还没结账'];
   protect.forEach((k) => {
     check('9-外部字段「' + k + '」必须原样保留（改了老板会抄错数）', TERMS_SRC.includes(k),

@@ -1,0 +1,65 @@
+{
+ "at": "2026-12-07T15:45:23.817Z",
+ "results": [
+  {
+   "name": "A. 页面到位且加载完成",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B. 初始态截图",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "C. 调料提示已显示（无调料行 ⇒ 填这）",
+   "ok": true,
+   "detail": "酱油醋盐、葱姜蒜辣椒，总共花多少心里有数就填这，上面不用一条条录"
+  },
+  {
+   "name": "D. 初始不警示（tone 非 warn）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "E. 分类候选已加载",
+   "ok": true,
+   "detail": "12 个"
+  },
+  {
+   "name": "F. 长按删除方法存在",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "G. 原料档案已加载",
+   "ok": true,
+   "detail": "4 个"
+  },
+  {
+   "name": "H. 默认新手模式、未展开",
+   "ok": true,
+   "detail": "novice/false"
+  },
+  {
+   "name": "I. 录了「盐」⇒ 提示改「填 0 就行」",
+   "ok": true,
+   "detail": "{\"text\":\"上面已经有调料了，这格填 0 就行\",\"tone\":\"\"}"
+  },
+  {
+   "name": "J. 有调料又填了钱 ⇒ 橙字「会算两遍」",
+   "ok": true,
+   "detail": "{\"text\":\"上面有调料、这里又填了金额，会算两遍\",\"tone\":\"warn\"}"
+  },
+  {
+   "name": "K. 长按弹确认 + 确认后从历史移除",
+   "ok": true,
+   "detail": "{\"inHistAfter\":false,\"key\":\"m3_dish_cats_shop_shop_u_mu6j87t1a283_sc_1792852528523\",\"modalCalled\":true}"
+  },
+  {
+   "name": "L. 展开专业项生效（开关）",
+   "ok": true,
+   "detail": "{\"showMore\":true}"
+  }
+ ]
+}

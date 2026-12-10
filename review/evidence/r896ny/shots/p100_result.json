@@ -1,0 +1,51 @@
+{
+ "at": "2026-12-07T16:51:47.456Z",
+ "all": {
+  "step1": {
+   "costYuan": "4.00",
+   "unitCostFen": 400,
+   "suggestYuan": "10.00",
+   "reverseFen": 1000,
+   "marginPct": 0
+  },
+  "afterApply": "10.00",
+  "step3": {
+   "priceFen": 1000,
+   "marginPct": 60,
+   "costYuan": "4.00",
+   "suggestYuan": "10.00"
+  }
+ },
+ "R": [
+  {
+   "n": "页面到位",
+   "ok": true,
+   "d": ""
+  },
+  {
+   "n": "① 每100g成本 = 4.00 元（20元÷500g×100g）",
+   "ok": true,
+   "d": "{\"costYuan\":\"4.00\",\"unitCostFen\":400,\"suggestYuan\":\"10.00\",\"reverseFen\":1000,\"marginPct\":0}"
+  },
+  {
+   "n": "② 建议价 = 10.00 元（4元÷(1−60%)）",
+   "ok": true,
+   "d": "10.00"
+  },
+  {
+   "n": "③ 点「填入规格售价」⇒ 售价框 = 10.00",
+   "ok": true,
+   "d": "10.00"
+  },
+  {
+   "n": "④ 重点试算后毛利率 = 60%（售价10/成本4）",
+   "ok": true,
+   "d": "{\"priceFen\":1000,\"marginPct\":60,\"costYuan\":\"4.00\",\"suggestYuan\":\"10.00\"}"
+  },
+  {
+   "n": "⑤ 没售价时不显示假毛利率（price_fen=0）",
+   "ok": true,
+   "d": "0"
+  }
+ ]
+}

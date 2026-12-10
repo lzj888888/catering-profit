@@ -1,0 +1,328 @@
+
+===== A0 实算单源（逐个真跑套件脚本，不抄字面量） =====
+  · tools/selftest_ui_fix.js → 43 通过
+  · tools/selftest_ad_gates.js → 24 通过
+  · tools/selftest_batch8b.js → 181 通过
+  · tools/selftest_batch8c.js → 70 通过
+  · tools/check_ios_pay.js → 6 通过
+  · tools/check_env_ready.js → 12 通过
+  · tools/check_theme_color.js → 16 通过
+  · tools/check_suite_coverage.js → 12 通过
+  · tools/check_amount_input_row.js → 12 通过
+  · tools/check_expense_item_seed.js → 21 通过
+  · tools/check_wxml_structure.js → 3 通过
+  · tools/check_flow_entry_and_fold.js → 26 通过
+  · tools/check_indicator_ref.js → 58 通过
+  · tools/check_m2_no_cost_rate.js → 17 通过
+  · cloudfunctions/calcSandbox/selftest.js → 101 通过
+  · tools/check_m2_ref_not_prefill.js → 13 通过
+  · tools/check_m1_indicator_view.js → 54 通过
+  · tools/check_doc_id_write.js → 36 通过
+  · tools/check_m3_engine_parity.js → 25 通过
+  · tools/check_modal_button_len.js → 15 通过
+  · tools/check_dish_category_free.js → 6 通过
+  · tools/check_unit_convert.js → 20 通过
+  · tools/check_spec_derive.js → 50 通过
+  · tools/check_unit_family.js → 91 通过
+  · tools/check_list_query_limit.js → 22 通过
+  · tools/check_list_ux.js → 37 通过
+  · tools/check_index_field_alignment.js → 12 通过
+  · tools/check_snapshot_fields.js → 19 通过
+  · tools/check_paywall_coverage.js → 40 通过
+  · tools/check_pay_flow_contract.js → 9 通过
+  · tools/selftest_m3_combo.js → 21 通过
+  · tools/selftest_m3_lexicon.js → 26 通过
+  · tools/selftest_m3_takeaway.js → 27 通过
+  · tools/selftest_m3_impact.js → 17 通过
+  · tools/selftest_m3_recon.js → 46 通过
+  · tools/check_recon_page_behavior.js → 33 通过
+  · tools/selftest_bill_parse.js → 70 通过
+  · tools/selftest_grade_gate.js → 11 通过
+  · tools/check_pack_size.js → 13 通过
+  · tools/selftest_m3_per100g.js → 20 通过
+  · tools/check_spec_per100g_identity.js → 7 通过
+  · tools/check_auth_guard_shape.js → 20 通过
+  · tools/check_tabbar.js → 16 通过
+  · tools/check_unit_display.js → 16 通过
+  · tools/check_material_convert_guard.js → 10 通过
+  · tools/check_material_tpl_export.js → 17 通过
+  · tools/check_card_stale_tag.js → 39 通过
+  · tools/check_material_convert_display.js → 9 通过
+  · tools/check_convert_final.js → 22 通过
+  · tools/check_qty_unit_swap.js → 20 通过
+  · tools/check_material_batch.js → 94 通过
+  · tools/check_home_ui_v3.js → 33 通过
+  · tools/check_shop_lifecycle.js → 29 通过
+  · tools/check_month_picker.js → 18 通过
+  · tools/check_shop_reset.js → 53 通过
+  · tools/check_entitlement_flow.js → 28 通过
+  · tools/check_fn_public_surface.js → 26 通过
+  · tools/check_paid_quota_unlock.js → 8 通过
+  · tools/check_m2_reverse_rent.js → 23 通过
+  · tools/check_biz_preset.js → 42 通过
+  · tools/check_grade_gate_dual.js → 13 通过
+  · tools/check_fn_deps.js → 12 通过
+  · tools/check_m333_parse.js → 32 通过
+  · tools/check_excel_date_utc.js → 14 通过
+  · tools/check_dish_key_single_source.js → 12 通过
+  · tools/check_formc_shape.js → 21 通过
+  · tools/check_dishreview_engine.js → 139 通过
+  · tools/check_formc_parse.js → 27 通过
+  · tools/check_shape_machine_value.js → 29 通过
+  · tools/check_hint_fold.js → 174 通过
+  · tools/check_m2_biz_inputs.js → 69 通过
+  · tools/check_exp_struct.js → 14 通过
+  · tools/check_quadrant.js → 44 通过
+  · tools/check_mom_explain.js → 25 通过
+  · tools/check_card_prefill.js → 25 通过
+  · tools/check_bill_realworld.js → 9 通过
+  · tools/check_bill_realtables.js → 56 通过
+  · tools/check_import_paste_guard.js → 28 通过
+  · tools/check_picker_platform.js → 18 通过
+  · tools/check_doc_write_isdeleted.js → 39 通过
+  · tools/check_salesbills.js → 47 通过
+  · tools/check_dish_mapping_write.js → 50 通过
+  · tools/check_amort_archive_lock.js → 36 通过
+  · tools/check_archive_switch_snapshot.js → 33 通过
+  · tools/check_bill_import_gate.js → 49 通过
+  · tools/check_hub_guide.js → 26 通过
+  · tools/check_export_delivery.js → 55 通过
+  · tools/check_page_card_width.js → 3 通过
+  · tools/selftest_anomaly_rules.js → 47 通过
+  · tools/check_wxml_class_defined.js → 4 通过
+  · tools/check_money_precision.js → 30 通过
+  · tools/check_export_roundtrip.js → 53 通过
+  · tools/selftest_opencash.js → 27 通过
+  · tools/selftest_promo.js → 27 通过
+  · tools/check_m3_style_b.js → 18 通过
+  · tools/check_ai_pack.js → 49 通过
+  · tools/check_preload_rule.js → 14 通过
+  · tools/check_m1_engine_parity.js → 33 通过
+  · tools/check_m1_diff_explain.js → 64 通过
+  · tools/check_m2_forward_failclosed.js → 25 通过
+  · tools/check_m2_energy_split.js → 22 通过
+  · tools/check_m2_matrix_manage.js → 19 通过
+  · tools/check_m2_matrix_pivot.js → 16 通过
+  · tools/check_diag_engine.js → 72 通过
+  · tools/check_m1_extra_fields.js → 33 通过
+  · tools/check_three_cost.js → 25 通过
+  · tools/check_copy_compliance.js → 24 通过
+  · tools/check_m1_new_cards.js → 12 通过
+  · tools/check_auto_queue.js → 29 通过
+  · tools/check_page_top_bindings.js → 11 通过
+  · tools/check_diag_facts_sync.js → 19 通过
+  · tools/check_redline_sync.js → 19 通过
+  · tools/check_diag_actions.js → 52 通过
+  · tools/check_m2_input_box.js → 13 通过
+  · tools/check_m2_semantic_diff.js → 14 通过
+  · tools/check_m3_entry_naming.js → 28 通过
+  · tools/check_m3_decision.js → 26 通过
+  · tools/check_import_encoding.js → 23 通过
+  · tools/check_revenue_daily.js → 54 通过
+  · tools/check_revenue_page.js → 42 通过
+  · tools/check_revenue_store.js → 35 通过
+  · tools/check_revenue_manual.js → 59 通过
+  · tools/check_card_live_cost.js → 86 通过
+  · tools/check_card_find.js → 13 通过
+  · tools/check_orphan_handler.js → 7 通过
+  · tools/check_comment_safety.js → 7 通过
+  · tools/check_r714_decisions.js → 20 通过
+  · tools/check_sales_sample_facts.js → 10 通过
+  · tools/check_r729_weighted_wiring.js → 27 通过
+  · tools/check_island_back.js → 25 通过
+  · tools/check_amort_switch_matrix.js → 48 通过
+  · tools/check_amort_display_caliber.js → 25 通过
+  · tools/check_archive_no_fake.js → 24 通过
+  · tools/check_amort_invariants.js → 21 通过
+  · tools/check_amort_metamorphic.js → 16 通过
+  · tools/check_amort_disposal.js → 24 通过
+  · tools/check_m3_card_roundtrip.js → 39 通过
+  · tools/check_m3_margin_bands.js → 15 通过
+  · tools/check_m3_page_behavior.js → 29 通过
+  · tools/check_m3_storage_isolation.js → 40 通过
+  · tools/check_m3_chain_clarity.js → 31 通过
+  · tools/check_revenue_missing_cols.js → 22 通过
+  · tools/check_bill_parse_prod_sync.js → 18 通过
+  · tools/check_net_unit_parity.js → 13 通过
+  · tools/check_dsi1_error_channel.js → 13 通过
+  · tools/check_db_health_check.js → 18 通过
+  · utils/consumeDerive.selftest.js → 60 通过
+  · utils/materialUsage.selftest.js → 41 通过
+  · utils/priceVariance.selftest.js → 19 通过
+  · utils/consumeStore.selftest.js → 32 通过
+  · tools/check_consume_dualwrite.js → 14 通过
+  · utils/promoCalc.selftest.js → 131 通过
+  ✅ A0-① 152 个套件全部实跑成功（rc=0）且解析到通过数
+  ✅ A0-② 各套件通过数均 > 0（下界非空）
+
+===== A1 唯一声明处（重启键内的语义标记行） =====
+  ✅ A1-① 唯一声明处存在且仅 1 行（★知识存储点_2026-09-10.md）
+
+===== A2 声明 ≡ 实跑（逐 key 比对） =====
+  ✅ A2-selftest_ui_fix 声明 43 ≡ 实跑 43
+  ✅ A2-selftest_ad_gates 声明 24 ≡ 实跑 24
+  ✅ A2-selftest_batch8b 声明 181 ≡ 实跑 181
+  ✅ A2-selftest_batch8c 声明 70 ≡ 实跑 70
+  ✅ A2-check_ios_pay 声明 6 ≡ 实跑 6
+  ✅ A2-check_env_ready 声明 12 ≡ 实跑 12
+  ✅ A2-check_theme_color 声明 16 ≡ 实跑 16
+  ✅ A2-check_suite_coverage 声明 12 ≡ 实跑 12
+  ✅ A2-check_amount_input_row 声明 12 ≡ 实跑 12
+  ✅ A2-check_expense_item_seed 声明 21 ≡ 实跑 21
+  ✅ A2-check_wxml_structure 声明 3 ≡ 实跑 3
+  ✅ A2-check_flow_entry_and_fold 声明 26 ≡ 实跑 26
+  ✅ A2-check_indicator_ref 声明 58 ≡ 实跑 58
+  ✅ A2-check_m2_no_cost_rate 声明 17 ≡ 实跑 17
+  ✅ A2-calcSandbox_selftest 声明 101 ≡ 实跑 101
+  ✅ A2-check_m2_ref_not_prefill 声明 13 ≡ 实跑 13
+  ✅ A2-check_m1_indicator_view 声明 54 ≡ 实跑 54
+  ✅ A2-check_doc_id_write 声明 36 ≡ 实跑 36
+  ✅ A2-check_m3_engine_parity 声明 25 ≡ 实跑 25
+  ✅ A2-check_modal_button_len 声明 15 ≡ 实跑 15
+  ✅ A2-check_dish_category_free 声明 6 ≡ 实跑 6
+  ✅ A2-check_unit_convert 声明 20 ≡ 实跑 20
+  ✅ A2-check_spec_derive 声明 50 ≡ 实跑 50
+  ✅ A2-check_unit_family 声明 91 ≡ 实跑 91
+  ✅ A2-check_list_query_limit 声明 22 ≡ 实跑 22
+  ✅ A2-check_list_ux 声明 37 ≡ 实跑 37
+  ✅ A2-check_index_field_alignment 声明 12 ≡ 实跑 12
+  ✅ A2-check_snapshot_fields 声明 19 ≡ 实跑 19
+  ✅ A2-check_paywall_coverage 声明 40 ≡ 实跑 40
+  ✅ A2-check_pay_flow_contract 声明 9 ≡ 实跑 9
+  ✅ A2-selftest_m3_combo 声明 21 ≡ 实跑 21
+  ✅ A2-selftest_m3_lexicon 声明 26 ≡ 实跑 26
+  ✅ A2-selftest_m3_takeaway 声明 27 ≡ 实跑 27
+  ✅ A2-selftest_m3_impact 声明 17 ≡ 实跑 17
+  ✅ A2-selftest_m3_recon 声明 46 ≡ 实跑 46
+  ✅ A2-check_recon_page_behavior 声明 33 ≡ 实跑 33
+  ✅ A2-selftest_bill_parse 声明 70 ≡ 实跑 70
+  ✅ A2-selftest_grade_gate 声明 11 ≡ 实跑 11
+  ✅ A2-check_pack_size 声明 13 ≡ 实跑 13
+  ✅ A2-selftest_m3_per100g 声明 20 ≡ 实跑 20
+  ✅ A2-check_spec_per100g_identity 声明 7 ≡ 实跑 7
+  ✅ A2-check_auth_guard_shape 声明 20 ≡ 实跑 20
+  ✅ A2-check_tabbar 声明 16 ≡ 实跑 16
+  ✅ A2-check_unit_display 声明 16 ≡ 实跑 16
+  ✅ A2-check_material_convert_guard 声明 10 ≡ 实跑 10
+  ✅ A2-check_material_tpl_export 声明 17 ≡ 实跑 17
+  ✅ A2-check_card_stale_tag 声明 39 ≡ 实跑 39
+  ✅ A2-check_material_convert_display 声明 9 ≡ 实跑 9
+  ✅ A2-check_convert_final 声明 22 ≡ 实跑 22
+  ✅ A2-check_qty_unit_swap 声明 20 ≡ 实跑 20
+  ✅ A2-check_material_batch 声明 94 ≡ 实跑 94
+  ✅ A2-check_home_ui_v3 声明 33 ≡ 实跑 33
+  ✅ A2-check_shop_lifecycle 声明 29 ≡ 实跑 29
+  ✅ A2-check_month_picker 声明 18 ≡ 实跑 18
+  ✅ A2-check_shop_reset 声明 53 ≡ 实跑 53
+  ✅ A2-check_entitlement_flow 声明 28 ≡ 实跑 28
+  ✅ A2-check_fn_public_surface 声明 26 ≡ 实跑 26
+  ✅ A2-check_paid_quota_unlock 声明 8 ≡ 实跑 8
+  ✅ A2-check_m2_reverse_rent 声明 23 ≡ 实跑 23
+  ✅ A2-check_biz_preset 声明 42 ≡ 实跑 42
+  ✅ A2-check_grade_gate_dual 声明 13 ≡ 实跑 13
+  ✅ A2-check_fn_deps 声明 12 ≡ 实跑 12
+  ✅ A2-check_m333_parse 声明 32 ≡ 实跑 32
+  ✅ A2-check_excel_date_utc 声明 14 ≡ 实跑 14
+  ✅ A2-check_dish_key_single_source 声明 12 ≡ 实跑 12
+  ✅ A2-check_formc_shape 声明 21 ≡ 实跑 21
+  ✅ A2-check_dishreview_engine 声明 139 ≡ 实跑 139
+  ✅ A2-check_formc_parse 声明 27 ≡ 实跑 27
+  ✅ A2-check_shape_machine_value 声明 29 ≡ 实跑 29
+  ✅ A2-check_hint_fold 声明 174 ≡ 实跑 174
+  ✅ A2-check_m2_biz_inputs 声明 69 ≡ 实跑 69
+  ✅ A2-check_exp_struct 声明 14 ≡ 实跑 14
+  ✅ A2-check_quadrant 声明 44 ≡ 实跑 44
+  ✅ A2-check_mom_explain 声明 25 ≡ 实跑 25
+  ✅ A2-check_card_prefill 声明 25 ≡ 实跑 25
+  ✅ A2-check_bill_realworld 声明 9 ≡ 实跑 9
+  ✅ A2-check_bill_realtables 声明 56 ≡ 实跑 56
+  ✅ A2-check_import_paste_guard 声明 28 ≡ 实跑 28
+  ✅ A2-check_picker_platform 声明 18 ≡ 实跑 18
+  ✅ A2-check_doc_write_isdeleted 声明 39 ≡ 实跑 39
+  ✅ A2-check_salesbills 声明 47 ≡ 实跑 47
+  ✅ A2-check_dish_mapping_write 声明 50 ≡ 实跑 50
+  ✅ A2-check_amort_archive_lock 声明 36 ≡ 实跑 36
+  ✅ A2-check_archive_switch_snapshot 声明 33 ≡ 实跑 33
+  ✅ A2-check_bill_import_gate 声明 49 ≡ 实跑 49
+  ✅ A2-check_hub_guide 声明 26 ≡ 实跑 26
+  ✅ A2-check_export_delivery 声明 55 ≡ 实跑 55
+  ✅ A2-check_page_card_width 声明 3 ≡ 实跑 3
+  ✅ A2-selftest_anomaly_rules 声明 47 ≡ 实跑 47
+  ✅ A2-check_wxml_class_defined 声明 4 ≡ 实跑 4
+  ✅ A2-check_money_precision 声明 30 ≡ 实跑 30
+  ✅ A2-check_export_roundtrip 声明 53 ≡ 实跑 53
+  ✅ A2-selftest_opencash 声明 27 ≡ 实跑 27
+  ✅ A2-selftest_promo 声明 27 ≡ 实跑 27
+  ✅ A2-check_m3_style_b 声明 18 ≡ 实跑 18
+  ✅ A2-check_ai_pack 声明 49 ≡ 实跑 49
+  ✅ A2-check_preload_rule 声明 14 ≡ 实跑 14
+  ✅ A2-check_m1_engine_parity 声明 33 ≡ 实跑 33
+  ✅ A2-check_m1_diff_explain 声明 64 ≡ 实跑 64
+  ✅ A2-check_m2_forward_failclosed 声明 25 ≡ 实跑 25
+  ✅ A2-check_m2_energy_split 声明 22 ≡ 实跑 22
+  ✅ A2-check_m2_matrix_manage 声明 19 ≡ 实跑 19
+  ✅ A2-check_m2_matrix_pivot 声明 16 ≡ 实跑 16
+  ✅ A2-check_diag_engine 声明 72 ≡ 实跑 72
+  ✅ A2-check_m1_extra_fields 声明 33 ≡ 实跑 33
+  ✅ A2-check_three_cost 声明 25 ≡ 实跑 25
+  ✅ A2-check_copy_compliance 声明 24 ≡ 实跑 24
+  ✅ A2-check_m1_new_cards 声明 12 ≡ 实跑 12
+  ✅ A2-check_auto_queue 声明 29 ≡ 实跑 29
+  ✅ A2-check_page_top_bindings 声明 11 ≡ 实跑 11
+  ✅ A2-check_diag_facts_sync 声明 19 ≡ 实跑 19
+  ✅ A2-check_redline_sync 声明 19 ≡ 实跑 19
+  ✅ A2-check_diag_actions 声明 52 ≡ 实跑 52
+  ✅ A2-check_m2_input_box 声明 13 ≡ 实跑 13
+  ✅ A2-check_m2_semantic_diff 声明 14 ≡ 实跑 14
+  ✅ A2-check_m3_entry_naming 声明 28 ≡ 实跑 28
+  ✅ A2-check_m3_decision 声明 26 ≡ 实跑 26
+  ✅ A2-check_import_encoding 声明 23 ≡ 实跑 23
+  ✅ A2-check_revenue_daily 声明 54 ≡ 实跑 54
+  ✅ A2-check_revenue_page 声明 42 ≡ 实跑 42
+  ✅ A2-check_revenue_store 声明 35 ≡ 实跑 35
+  ✅ A2-check_revenue_manual 声明 59 ≡ 实跑 59
+  ✅ A2-check_card_live_cost 声明 86 ≡ 实跑 86
+  ✅ A2-check_card_find 声明 13 ≡ 实跑 13
+  ✅ A2-check_orphan_handler 声明 7 ≡ 实跑 7
+  ✅ A2-check_comment_safety 声明 7 ≡ 实跑 7
+  ✅ A2-check_r714_decisions 声明 20 ≡ 实跑 20
+  ✅ A2-check_sales_sample_facts 声明 10 ≡ 实跑 10
+  ✅ A2-check_r729_weighted_wiring 声明 27 ≡ 实跑 27
+  ✅ A2-check_island_back 声明 25 ≡ 实跑 25
+  ✅ A2-check_amort_switch_matrix 声明 48 ≡ 实跑 48
+  ✅ A2-check_amort_display_caliber 声明 25 ≡ 实跑 25
+  ✅ A2-check_archive_no_fake 声明 24 ≡ 实跑 24
+  ✅ A2-check_amort_invariants 声明 21 ≡ 实跑 21
+  ✅ A2-check_amort_metamorphic 声明 16 ≡ 实跑 16
+  ✅ A2-check_amort_disposal 声明 24 ≡ 实跑 24
+  ✅ A2-check_m3_card_roundtrip 声明 39 ≡ 实跑 39
+  ✅ A2-check_m3_margin_bands 声明 15 ≡ 实跑 15
+  ✅ A2-check_m3_page_behavior 声明 29 ≡ 实跑 29
+  ✅ A2-check_m3_storage_isolation 声明 40 ≡ 实跑 40
+  ✅ A2-check_m3_chain_clarity 声明 31 ≡ 实跑 31
+  ✅ A2-check_revenue_missing_cols 声明 22 ≡ 实跑 22
+  ✅ A2-check_bill_parse_prod_sync 声明 18 ≡ 实跑 18
+  ✅ A2-check_net_unit_parity 声明 13 ≡ 实跑 13
+  ✅ A2-check_dsi1_error_channel 声明 13 ≡ 实跑 13
+  ✅ A2-check_db_health_check 声明 18 ≡ 实跑 18
+  ✅ A2-consume_derive 声明 60 ≡ 实跑 60
+  ✅ A2-material_usage 声明 41 ≡ 实跑 41
+  ✅ A2-price_variance 声明 19 ≡ 实跑 19
+  ✅ A2-consume_store 声明 32 ≡ 实跑 32
+  ✅ A2-consume_dualwrite 声明 14 ≡ 实跑 14
+  ✅ A2-promo_calc 声明 131 ≡ 实跑 131
+
+===== A5 前提守卫（证明本守卫不是恒真） =====
+  ✅ A5-① 受守套件 152 个 ≥ 6（集合被改小即转红）
+  ✅ A5-② 声明行无受守集合外的多余 key
+  ✅ A6-① 历史面命中 9 份旧值陈述（HIST 排除确实生效）
+
+===== A7 单源不扩散 =====
+  ✅ A7-① 仅重启键一处自称本口径单源
+
+===== W 弱面：specs 内当前态引用与实跑不符（明示，不判红） =====
+  （无不符）
+  · 弱面共 0 条（只明示，不判红 —— 可能是子集/另一口径）
+  ✅ W-① 弱面扫描完成：0 条明示（弱面只提示、不判红）
+
+===== 套件断言数口径守卫结果：160 通过 / 0 失败 =====

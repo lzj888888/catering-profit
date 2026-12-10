@@ -1,0 +1,22 @@
+[
+ {
+  "n": "页面到位",
+  "ok": true,
+  "d": ""
+ },
+ {
+  "n": "回填前：规格售价为空",
+  "ok": true,
+  "d": "{\"priceYuanBefore\":\"\",\"hasResult\":true}"
+ },
+ {
+  "n": "点「填入规格售价」后：该格 = 7.24",
+  "ok": false,
+  "d": "{\"err\":\"Uncaught p.useSpecSuggest is not a function\"}"
+ },
+ {
+  "n": "回填后截图",
+  "ok": true,
+  "d": ""
+ }
+]

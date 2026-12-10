@@ -43,6 +43,10 @@ let entThrows = false;
 let seen = {};
 let cfg = null;
 let appStub = null;
+// 🔴 R898：按月份覆盖 getLedger 返回（默认只有 CUR_MONTH 是有账月）。
+//   用途：验证「切到历史月点扎账，扎的就是那个月」—— 需要该历史月**有账**（canArchive=true），
+//   而 B 段又需要同一月份**无账**（守 R298·C2）。同一份桩服务两个相反前提 ⇒ 用显式钩子，不许改默认值。
+let ledgerFor = {};
 
 // 建模 getLedger 两种返回：
 //   · 有账本月：带 account_id + result（真实账）
@@ -72,6 +76,7 @@ const mockApi = {
     if (name === 'getMonthList') return { list: [{ month: '2026-09' }, { month: '2026-10' }] };
     if (name === 'getLedger') {
       const m = params && params.month;
+      if (ledgerFor[m]) return ledgerFor[m];          // R898：显式覆盖（见 ledgerFor 注释）
       return m === CUR_MONTH ? LEDGER_CUR : LEDGER_OTHER;
     }
     return {};
@@ -144,6 +149,7 @@ function fresh(c) {
 }
 function reset() {
   seen = {}; entResp = null; entThrows = false;
+  ledgerFor = {};                       // R898：每个用例从「只有当月有账」开始，覆盖不跨用例泄漏
 }
 function flush() { return new Promise((r) => setTimeout(r, 5)); }
 
@@ -213,7 +219,15 @@ function expectedResult(ledger) {
   check('B-⑤ 🔴 无 account_id 月 ⇒ result 必须为 null（走空态卡，不渲染 0 账本）',
     p.data.result === null, 'result=' + JSON.stringify(p.data.result));
   check('B-⑥ 无账本月 ⇒ canArchive = false', p.data.canArchive === false);
-  check('B-⑦ 无账本月 ⇒ prevMonth 归档态也按无账本算', p.data.canArchivePrev === false);
+  // 🔴 R898：原 B-⑦ 断言「无账本月 ⇒ canArchivePrev = false」。该探测整块已删
+  //   （「扎账上月」按钮两家复核判定 100% 冗余），字段不再存在 ⇒ 断言改为守**删除本身**：
+  //   无账本月不得留下任何归档入口，且不得再多打一次 getLedger(上月)。
+  check('B-⑦ 无账本月 ⇒ 不残留任何归档入口（canArchivePrev 字段已随按钮删除）',
+    !('canArchivePrev' in p.data) && p.data.canArchive === false,
+    'canArchivePrev in data = ' + ('canArchivePrev' in p.data));
+  const prevProbe = (seen.calls || []).filter((c) => c.name === 'getLedger' && c.params.month === '2026-09');
+  check('B-⑧ 加载本月只打 1 次 getLedger（不再为「扎账上月」探测上月）',
+    prevProbe.length === 0, 'getLedger(2026-09)=' + prevProbe.length);
 
   // =====================================================
   // C · profitLabel / basisText 接线
@@ -271,19 +285,36 @@ function expectedResult(ledger) {
   reset();
   p = fresh(loadCfg());
   p.data.curMonth = CUR_MONTH;
-  p.data.prevMonth = '2026-10';
   await p.onArchive();
   await flush();
   let arc = (seen.calls || []).filter((c) => c.name === 'archiveMonth')[0];
   check('E-① 归档本月 ⇒ archiveMonth({month: 当前月, archive: true})',
     !!arc && arc.params.month === CUR_MONTH && arc.params.archive === true, arc ? JSON.stringify(arc.params) : '未调用');
 
+  // ⚠️ E-② 起全部用**独立实例**：它要 loadMonth('2026-10')，会把 p.data.curMonth 改掉，
+  //   而 E-③/E-④ 断言的是「当前月」= CUR_MONTH（2026-11）⇒ 共用 p 会让那两条假红。
   reset();
-  await p.onArchivePrev();
+  ledgerFor['2026-10'] = {
+    account_id: 'ACC_OCT', is_archive: false, switches: { inv: true },
+    result: { income_total_fen: 50000, expense_total_fen: 30000, gross_profit_fen: 20000,
+      gross_margin_pct: 40, operation_ref_profit_fen: 19000, total_factor_real_profit_fen: 19500,
+      profit_diff_fen: 500 },
+  };
+  const pOct = fresh(loadCfg());
+  pOct.data.months = ['2026-11', '2026-10'];
+  await pOct.loadMonth('2026-10');     // 老板自己把月份切到 10 月
+  check('E-② 历史月（2026-10）切过去后 canArchive 仍为 true（删掉上月按钮不丢能力）',
+    pOct.data.canArchive === true, 'canArchive=' + pOct.data.canArchive);
+  reset();
+  ledgerFor['2026-10'] = { account_id: 'ACC_OCT', is_archive: false, switches: {}, result: {} };
+  const pOct2 = fresh(loadCfg());
+  pOct2.data.curMonth = '2026-10';
+  await pOct2.onArchive();
   await flush();
-  let arcPrev = (seen.calls || []).filter((c) => c.name === 'archiveMonth')[0];
-  check('E-② 归档上月 ⇒ archiveMonth({month: 上月, archive: true})',
-    !!arcPrev && arcPrev.params.month === '2026-10' && arcPrev.params.archive === true, arcPrev ? JSON.stringify(arcPrev.params) : '未调用');
+  const arcHist = (seen.calls || []).filter((c) => c.name === 'archiveMonth')[0];
+  check('E-②b 切到 10 月点「扎账」⇒ 扎的就是 2026-10（不是"上个月"这种相对说法）',
+    !!arcHist && arcHist.params.month === '2026-10' && arcHist.params.archive === true,
+    arcHist ? JSON.stringify(arcHist.params) : '未调用');
 
   reset();
   await p.onUnarchive();
