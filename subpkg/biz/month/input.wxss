@@ -35,8 +35,6 @@
 .group-head { display: flex; justify-content: space-between; align-items: center; min-height: 88rpx; padding: 0; }
 .g-label { font-size: 30rpx; font-weight: 600; color: #2B2620; }
 .g-toggle { font-size: 28rpx; color: #1e3a5f; }
-/* 2026-09-20 改两行：行①细项名 + ×；行②金额（整行宽、带边框）
-   原一行三控件时金额框仅 220rpx，点中间数字易误删、边框不明显 —— 李老师真机反馈。 */
 /* R494：纵向收紧 —— 原 14rpx 上下留白 + 行间 12rpx，7 项累计近百 px 空白，李老师反馈「松散」。 */
 .sub-block { padding: 10rpx 0; border-top: 1rpx solid #F3ECDF; }
 /* ===== 🔴 R900：单行布局（李老师 2026-12-10「肯定是一行在一起肯定是最好了」）=====
@@ -77,7 +75,6 @@
 }
 /* 删除态 × 放行首（R900 新增；原 .btn-del 是行尾定位，两者共存互不影响） */
 .btn-del-head { width: 64rpx; min-height: 88rpx; height: 88rpx; line-height: 84rpx; font-size: 30rpx; }
-.sub-line1 { display: flex; align-items: center; gap: 10rpx; }
 .sub-item-inp {
   flex: 1; min-width: 0; font-size: 30rpx; color: #2B2620;
   padding: 10rpx 16rpx; background: #f7f9fc; border-radius: 10rpx;
@@ -95,13 +92,26 @@
   padding: 0; margin: 0; font-size: 30rpx; color: #c0392b; background: none;
 }
 .btn-del::after { display: none; }         /* 去掉小程序 button 默认边框 */
-.sub-line2 { display: flex; align-items: center; gap: 14rpx; margin-top: 8rpx; }
+/* 🔴 R905：`.sub-line2` 与 `.sub-line2 .val-input` 已删 —— R900 改单行后 wxml 里
+   没有任何 `.sub-line2`，这条后代选择器永远不会匹配（金额框现在由 `.sub-amt` 自带
+   padding/border/右对齐）。留着会让下一个人以为「金额框样式在这里」。 */
 .sub-amt-lbl { flex: 0 0 auto; font-size: 28rpx; color: #776C5E; }
-.sub-line2 .val-input {
-  flex: 1; width: auto; text-align: right; font-size: 34rpx;
-  padding: 12rpx 18rpx; border: 2rpx solid #DCD2C0; border-radius: 10rpx; background: #FFFDF8;
-}
 .group-ops { padding: 8rpx 0 16rpx; }
+/* 🔴 R905：`.field .lbl`（「直接消耗」那行的标签）全仓没有定义 ⇒ 吃默认 16px/#000；
+   app.wxss 已为 `.cell .lbl` / `.cell-inline .lbl` 定过 #5F564C，这里补齐同一档，
+   免得同一页里两处标签颜色/字号不一样（默认纯黑比设计稿硬一档）。 */
+.field .lbl { font-size: 30rpx; color: #5F564C; }
+/* 🔴 R905：「沿用上月」按钮（wxml 里 class="btn-mini"）**全仓从未定义过样式** ——
+   git log -S "btn-mini" -- "*.wxss" 零记录 ⇒ 一直渲染成微信默认的灰底按钮，
+   和本页米白底 + 墨蓝字完全不是一套。按 `.btn ghost` + `.btn-small` 的口径补齐，
+   不新造视觉语言（全宽、88rpx 触控、28rpx 字、墨蓝描边）。 */
+.btn-mini {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 88rpx; margin: 0;
+  padding: 0 24rpx; font-size: 28rpx; font-weight: 600;
+  color: #1e3a5f; background: #FFFDF8;
+  border: 2rpx solid #1e3a5f; border-radius: 12rpx;
+}
 /* R494b/c（2026-10-25）：「+ 添加细项 / - 删除细项」并排（李老师：两个动作同源，挨着才不乱）。
    ⚠️ 只在本行加 .group-ops-inline，不动全局 .group-ops —— 别处（沿用上月 / 清空佣金）仍是单按钮左对齐。
    ⚠️ button 默认带 auto 左右外边距，flex 里会被居中 ⇒ 必须 margin: 0 压掉。
@@ -135,10 +145,9 @@
 /*   ⚠️ 字号一律 ≥28rpx（AD-G1 硬规，门禁 selftest_ad_gates 的 G1 当场判红）。 */
 .tw-boundary { font-size: 28rpx; color: #1e3a5f; background: #F5EBD8; border-radius: 8rpx; padding: 12rpx 14rpx; margin-bottom: 12rpx; line-height: 1.6; }
 
-/* R85 · 费用侧营销项「取数路径」标注 */
-.exp-note { font-size: 28rpx; color: #776C5E; padding: 2rpx 0 6rpx 20rpx; line-height: 1.5; }
-.exp-note.promo { color: #b45309; }
-.promo-path { font-weight: 600; }
+/* 🔴 R905：`.exp-note` / `.exp-note.promo` / `.promo-path` 已删 —— R900 把行内注释
+   搬进组头「怎么填」后，wxml 零引用（营销组的取数路径改由 `.item-note-body.promo` +
+   `twPromoPathHint` 折叠块承载）。 */
 
 /* ===== 🔴 R900：组头「怎么填」入口 + 组级说明列表 =====
    Why：9 条科目说明原来各自挂在行下面（每条 20-50 字、占 1-2 行），一屏被切成十几段 ——
@@ -191,7 +200,6 @@
 
 .paste-ops { display: flex; justify-content: flex-end; gap: 16rpx; margin-top: 16rpx; }
 .paste-ops .btn-small { margin-top: 0; }
-.paste-ops .primary-btn { background: linear-gradient(135deg, #2a4e7c 0%, #162c49 100%); color: #fff; }
 /* ⚠️ 勿用旧橘黄（app.wxss 头部已声明「旧橘黄已全量下线」，2026-09-20 墨蓝主题 v2）；
    R85 曾误引入一次 ⇒ 由 tools/check_theme_color.js（R115）守。注释里也不写色值字面，免绊倒守卫。 */
 
@@ -261,19 +269,16 @@
 .dine-fast-line { display: flex; align-items: center; gap: 14rpx; }
 .dine-fast-inp { flex: 1; width: auto; font-size: 34rpx; }
 
-/* 分项渠道：两行（行①渠道名+× / 行②金额整行宽）
-   ⚠️ 不要退回「一行三列」：渠道名最长 9 字（个人/单位挂账消费），与金额框抢宽度会被挤成竖排；
-      两行后金额框 ≈ 满宽，也解决「输入框太窄、点中间数字容易误删」。 */
 .dine-item { padding: 10rpx 0; border-top: 1rpx solid #F3ECDF; }
-.dine-line1 { display: flex; align-items: center; }
 .dine-name {
   flex: 1 1 auto; min-width: 0; font-size: 30rpx; color: #2B2620; line-height: 1.5;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .dine-name.inp { padding: 12rpx 16rpx; background: #f7f9fc; border-radius: 10rpx; }
-.dine-note { font-size: 28rpx; color: #776C5E; line-height: 1.5; padding: 2rpx 0 6rpx 2rpx; }
-.dine-line2 { display: flex; align-items: center; margin-top: 8rpx; }
-.dine-line2 .val-input { flex: 1 1 auto; width: auto; text-align: right; font-size: 34rpx; }
+/* 🔴 R905：`.dine-line1` / `.dine-line2` / `.dine-line2 .val-input` / `.dine-note` 已删 ——
+   R901 把堂食渠道与外卖平台也改成一行（`.dine-row` + `.dine-name-cell`），这三个类
+   wxml 零引用，且 `.dine-note` 的行内渠道说明已搬进组头「怎么填」。
+   ⚠️ 保留 `.dine-amt`：它是 34rpx 的基准字号，单行态由 `.dine-row .dine-amt` 覆盖宽度。 */
 .dine-amt { flex: 1 1 auto; width: auto; font-size: 34rpx; text-align: right; }
 /* 🔴 R897：`.dine-qty`（有效订单数输入框）已随净额口径删除 —— 订单数不再录入、页面零引用。 */
 

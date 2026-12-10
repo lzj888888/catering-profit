@@ -816,6 +816,62 @@ check('G13-④ 「怎么填」是可点文字 => 字号 >=28rpx（AD G1 同档�
 check('G13-⑤ 折叠提示头（从哪抄）热区 >=88rpx 不回退',
   TALL.test(ruleOf('hint-fold-head')));
 
+// ===== G14 · 样式引用对账（R905）=====
+// 由来：R900~R904 连着 5 轮改 M1 布局，改完做了一次机械对账，当场抓到两类问题，
+//   而这两类**现有 375 个套件一个都抓不到**（门禁只管文案/结构/触控/编码，不管"类有没有样式"）：
+//     ① `.btn-mini`（「沿用上月」按钮）全仓**从未定义过样式**
+//        ⇒ 一直渲染成微信默认灰底按钮，与本页米白底+墨蓝字不是一套（git log -S 零记录）；
+//     ② 单行化后留下 8 个僵尸类（.sub-line1/.sub-line2/.sub-line2 .val-input/
+//        .dine-line1/.dine-line2/.dine-note/.exp-note/.promo-path/.primary-btn）。
+// 判据：页面引用的类必须有样式来源（本页 wxss 或 app.wxss）；本页 wxss 不许有没人引用的类。
+// ⚠️ 提取规则要小心两件事（第一版都踩过）：
+//   · `{{dineMode === 'detail'}}` 里的 'detail' 是**比较值**不是类名 ⇒ 只从三元分支取字面量；
+//   · 注释里写 `.foo` 不算定义 ⇒ 先剥 /* */ 再取选择器。
+const wStrip = (src) => src.split('/*').map((x, i) => (i === 0 ? x : x.slice(x.indexOf('*/') + 1))).join('');
+const classSetOf = (src) => {
+  const out = new Set();
+  const body = wStrip(src);
+  const re = /([^{}]+)[{]/g;
+  let mm;
+  while ((mm = re.exec(body))) {
+    const toks = mm[1].match(/[.][A-Za-z_][A-Za-z0-9_-]*/g) || [];
+    toks.forEach((t) => out.add(t.slice(1)));
+  }
+  return out;
+};
+const usedSetOf = (src) => {
+  const out = new Set();
+  const re = /class="([^"]*)"/g;
+  let mm;
+  while ((mm = re.exec(src))) {
+    const rawAttr = mm[1];
+    const exprs = rawAttr.match(/[{][{][\s\S]*?[}][}]/g) || [];
+    exprs.forEach((e) => {
+      const q = e.indexOf('?');
+      if (q < 0) return;                                  // 无三元 ⇒ 里面的字面量是比较值，不是类名
+      const branch = e.slice(q);
+      const lits = branch.match(/'([A-Za-z][A-Za-z0-9_-]*)'/g) || [];
+      lits.forEach((l) => out.add(l.replace(/'/g, '')));
+    });
+    const plain = rawAttr.replace(/[{][{][\s\S]*?[}][}]/g, ' ');
+    plain.split(/[ ]+/).filter(Boolean).forEach((c) => out.add(c));
+  }
+  return out;
+};
+const appCls = classSetOf(read("app.wxss"));
+const pageCls = classSetOf(dinWxss);
+const usedCls = usedSetOf(dinWxml);
+// 白名单：这两个是**故意的无样式钩子**，不是缺陷
+//   · copy-bar —— 纯容器，子元素（.btn.ghost.btn-small / .muted）各自带样式
+//   · subop-btn —— +添加细项/-删除细项 的语义钩子，布局由 .group-ops-inline .btn-small 给
+const KNOWN_UNSTYLED = ['copy-bar', 'subop-btn'];
+const unstyled = [...usedCls].filter((c) => !pageCls.has(c) && !appCls.has(c) && KNOWN_UNSTYLED.indexOf(c) < 0).sort();
+const deadSel = [...pageCls].filter((c) => !usedCls.has(c)).sort();
+check('G14-① 页面引用的 class 都有样式来源（本页 wxss / app.wxss；白名单 2 个纯钩子）',
+  unstyled.length === 0, unstyled.length ? '无样式: ' + unstyled.join(',') : '共 ' + usedCls.size + ' 个类');
+check('G14-② 本页 wxss 无僵尸类（定义了但 wxml 零引用）',
+  deadSel.length === 0, deadSel.length ? '僵尸: ' + deadSel.join(',') : '共 ' + pageCls.size + ' 个类');
+
 console.log('');
 console.log('===== 门禁预检 =====');
 check('K11 双副本逐字一致', terms === termsSpec);
