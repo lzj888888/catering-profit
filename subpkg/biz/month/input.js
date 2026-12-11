@@ -103,9 +103,12 @@ Page({
       //   症状：「怎么填？点开看口径」/「收起口径」的引导文字变空白、小计后缀（「食材合计」的「合计」）
       //   与预设项提示前缀（「还没加的有：」）消失。守卫 check_page_terms 已补上防复发。
       // R234/J1：通用「行内提示折叠」引导语（R906 起不再有独立的「口径」入口）
-      hintFoldShow: TERMS.ledger.hintFoldShow,
+      // R907：M1 不再用通用的「怎么填？点开看说明」——四处折叠入口已各自命名（段级/从哪抄/推广费/一次性投入）。
+      //   该键仍被菜品卡片页使用，故 terms 里保留。
       hintFoldSection: TERMS.ledger.hintFoldSection,     // R906：段级口径标签（原与组内同名）
       hintFoldCopyFrom: TERMS.ledger.hintFoldCopyFrom,   // R906：从收银系统哪儿抄
+      hintFoldPromoFrom: TERMS.ledger.hintFoldPromoFrom, // R907：推广费从哪儿扣
+      hintFoldAsset: TERMS.ledger.hintFoldAsset,         // R907：一次性投入怎么算
       hintFoldHide: TERMS.ledger.hintFoldHide,
       classTotalSuffix: TERMS.ledger.classTotalSuffix,
       // R900：组头「怎么填」入口文案（注释从逐行占位改为组级展开）

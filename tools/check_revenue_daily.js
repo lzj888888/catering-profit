@@ -266,13 +266,20 @@ ok('F-⑦ keys 从映射表派生（单源）：改映射即改公式，不存�
   })(),
   'derived=' + R.M1_DINEIN_KEYS.join(','));
 
-ok('F-⑧ M1 记账页那条红线还在（「首页营业收入别直接抄」「充值不算收入」）——'
+// 🔴 R907 改判据口径：这三条红线原来钉死在 `dineMode.fastHint` 一段里。
+//   R907 按「一条规则只出现一次」重排文案 —— 「充值不算收入 / 按消费那天算」挪进堂食口径
+//   （快速模式看不到渠道说明，所以规则必须落在两模式都可见的口径里），fastHint 只留「从哪抄」。
+//   判据要守的是**这三条红线还在页面上**（两套口径的立论依据），不是必须写在同一段。
+//   ⇒ 改成 fastHint + dine_in 口径合并判。
+ok('F-⑧ M1 记账页那三条红线还在（别抄首页营业收入 / 充值不算收入 / 按消费那天算）——'
   + '它是我们两套口径的依据，删了就等于失去立论',
   (() => {
     const fh = (TERMS.ledger.dineMode || {}).fastHint || '';
-    return fh.indexOf('别直接抄') >= 0
-      && fh.indexOf('顾客充值的钱不算收入') >= 0
-      && fh.indexOf('按消费那天算') >= 0;
+    const sc = ((TERMS.ledger.incomeScope || {}).dine_in) || '';
+    const all = fh + sc;
+    return /别(直接)?抄/.test(fh)
+      && /充值/.test(all) && /不算收入/.test(all)
+      && /消费/.test(all) && /到账/.test(all);
   })());
 
 ok('F-⑨ 解析器头注必须指向 M1 依据（防后人删了依据只留公式）',

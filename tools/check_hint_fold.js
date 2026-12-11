@@ -329,12 +329,19 @@ if (termsCopy && terms && termsCopy === terms) {
 } else {
   no('D1', 'terms.js 与 specs 副本不一致（K11：必须 cp + md5 相同）');
 }
-for (const k of ['hintFoldShow', 'hintFoldHide']) {
-  const inTerms = new RegExp('\\n\\s*' + k + '\\s*:').test(terms || '');
-  const inMap = new RegExp('^\\s*' + k + '\\s*:\\s*TERMS\\.', 'm').test(js || '');
-  if (inTerms && inMap) ok('D2-' + k, `${k} 在 terms 源与页面 t:{} 均登记`);
-  else no('D2-' + k, `${k} 登记不全（terms=${inTerms} / 页面映射=${inMap}）⇒ 漏映射会静默空白`);
+// 🔴 R907 改判据方向（不是放宽）：原来固定要求 hintFoldShow / hintFoldHide 两个键都映射。
+//   M1 已不再用通用的「怎么填？点开看说明」—— 四处折叠入口各自命名（这一段怎么记 / 从哪抄 /
+//   推广费从哪儿扣 / 一次性投入怎么算）⇒ 固定清单会误报「漏映射」。
+//   改成**按使用面判**：wxml 里出现的每个 t.hintFoldXxx 都必须 terms 有 + 页面 t:{} 有映射。
+//   ⚠️ 这比原来更严：原来只认死两个键，新写法盯着**实际用到的每一个**，新增键漏映射立刻红。
+const usedFoldKeys = [...new Set((wxml.match(/t[.]hintFold[A-Za-z]+/g) || []).map((x) => x.slice(2)))];
+for (const k of usedFoldKeys) {
+  const inTerms = new RegExp('[\\n\\s]*' + k + '\\s*:').test(terms || '');
+  const inMap = new RegExp('^\\s*' + k + '\\s*:\\s*TERMS[.]', 'm').test(js || '');
+  if (inTerms && inMap) ok('D2-' + k, `${k} 在 wxml 里被引用，terms 与页面 t:{} 均已登记`);
+  else no('D2-' + k, `${k} 在 wxml 里被引用，但登记不全（terms=${inTerms} / 页面映射=${inMap}）⇒ 会静默空白`);
 }
+if (!usedFoldKeys.length) no('D2-空', 'wxml 里一个 t.hintFold* 都没扫到 ⇒ 扫描面可疑（要么真没有折叠块，要么正则失效）');
 
 // ===================== S 组：自失效护栏（R182）=====================
 section('S 组 · 自失效护栏（扫描面非退化 + 关键锚点在场）');

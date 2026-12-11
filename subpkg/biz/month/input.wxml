@@ -304,7 +304,7 @@
       <!-- R900：营销组的「推广费去哪看 / 佣金怎么分列」原来嵌在行内注释里，随注释一起搬到本区 -->
       <view wx:if="{{g.hasPromo}}" class="hint-fold">
         <view class="hint-fold-head" data-key="twPromoPathHint" bindtap="onToggleHintFold">
-          <text class="hint-fold-guide">{{hintFold.twPromoPathHint ? t.hintFoldHide : t.hintFoldShow}}</text>
+          <text class="hint-fold-guide">{{hintFold.twPromoPathHint ? t.hintFoldHide : t.hintFoldPromoFrom}}</text>
           <text class="hint-fold-arrow">{{hintFold.twPromoPathHint ? '▾' : '▸'}}</text>
         </view>
         <view class="hint-fold-body" wx:if="{{hintFold.twPromoPathHint}}">{{t.twPromoPathHint}}</view>
@@ -405,7 +405,7 @@
   <view class="cm-sub">{{t.cmAssetTitle}}</view>
   <view class="hint-fold">
     <view class="hint-fold-head" data-key="cmAssetHint" bindtap="onToggleHintFold">
-      <text class="hint-fold-guide">{{hintFold.cmAssetHint ? t.hintFoldHide : t.hintFoldShow}}</text>
+      <text class="hint-fold-guide">{{hintFold.cmAssetHint ? t.hintFoldHide : t.hintFoldAsset}}</text>
       <text class="hint-fold-arrow">{{hintFold.cmAssetHint ? '▾' : '▸'}}</text>
     </view>
     <view class="hint-fold-body" wx:if="{{hintFold.cmAssetHint}}">{{t.cmAssetHint}}</view>

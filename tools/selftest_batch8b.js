@@ -184,7 +184,9 @@ check('G5 有 onPickDineMode 切换方法', /onPickDineMode\(e\)/.test(dinJs));
 check('G5 有 decorateDineRows（预设渠道固定不可编辑）', /decorateDineRows\(rows\)/.test(dinJs));
 check('G5 模式只存本地、不动后端契约', /DINE_MODE_KEY/.test(dinJs) && /wx\.setStorageSync\(this\.dineModeKey\(\)/.test(dinJs));
 
-check('G6 标注：储值充值不算收入', terms.includes('储值充值不算收入'));
+// 🔴 R907：措辞可换（渠道说明改说填法，规则挪进堂食口径），规则本身必须在。
+check('G6 标注：储值充值不算收入（R907 后由堂食口径承载，措辞三选一）',
+  /储值充值不算收入|充值预收的钱不算收入|不包括会员充值预收/.test(terms));
 check('G6 标注：团购钱结算在平台', terms.includes('结算在美团/抖音平台'));
 check('G6 口径：收回挂账的回款不算营收（R906 去重后由「挂账」渠道说明承载，两种说法都认）',
   /挂账的回款|收回欠款/.test(terms));
