@@ -196,6 +196,9 @@ R912（2026-12-11，**讨论轮 · 零代码 · 已冻结**）：角色与权限
 
 R912b（2026-12-12 00:10，`2d4f861`，dev 已推）：**删对账页**（`subpkg/tools/recon` 整页 + `reconDerive`/`consumeDerive`/`materialUsage`/`priceVariance`/`consumeStore` 五个 utils + 5 个专属守卫 + 4 个依赖 reconDerive 的守卫）；**渠道营收改名「营收对得上吗」**并补回误删的 `revenue.reconOk/reconBad`、修外卖导入后「去对账」死跳转；门禁 **375→365 全绿**。判断依据（含"为什么不做采购耗用对照"、防重做清单、本次踩坑）见 `review/DECISION_2026-12-11_不做采购耗用对照.md`。
 
+R912c（2026-12-12 01:47，`b020a0c`，dev 已推）：**删营收对账模块**（`subpkg/biz/revenue` + `revenue/manual` 两页 8 文件 + 6 个专属守卫 + terms 的 `revenue` 整段 56 行双副本）。判断：它答的是「钱有没有记漏」（出纳视角），老板三轮追问后定性——老板问的「生意好但钱少」是**成本吃掉**，由月度利润页回答。门禁 **365→359 全绿**。
+　⚠️ **云函数侧挂账**：`importSalesBill` 里约 200 行只为该页服务（`revenue_get`/`revenue_save_manual`/日报表识别与落库 + `revenueDailyParse.js`/`revenueStore.js` + `revenue_batch` 集合）—— 需单独一轮清理，理由见 `review/DECISION_2026-12-11_不做采购耗用对照.md` §7.3。
+
 **未完成（产品未稳定，不碰上线）**：
 - 小程序**整体重跑一遍**（李老师发起，逐页走查、该修就修）——机器可查部分已扫完，**真机逐页走查仍待李老师**
 - 真机测试、外部销量样例（美团/京东）；按钮无反馈的静态与导出链路排查已完成，真机手感仍需验证
