@@ -2,7 +2,7 @@
 // 运行： node tools/check_hub_icons.js      （EXIT 0 = 全绿）
 //
 // 背景（李老师 2026-11-25）：「每个都是一个字做的 LOGO，感觉有点单薄，整体页面有点素，
-//   全是文字感」⇒ 7 个单字图标换成线性 PNG + 每张卡挂一枚**带真实语义**的状态徽标。
+//   全是文字感」⇒ 6 个单字图标换成线性 PNG + 每张卡挂一枚**带真实语义**的状态徽标。
 //
 // 为什么必须机器守（失效全是静默的，界面照渲染、零报错）：
 //   · 图标文件被 .gitignore 漏掉 / 误删 ⇒ `<image src>` 加载失败，图标块变空白渐变方块；
@@ -12,8 +12,8 @@
 //   · 生成脚本被删/关键函数被改 ⇒ 图标不再可复现，下次换配色只能手画。
 //
 // 判据：
-//   A 资源面：7 个 PNG 存在、非空、PNG 魔数正确；生成脚本在场且含 7 个 draw_* 函数
-//   B 接线面：wxml 的 `<image class="hub-ico-img" src="{{t.icoXxx}}">` 恰好 7 处，
+//   A 资源面：6 个 PNG 存在、非空、PNG 魔数正确；生成脚本在场且含 6 个 draw_* 函数
+//   B 接线面：wxml 的 `<image class="hub-ico-img" src="{{t.icoXxx}}">` 恰好 6 处，
 //             且每个 icoXxx 的 terms 路径都指向 A 里真实存在的文件
 //   C 徽标面：5 个徽标键 double-check（terms 双副本 + hub.js t:{} 登记 + wxml 真引用）
 //   D 反恒真：造坏路径 / 去掉 image 的影子样本必须判红，证明判据不是恒真
@@ -32,7 +32,7 @@
   };
   // R912b：icoRecon 已随对账卡删除（见 review/DECISION_2026-12-11_不做采购耗用对照.md）
   const ICON_KEYS = ['icoMaterial', 'icoCard', 'icoTakeaway', 'icoGroupon',
-    'icoReview', 'icoRevenue', 'icoPromo'];
+    'icoReview', 'icoPromo'];
   const BADGE_KEYS = ['badgeDone', 'badgeTodo', 'badgeBuilt', 'badgeTool', 'badgeData'];
 
   let pass = 0, failN = 0;
@@ -51,15 +51,15 @@
   const hub = terms.hub || {};
   const genSrc = read(P.gen);
 
-  console.log('\n===== A · 资源面（7 个 PNG + 生成脚本可复现）=====');
+  console.log('\n===== A · 资源面（6 个 PNG + 生成脚本可复现）=====');
   const missing = ICON_KEYS.filter((k) => {
     const rel = hub[k];
     if (typeof rel !== 'string' || rel.indexOf('/images/hub/') !== 0) return true;
     const fp = path.join(ROOT, rel);
     return size(fp) < 100;
   });
-  check('A-① 7 个图标 terms 路径都是 /images/hub/*.png 且文件非空',
-    missing.length === 0, missing.length ? ('缺/坏：' + missing.join(',')) : '7/7 在位');
+  check('A-① 6 个图标 terms 路径都是 /images/hub/*.png 且文件非空',
+    missing.length === 0, missing.length ? ('缺/坏：' + missing.join(',')) : '6/6 在位');
   const pngOk = ICON_KEYS.filter((k) => {
     const fp = path.join(ROOT, hub[k]);
     try {
@@ -67,14 +67,14 @@
       return b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
     } catch (e) { return false; }
   }).length;
-  check('A-② 7 个文件都是真 PNG（魔数 89 50 4E 47，不是空壳/文本文件）',
-    pngOk === 7, pngOk + '/7');
+  check('A-② 6 个文件都是真 PNG（魔数 89 50 4E 47，不是空壳/文本文件）',
+    pngOk === 6, pngOk + '/6');
   const drawFns = ICON_KEYS.filter((k) => {
     const fn = 'draw_' + k.replace(/^ico/, '').toLowerCase();
     return genSrc.indexOf('def ' + fn + '(') >= 0;
   });
-  check('A-③ 生成脚本含 7 个 draw_* 函数（图标可复现，非手画黑盒）',
-    drawFns.length === 7, drawFns.length + '/7');
+  check('A-③ 生成脚本含 6 个 draw_* 函数（图标可复现，非手画黑盒）',
+    drawFns.length === 6, drawFns.length + '/6');
   check('A-④ 生成脚本产出目录指向 images/hub（的路径与实际一致）',
     genSrc.indexOf("'images', 'hub'") >= 0 || genSrc.indexOf('images/hub') >= 0);
 
@@ -84,18 +84,18 @@
     const re = new RegExp('<image[^>]*class="hub-ico-img"[^>]*src="\\{\\{t\\.' + k + '\\}\\}"');
     return re.test(wxml);
   });
-  check('B-① 7 个图标全部用 <image class="hub-ico-img" src="{{t.icoXxx}}"> 接线（没退回单字插值）',
-    wired.length === 7, wired.length + '/7');
+  check('B-① 6 个图标全部用 <image class="hub-ico-img" src="{{t.icoXxx}}"> 接线（没退回单字插值）',
+    wired.length === 6, wired.length + '/6');
   const imgTotal = (wxml.match(/<image[^>]*class="hub-ico-img"/g) || []).length;
-  check('B-② hub.wxml 里 hub-ico-img 恰好 7 处（多一张少一张都判红）',
-    imgTotal === 7, '实际 ' + imgTotal + ' 处');
+  check('B-② hub.wxml 里 hub-ico-img 恰好 6 处（多一张少一张都判红）',
+    imgTotal === 6, '实际 ' + imgTotal + ' 处');
   // 每个路径解析到真文件
   const resolved = ICON_KEYS.filter((k) => {
     const rel = hub[k];
     return typeof rel === 'string' && fs.existsSync(path.join(ROOT, rel));
   });
-  check('B-③ 7 个 terms 路径都能解析到磁盘文件（写错一个字母 ⇒ 图标静默空白）',
-    resolved.length === 7, resolved.length + '/7');
+  check('B-③ 6 个 terms 路径都能解析到磁盘文件（写错一个字母 ⇒ 图标静默空白）',
+    resolved.length === 6, resolved.length + '/6');
   // 单字回退侦测：hub-ico 块里不该再有 {{t.icoXxx}} 直接当文字渲染
   const nakedIco = (wxml.match(/<view class="hub-ico[^"]*">\{\{t\.ico\w+\}\}<\/view>/g) || []).length;
   check('B-④ 没有把 {{t.icoXxx}} 直接塞进 hub-ico 当文字（R758 前的单字形态）',

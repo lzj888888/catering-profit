@@ -117,22 +117,6 @@ const hasXls = Array.isArray(extTake) && extTake.indexOf('xls') >= 0;
 console.log((hasXls ? '✅' : '⚠️ ') + 'B-② 是否也放行 xls（后端 OLE 可解；未硬要求，只提示）'
   + ' ｜ ' + (hasXls ? '已放行' : '未放行 —— 老 .xls 仍需改后缀'));
 
-const srcRev = fs.readFileSync(REVENUE, 'utf8');
-const extRev = extListOf(srcRev);
-ok('B-③ 营收导入 picker 同样不得窄于后端能力', !!extRev && judgeExt(extRev).ok,
-  extRev ? judgeExt(extRev).why : '抽不到');
-
-// ===================== C 组：两处 picker 不许「一处宽一处窄」而无人知 =====================
-console.log('\n=== C 组 跨入口一致性 ===');
-const onlyInTake = (extTake || []).filter((x) => (extRev || []).indexOf(x) < 0);
-const onlyInRev = (extRev || []).filter((x) => (extTake || []).indexOf(x) < 0);
-console.log('ℹ️  C-① 差异（仅销量页）: ' + (onlyInTake.join(',') || '无')
-  + ' ｜ 差异（仅营收页）: ' + (onlyInRev.join(',') || '无'));
-ok('C-② 两处 picker 都至少覆盖 csv|xlsx 基线',
-  judgeExt(extTake).ok && judgeExt(extRev).ok);
-
-// ===================== D 组：判据有牙（变异自证，不写盘） =====================
-console.log('\n=== D 组 判据自证（喂变异体，必须转红）===');
 const mutated = "const res = await wx.chooseMessageFile({ count: 1, type: 'file', extension: ['xlsx'] });";
 const jMut = judgeExt(extListOf(mutated));
 ok('D-① 变异回退成只有 xlsx ⇒ 判据必须红（否则本守卫是假绿）', jMut.ok === false, jMut.why);

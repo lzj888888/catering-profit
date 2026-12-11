@@ -241,7 +241,7 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
   const idxJs2 = fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/index.js'), 'utf8');
   ok('B-⑬ 单 hub 卡 goPromo + 两工具页内互跳（不破坏宫格布局）',
     /goPromo\(\)/.test(hubJs) && /bindtap="goPromo"/.test(hubWxml)
-      && (hubWxml.match(/class="hub-card"/g) || []).length === 7
+      && (hubWxml.match(/class="hub-card"/g) || []).length === 6
       && /goStress\(\)/.test(idxJs2) && /pw-gostress/.test(idxWxml)
       && /goConvert\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/stress.js'), 'utf8')));
 

@@ -320,10 +320,6 @@ const CASES = [
   { key: 'check_m3_entry_naming', rel: 'tools/check_m3_entry_naming.js' },  // 28 条（R615 入口归属/命名一致；R707 判据反转：A-① M3 不许有导入卡 + A-①b 反恒真、A-② 升级成守全部卡都有语、A-④/④b/④c 入口搬到排行榜并验首屏位置、B-② 反向断言死登记、B-③b goImport 悬空检测）   // 23 条（A 9 + B 7 + C 7 卡名≡页标题）
   { key: 'check_m3_decision', rel: 'tools/check_m3_decision.js' },           // 23 条（A 10 + B 13）
   { key: 'check_import_encoding', rel: 'tools/check_import_encoding.js' },   // 23 条（A 10 + B 8 + C 5）
-  { key: 'check_revenue_daily', rel: 'tools/check_revenue_daily.js' },       // 54 条（A 4 + B 11 + C 3 + D 5 + E 11 + F 9 + G 11 覆盖范围算法）
-  { key: 'check_revenue_page', rel: 'tools/check_revenue_page.js' },         // 42 条（A 12 + B 12 + C 6 + D 4 + F 8 覆盖范围装配）
-  { key: 'check_revenue_store', rel: 'tools/check_revenue_store.js' },       // 35 条（A 5 结构 + B 18 行为 + C 4 红线 + D 8 接线）
-  { key: 'check_revenue_manual', rel: 'tools/check_revenue_manual.js' },     // 59 条（A 5 结构 + B 10 口径真跑 + C 7 老板能力 + D 5 落库 + E 15 分次填与上月参考 + F 9 真跑分支 + G 8 拍照当参考）
   { key: 'check_card_live_cost', rel: 'tools/check_card_live_cost.js' },      // 86 条（R746：P-⑥ 变异体喂回判据 + P-⑦ 判据一致性；A 5 结构 + B 4 引擎单源 + C 8 不打扰 + D 5 接线 + E 11 还差哪个数 + F 6 团购价归位 + G 11 排第几 + H 5 真机实测 + I 6 品类模板 + J 4 二次实测 + K 5 排版 + L 5 单价口径 + M 5 进货价主显 + L 接缝拆 3（五层链路））
   { key: 'check_card_find', rel: 'tools/check_card_find.js' },          // 13 条（A 6 置顶入口 + B 5 搜索面 + C 2 上限前提）
   { key: 'check_orphan_handler', rel: 'tools/check_orphan_handler.js' },   // 7 条（扫描面 2 + 孤儿零命中 1 + 非恒真 1 + E 死链 2 + F 反向孤儿 1）
@@ -349,7 +345,6 @@ const CASES = [
   { key: 'check_m3_page_behavior', rel: 'tools/check_m3_page_behavior.js' },      // 29 条（编辑页行为）
   { key: 'check_m3_storage_isolation', rel: 'tools/check_m3_storage_isolation.js' }, // 40 条（本地存储隔离）
   { key: 'check_m3_chain_clarity', rel: 'tools/check_m3_chain_clarity.js' },      // 28 条（链条清晰度；R912b 删对账页条目后 31→28）
-  { key: 'check_revenue_missing_cols', rel: 'tools/check_revenue_missing_cols.js' }, // 22 条（R746：营收缺列 fail-closed，含变异回灌）
   { key: 'check_bill_parse_prod_sync', rel: 'tools/check_bill_parse_prod_sync.js' }, // 18 条（R746：生产 parseBillMatrix 真表 9081 分 + 同源 + 变异）
   { key: 'check_net_unit_parity', rel: 'tools/check_net_unit_parity.js' }, // 13 条（R747：参数化对拍 5副本等价 + 差异可解释 + 误传陷阱 + 变异）
   { key: 'check_dsi1_error_channel', rel: 'tools/check_dsi1_error_channel.js' }, // 13 条（R747：行级错误走 ok diagnosis + api.js 全局不动 + 变异）

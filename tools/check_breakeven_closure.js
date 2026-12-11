@@ -1,4 +1,4 @@
-// tools/check_breakeven_closure.js —— 第 335 套件（R823）
+// tools/check_breakeven_closure.js —— 第 329 套件（R823）
 //
 // 守：M1 结果页保本线卡上并排摆出的三个数（盈亏平衡点 / 达标营业额 / 安全垫）必须自洽，
 //     且**引擎算出来的数能被独立公式重算出来**。

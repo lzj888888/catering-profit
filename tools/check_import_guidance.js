@@ -30,8 +30,6 @@ function ok(name, cond, detail) {
 
 const TK_SRC = fs.readFileSync(TK_PAGE, 'utf8');
 const TK_W = fs.readFileSync(TK_WXML, 'utf8');
-const RV_W = fs.readFileSync(RV_WXML, 'utf8');
-const RV_J = fs.readFileSync(RV_PAGE, 'utf8');
 const TERMS = require(TERMS_P).TERMS;
 const api = require(path.join(ROOT, 'utils/api.js'));
 
@@ -188,36 +186,14 @@ function reset() { calls.upload = 0; calls.cloudCall = 0; calls.toasts = []; }
   }
   ok('C-④ 外卖页：预告在「选文件」按钮之前（点之前才看得到）',
     hintBeforePick(TK_W, 'onChooseFile'), 'hint→btn 顺序=' + hintBeforePick(TK_W, 'onChooseFile'));
-  ok('C-⑤ 渠道营收页：预告在「选文件」按钮之前',
-    hintBeforePick(RV_W, 'onChoose'), 'hint→btn 顺序=' + hintBeforePick(RV_W, 'onChoose'));
   ok('C-⑥ 反恒真：影子样本「预告在按钮之后」必须判红',
     !hintBeforePick('<button bindtap="onChoose"></button><view>{{t.importWechatHint}}</view>', 'onChoose'),
     '影子样本已证伪');
 
   // 两页都得引用单源，不许各自写一份字面量（否则改一处漏一处）
   const inlineTK = /(先把\s*Excel|文件传输助手)/.test(TK_W);
-  const inlineRV = /(先把\s*Excel|文件传输助手)/.test(RV_W);
-  ok('C-⑦ 两页都引单源，正文不内联这句文案（内联 = 改一处漏一处）',
-    !inlineTK && !inlineRV, '外卖内联=' + inlineTK + ' 营收内联=' + inlineRV);
 
   // ============ D 组：⑦ 渠道营收补齐两块指引 ============
-  console.log('\n===== D 组 · 渠道营收页的「去哪拿表 / 要哪些列」 =====');
-  ok('D-① 有「去哪拿表」折叠块（data-key=revWhere）',
-    RV_W.indexOf('data-key="revWhere"') >= 0, '');
-  ok('D-② 有「要哪些列」折叠块（data-key=revCols）',
-    RV_W.indexOf('data-key="revCols"') >= 0, '');
-  ok('D-③ 折叠靠既有 hintFold 机制（页面有 hintFold 状态 + onToggleHintFold）',
-    RV_J.indexOf('hintFold') >= 0 && /onToggleHintFold\s*\(/.test(RV_J), '');
-  ok('D-④ 页面把新文案都映射进 t（少一个 key 页面就是空白，且不报错）',
-    ['pickWhereTitle', 'pickWhereBody', 'pickColsTitle', 'pickColsBody', 'importWechatHint']
-      .every((k) => RV_J.indexOf(k) >= 0), '');
-  const colsBody = TERMS.revenue && TERMS.revenue.pickColsBody;
-  ok('D-⑤ 🔴 列名说明必须点出「日期 / 班次 / 现金」三列 —— 那是 SIG 签名，缺一列就认不出表',
-    !!colsBody && colsBody.indexOf('日期') >= 0 && colsBody.indexOf('班次') >= 0 && colsBody.indexOf('现金') >= 0,
-    colsBody ? colsBody.slice(0, 30) + '…' : '缺失');
-  ok('D-⑥ 反恒真：影子样本「只说要有列、不点名三列」必须判红',
-    !((s) => s.indexOf('日期') >= 0 && s.indexOf('班次') >= 0 && s.indexOf('现金') >= 0)('只要有几列就行，缺的留空'),
-    '影子样本已证伪');
 
   console.log('\n' + '='.repeat(60));
   console.log('===== 导入引导守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');

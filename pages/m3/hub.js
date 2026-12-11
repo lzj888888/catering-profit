@@ -27,9 +27,6 @@ Page({
       // 🔴 R707：「销量表导入」卡已从本页移除（导入是动作、不是目的地）⇒
       //   importTitle / importSub / icoImport 三项**不再登记**，terms 里的同名键也已删。
       //   导入入口挪到「外卖每单赚多少」（页内 tab2）与「菜品赚多赚少排行榜」（首屏按钮）。
-      revenueTitle: TERMS.hub.revenueTitle,
-      revenueSub: TERMS.hub.revenueSub,
-      icoRevenue: TERMS.hub.icoRevenue,
       takeawayTitle: TERMS.hub.takeawayTitle,
       takeawaySub: TERMS.hub.takeawaySub,
       grouponTitle: TERMS.hub.grouponTitle,
@@ -42,7 +39,6 @@ Page({
       takeawayShort: TERMS.hub.takeawayShort,
       grouponShort: TERMS.hub.grouponShort,
       reviewShort: TERMS.hub.reviewShort,
-      revenueShort: TERMS.hub.revenueShort,
       countPrefix: TERMS.card.countPrefix,
       countSuffix: TERMS.card.countSuffix,
       // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
@@ -64,7 +60,6 @@ Page({
       icoTakeaway: TERMS.hub.icoTakeaway,
       icoGroupon: TERMS.hub.icoGroupon,
       icoPromo: TERMS.hub.icoPromo,
-      icoRevenue: TERMS.hub.icoRevenue,
       promoTitle: TERMS.hub.promoTitle,
       promoSub: TERMS.hub.promoSub,
       icoReview: TERMS.hub.icoReview,
@@ -148,7 +143,7 @@ Page({
   goMaterial() { wx.navigateTo({ url: '/subpkg/biz/material/index' }); },
   goTakeaway() { wx.navigateTo({ url: '/subpkg/biz/takeaway/index' }); },
   // 🔴 R616：渠道营收 —— 选收款日报 → 出「经营营收 + 现金流入 + 差额桥」。只读，不写库。
-  goRevenue() { wx.navigateTo({ url: '/subpkg/biz/revenue/index' }); },
+  // 🔴 R912c：goRevenue 已删（营收对账两个页面整块下线）—— 见 review/DECISION_2026-12-11_不做采购耗用对照.md §七
   goGroupon() { wx.navigateTo({ url: '/subpkg/biz/groupon/index' }); },
   // 🔴 R912b：对账页（recon）已整页删除 —— 判断依据见 review/DECISION_2026-12-11_不做采购耗用对照.md
   //   别再把它加回来：要盘点 + 跨 M1/M3 + 算出来不能归因，三条硬伤。

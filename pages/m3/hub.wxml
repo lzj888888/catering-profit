@@ -127,12 +127,9 @@
       <text class="hub-desc">{{t.reviewShort}}</text>
     </view>
 
-    <view class="hub-card" bindtap="goRevenue" hover-class="hub-card-tap">
-      <view class="hub-ico hub-ico-revenue"><image class="hub-ico-img" src="{{t.icoRevenue}}" mode="aspectFit" aria-hidden="true"/></view>
-      <text class="hub-name">{{t.revenueTitle}}</text>
-      <text class="sb-badge na hub-badge-grid">{{t.badgeData}}</text>
-      <text class="hub-desc">{{t.revenueShort}}</text>
-    </view>
+    <!-- 🔴 R912c：营收对账卡已删除（渠道营收/手填两个页面整块下线）——
+         它回答的是"钱有没有记漏"（出纳视角），不是老板的经营问题。
+         判断过程见 review/DECISION_2026-12-11_不做采购耗用对照.md §七 -->
 
     <!-- 🔴 R912b：对账卡已删除（recon 页整页下线）—— 见 review/DECISION_2026-12-11_不做采购耗用对照.md
          注意 .hub-ico-recon 样式仍被下面的活动卡复用，不要一并删 -->

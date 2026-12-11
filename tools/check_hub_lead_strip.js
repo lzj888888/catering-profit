@@ -169,12 +169,12 @@
   const gridZone = wxml.slice(iGrid);
   const leadCards = countOf(leadZone, 'class="hub-card"');
   const gridCards = countOf(gridZone, 'class="hub-card"');
-  check('A-③ 横条里恰好 2 张卡、宫格里 5 张（横条不许吞掉工具卡，也不许只剩 1 张）',
-    leadCards === 2 && gridCards === 5 && totalCards === 7,
+  check('A-③ 横条里恰好 2 张卡、宫格里 4 张（横条不许吞掉工具卡，也不许只剩 1 张）',
+    leadCards === 2 && gridCards === 4 && totalCards === 6,
     'lead=' + leadCards + ' grid=' + gridCards + ' 总=' + totalCards);
   // 卡片类名不许变成 "hub-card xxx"：S2/G4 按字面量数卡数，多一个类就数到 0
   check('A-④ 卡片仍是**单类名** `class="hub-card"`（加了第二个类 ⇒ check_hub_guide S2 数到 0 ⇒ 误报丢卡）',
-    totalCards === 7, '字面量命中 ' + totalCards + ' 处');
+    totalCards === 6, '字面量命中 ' + totalCards + ' 处');
   // 三行文字必须包进一组，否则 flex 会把 name/count/desc 排成三列
   const nMain = countOf(leadZone, 'class="hub-main"');
   check('A-⑤ 两张横条卡各自用 `.hub-main` 把标题/卡数/描述包成一组（不包 ⇒ 三行文字被 flex 排成三列）',

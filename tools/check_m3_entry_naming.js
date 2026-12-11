@@ -68,7 +68,7 @@ ok('A-①b 反恒真：影子样本里把导入卡加回去，A-① 必须判红
 const cardChunks = HUBW.split('<view class="hub-card"').slice(1);
 const withDesc = cardChunks.filter((c) => /class="hub-desc"/.test(c));
 ok('A-② 每一张入口卡都带解释副文案（hub-desc；Short 或 Sub 皆可）',
-  cardChunks.length >= 7 && withDesc.length === cardChunks.length,
+  cardChunks.length >= 6 && withDesc.length === cardChunks.length,
   cardChunks.length + ' 张卡 / ' + withDesc.length + ' 张带副文案');
 // 反恒真：从影子样本抠掉一张卡的 hub-desc，条数必须掉下来（证明判据有分辨力）
 ok('A-②b 反恒真：抠掉一张卡的 hub-desc，A-② 必须判红',
@@ -215,7 +215,6 @@ const g = (k) => k.split('.').reduce((o, p) => (o == null ? undefined : o[p]), H
 const MAP = [
   ['cardTitle', 'subpkg/biz/card/index', 'setTitle', 'card.listTitle'],
   ['materialTitle', 'subpkg/biz/material/index', 'setTitle', 'card.materialListTitle'],
-  ['revenueTitle', 'subpkg/biz/revenue/index', 'json', ''],
   ['grouponTitle', 'subpkg/biz/groupon/index', 'json', ''],
   ['reviewTitle', 'pages/m3/dishreview/index', 'setTitle', 'card.reviewTitle'],
   // R912b：reconTitle 已随对账卡删除（见 review/DECISION_2026-12-11_不做采购耗用对照.md）
@@ -247,7 +246,7 @@ ok('C-⑦ hub 上出现的入口都已登记（新增卡必须补进这张表，
     let js = '';
     try { js = fs.readFileSync(P('pages/m3/hub.js'), 'utf8'); } catch (e) { return false; }
     const gos = (js.match(/\n  go[A-Z][A-Za-z]*\(\)/g) || []).map((x) => x.trim().replace('()', ''));
-    return gos.length >= 7;   // 至少 7 个入口；数量骤降说明 hub 被大改，回来补这张表
+    return gos.length >= 6;   // 至少 6 个入口（R912c 删营收卡后 7→6）；数量骤降说明 hub 被大改，回来补这张表
   })());
 
 console.log(`\n===== M3 入口命名守卫结果：${pass} 通过 / ${failN} 失败 =====`);

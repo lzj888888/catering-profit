@@ -1,4 +1,4 @@
-// tools/check_cross_shop_ownership.js —— 第 336 套件（R833 建，R835 修「假绿」）
+// tools/check_cross_shop_ownership.js —— 第 330 套件（R833 建，R835 修「假绿」）
 //
 // 守：云函数用管理员权限读库，da.get() 只按业务 id 取、不注入 shop_id。
 //   如果只验「传入的 shopId 属于调用者」，而不验「取到的文档也属于这家店」，

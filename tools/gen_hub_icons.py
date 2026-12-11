@@ -8,7 +8,7 @@
   · 线性白描边 + 渐变底（色值在 app.wxss 单源），风格统一、可复现。
 
 运行： python tools/gen_hub_icons.py
-产出： images/hub/{material,card,takeaway,groupon,review,revenue,recon,promo}.png
+产出： images/hub/{material,card,takeaway,groupon,review,promo}.png
        review/evidence/hub_icons_preview.png（8 图标拼图，供人眼验收）
 """
 import os
@@ -30,7 +30,6 @@ COLORS = {
     'takeaway': ((0xc2, 0x70, 0x1a), (0x8f, 0x4f, 0x08)),
     'groupon':  ((0xb7, 0x7a, 0x2a), (0x7a, 0x4e, 0x12)),
     'review':   ((0xb0, 0x52, 0x8a), (0x7a, 0x34, 0x5f)),
-    'revenue':  ((0x1a, 0x7d, 0x55), (0x0f, 0x52, 0x37)),
     'promo':    ((0x56, 0x60, 0x70), (0x33, 0x3b, 0x47)),
 }
 
@@ -90,14 +89,6 @@ def draw_review(d):
         line(d, [(x - 6, y), (x + 6, y)], w=W - S)
 
 
-def draw_revenue(d):
-    """渠道营收 —— 一进三出的分流"""
-    line(d, [(18, 48), (38, 48)])
-    line(d, [(38, 24), (38, 72)])
-    for y in (24, 48, 72):
-        line(d, [(38, y), (72, y)])
-        line(d, [(65, y - 6), (73, y), (65, y + 6)], w=W - S)
-
 
 def draw_promo(d):
     """做活动划算吗 —— 价格吊牌 + 百分号"""
@@ -113,7 +104,6 @@ DRAW = {
     'takeaway': draw_takeaway,
     'groupon': draw_groupon,
     'review': draw_review,
-    'revenue': draw_revenue,
     'promo': draw_promo,
 }
 
