@@ -1,4 +1,4 @@
-// tools/check_privacy_authorize_flow.js —— 第 348 套件（R838）
+// tools/check_privacy_authorize_flow.js —— 第 338 套件（R838）
 //
 // 守：**不得向系统谎报「用户已同意隐私授权」。**
 //

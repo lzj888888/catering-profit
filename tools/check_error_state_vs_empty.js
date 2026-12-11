@@ -1,4 +1,4 @@
-// tools/check_error_state_vs_empty.js —— 第 347 套件（R835）
+// tools/check_error_state_vs_empty.js —— 第 337 套件（R835）
 //
 // 守：**「取数失败」不许渲染成「你还没有数据」。**
 //

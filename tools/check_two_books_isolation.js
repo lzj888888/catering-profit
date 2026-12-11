@@ -61,7 +61,6 @@ try { IMP = require(path.join(ROOT, 'cloudfunctions/importSalesBill/service.js')
 Module._load = origLoad;
 const REV = require(path.join(ROOT, 'cloudfunctions/getDishReview/service.js'));
 const BL = require(path.join(ROOT, 'cloudfunctions/getSalesBills/service.js'));
-const RD = require(path.join(ROOT, 'utils/reconDerive.js'));
 
 ok('A-① 生产解析器可加载（importSalesBill/service.js）', !!IMP);
 
@@ -202,27 +201,8 @@ ok('B-⑧ 复盘榜 where(shop) 后各账各算，A 的份数不出现在 B 里'
   rvB.tw.totals.qty === FIX.books.B.expect.takeaway_qty,
   'A外卖=' + rvA.tw.totals.qty + '份 B外卖=' + rvB.tw.totals.qty + '份');
 
-// M1 账本：getLedger 按 (shop_id, month) 唯一索引；对账纯函数各算各
-const GOODS = RD.GOODS_FIELD;
-function ledgerOf(tag) {
-  const l = FIX.books[tag].ledger;
-  return { month: l.month, income_items: [
-    { category: 'dine_in', amount_fen: l.dine_in_fen },
-    { category: 'takeaway', amount_fen: l.takeaway_fen, sub_items: [{ sub_item: GOODS, amount_fen: l.takeaway_fen }] },
-  ], result: { material_cost_fen: l.material_cost_fen } };
-}
-const actA = RD.calcActualDishMargin(ledgerOf('A'));
-const actB = RD.calcActualDishMargin(ledgerOf('B'));
-ok('B-⑨ M1 对账两月各算各，收入/成本/毛利率都不重叠',
-  actA.income_fen === FIX.books.A.expect.actual_income_fen && actA.food_cost_fen === FIX.books.A.expect.food_cost_fen &&
-  actB.income_fen === FIX.books.B.expect.actual_income_fen && actB.food_cost_fen === FIX.books.B.expect.food_cost_fen &&
-  actA.pct !== actB.pct,
-  'A=' + actA.income_fen + '分/' + actA.pct + '% | B=' + actB.income_fen + '分/' + actB.pct + '%');
-const menuA = RD.calcMenuMargin(FIX.books.A.cards.map(c => ({ price_fen: c.price_fen, total_cost_fen: c.total_cost_fen })));
-const menuB = RD.calcMenuMargin(FIX.books.B.cards.map(c => ({ price_fen: c.price_fen, total_cost_fen: c.total_cost_fen })));
-ok('B-⑩ 标准菜单毛利率各店各算（成本卡按 shop 隔离）',
-  menuA.pct === FIX.books.A.expect.menu_margin_pct && menuB.pct === FIX.books.B.expect.menu_margin_pct,
-  'A=' + menuA.pct + '% B=' + menuB.pct + '%');
+// R912b：原 B-⑨/B-⑩（M1↔M3 毛利口径两店各算各）随 reconDerive 下线，
+//   数据隔离本体（B-①~B-⑧ + C 段缓存隔离）不受影响 —— 见 review/DECISION_2026-12-11_不做采购耗用对照.md
 
 // ===================== C. 本地缓存隔离（本轮实锤的两条真缺陷）=====================
 console.log('\n===== C. 本地缓存/草稿：页面桩真跑「切店」=====');

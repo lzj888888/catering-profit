@@ -1341,7 +1341,7 @@ Page({
   },
 
   // P0#8：导入成功结果条 —— 两个出口 + 收起
-  goRecon() { wx.navigateTo({ url: '/subpkg/tools/recon/index' }); },
+  // 🔴 R912b：goRecon 已删（对账页下线）；原「去对账」入口见 review/DECISION_2026-12-11_不做采购耗用对照.md
   /**
    * 🔴 R590：把「让 AI 帮我转格式」的指令复制进剪贴板。
    *

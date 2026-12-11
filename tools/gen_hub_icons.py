@@ -31,7 +31,6 @@ COLORS = {
     'groupon':  ((0xb7, 0x7a, 0x2a), (0x7a, 0x4e, 0x12)),
     'review':   ((0xb0, 0x52, 0x8a), (0x7a, 0x34, 0x5f)),
     'revenue':  ((0x1a, 0x7d, 0x55), (0x0f, 0x52, 0x37)),
-    'recon':    ((0xa9, 0x9e, 0x8e), (0x56, 0x60, 0x70)),
     'promo':    ((0x56, 0x60, 0x70), (0x33, 0x3b, 0x47)),
 }
 
@@ -100,14 +99,6 @@ def draw_revenue(d):
         line(d, [(65, y - 6), (73, y), (65, y + 6)], w=W - S)
 
 
-def draw_recon(d):
-    """账上利润和实际营收对不对 —— 账本 + 对勾"""
-    line(d, [(24, 18), (68, 18), (68, 79), (24, 79), (24, 18)])
-    line(d, [(35, 18), (35, 79)])
-    line(d, [(44, 31), (60, 31)], w=W - 2 * S)
-    line(d, [(42, 55), (50, 63), (64, 43)])
-
-
 def draw_promo(d):
     """做活动划算吗 —— 价格吊牌 + 百分号"""
     line(d, [(30, 19), (66, 19), (78, 48), (66, 77), (30, 77), (18, 48), (30, 19)])
@@ -123,7 +114,6 @@ DRAW = {
     'groupon': draw_groupon,
     'review': draw_review,
     'revenue': draw_revenue,
-    'recon': draw_recon,
     'promo': draw_promo,
 }
 

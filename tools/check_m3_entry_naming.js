@@ -218,7 +218,7 @@ const MAP = [
   ['revenueTitle', 'subpkg/biz/revenue/index', 'json', ''],
   ['grouponTitle', 'subpkg/biz/groupon/index', 'json', ''],
   ['reviewTitle', 'pages/m3/dishreview/index', 'setTitle', 'card.reviewTitle'],
-  ['reconTitle', 'subpkg/tools/recon/index', 'setTitle', 'card.reconTitle'],
+  // R912b：reconTitle 已随对账卡删除（见 review/DECISION_2026-12-11_不做采购耗用对照.md）
 ];
 // takeaway 走动态标题（syncTitle），已由 B 组单独钉死，这里不重复管
 // R707：'importTitle' 已不在 hub 上（卡删了）⇒ 从 SKIP 移除，免得下一个人以为它还被特殊对待

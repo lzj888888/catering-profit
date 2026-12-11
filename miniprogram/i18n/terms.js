@@ -1032,7 +1032,6 @@ const TERMS = {
       // R238：导入成功后的下游引导（此前只有 toast，用户到这就断了 —— 2026-10-08 真机实测）
       importSuccessPlat: '已按「{name}」导入完成。',
       importDoneBodyPlain: '导入完成。',
-      goRecon: '去对账',
       goDishReview: '查看单品毛利',
       importGoLater: '稍后',
       importFail: '门禁未通过，已阻断导入',
@@ -3088,116 +3087,38 @@ const TERMS = {
     impactTrend: '成本趋势',
     impactTrendSingle: '只有 1 个版本，暂无成本趋势',
     // ===== M3.21（批次 E）· M1↔M3 率对率对账 =====
-    reconTitle: '账上利润和实际营收对不对',
     // 🔴 R717（李老师 2026-11-12：「一眼就能知道这是干什么的」）：
     //   本页是 M3 里唯一**一进来就是两个输入框**的页 —— 没有一句话说它在算什么，
     //   老板第一眼是「月份 / 在售菜品数」，只能靠猜（R712 那条 why 只解释了其中一个字段）。
     //   ⇒ 首屏最上面补一句整页定位：两边各是什么、比出来的是什么。
     //   ⚠️ 不写「对账」「率对率」这类内部词 —— 老板不认（R545 同一条纪律：前端不露代号/术语）。
-    reconWhatFor: '拿你月度账里记的收入，跟成本卡一道菜一道菜推出来的毛利率比一比：看差几个点、差多少钱，以及可能差在哪。',
     // 🔴 R545（李老师 2026-10-27）：**前端一律不露 M1/M2/M3 代号**。
     //   老板不认代号，只认「账上算的 / 按成本卡算的」这两种来源。
     //   页面标题已是「账上利润和实际营收对不对」⇒ 两个标签正好一左一右对上，不用再解释。
-    reconMenuMargin: '成本卡算的毛利率',
-    reconActualMargin: '账上算的实际毛利率',
-    reconDiffPp: '差值',
-    reconDiffFen: '折算金额',
-    reconMenuPriceNote: '成本卡毛利率是按售价估算的（默认每道菜卖得一样多），不等于你实际卖出去的菜的结构。便宜菜卖得多时，这个数通常偏低，所以「实际比标准高」不一定是成本记漏了。另外：成本卡用的是今天的成本，账上那个月是当时的成本；改过原料价后回看以前的月份，差值里会掺着改价的影响，不能直接当成算错账。',
-    reconWeightedLabel: '按实际销量加权',
-    reconWeightedNote: '这个数用当月每道菜实际卖了几份来加权，比上面那个只按售价算的更贴近你的真实菜结构。两个都给你看，不互相替代。',
-    reconWeightedMissing: '本月没有可匹配的菜品销量，或未匹配上的销量太多 —— 这个数先不给，避免拿半截数据下结论。',
-    reconCoverage: '在售菜品数',
-    reconCoveragePh: '本月在售菜品数',
     // 🔴 R712（李老师真机：「只需要填在售菜品数就可以了吗？套餐什么的？本意是算什么的」）：
     //   它是对账页的**覆盖率分母** —— 已建成本卡的菜 ÷ 在售菜数 = 你的成本卡盖住了几成在卖的菜。
     //   原来只有一个标签，一个字没解释用途，老板当然不知道填它为什么能影响结果。
-    reconCoverageWhy: '你店里这个月在卖多少道菜（含套餐就一起数进来）。填了才知道你的成本卡盖住了几成（这个比例叫「菜品覆盖率」）—— 没建卡的那几道，成本按 0 算，毛利率会虚高。',
-    reconSave: '保存在售数',
-    reconIncludeCombo: '含套餐',
-    reconMonth: '月份',
-    reconSuppressCoverage: '菜品覆盖率不足（建了卡的菜少于在售菜品的 60%），差值可能失真，暂不显示。',
-    reconSuppressCoverageHigh: '成本卡数已超过在售菜品数（含已停售的老卡），标准毛利被稀释、差值会失真，暂不显示。可到菜品成本里核对老卡。',
-    reconSuppressDetail: '本月外卖用了快速录入，拆不出商品总价，请改用分项录入。',
-    reconSuppressNoCount: '请先填写「本月在售菜品数」，才能算覆盖率。',
     // 🔴 R298X：以下三条补的是「抑制原因不是覆盖率」时的**专属文案**。
     //   修前 `menu_no_price`（菜品卡没填售价）/ `actual_no_data`（本月没录收入）被兜底成
     //   「覆盖率不足（<60%）」，而这两种情形恰恰是覆盖率够的才会走到 ⇒ 文案把诊断方向带反。
-    reconSuppressNoPrice: '菜品成本卡还没填售价，算不出标准菜单毛利率。请到菜品成本里把售价补上。',
-    reconSuppressNoIncome: '本月还没录收入，算不出实际菜品毛利率。请先到月度录入里把收入记上。',
-    reconSuppressGeneric: '本月数据还不够，差值可能失真，暂不显示。',
     // 🔴 R723（R721 台账 R2-1）：只有「要去别的页补数」的两种原因才给直达按钮
-    reconFixGoCostCard: '去补售价',
-    reconFixGoLedger: '去记收入',
-    reconAttributionTitle: '差额可能来自（只列方向，不下结论）：',
-    reconAttr1: '① 有菜没建卡（覆盖率缺口）',
-    reconAttr2: '② 卡内价 ≠ 原料现价（部分卡用了旧价）',
-    reconAttr3: '③ 出品超耗 / 损耗 / 报废 / 赠送',
-    reconAttr4: '④ 口径差异（外卖到手 vs 总额法）',
     // ===== 段二 · 耗用核查（2026-11-24 新增；与「率对率对账」同页两段 = 同一问题的率视角 vs 金额视角）=====
     //   🔴 文案纪律：不出现「付费/订阅/会员费」（改用「开通」，见 TERMS.forbidden）；
     //     不给绝对阈值评价（业态差异大，凭空给「超过 5% 就是浪费」属假精确）。
     //   ⚠️ 键名用 reconConsume* 而非 consume*：TERMS.calcMethod 里已有 consumeTitle/consumeDirect 一组
     //     （「原料用掉多少」的口径选择），同名跨组虽不报错，但排查时极易张冠李戴。
-    reconConsumeTitle: '耗用核查',
-    reconConsumeWhatFor: '账上实际用掉的料钱，和按你卖的菜应该用掉的钱，差多少。倒过来看就是「采购该采多少」。',
-    reconConsumeTheoryLabel: '按销量应运用',
-    reconConsumeActualLabel: '账上实际用掉',
-    reconConsumeVarianceLabel: '差额',
-    reconConsumeShouldPurchase: '倒推应有采购',
-    reconConsumeActualPurchaseLabel: '实际采购',
-    reconConsumeCoverageNote: '只统计了已建成本卡的菜；这些菜占到本月销量的九成以上才算得准，不到就先补卡。',
-    reconConsumeNoJudge: '第一次只记录差额、不评价好坏；从第二个月起可以跟自己的历史比。',
-    reconConsumeCrossWarn: '库存三栏算出的实际耗用，和系统记录的对不上，本月账可能被改过，建议核对。',
-    reconConsumeGoFix: '去处理',
-    reconConsumeNeedSales: '本月还没导入销量。先导入销量，才知道按菜单该用掉多少料。',
-    reconConsumeNeedInventory: '本月库存三栏还没填全。先填期初、采购、期末，才能倒轧实际用掉多少。',
-    reconConsumeNeedUpgrade: '开通后可查看耗用核查。',
-    reconConsumeNeedCoverage: '已建成本卡的菜只占本月销量的九成以下，算出来的差额会虚高。先把常卖的菜建成成本卡。',
-    reconConsumeNeedTheory: '成本卡里的成本还是 0。先补上原料用量和单价。',
-    reconConsumeTheoryEst: '含未建卡菜按比例估算',
     // 🔴 2026-11-24 第一期：把「差额」拆干净 —— 员工餐/试吃/报损耗了食材但不产生销售，
     //   不扣掉就会被全算进差额，等于说老板被偷了（三司会诊共识缺口）。
     //   口径必须写死：只算用店里食材做的，不含现金餐补、不含请客招待。
-    reconConsumeNonsales: '员工餐/试吃/报损',
-    reconConsumeNonsalesPh: '占用的食材金额（元）',
-    reconConsumeNonsalesWhy: '只算用店里食材做的：员工餐、试菜、报废。不算发给员工的现金餐补、请客招待。',
-    reconConsumeReal: '真正说不清的',
-    reconConsumeRealNote: '已扣掉上面填的损耗。这个数才是建议去核对的；没填损耗时它会偏大。',
-    reconConsumeNonsalesTooBig: '填的损耗比实际用掉的料还多，请核对（是不是多打了个 0）。',
     // ===== 第二期 · 分原料核对（2026-11-24）=====
     //   只让老板盘 3~5 个「最值钱」的原料，就能从「总额差多少」下到「哪个料超了」。
     //   🔴 口径：理论用量已按出成率还原成**毛料采购量**（净料克数 ÷ 出成率 ÷ 换算系数），
     //     所以老板按采购单位（斤/公斤）填就能直接比。
-    reconMaterialTitle: '分原料看',
-    reconMaterialWhy: '系统按采购金额挑出最值钱的 5 个原料（通常覆盖九成以上食材钱）。按平时采购的单位填（斤/公斤）。',
-    reconMaterialAdd: '添加原料',
-    reconMaterialPick: '选择原料',
-    reconMaterialOpening: '期初剩',
-    reconMaterialPurchase: '本月采购',
-    reconMaterialClosing: '期末剩',
-    reconMaterialAmount: '采购金额（元）',
-    reconMaterialTheory: '按菜单该买',
-    reconMaterialActual: '实际用掉',
-    reconMaterialDiff: '差',
-    reconMaterialNoTheory: '没建成本卡，只能看实际用量',
-    reconMaterialPctSuppressed: '用量太小，比不了',
-    reconMaterialNeedItems: '还没填原料盘点。挑 3~5 个最值钱的原料，填采购量和期末剩多少。',
-    reconMaterialNeedCards: '这些原料没出现在任何成本卡里，算不出该用多少。先补成本卡。',
     // 🔴 2026-11-25 真机实测：三种「算不了」原来共用一句「先补成本卡」，对有卡但料是手填的店
     //   （成本卡明细行 material_id 为空）完全误导 —— 他去补卡，补了还是不行。按成因分开说。
-    reconMaterialAllManual: '你的成本卡里，料是手工填的（没跟原料库关联），所以算不出该买多少。到菜品成本里，把这些料改成从原料库选。',
-    reconMaterialNoSales: '本月还没导入销量，算不出该用多少料。先导入销量表。',
-    reconMaterialNote: '差得多不等于被拿走：也可能是配方改了、出成率填错、盘点不准。核对后再判断。',
     // ===== 第三期 · 量价拆分（2026-11-24）=====
     //   把「多花了多少」拆成「买贵了多少」+「多买了多少」。这是会诊指出的唯一能碰回扣的角度：
     //   金额 = 数量 × 单价，只看金额两变量互相掩盖；拆开后两者各自可比。
-    reconPriceCur: '本月均价',
-    reconPriceChange: '比上月',
-    reconPriceImpact: '其中买贵',
-    reconQtyImpact: '其中多买',
-    reconPriceNeedAmount: '这行填了采购金额才能算均价（不填也能看用量，只是看不出买贵没买贵）',
-    reconPriceNeedPrev: '上月没填，无法比价',
-    reconPriceNote: '涨价也可能是行情、季节、品质变化。这里只把多花的钱拆开，不定性。',
     // ===== M3.33（批次 G） 单品毛利复盘（导入销量 → 排行榜）=====
     //   【事后复盘】口径文案（v1.2 §M3.35 原文），落 card 命名空间、不新建顶层命名空间。
     reviewTitle: '菜品赚多赚少排行榜',
@@ -3691,8 +3612,13 @@ const TERMS = {
   // ===== R616：渠道营收（从老板的收款日报算，双口径展示）=====
   //   🔴 这里只放固定文案；带数的句子（差额桥、渠道金额）由云端下发、页面只渲染。
   revenue: {
-    title: '渠道营收',
-    sub: '从你记的收款日报算，看清各渠道赚多少',
+    // 🔴 R912b 恢复：下面两个键以 recon 开头，但属于**渠道营收页**（不是已删的对账页）——
+    //   清理 recon 前缀时踩过一次误删，别再按前缀一刀切（见 review/DECISION_2026-12-11_不做采购耗用对照.md）。
+    reconOk: '你表里的「营业收入」和我们反推的现金流入完全对上了（{n} 个班次零差异）。',
+    reconBad: '有 {n} 个班次的「营业收入」对不上，可能是记账方式改过或笔误。',
+    // 🔴 R912b 改名：原名「渠道营收」是专业名词，老板看不出这页要干什么
+    title: '营收对得上吗',
+    sub: '用你按天记的收款日报，算清「你记的营收」跟「实际收到的钱」差在哪',
     pickBtn: '选收款日报（Excel）',
     pickHint: '支持你按「日期 × 班次」记的那种日报：现金、充值、扫码、团购、外卖各列都认。\n选完直接出结果，不会改动你任何已有数据。',
     // 🔴 R712（李老师真机：「它也没说怎么选，也没引导，点了就直接跳微信」）：
@@ -3735,8 +3661,6 @@ const TERMS = {
     savedToast: '已保存，下次进来看就行',
     dupToast: '这份表已经存过了',
     today: '今天',
-    reconOk: '你表里的「营业收入」和我们反推的现金流入完全对上了（{n} 个班次零差异）。',
-    reconBad: '有 {n} 个班次的「营业收入」对不上，可能是记账方式改过或笔误。',
     pendingOther: '另有「{name}」{yuan} 元含义还没确认，暂未计入营收。',
     empty: '这张表里还没填数据。',
     notMine: '这张看着不像你记的收款日报（表头要有「日期 / 班次 / 现金」三列）。',
@@ -3837,7 +3761,7 @@ const TERMS = {
     //   ⚠️ 别把 importTitle/importSub/importShort/icoImport 加回来 ——
     //      check_m3_entry_naming A-⑧ 会判红（本页不许再有第二个"导入"入口）。
     // 🔴 R616：渠道营收（从收款日报算，双口径）。放「对账」旁边 = 都是汇总核对类。
-    revenueTitle: '渠道营收',
+    revenueTitle: '营收对得上吗',
     revenueSub: '用你记的收款日报，看清各渠道赚多少、跟经营营收差多少',
     icoRevenue: '/images/hub/revenue.png',   // R758：单字「渠」→ 线性图标（见 hub 组 ico* 段注释）
     // 🔴 R263：卡名必须与**页面自己的标题**一致 —— `subpkg/biz/takeaway` 的标题取自
@@ -3848,8 +3772,6 @@ const TERMS = {
     // 🔴 R717：原句「销量表请用上面的『销量表导入』」指向的卡片**已不存在**（R707 撤掉）。
     //   导入现在就在这页自己的第二个 tab 里，照实说。
     takeawaySub: '算一单外卖到手多少、赚多少；销量表在这页的「销量导入」里导',
-    reconTitle: '账上利润和实际营收对不对',
-    reconSub: '账本上的数 vs 菜品卡推出来的数',
     reviewTitle: '菜品赚多赚少排行榜',
     reviewSub: '导入销量后看排行，哪道菜在拖毛利后腿 —— 结果都落在这一页',
 
@@ -3864,10 +3786,9 @@ const TERMS = {
     takeawayShort: '算一单到手多少、赚多少',
     grouponShort: '算一单团购到手多少',
     reviewShort: '看哪道菜在拖毛利后腿',
-    revenueShort: '各渠道赚多少、差多少',
+    revenueShort: '记的账和收到的钱差在哪',
     // 🔴 R717：原「账本数 vs 菜品卡推的数」——「账本数」是什么账本？老板答不出就不敢点。
     //   改成两边都点名：一边是月度账里记的，一边是成本卡算出来的。
-    reconShort: '月度账算的 和 菜品卡算的 比一比',
 
 
     // ===== R706：三步走**折叠进卡片**（李老师 2026-11-11）=====
@@ -3911,7 +3832,6 @@ const TERMS = {
     icoCard: '/images/hub/card.png',
     icoMaterial: '/images/hub/material.png',
     icoTakeaway: '/images/hub/takeaway.png',
-    icoRecon: '/images/hub/recon.png',
     icoPromo: '/images/hub/promo.png',
     // 🔴 R896nzf4：一个入口卡装两个工具（A 折扣速算 / B 压力测试），页内互跳。
     //   宫格守卫钉死 6 张卡（2×3 排布），故不新增第 7 张卡；工具拆页不拆卡。

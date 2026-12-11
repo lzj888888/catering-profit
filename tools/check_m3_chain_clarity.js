@@ -36,7 +36,7 @@
 //       C-③ 该节点绑定的表达式标识符必须在页面 js 里真实登记（防插值成空）
 //   D · 自失效护栏（证明上面的判据不是恒真）
 //       D-① 扫描面文件都存在且非空
-//       D-② PAGES 表 ≥5 页（表被掏空 ⇒ C 组恒绿）
+//       D-② PAGES 表 ≥4 页（表被掏空 ⇒ C 组恒绿；R912b 对账页删除后 5→4）
 //       D-③ 合成样本「说明块在输入框之后」过不了 C-② 的判据
 //       D-④ 合成样本含「销量表导入」必须被 A-① 判红
 //
@@ -59,7 +59,7 @@
     { id: '外卖每单赚多少', wxml: 'subpkg/biz/takeaway/index.wxml', js: 'subpkg/biz/takeaway/index.js', cls: 'base-note' },
     { id: '团购每单赚多少', wxml: 'subpkg/biz/groupon/index.wxml', js: 'subpkg/biz/groupon/index.js', cls: 'base-note' },
     { id: '渠道营收', wxml: 'subpkg/biz/revenue/index.wxml', js: 'subpkg/biz/revenue/index.js', cls: 'rev-src' },
-    { id: '账上利润和实际营收对不对', wxml: 'subpkg/tools/recon/index.wxml', js: 'subpkg/tools/recon/index.js', cls: 'recon-why' },
+    // R912b：「账上利润和实际营收对不对」对账卡已删（页面整页下线）—— 见 review/DECISION_2026-12-11_不做采购耗用对照.md
     { id: '菜品赚多赚少排行榜', wxml: 'pages/m3/dishreview/index.wxml', js: 'pages/m3/dishreview/index.js', cls: 'afterfact' },
   ];
 
@@ -198,7 +198,7 @@
     try { return fs.statSync(p).size > 200; } catch (e) { return false; }
   });
   check('D-① 扫描面文件存在且非空', filesOk, 'hub.wxml / hub.js / terms.js');
-  check('D-② PAGES 表 ≥5 页（表被掏空 ⇒ C 组恒绿）', PAGES.length >= 5, '实际 ' + PAGES.length + ' 页');
+  check('D-② PAGES 表 ≥4 页（表被掏空 ⇒ C 组恒绿；R912b 删对账页后基线 4）', PAGES.length >= 4, '实际 ' + PAGES.length + ' 页');
   const shadow = '<input class="x"/>\n<view class="base-note">{{t.note}}</view>';
   check('D-③ 反恒真：合成样本「说明块在输入框之后」过不了 C-② 的位置判据',
     noteBeforeInput(shadow, 'base-note').ok === false, '影子样本已证伪');

@@ -237,11 +237,11 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
     !!(tools && tools.pages.indexOf('promo/stress') >= 0));
   const hubJs = fs.readFileSync(path.join(__dirname, '..', 'pages/m3/hub.js'), 'utf8');
   const hubWxml = fs.readFileSync(path.join(__dirname, '..', 'pages/m3/hub.wxml'), 'utf8');
-  // 🔴 宫格守卫钉死 6 张卡（2×3 排布）⇒ 不新增 hub 卡；工具拆页不拆卡，页内互跳。
+  // 🔴 R912b：删对账卡后宫格 8→7（原 6 张工具卡变 5 张）⇒ 判据同步；工具拆页不拆卡，页内互跳。
   const idxJs2 = fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/index.js'), 'utf8');
-  ok('B-⑬ 单 hub 卡 goPromo + 两工具页内互跳（不破坏宫格 6 卡布局）',
+  ok('B-⑬ 单 hub 卡 goPromo + 两工具页内互跳（不破坏宫格布局）',
     /goPromo\(\)/.test(hubJs) && /bindtap="goPromo"/.test(hubWxml)
-      && (hubWxml.match(/class="hub-card"/g) || []).length === 8
+      && (hubWxml.match(/class="hub-card"/g) || []).length === 7
       && /goStress\(\)/.test(idxJs2) && /pw-gostress/.test(idxWxml)
       && /goConvert\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'subpkg/tools/promo/stress.js'), 'utf8')));
 

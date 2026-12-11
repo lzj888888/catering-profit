@@ -134,8 +134,6 @@ const CASES = [
   //   ⇒ A0-② 的「通过数为 0」下界抓不到，只有 A2「声明 ≡ 实跑」能发现。
   { key: 'selftest_m3_takeaway', rel: 'tools/selftest_m3_takeaway.js' }, // 24 条（M3.17：T-a~T-h，含 H1 两口径勾稽）
   { key: 'selftest_m3_impact', rel: 'tools/selftest_m3_impact.js' }, // 17 条（M3.19：C-a/C-a2/C-b/dry-run）
-  { key: 'selftest_m3_recon', rel: 'tools/selftest_m3_recon.js' }, // 53 条（R847 +4 表3 可加总性）（M3.21 原 33 + R728 加权 9 + 覆盖率上界 4）
-  { key: 'check_recon_page_behavior', rel: 'tools/check_recon_page_behavior.js' }, // 33 条（对账页行为桩：S3 + A5 + B3 + C1 + F2 + 收尾1）
 
   { key: 'selftest_bill_parse', rel: 'tools/selftest_bill_parse.js' }, // 70 条（批次 F 15 + R245 P1 京东串味 5 + P2~P6 京东两形态/取数/日期 17 + 平台枚举三副本 2 + R250 平台自动判定逐候选行试签名 14 + R253 D 段多平台同时命中 17）
   { key: 'selftest_grade_gate', rel: 'tools/selftest_grade_gate.js' }, // 11 条（批次 F：甲级三门）
@@ -330,9 +328,7 @@ const CASES = [
   { key: 'check_card_find', rel: 'tools/check_card_find.js' },          // 13 条（A 6 置顶入口 + B 5 搜索面 + C 2 上限前提）
   { key: 'check_orphan_handler', rel: 'tools/check_orphan_handler.js' },   // 7 条（扫描面 2 + 孤儿零命中 1 + 非恒真 1 + E 死链 2 + F 反向孤儿 1）
   { key: 'check_comment_safety', rel: 'tools/check_comment_safety.js' },     // 7 条（A/B 行注释 + C 兜底 + D-G 自证）
-  { key: 'check_r714_decisions', rel: 'tools/check_r714_decisions.js' },  // 20 条（A 4 + B 7 + C 3 + D 6 加权算法层）
   { key: 'check_sales_sample_facts', rel: 'tools/check_sales_sample_facts.js' }, // 10 条（A 1 + B 3 + C 3 + D 3 反恒真）
-  { key: 'check_r729_weighted_wiring', rel: 'tools/check_r729_weighted_wiring.js' }, // 27 条（A 8 + B 5 + C 3 + D 5 全渠道加权 + E 6 全渠道销量榜）
   // R731 新增时漏登记（本轮 R732 补记，诚实标注 —— 它此前不受断言数守卫保护）
   { key: 'check_island_back', rel: 'tools/check_island_back.js' }, // 25 条（A 判据行为面 + B 路由纯函数 + C 三页接线 + D 反恒真 + E 覆盖面）
   { key: 'check_amort_switch_matrix', rel: 'tools/check_amort_switch_matrix.js' }, // 48 条（A 引擎开关零影响 + B 台账 + C 快照 + D 导出 + E 沙盘 + F 11 页 + 入口可达性 + G 变异）
@@ -352,7 +348,7 @@ const CASES = [
   { key: 'check_m3_margin_bands', rel: 'tools/check_m3_margin_bands.js' },        // 15 条（毛利率色阶单源）
   { key: 'check_m3_page_behavior', rel: 'tools/check_m3_page_behavior.js' },      // 29 条（编辑页行为）
   { key: 'check_m3_storage_isolation', rel: 'tools/check_m3_storage_isolation.js' }, // 40 条（本地存储隔离）
-  { key: 'check_m3_chain_clarity', rel: 'tools/check_m3_chain_clarity.js' },      // 31 条（链条清晰度）
+  { key: 'check_m3_chain_clarity', rel: 'tools/check_m3_chain_clarity.js' },      // 28 条（链条清晰度；R912b 删对账页条目后 31→28）
   { key: 'check_revenue_missing_cols', rel: 'tools/check_revenue_missing_cols.js' }, // 22 条（R746：营收缺列 fail-closed，含变异回灌）
   { key: 'check_bill_parse_prod_sync', rel: 'tools/check_bill_parse_prod_sync.js' }, // 18 条（R746：生产 parseBillMatrix 真表 9081 分 + 同源 + 变异）
   { key: 'check_net_unit_parity', rel: 'tools/check_net_unit_parity.js' }, // 13 条（R747：参数化对拍 5副本等价 + 差异可解释 + 误传陷阱 + 变异）
@@ -361,11 +357,6 @@ const CASES = [
   // 2026-11-24（R752）：耗用核查。**为什么必须受守**：本套件的核心断言是
   //   ① 恒等式「耗用偏差 ≡ 采购偏差」（4 组数据）② 四种「算不了」必须拦住 ③ 文案键必须真实存在。
   //   其中任一条被删，都会让"给假数"重新变成可能，而门禁照绿 —— 正是本守卫存在的理由。
-  { key: 'consume_derive', rel: 'utils/consumeDerive.selftest.js' }, // 60 条
-  { key: 'material_usage', rel: 'utils/materialUsage.selftest.js' }, // 41 条（R754 第二期：出成率还原毛料 + 无理论值不给 0 + 页面接线）
-  { key: 'price_variance', rel: 'utils/priceVariance.selftest.js' }, // 19 条（R755 第三期：量价恒等式 + 掩盖场景必须拆出来）
-  { key: 'consume_store', rel: 'utils/consumeStore.selftest.js' }, // 32 条（R757 T1：坏数据不白屏 + 上云接线）（恒等式 + 四种算不了 + 反恒真 + 文案键存在性）
-  { key: 'consume_dualwrite', rel: 'tools/check_consume_dualwrite.js' }, // 14 条（R757 交叉审计：三个真丢数据洞 + 变异回灌）
   // R897 新增：外卖净额录入两条守卫纳入断言数下界保护。
   //   为什么必须受守：外卖段是「钱」的入口，它的核心证明力全在变异腿（8 条）——
   //   删掉 I 组 4 条「草稿回填也必须过装配口」，`applyDraftFromStorage` 重新绕过装配口时

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/check_import_ai_fix.js —— R590（第 224 套件）
+// tools/check_import_ai_fix.js —— R590（第 223 套件）
 // 「让 AI 帮你转格式」逃生口：那段指令**教 AI 产什么表**，写错了我们抓不住。
 //
 // 为什么它必须被守卫（不是"写完就算"）：

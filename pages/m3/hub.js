@@ -34,8 +34,6 @@ Page({
       takeawaySub: TERMS.hub.takeawaySub,
       grouponTitle: TERMS.hub.grouponTitle,
       grouponSub: TERMS.hub.grouponSub,
-      reconTitle: TERMS.hub.reconTitle,
-      reconSub: TERMS.hub.reconSub,
       reviewTitle: TERMS.hub.reviewTitle,
       reviewSub: TERMS.hub.reviewSub,
       // 🔴 R704：两列宫格的短描述（wxml 用到就必须登记 —— 漏登记 ⇒ 静默空白）
@@ -45,7 +43,6 @@ Page({
       grouponShort: TERMS.hub.grouponShort,
       reviewShort: TERMS.hub.reviewShort,
       revenueShort: TERMS.hub.revenueShort,
-      reconShort: TERMS.hub.reconShort,
       countPrefix: TERMS.card.countPrefix,
       countSuffix: TERMS.card.countSuffix,
       // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
@@ -66,7 +63,6 @@ Page({
       icoMaterial: TERMS.hub.icoMaterial,
       icoTakeaway: TERMS.hub.icoTakeaway,
       icoGroupon: TERMS.hub.icoGroupon,
-      icoRecon: TERMS.hub.icoRecon,
       icoPromo: TERMS.hub.icoPromo,
       icoRevenue: TERMS.hub.icoRevenue,
       promoTitle: TERMS.hub.promoTitle,
@@ -154,7 +150,8 @@ Page({
   // 🔴 R616：渠道营收 —— 选收款日报 → 出「经营营收 + 现金流入 + 差额桥」。只读，不写库。
   goRevenue() { wx.navigateTo({ url: '/subpkg/biz/revenue/index' }); },
   goGroupon() { wx.navigateTo({ url: '/subpkg/biz/groupon/index' }); },
-  goRecon() { wx.navigateTo({ url: '/subpkg/tools/recon/index' }); },
+  // 🔴 R912b：对账页（recon）已整页删除 —— 判断依据见 review/DECISION_2026-12-11_不做采购耗用对照.md
+  //   别再把它加回来：要盘点 + 跨 M1/M3 + 算出来不能归因，三条硬伤。
   // R757：做活动划算吗（纯手填轻工具，零数据依赖）
   goPromo() { wx.navigateTo({ url: '/subpkg/tools/promo/index' }); },
   goReview() { wx.navigateTo({ url: '/pages/m3/dishreview/index' }); },

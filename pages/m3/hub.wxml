@@ -134,13 +134,8 @@
       <text class="hub-desc">{{t.revenueShort}}</text>
     </view>
 
-    <view class="hub-card" bindtap="goRecon" hover-class="hub-card-tap">
-      <view class="hub-ico hub-ico-recon"><image class="hub-ico-img" src="{{t.icoRecon}}" mode="aspectFit" aria-hidden="true"/></view>
-      <text class="hub-name">{{t.reconTitle}}</text>
-      <text class="sb-badge na hub-badge-grid">{{t.badgeData}}</text>
-      <text class="hub-pay" wx:if="{{t.payTag}}">{{t.payTag}}</text>
-      <text class="hub-desc">{{t.reconShort}}</text>
-    </view>
+    <!-- 🔴 R912b：对账卡已删除（recon 页整页下线）—— 见 review/DECISION_2026-12-11_不做采购耗用对照.md
+         注意 .hub-ico-recon 样式仍被下面的活动卡复用，不要一并删 -->
     <view class="hub-card" bindtap="goPromo" hover-class="hub-card-tap">
       <view class="hub-ico hub-ico-recon"><image class="hub-ico-img" src="{{t.icoPromo}}" mode="aspectFit" aria-hidden="true"/></view>
       <text class="hub-name">{{t.promoTitle}}</text>

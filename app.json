@@ -65,7 +65,6 @@
         "sandbox/list",
         "sandbox/matrix",
         "sandbox/compare",
-        "recon/index",
         "promo/index",
         "promo/stress",
         "pay/orders",

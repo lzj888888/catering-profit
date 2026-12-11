@@ -1,4 +1,4 @@
-// tools/check_changes_page_stub.js —— 第 349 套件（R845）
+// tools/check_changes_page_stub.js —— 第 339 套件（R845）
 //
 // 守：**「本月变更记录」页的三态不许互相冒充。**
 //

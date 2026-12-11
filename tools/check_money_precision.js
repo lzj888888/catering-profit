@@ -354,12 +354,6 @@ const REGISTRY = {
   'subpkg/biz/material/materialBatch.js': {
     'IDENT|pv * 100|#1': ['money', 'R896e 批量导原料单价（元）→ 分（抽成局部变量 pv 后同名，Excel 导入可带三位小数 ⇒ 真风险面）'],
   },
-  'utils/reconDerive.js': {
-    'IDENT|n * 100|#1': ['ratio', 'round2()：标准菜单毛利率等百分数保留 2 位；⚠️ `+1e-9` 容差 >167773 失效'],
-    'PAREN|) * 100|#1': ['ratio', '标准菜单毛利率 (1 − 成本 ÷ 售价) → 百分数'],
-    'PAREN|) * 100|#2': ['ratio', '外卖毛利率 (收入 − 食品成本) ÷ 收入 → 百分数'],
-    'PAREN|) * 100|#3': ['ratio', 'R728 按销量加权的标准菜单毛利率 (1 − Σqty×成本 ÷ Σqty×售价) → 百分数'],
-  },
   'utils/breakeven.js': {
     'IDENT|F * 100|#1': ['ratio', 'R311 占比(%)=F x 100 / R -- 比例归一，不是元->分'],
     'IDENT|F * 100|#2': ['ratio', 'R311 分母效应(pp)=F x 100 x (1/R - 1/Rt) -- 比例，不是元->分'],
@@ -387,27 +381,10 @@ const REGISTRY = {
   //   本模块金额一律「分」进出（theoreticalFen / actualFen / varianceFen），
   //   全程没有元→分或分→元的乘法换算，所以不可能是 money 类。
   //   ⚠️ 逐条登记而非合并，防以后有人往这里塞金额换算（同 promoImpact 的理由）。
-  'utils/consumeDerive.js': {
-    'IDENT|n * 100|#1': ['ratio', 'round2() 通用舍入：小数 → 2 位小数（先 ×100 取整再 ÷100），与金额换算无关'],
-    'PAREN|) * 100|#1': ['ratio', '耗用偏差率 = (实际 − 理论) ÷ 理论 → 百分数，仅展示方向/幅度'],
-    'PAREN|) * 100|#2': ['ratio', '扣除非销售耗用后的「说不清」偏差率 = (差额 − 非销售) ÷ 理论 → 百分数，仅展示'],
-  },
   // 2026-11-24 第二期（R754）：原料用量核对。两处都是「比值 → 百分数/两位小数」，不是元→分：
   //   本模块只处理**数量**（克/斤）与比例，全程不碰金额，故不可能是 money 类。
   // 2026-11-24 第三期（R755）：量价拆分。两处均为「比值 → 百分数 / 两位小数」，不是元→分：
   //   金额一律以「分」进出（amountFen），本模块不做任何元⇄分换算。
-  'utils/priceVariance.js': {
-    'IDENT|n * 100|#1': ['ratio', 'round2() 通用舍入：小数 → 2 位小数（先 ×100 取整再 ÷100），与金额换算无关'],
-    'PAREN|) * 100|#1': ['ratio', '单价比变化 = (P₁ − P₀) ÷ P₀ → 百分数，仅展示涨幅'],
-  },
-  'utils/materialUsage.js': {
-    'IDENT|n * 100|#1': ['ratio', 'round2() 通用舍入：小数 → 2 位小数（先 ×100 取整再 ÷100），与金额换算无关'],
-    'PAREN|) * 100|#1': ['ratio', '原料用量差率 = (实际 − 理论) ÷ 理论 → 百分数，仅展示方向/幅度'],
-  },
-  'subpkg/tools/recon/index.js': {
-    'IDENT|cv.qtyCoverage * 100|#1': ['ratio', '销量覆盖率（0~1 比率）→ 百分数供页面展示「覆盖约 N%」'],
-    'IDENT|cv.qtyCoverage * 100|#2': ['ratio', '同上，算不了分支里回显覆盖率（两分支各一处）'],
-  },
 };
 
 const KINDS = ['money', 'ratio', 'scaled_int', 'token'];
