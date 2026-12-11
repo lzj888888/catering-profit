@@ -46,40 +46,43 @@
   <view class="sec">{{t.incomeTitle}}</view>
   <view class="hint-fold">
     <view class="hint-fold-head" data-key="incomeHint" bindtap="onToggleHintFold">
-      <text class="hint-fold-guide">{{hintFold.incomeHint ? t.hintFoldHide : t.hintFoldShow}}</text>
+      <text class="hint-fold-guide">{{hintFold.incomeHint ? t.hintFoldHide : t.hintFoldSection}}</text>
       <text class="hint-fold-arrow">{{hintFold.incomeHint ? '▾' : '▸'}}</text>
     </view>
     <view class="hint-fold-body" wx:if="{{hintFold.incomeHint}}">{{t.incomeHint}}</view>
   </view>
 
   <view class="group" wx:for="{{incomeGroups}}" wx:key="category" wx:for-item="g" wx:for-index="gi">
-    <!-- 堂食由「快速 / 分项」模式开关接管，不再用手风琴展开 -->
+    <!-- 组头① 堂食：不需要手风琴（由「快速 / 分项」模式开关接管） -->
     <view class="group-head" wx:if="{{g.category === 'dine_in'}}">
       <text class="g-label">{{g.label}}</text>
-      <!-- 🔴 R900：渠道说明（储值不算收入 / 挂账当月算 / 刷卡含云闪付…）原来挂在每个渠道行下面，
-           跟费用侧同一个毛病「把行跟行间隔开」。收进组头，默认不占位。
-           ⚠️ 只在「分项渠道录入」模式显示 —— 快速模式只有一个总额框，没有渠道，说了反而添乱。 -->
-      <text class="note-entry" wx:if="{{g.hasNotes && dineMode === 'detail'}}" data-kind="income" data-idx="{{gi}}"
+      <text class="note-entry" wx:if="{{g.hasNotes || g.scope}}" data-kind="income" data-idx="{{gi}}"
         catchtap="onToggleItemNotes">{{g.notesOpen ? t.itemNoteHide : t.itemNoteShow}}</text>
     </view>
-    <!-- R900：堂食渠道说明（点「怎么填」才展开） -->
-    <view class="item-notes" wx:if="{{g.notesOpen && g.hasNotes && dineMode === 'detail'}}">
-      <view class="item-note" wx:for="{{g.noteList}}" wx:key="name" wx:for-item="nt">
-        <text class="item-note-name">{{nt.name}}</text>
-        <text class="item-note-body">{{nt.note}}</text>
-      </view>
-    </view>
+    <!-- 组头② 其余组：整行即展开/收起，右侧另给「怎么填」入口 -->
     <view class="group-head" wx:else data-kind="income" data-idx="{{gi}}" bindtap="onToggleGroup">
       <text class="g-label">{{g.label}}</text>
+      <text class="note-entry" wx:if="{{g.hasNotes || g.scope}}" data-kind="income" data-idx="{{gi}}"
+        catchtap="onToggleItemNotes">{{g.notesOpen ? t.itemNoteHide : t.itemNoteShow}}</text>
       <text class="g-toggle">{{g.expanded ? '▾' : '▸'}}</text>
     </view>
-    <!-- E2 + 2026-09-21：该类的「包括 / 不包括」口径 —— 收进折叠块，默认只留一行引导语 -->
-    <view class="scope-fold" wx:if="{{g.scope}}">
-      <view class="scope-head" data-kind="income" data-idx="{{gi}}" bindtap="onToggleScope">
-        <text class="scope-guide">{{g.scopeOpen ? t.scopeHide : t.scopeShow}}</text>
-        <text class="scope-arrow">{{g.scopeOpen ? '▾' : '▸'}}</text>
-      </view>
-      <view class="scope" wx:if="{{g.scopeOpen}}">{{g.scope}}</view>
+    <!-- 🔴🔴 R906（李老师 2026-12-11：「它有几个堂食… 把重复内容给它去了」）：
+         **说明 + 口径合并成一个面板**。原来这里是两个入口 ——
+           组头「怎么填」→ 4 条渠道说明
+           「怎么填？点开看口径 ▸」→ 一段 230 字长口径（其中 4 条与渠道说明逐条重复）
+         两个标签几乎一样、内容交叉，等于让老板先读两遍再判断该看哪个。
+         ⚠️ 面板必须排在**两个组头之后**：原来它夹在 wx:if 与 wx:else 之间，
+            wx:else 配不上对（结构守卫只查裸属性，抓不到这种配对错位）。
+         ⚠️ 渠道说明仍只在「分项」模式列 —— 快速模式只有一个总额框，列渠道名反而添乱；
+            口径与模式无关（都是"算不算收入"的判断），所以放在 dineMode 判断之外。 -->
+    <view class="item-notes" wx:if="{{g.notesOpen && (g.hasNotes || g.scope)}}">
+      <view class="item-note-scope" wx:if="{{g.scope}}">{{g.scope}}</view>
+      <block wx:if="{{dineMode === 'detail'}}">
+        <view class="item-note" wx:for="{{g.noteList}}" wx:key="name" wx:for-item="nt">
+          <text class="item-note-name">{{nt.name}}</text>
+          <text class="item-note-body">{{nt.note}}</text>
+        </view>
+      </block>
     </view>
 
     <!-- ===== 堂食·模式开关（严格互斥二选一）===== -->
@@ -107,7 +110,7 @@
       </view>
       <view class="hint-fold">
         <view class="hint-fold-head" data-key="dmFastHint" bindtap="onToggleHintFold">
-          <text class="hint-fold-guide">{{hintFold.dmFastHint ? t.hintFoldHide : t.hintFoldShow}}</text>
+          <text class="hint-fold-guide">{{hintFold.dmFastHint ? t.hintFoldHide : t.hintFoldCopyFrom}}</text>
           <text class="hint-fold-arrow">{{hintFold.dmFastHint ? '▾' : '▸'}}</text>
         </view>
         <view class="hint-fold-body" wx:if="{{hintFold.dmFastHint}}">{{t.dmFastHint}}</view>
@@ -118,7 +121,7 @@
     <block wx:elif="{{g.category === 'dine_in'}}">
       <view class="hint-fold">
         <view class="hint-fold-head" data-key="dmDetailHintF" bindtap="onToggleHintFold">
-          <text class="hint-fold-guide">{{hintFold.dmDetailHintF ? t.hintFoldHide : t.hintFoldShow}}</text>
+          <text class="hint-fold-guide">{{hintFold.dmDetailHintF ? t.hintFoldHide : t.hintFoldCopyFrom}}</text>
           <text class="hint-fold-arrow">{{hintFold.dmDetailHintF ? '▾' : '▸'}}</text>
         </view>
         <view class="hint-fold-body" wx:if="{{hintFold.dmDetailHintF}}">{{t.dmDetailHint}}</view>
@@ -207,6 +210,13 @@
         <text class="dine-sum-lbl">{{t.twTotalLabel}}</text>
         <text class="dine-sum-val">{{takeoutSumYuan}}</text>
       </view>
+      <!-- 🔴🔴 R906（李老师 2026-12-11）：「你不点外卖两个字呢，它底下那些输入框是出不来的。
+           好多人他不知道点外卖那两个字，然后他就根本就找不到输入口」。
+           组头那个 ▸ 太隐蔽 ⇒ 折叠态给一个**明摆着的按钮**（复用 .btn-mini：全宽 88rpx 描边）。
+           点它走同一个 onToggleGroup（会顺带记住展开态），不新增逻辑分支。 -->
+      <view class="group-ops">
+        <button class="btn-mini" data-kind="income" data-idx="{{gi}}" catchtap="onToggleGroup">{{t.twExpandFill}}</button>
+      </view>
     </block>
 
     <!-- 非堂食 / 非外卖（其他业务收入等）：保持原两行细项 -->
@@ -264,7 +274,7 @@
   </view>
   <view class="hint-fold">
     <view class="hint-fold-head" data-key="expenseHint" bindtap="onToggleHintFold">
-      <text class="hint-fold-guide">{{hintFold.expenseHint ? t.hintFoldHide : t.hintFoldShow}}</text>
+      <text class="hint-fold-guide">{{hintFold.expenseHint ? t.hintFoldHide : t.hintFoldSection}}</text>
       <text class="hint-fold-arrow">{{hintFold.expenseHint ? '▾' : '▸'}}</text>
     </view>
     <view class="hint-fold-body" wx:if="{{hintFold.expenseHint}}">{{t.expenseHint}}</view>
@@ -282,7 +292,11 @@
       <text class="g-toggle">{{g.expanded ? '▾' : '▸'}}</text>
     </view>
     <!-- R900：本组各科目的填写说明（点组头「怎么填」才展开，默认零占位） -->
-    <view class="item-notes" wx:if="{{g.notesOpen && g.hasNotes}}">
+    <!-- 🔴 R906：与收入侧同一套 —— 口径并进这一个面板，删掉原来独立的「怎么填？点开看口径」入口
+         （两个入口标签几乎一样，内容还交叉，李老师 2026-12-11：「把重复内容给它去了」）。
+         顺序：口径（"这一类算不算费用"）→ 各科目说明（"这一项具体怎么填"）→ 推广费取数路径。 -->
+    <view class="item-notes" wx:if="{{g.notesOpen && (g.hasNotes || g.scope)}}">
+      <view class="item-note-scope" wx:if="{{g.scope}}">{{g.scope}}</view>
       <view class="item-note" wx:for="{{g.noteList}}" wx:key="name" wx:for-item="nt">
         <text class="item-note-name">{{nt.name}}</text>
         <text class="item-note-body {{nt.promo ? 'promo' : ''}}">{{nt.note}}</text>
@@ -295,14 +309,6 @@
         </view>
         <view class="hint-fold-body" wx:if="{{hintFold.twPromoPathHint}}">{{t.twPromoPathHint}}</view>
       </view>
-    </view>
-    <!-- E2 + 2026-09-21：该类的「包括 / 不包括」口径 —— 收进折叠块，默认只留一行引导语 -->
-    <view class="scope-fold" wx:if="{{g.scope}}">
-      <view class="scope-head" data-kind="expense" data-idx="{{gi}}" bindtap="onToggleScope">
-        <text class="scope-guide">{{g.scopeOpen ? t.scopeHide : t.scopeShow}}</text>
-        <text class="scope-arrow">{{g.scopeOpen ? '▾' : '▸'}}</text>
-      </view>
-      <view class="scope" wx:if="{{g.scopeOpen}}">{{g.scope}}</view>
     </view>
 
     <!-- 🔴 R297-⑥（M1-B1）：同收入侧 —— 渲染源恒为已装饰的 `g.rows`，折叠用 `wx:if` 数据表达式。

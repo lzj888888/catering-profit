@@ -186,18 +186,24 @@ check('G5 模式只存本地、不动后端契约', /DINE_MODE_KEY/.test(dinJs) 
 
 check('G6 标注：储值充值不算收入', terms.includes('储值充值不算收入'));
 check('G6 标注：团购钱结算在平台', terms.includes('结算在美团/抖音平台'));
-check('G6 口径：收回挂账的回款不算营收', terms.includes('挂账的回款'));
+check('G6 口径：收回挂账的回款不算营收（R906 去重后由「挂账」渠道说明承载，两种说法都认）',
+  /挂账的回款|收回欠款/.test(terms));
 
 // ===== G7 / G8（2026-09-21 真机反馈）：口径句折叠 + 渠道行两行 + × 高度不可下调 =====
 // 背景：原「堂食」下方整段口径句常展开、渠道行一行三列把渠道名挤成竖排 —— 都是**版面回归**，
 //       旧守卫一条都抓不到（它们只守数据/文案）。这里补上结构判据。
 const dinWxss = read("subpkg/biz/month/input.wxss");
-check('G7 口径句收进折叠块（引导行 + 按需展开）',
-  /class="scope-head"/.test(dinWxml) && /class="scope" wx:if="\{\{g\.scopeOpen\}\}"/.test(dinWxml));
-check('G7 有 onToggleScope 且默认收起（scopeOpen 初值 false）',
-  /onToggleScope\(e\)/.test(dinJs) && /scopeOpen: false/.test(dinJs));
-check('G7 引导语走 i18n（页面不写死文案）', /scopeShow: '/.test(terms) && /scopeHide: '/.test(terms));
-check('G7 口径句未退回「常展开」形态', !/class="scope" wx:if="\{\{g\.scope\}\}"/.test(dinWxml));
+// 🔴🔴 R906 结构翻向（不是放宽）：口径从「独立折叠块『怎么填？点开看口径』」并进组头「怎么填」面板 ——
+//   因为两个入口标签几乎同义、内容还交叉（李老师 2026-12-11 真机截图）。要守的东西没变：
+//   **口径默认不占位、点开才看**。只是位置变了，判据跟着位置改。
+check('G7 口径并进组头「怎么填」面板（不再有独立口径折叠块）',
+  dinWxml.indexOf('class="item-note-scope"') > 0
+  && dinWxml.indexOf('class="scope-head"') < 0 && dinWxml.indexOf('class="scope-fold"') < 0);
+check('G7 口径默认不占位（只有点开「怎么填」才渲染）',
+  dinWxml.indexOf('g.notesOpen && (g.hasNotes || g.scope)') > 0);
+check('G7 引导语走 i18n（页面不写死文案）', /itemNoteShow: '/.test(terms) && /itemNoteHide: '/.test(terms));
+check('G7 口径句未退回「常展开」形态（页面上不该再有独立的句级 scope 渲染）',
+  dinWxml.indexOf('class="scope"') < 0);
 
 // 🔴🔴 R900 改造（2026-12-10 李老师：「肯定是一行在一起肯定是最好了」）
 //   原判据钉死「必须两行」+「禁止 class="dine-row"」。这个"两行"是 2026-09-21 的**权宜之计** ——
@@ -771,14 +777,20 @@ const notesT = T.ledger.channelNotes || {};
 //   R896nzz 之后收入直接填**平台扣完费用的净额**，于是「优惠前总额 / 三项相加」两种说法**都不再适用**。
 //   本条真正要守的东西从未变过：**不许教老板把补贴那笔钱算两遍**（重复扣 = 利润虚低/虚高，静默错账）。
 //   ⇒ 判据改钉新口径三要素：① 填的是到手净额 ② 佣金/配送/补贴平台已扣过、不要重复记 ③ 不再出现「三项相加」。
+// R906：外卖口径被切成两半 —— 常显一句在 takeawayMode.netHint，防重复扣在 incomeScope.takeaway。
+//   口径词必须整体覆盖 ⇒ 两处**合并**后再判（分开判会漏掉『不要重复记』这条）。
+const twScopeAll = (scopeIn.takeaway || '') + (T.ledger.takeawayMode || {}).netHint;
 check('G12-1 收入口径 takeaway 必须说「到手净额 + 平台已扣过不要重复记」（禁教三项相加）',
-  !/(三项相加|三项之和)/.test(scopeIn.takeaway || '')
-  && /到手/.test(scopeIn.takeaway || '')
-  && /(扣过|扣完)/.test(scopeIn.takeaway || '')
-  && /(不要.*(记|扣)|重复)/.test(scopeIn.takeaway || ''));
+  !/(三项相加|三项之和)/.test(twScopeAll)
+  && /到手/.test(twScopeAll)
+  && /(扣过|扣完)/.test(twScopeAll)
+  && /(不要.*(记|扣)|重复)/.test(twScopeAll));
+// R906：去重后这三条规则分散在两处 —— 「未结账不算 / 按消费日」在堂食口径，
+//   「充值不算收入」在「储值卡消费」渠道说明。合并后再判，规则一条没少。
+const dineScopeAll = (scopeIn.dine_in || '') + JSON.stringify(T.ledger.channelNotes || {});
 check('G12-2 R500 堂食口径必须写明「未结账不算」+「充值不算收入」+「按消费日、不按到账日」',
-  /未结账|还没结账/.test(scopeIn.dine_in || '') && /充值/.test(scopeIn.dine_in || '')
-  && /消费/.test(scopeIn.dine_in || '') && /到账/.test(scopeIn.dine_in || ''));
+  /未结账|还没结账/.test(dineScopeAll) && /充值/.test(dineScopeAll)
+  && /消费/.test(dineScopeAll) && /到账/.test(dineScopeAll));
 check('G12-3 R500 快速录入必须给出**手机上抄得到**的路径（≥2 家收银系统 + 实收金额/营业概况/收入分类）', (() => {
   const h = dmT.fastHint || '';
   const sys = ['美团', '客如云', '哗啦啦'].filter((x) => h.indexOf(x) >= 0).length;
@@ -871,6 +883,34 @@ check('G14-① 页面引用的 class 都有样式来源（本页 wxss / app.wxss
   unstyled.length === 0, unstyled.length ? '无样式: ' + unstyled.join(',') : '共 ' + usedCls.size + ' 个类');
 check('G14-② 本页 wxss 无僵尸类（定义了但 wxml 零引用）',
   deadSel.length === 0, deadSel.length ? '僵尸: ' + deadSel.join(',') : '共 ' + pageCls.size + ' 个类');
+
+// ===== G15 · 真机反馈的三条（R906）=====
+// 由来：李老师 2026-12-11 微信发来三张真机截图，指了三个具体毛病。每条都做成判据防复发。
+// ① 删除态 × 把科目名挤成竖排单字（「叉那块占的多，字那块直接就给看不出来是哪个了」）
+//    根因：微信 <button> 自带默认宽度（app.wxss:184 实测「恒 184px」），**单类选择器的 width 压不住**，
+//    必须走 flex-basis。单行化后同一行还有 230rpx 金额框，于是名字格被挤到 11rpx。
+// ② 外卖折叠态看不到输入框（「好多人他不知道点外卖那两个字，就根本找不到输入口」）
+//    组头那个 ▸ 太隐蔽 ⇒ 折叠态必须有明摆着的按钮。
+// ③ 口径说明重复（「有几个堂食… 把重复内容给它去了」）⇒ 每类只能有一个入口。
+const wxssNoC = dinWxss.replace(/\/\*[\s\S]*?\*\//g, '');
+const ruleOfCls = (cls) => (wxssNoC.match(new RegExp('[.]' + cls + '[ ]*[{][^}]*[}]')) || [''])[0];
+const basisOf = (rule) => (rule.match(/flex:[ ]*\d+[ ]+\d+[ ]+(\d+rpx)/) || ['', ''])[1];
+check('G15-① 删除键用 flex-basis 定宽（button 默认 184px 会压过 width ⇒ 只写 width 等于没写）',
+  /^\d+rpx$/.test(basisOf(ruleOfCls('btn-del'))) && /^\d+rpx$/.test(basisOf(ruleOfCls('btn-del-head'))),
+  'btn-del=' + (basisOf(ruleOfCls('btn-del')) || '无') + ' btn-del-head=' + (basisOf(ruleOfCls('btn-del-head')) || '无'));
+
+// 外卖折叠态分支（wx:elif takeaway 那个 block）里必须有 btn-mini 展开按钮
+const twFoldBranch = (dinWxml.match(/[<]block wx:elif="[{][{]g[.]category === 'takeaway'[}][}]"[^]*?[<][/]block>/) || [''])[0];
+check('G15-② 外卖折叠态有「展开填写」按钮（不能只靠组头那个 ▸）',
+  /class="btn-mini"[^>]*onToggleGroup/.test(twFoldBranch) && twFoldBranch.indexOf('twExpandFill') > 0,
+  twFoldBranch ? '按钮' + (twFoldBranch.indexOf('btn-mini') > 0 ? '在' : '缺') : '未找到折叠分支');
+
+// 每类只有一个口径入口：组头「怎么填」的条件必须同时覆盖 scope
+check('G15-③ 组头「怎么填」入口覆盖 scope（否则"算不算这类"的口径没地方看）',
+  (dinWxml.match(/class="note-entry" wx:if="[{][{]g[.]hasNotes \|\| g[.]scope[}][}]"/g) || []).length === 2,
+  '命中 ' + (dinWxml.match(/g[.]hasNotes \|\| g[.]scope/g) || []).length + ' 处');
+check('G15-④ 不再有第二个口径入口（scope-fold / scope-guide 全清，防又长出"点开看口径"）',
+  !/scope-fold/.test(dinWxml) && !/scope-guide/.test(dinWxml) && !/scope-fold/.test(wxssNoC) && !/scope-guide/.test(wxssNoC));
 
 console.log('');
 console.log('===== 门禁预检 =====');

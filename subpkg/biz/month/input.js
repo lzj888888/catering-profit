@@ -102,10 +102,10 @@ Page({
       //   下面 4 个键 input.wxml 一直在用，却从来没映射进来 —— 术语本体一直在 TERMS.ledger 里。
       //   症状：「怎么填？点开看口径」/「收起口径」的引导文字变空白、小计后缀（「食材合计」的「合计」）
       //   与预设项提示前缀（「还没加的有：」）消失。守卫 check_page_terms 已补上防复发。
-      scopeShow: TERMS.ledger.scopeShow,
-      scopeHide: TERMS.ledger.scopeHide,
-      // R234/J1：通用「行内提示折叠」引导语（与上面 scopeShow/Hide 并存，语义不同）
+      // R234/J1：通用「行内提示折叠」引导语（R906 起不再有独立的「口径」入口）
       hintFoldShow: TERMS.ledger.hintFoldShow,
+      hintFoldSection: TERMS.ledger.hintFoldSection,     // R906：段级口径标签（原与组内同名）
+      hintFoldCopyFrom: TERMS.ledger.hintFoldCopyFrom,   // R906：从收银系统哪儿抄
       hintFoldHide: TERMS.ledger.hintFoldHide,
       classTotalSuffix: TERMS.ledger.classTotalSuffix,
       // R900：组头「怎么填」入口文案（注释从逐行占位改为组级展开）
@@ -175,6 +175,7 @@ Page({
       cancel: TERMS.ledger.cancel,
       twPromoPathLabel: TERMS.ledger.takeawayMode.promoPathLabel,
       twPromoPathHint: TERMS.ledger.takeawayMode.promoPathHint,
+      twExpandFill: TERMS.ledger.takeawayMode.expandFill,   // R906：折叠态「展开填写」按钮
       expenseItemNotes: TERMS.ledger.expenseItemNotes || {},
       cur: '¥',
       loading: TERMS.ui.loading,
@@ -328,7 +329,7 @@ Page({
         category: d.category, label: d.label, items: d.items || [],
         core: !!d.core,     // P0#3：核心组标记（来自 terms 单源），新手模式折叠非核心组
         scope: (scopeMap || {})[d.category] || '',
-        scopeOpen: false,   // 2026-09-21：口径句默认收起（李老师反馈原样展开太占地方）
+        // R906：`scopeOpen` 已删 —— 口径不再是独立折叠块，跟组头「怎么填」的 notesOpen 走。
         expanded: false,
         notesOn: !!notesMap,   // round217：该组细项挂不挂行内说明（收入组 false ⇒ decorateRows 里天然 no-op）
         notesOpen: false,      // R900：组头「怎么填」默认收起（口径说明不占行）
@@ -353,7 +354,7 @@ Page({
   //   单一 handler + `data-key` ⇒ 折叠状态集中在 `hintFold` 一个 map 里，
   //   新增位置只是往 map 里加一个键，**不新增代码路径**（本仓「减数量非增代码」的一贯做法）。
   //   ⚠️ key 由 wxml 侧写死字面量（如 `data-key="incomeHint"`），js 侧不推导 —— 避免第二套命名真相源。
-  //   ⚠️ 与 `onToggleFillGuide` / `onToggleScope` 并存不冲突：三者管三块不同的折叠，语义不重叠。
+  //   ⚠️ 与 `onToggleFillGuide` 并存不冲突：两者管两块不同的折叠，语义不重叠。
   onToggleHintFold(e) {
     const key = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.key) || '';
     if (!key) return;                       // 无 key ⇒ 静默返回（不误翻别人的状态）
@@ -480,18 +481,9 @@ Page({
     this.setData({ expenseGroups, recurringOn: true });
   },
 
-  // 2026-09-21：每类「怎么填」口径句折叠开关（默认收起，只留一行引导语）
-  //   ⚠️ 与 onToggleGroup 同为「就地改一份 + 整数组回写」，不要图省事直接改 this.data。
-  onToggleScope(e) {
-    const kind = e.currentTarget.dataset.kind;   // 'income' | 'expense'
-    const idx = Number(e.currentTarget.dataset.idx);
-    const key = kind === 'income' ? 'incomeGroups' : 'expenseGroups';
-    const groups = this.data[key].slice();
-    const g = Object.assign({}, groups[idx]);
-    g.scopeOpen = !g.scopeOpen;
-    groups[idx] = g;
-    this.setData({ [key]: groups });
-  },
+  // 🔴 R906：`onToggleScope` 已删 —— 口径并入组头「怎么填」面板，不再有独立开关。
+  //   删除理由：那个入口的标签是「怎么填？点开看口径」，与组头「怎么填」几乎同义，
+  //   两处内容还交叉重复（李老师 2026-12-11 真机截图）。
 
   // 从后端明细（snake_case income_items/expense_items）重建组：每大类 → rows = sub_items（无细项则单行整类）
   // round217：第四个参数同 initGroups 的 mk —— 费用侧传 `TERMS.ledger.expenseItemNotes` 以挂行内说明。
@@ -518,7 +510,7 @@ Page({
         category: d.category, label: d.label, items: d.items || [],
         core: !!d.core,     // P0#3：核心组标记（来自 terms 单源），新手模式折叠非核心组
         scope: (scopeMap || {})[d.category] || '',
-        scopeOpen: false,   // 与 initGroups 一致：读回后端数据也默认收起
+        // R906：`scopeOpen` 已随独立口径折叠块一起删除
         expanded,
         notesOn: !!notesMap,   // round217：见 initGroups —— 费用组挂行内说明，收入组不挂
         notesOpen: false,      // R900：同 initGroups —— 默认收起，点组头才展开

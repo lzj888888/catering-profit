@@ -211,8 +211,15 @@ console.log('');
 console.log('===== H2 · 填表引导：每类「包括 / 不包括」+ 填写口径 =====');
 const inputJs = read('subpkg/biz/month/input.js');
 const inputWxml = read('subpkg/biz/month/input.wxml');
-check('terms 有 incomeScope（收入三类口径）', /incomeScope: \{/.test(terms) && /dine_in: '包括店内扫码点单/.test(terms));
-check('堂食口径含「不包括会员充值预收」', /不包括会员充值预收/.test(terms));
+// 🔴 R906：口径去重后堂食口径不再以「包括店内扫码点单…」开头（渠道清单与下面 7 个渠道行重复，已删）。
+//   判据改钉「三个键齐全且都有正文」—— 比原来只认一个开头词更严。
+check('terms 有 incomeScope（收入三类口径，三键齐全且都有正文）',
+  /incomeScope: \{/.test(terms) && /dine_in: '[^']+'/.test(terms)
+  && /takeaway: '[^']+'/.test(terms) && /other: '[^']+'/.test(terms));
+// 🔴 R906：堂食口径去重后，「充值不算收入」由「储值卡消费」渠道说明承载
+//   （『储值充值不算收入，只有顾客用余额买单才算』）。规则必须在，措辞可换。
+check('堂食口径含「会员充值预收不算收入」（去重后由储值卡渠道说明承载）',
+  /不包括会员充值预收|储值充值不算收入/.test(terms));
 // T5（2026-09-22 李老师拍板）：收入一律按实际成交金额（折后）记，折扣不单列（判据见 ModuleA A.1 配套段）。
 //   语义级：只守**正向锚点**（`折后` / `实际成交` / `成交金额` 之一）—— 同义换词不误报，不锁整句。
 //   ⚠️ 为什么**不设**「无原价框架」反向腿（第一版设了，当场被自己判红，禁再犯）：
@@ -259,14 +266,21 @@ check('input.js 从后端重建时也挂 scope', /rebuildFromItems\(TERMS\.ledge
 check('input.wxml 渲染顶部口径折叠块', /fill-guide-head/.test(inputWxml) && /t\.fillGuideTitle/.test(inputWxml));
 // 2026-09-21：口径句从「常展开」改为「折叠块」（李老师真机反馈：太占地方）
 //   判据**升级**而非放宽：仍要求 {{g.scope}} 被渲染，另要求折叠机制存在 + 老形态已消失。
-check('input.wxml 每类口径句收进折叠块（引导行 + 按需展开）',
-  /class="scope-head"/.test(inputWxml) && /bindtap="onToggleScope"/.test(inputWxml)
-  && /<view class="scope" wx:if="\{\{g\.scopeOpen\}\}">\{\{g\.scope\}\}<\/view>/.test(inputWxml));
+// 🔴🔴 R906 结构翻向（不是放宽）：口径从「独立折叠块『怎么填？点开看口径』」并进组头「怎么填」面板 ——
+//   两个入口标签几乎同义、内容还交叉（李老师 2026-12-11 真机截图）。要守的没变：默认不占位、点开才看。
+check('input.wxml 每类口径句并进组头「怎么填」面板（独立折叠块已合并）',
+  inputWxml.indexOf('class="item-note-scope"') > 0
+  && inputWxml.indexOf('g.notesOpen && (g.hasNotes || g.scope)') > 0
+  && inputWxml.indexOf('class="scope-head"') < 0);
 check('input.wxml 口径句未退回「常展开」形态', !/class="scope" wx:if="\{\{g\.scope\}\}"/.test(inputWxml));
-check('input.wxss 有折叠块/口径样式', /\.fill-guide-head/.test(read('subpkg/biz/month/input.wxss'))
-  // round70 加固：原判据 `/\.scope-head/` 是**裸子串**，`.scope-head-x {` 也能命中 ⇒ 样式类被改名成
-  //  带后缀的兄弟类时判绿（漏）。加边界 `[\s,{]`（类名后须紧跟空白/逗号/左花括号＝真选择器声明）。
-  && /\.scope-head[\s,{]/.test(read('subpkg/biz/month/input.wxss')) && /\.scope \{/.test(read('subpkg/biz/month/input.wxss')));
+// 🔴 R906：口径正文类由 `.scope` 改名 `.item-note-scope`（并进组头面板）。
+//   保留 round70 的边界判据（类名后须紧跟空白/逗号/左花括号），并加一条『旧类不得回潮』。
+// ⚠️ 必须剥注释再判『旧类不得回潮』—— 本文件的注释里就写着 `.scope-head`，不剥会自伤（本轮踩过）。
+const wxssNoC8c = read('subpkg/biz/month/input.wxss').split('/*').map((x, k) => (k === 0 ? x : x.slice(x.indexOf('*/') + 1))).join('');
+check('input.wxss 有口径正文样式（.item-note-scope，旧 .scope-head 不得回潮）',
+  /\.fill-guide-head/.test(wxssNoC8c)
+  && /\.item-note-scope[\s,{]/.test(wxssNoC8c)
+  && !/\.scope-head[\s,{]/.test(wxssNoC8c));
 check('口径文案无硬编码（全部走 t.*）', !/[\u4e00-\u9fff]/.test(inputWxml.replace(/<!--[\s\S]*?-->/g, '')));
 
 console.log('');

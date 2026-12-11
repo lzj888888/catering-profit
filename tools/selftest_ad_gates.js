@@ -32,7 +32,12 @@ for (const f of g1Files) {
 }
 check('G1 无 <28rpx 字号（0 残留）', g1bad.length === 0, g1bad.length ? g1bad.slice(0, 3).join(' | ') : '');
 const g1scope = readAll(["subpkg/biz/month"], ".wxss").map((f) => fs.readFileSync(f, "utf8")).join("\n");
-check('G1 .scope（填表引导口径）≥28rpx', !/\.scope \{[^}]*font-size:\s*2[0-7]rpx/.test(g1scope));
+// 🔴 R906：口径正文的类由 `.scope` 改为 `.item-note-scope`（口径并进组头「怎么填」面板后，
+//   独立入口不存在了）。**必须同时补一条存在性判据** —— 只改正则的话，改名会让原判据
+//   变成恒真（匹配不到就"通过"）= 静默失守，这正是原注释警告过的事。
+const g1scopeRule = (g1scope.match(/[.]item-note-scope[ ]*[{][^}]*[}]/) || [''])[0];
+check('G1 .item-note-scope（口径正文）类仍存在（改名/误删会静默失守，故单独判存在）', g1scopeRule.length > 0);
+check('G1 .item-note-scope（填表引导口径）≥28rpx', !/font-size:[ ]*2[0-7]rpx/.test(g1scopeRule), g1scopeRule.slice(0, 60));
 
 console.log('===== G2 · 触控 ≥88rpx（占位 20/40rpx 除外）=====');
 const g2bad = [];

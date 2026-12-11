@@ -73,8 +73,13 @@
   font-size: 34rpx; padding: 12rpx 18rpx;
   border: 2rpx solid #DCD2C0; border-radius: 10rpx; background: #FFFDF8;
 }
-/* 删除态 × 放行首（R900 新增；原 .btn-del 是行尾定位，两者共存互不影响） */
-.btn-del-head { width: 64rpx; min-height: 88rpx; height: 88rpx; line-height: 84rpx; font-size: 30rpx; }
+/* 删除态 × 放行首（R900 新增；原 .btn-del 是行尾定位，两者共存互不影响）
+   🔴🔴 R906：**必须写 flex-basis，不能只写 width** —— 微信 <button> 自带默认宽度
+   （app.wxss:184 实测「恒 184px」）会压过单类选择器的 width。单行化后症状被放大到肉眼可见：
+   × 实际占 184px ≈ 368rpx，把名字格挤到只剩 11rpx ⇒ 科目名被压成**一个字一行**并裁一半
+   （李老师 2026-12-11 真机截图：「它叉那块占的多，字那块直接就给看不出来是哪个了」）。
+   为什么两行时代没暴露：那时行①只有「名字 + ×」，没有 230rpx 金额框抢宽度。 */
+.btn-del-head { flex: 0 0 64rpx; width: 64rpx; min-height: 88rpx; height: 88rpx; line-height: 84rpx; font-size: 30rpx; }
 .sub-item-inp {
   flex: 1; min-width: 0; font-size: 30rpx; color: #2B2620;
   padding: 10rpx 16rpx; background: #f7f9fc; border-radius: 10rpx;
@@ -88,7 +93,9 @@
    ⚠️ 守卫只看 min-height 不看 width，所以「视觉小 / 热区够」两者可兼得；
       真把 min-height 调小会让门禁 77/77 转红。 */
 .btn-del {
-  flex: 0 0 auto; width: 72rpx; min-height: 88rpx; height: 88rpx; line-height: 84rpx;
+  /* 🔴 R906：`flex: 0 0 auto` + width 在 <button> 上**不生效**（同 .btn-del-head 的注释）⇒
+     直接给 flex-basis，不与 button 的默认 184px 打架。 */
+  flex: 0 0 72rpx; width: 72rpx; min-height: 88rpx; height: 88rpx; line-height: 84rpx;
   padding: 0; margin: 0; font-size: 30rpx; color: #c0392b; background: none;
 }
 .btn-del::after { display: none; }         /* 去掉小程序 button 默认边框 */
@@ -165,6 +172,13 @@
 .item-notes {
   padding: 4rpx 0 10rpx; border-top: 1rpx dashed #F3ECDF;
 }
+/* 🔴 R906：口径段（"这一类算不算费用/收入"）—— 并入「怎么填」面板后与各科目说明同框。
+   放在最前面，因为它是判断"该不该记在这儿"的前提，科目说明是"怎么填"。 */
+.item-note-scope {
+  font-size: 28rpx; color: #776C5E; line-height: 1.6;
+  padding: 10rpx 14rpx; margin: 0 0 8rpx;
+  background: #FBF6EC; border-radius: 10rpx;
+}
 .item-note { padding: 4rpx 0; display: flex; gap: 10rpx; align-items: flex-start; }
 .item-note-name { flex: 0 0 auto; font-size: 26rpx; color: #2B2620; font-weight: 600; }
 .item-note-body { flex: 1 1 auto; font-size: 26rpx; color: #776C5E; line-height: 1.5; }
@@ -225,14 +239,11 @@
   background: #FFFDF8;
 }
 .fg-line { font-size: 28rpx; color: #6B6157; line-height: 1.6; padding: 6rpx 0; }
-/* 2026-09-21 李老师反馈：口径句原样展开太占地方 ⇒ 收进折叠块，默认只留一行引导语。
-   ⚠️ 类名仍叫 .scope（ad-gates G1 按它查字号 ≥28rpx，改名会让那条守卫静默失守）。 */
-.scope-fold { padding: 0 0 6rpx; }
-.scope-head { display: flex; align-items: center; justify-content: space-between; padding: 14rpx 8rpx; }
-.scope-guide { font-size: 28rpx; color: #1e3a5f; }
-.scope-arrow { font-size: 28rpx; color: #1e3a5f; }
-.scope { font-size: 28rpx; color: #776C5E; line-height: 1.6; padding: 12rpx 16rpx;
-  background: #FBF6EC; border-radius: 10rpx; margin: 0 0 12rpx; }
+/* 🔴 R906：`.scope-fold / .scope-head / .scope-guide / .scope-arrow / .scope` 全部删除 ——
+   口径并入组头「怎么填」面板，独立入口不存在了（正文改用上面的 `.item-note-scope`）。
+   ⚠️ 连带改了 `ad-gates` 的 G1：原来它按 `.scope` 查字号 ≥28rpx，改名后若不跟着改，
+      那条判据会变成**恒真**（正则匹配不到 ⇒ 静默失守）。现已改指 `.item-note-scope`，
+      并补了一条"类必须存在"的判据。改样式名时记得同步。 */
 
 /* ===== R234/J1（2026-10-07）· 通用「行内提示折叠」 =====
    背景：本页原有 16 处行内长提示（累计 708 字）全部平铺，最长一条 92 字；
