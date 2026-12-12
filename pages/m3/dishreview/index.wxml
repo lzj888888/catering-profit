@@ -28,13 +28,17 @@
          旧 `goImport()` 跳 /subpkg/biz/takeaway/index?tab=import，那页顶上挂着「外卖每单赚多少」
          tab + 一堆平台说明；老板只想导一张堂食表却掉进外卖配置页（真机截图 微信图片_002）。
          有账单时本块收起，改由底部「已导入账单」区的「导入销量表」按钮二次进入。 -->
+    <!-- 🔴 R913k（李老师真机：「导入并看结果 和 从微信选表格文件 顺序是不是反了」）：
+         两条通道**各自完整**（粘贴→导 / 选文件→导），用「或者」并列，不再让老板以为要先点哪个。
+         主通道放粘贴（最快、不依赖微信文件），文件通道作兜底。 -->
     <view class="card2" wx:if="{{!bills.length || menuImportOpen}}">
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
       <textarea class="menu-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
                 placeholder="{{t.reviewPastePh}}" maxlength="-1" auto-height />
       <button class="btn primary" bindtap="onMenuImport" disabled="{{importBusy}}">{{t.menuImportBtn}}</button>
-      <view class="menu-fallback">{{t.menuFallback}}</view>
+      <view class="menu-or"><text class="menu-or-line"></text><text class="menu-or-t">{{t.menuOr}}</text><text class="menu-or-line"></text></view>
       <button class="btn ghost" bindtap="onMenuChooseFile" disabled="{{importBusy}}">{{t.menuChooseFile}}</button>
+      <view class="menu-fallback">{{t.menuFallback}}</view>
       <view class="warn" wx:if="{{importErrText}}">{{importErrText}}</view>
       <view class="menu-done" wx:if="{{importDoneText}}">{{importDoneText}}</view>
     </view>
@@ -79,7 +83,10 @@
            不折叠、不新增交互（本页没有折叠机制，为一段说明新造一套不划算）。
            ⚠️ 为什么必须写在页面上：菜名不一致（「宫保鸡丁」vs「宫保鸡丁盖饭」）会静默算成两道菜，
            老板只会觉得"少了菜"，不会想到是名字对不上。 -->
-      <view class="quad-prereq" bindtap="goMap">{{t.quadPrereqLine}} ›</view>
+      <!-- 🔴 R913k（李老师真机：「点进去直接闪一下就进入了第二页」）：这行原来 bindtap="goMap"，
+           就在四象限正上方、样式又像个按钮 ⇒ 一进页面手指稍偏就跳去成本卡页（他看到的"第二页"）。
+           改成**纯说明文字**，不再可点；真正的关联入口在「N 道菜名对不上成本卡」那行（onMapUnmatched，有意为之才点）。 -->
+      <view class="quad-prereq">{{t.quadPrereqLine}}</view>
       <!-- 🔴 R782：先说清这四格是「按类目比」还是「全店一起比」。
            改前无条件印「主菜跟主菜比」，而 category 在默认建卡流程里是看不见的 ⇒ 那句是假的。 -->
       <view class="quad-scope" wx:if="{{quadrant.ok}}">{{quadrant.scopeText}}</view>

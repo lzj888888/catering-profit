@@ -163,3 +163,8 @@
 .menu-paste-ta { width: 100%; min-height: 200rpx; padding: 16rpx; font-size: 28rpx; line-height: 1.5; color: #2C2C2A; background: #FAF9F5; border: 2rpx solid #E6E3D8; border-radius: 8rpx; box-sizing: border-box; }
 .menu-fallback { margin: 20rpx 0 12rpx; font-size: 28rpx; color: #776C5E; line-height: 1.5; }
 .menu-done { margin-top: 16rpx; font-size: 28rpx; color: #3B6D11; line-height: 1.5; }
+
+/* 🔴 R913k：两条导入通道的分隔（「或者」），让顺序一目了然 */
+.menu-or { display: flex; align-items: center; margin: 22rpx 0 14rpx; }
+.menu-or-line { flex: 1; height: 2rpx; background: #E6E3D8; }
+.menu-or-t { margin: 0 18rpx; font-size: 28rpx; color: #6B665C; }

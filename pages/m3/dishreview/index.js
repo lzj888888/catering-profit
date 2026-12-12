@@ -134,6 +134,7 @@ Page({
       menuColsTip: TERMS.card.menuColsTip,
       menuFallback: TERMS.card.menuFallback,
       menuChooseFile: TERMS.card.menuChooseFile,
+      menuOr: TERMS.card.menuOr,
       menuImportBtn: TERMS.card.menuImportBtn,
       menuImportFail: TERMS.card.menuImportFail,
       menuImportDone: TERMS.card.menuImportDone,
