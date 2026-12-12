@@ -3595,6 +3595,12 @@ const TERMS = {
     //   · `reviewRangeAll`：**没有**按区间统计时用（旧客户端 / 只给了一端区间）—— 必须明说"不是单月"
     reviewMonthPick: '统计月份',
     reviewRangeOf: (m, d) => `本榜统计 ${m}，共 ${d} 天有数据`,
+    // R913n（口径 C）：按数据实际首末日说（导入的表本身就是一段，不往自然月里套）
+    reviewRangeBetween: (a, b, d) => a === b ? `本榜统计 ${a}，共 ${d} 天有数据` : `本榜统计 ${a} 至 ${b}，共 ${d} 天有数据`,
+    reviewRangeBetweenSpan: (a, b, c) => a === b ? `本榜统计 ${a}，覆盖 ${c} 天（含汇总表，非逐日）` : `本榜统计 ${a} 至 ${b}，覆盖 ${c} 天（含汇总表，非逐日）`,
+    reviewRangeBetweenLegacy: (a, b, d) => a === b ? `本榜统计 ${a}，共 ${d} 天有数据（含旧版导入，天数可能偏少）` : `本榜统计 ${a} 至 ${b}，共 ${d} 天有数据（含旧版导入，天数可能偏少）`,
+    // R913n：切月菜单第一项（选回默认口径）
+    reviewMonthAll: '全部已导入',
     reviewRangeAll: (d) => `本榜统计全部已导入数据（共 ${d} 天），不是单月`,
     // 🔴 R574 / #110：**粒度**也要讲给老板听（上两条只说"几天"，分不清"7 天逐日"与"7 天的汇总记在 1 天"）。
     //   触发条件由云端 `range.has_interval` / `range.has_unknown` 决定，**前端不许自己判断**。

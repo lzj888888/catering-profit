@@ -729,23 +729,30 @@ function section14() {
     && r1.rows.every((x) => x.biz_date >= '2026-10-01' && x.biz_date <= '2026-10-31'));
   const r2 = SVC ? SVC.filterByRange(ROWS, '2026-10-01', '') : null;
   const r3 = SVC ? SVC.filterByRange(ROWS, '2026-11-01', '2026-10-01') : null;
-  check('14-④ 行为：**任一端缺 ⇒ 不过滤**（`range.from` 回空串，前端据此明说"不是单月"）'
+  // 🔴 R913n 口径变更（李老师：导入的表本身就是一段时间）：
+  //   不传区间 ⇒ 不过滤，且 **from/to 回数据真实首末日**（原来回空串，逼得前端只能按自然月切 ⇒ 跨月被切断）。
+  check('14-④ 行为：**任一端缺 ⇒ 不过滤且回真实首末日**（不再是空串）'
     + ' + **区间反了 ⇒ 空集**（不静默当全量）',
-    !!r2 && r2.rows.length === 5 && r2.from === '' && r2.days === 5
+    !!r2 && r2.rows.length === 5 && r2.from !== '' && r2.to !== '' && r2.from <= r2.to && r2.days === 5
     && !!r3 && r3.rows.length === 0 && r3.days === 0);
 
-  // ⑤ 前端**必须传**区间（这是"不许退回跨月累计"的前端侧钉子）+ 月→区间走单源
-  check('14-⑤ 🔴 复盘页 load() 必须传 `biz_date_from/to`，且月→区间走单源 `utils/ui.js::monthRange`'
-    + ' —— 不传 ⇒ 云端不过滤 ⇒ 跨月累计这个缺陷会**悄悄回来**',
-    /api\.call\('getDishReview',\s*\{\s*biz_date_from:\s*rng\.from,\s*biz_date_to:\s*rng\.to\s*\}\)/.test(pageSrc)
+  // ⑤ 🔴 R913n 反转：默认**不许**按自然月切（那会切断跨月导入）。
+  //   正解 = month 为空就不传区间（统计 = 数据实际覆盖期）；只有显式选月才传该月区间（口径 C 的可切月）。
+  //   两条都要钉：① 默认分支真的没传区间 ② 选月分支走 monthRange 单源。
+  check('14-⑤ 🔴 复盘页默认不传区间（防跨月被切断），选月时才走 monthRange 单源',
+    /api\.call\('getDishReview',\s*\{\s*\}\)/.test(pageSrc)
+    && /month\s*\?\s*await api\.call\('getDishReview'/.test(pageSrc)
     && /ui\.monthRange\(month\)/.test(pageSrc)
-    && /monthRange\(ym\)\s*\{/.test(uiSrc));
+    && /monthRange\(ym\)\s*\{/.test(uiSrc)
+    && !/const rng = ui\.monthRange\(month\);/.test(pageSrc));
 
   // ⑥ 期间**可见**：R913i 李老师「月份选择没必要，本来就是导一张销量表」⇒ 首屏 picker 去掉，
   //   但**期间文案必须仍在**（云端如实回的 range，前端不猜）—— 这条守住"期间口径可见"的本意。
-  check('14-⑥ 期间可见：渲染期间文案（rangeText）；且未过滤时必须**明说"不是单月"**',
+  // 🔴 R913n：文案改为「本榜统计 a 至 b」（数据真实首末日），无区间时仍要明说
+  check('14-⑥ 期间可见：渲染期间文案（rangeText）；无区间时必须**明说"不是单月"**',
     /\{\{rangeText\}\}/.test(wxmlSrc)
     && /reviewRangeAll/.test(pageSrc)
+    && /reviewRangeBetween\(/.test(pageSrc)
     && /reviewRangeAll:/.test(rd('miniprogram/i18n/terms.js')));
   const lf = (a) => a.replace(/\r?\n/g, ' ');
   check('14-⑦ 反恒真：把「不传区间」的旧前端形态喂给 14-⑤ 的判据 ⇒ 必须判不通过',

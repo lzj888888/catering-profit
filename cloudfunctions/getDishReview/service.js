@@ -395,7 +395,28 @@ function filterByRange(sales, from, to) {
   const rows0 = sales || [];
   const f = (from == null ? '' : String(from)).trim();
   const t = (to == null ? '' : String(to)).trim();
-  if (!f || !t) return { rows: rows0, from: '', to: '', days: countDataDays(rows0) };
+  if (!f || !t) {
+    // 🔴 R913n（李老师 2026-12-12 点破）：「餐饮老板导入的表格本身就是**一个时间段**」。
+    //   不传区间 ⇒ 不过滤，且 **from/to 回数据真实首末日**（原来回空串）。
+    //   为什么必须改：回空串 ⇒ 前端没法如实显示期间，R301 只好强制前端传自然月
+    //   ⇒ **跨月导入被月份边界切断**（实测：导 11-20~12-05 只算 12-01~05，11 月那半月静默丢掉）。
+    //   现在：数据是什么段，统计就是什么段，页面照实说（含 period_from/to 的汇总表）。
+    const ds = [];
+    for (const s of rows0) {
+      const d = (s && s.biz_date == null ? '' : String(s.biz_date)).trim();
+      if (d) ds.push(d);
+      const pf = (s && s.period_from ? String(s.period_from) : '').trim();
+      const pt = (s && s.period_to ? String(s.period_to) : '').trim();
+      if (pf && pt) { ds.push(pf); ds.push(pt); }
+    }
+    ds.sort();
+    return {
+      rows: rows0,
+      from: ds.length ? ds[0] : '',
+      to: ds.length ? ds[ds.length - 1] : '',
+      days: countDataDays(rows0),
+    };
+  }
   if (f > t) return { rows: [], from: f, to: t, days: 0 };
   const rows = [];
   for (const s of rows0) {

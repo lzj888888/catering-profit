@@ -21,7 +21,9 @@
     <view class="menu-hero">
       <view class="menu-hero-title">{{t.quadSectionTitle}}</view>
       <view class="menu-hero-desc">{{t.menuIntro}}</view>
-      <view class="muted">{{rangeText}}</view>
+      <!-- 🔴 R913n（口径 C）：期间那行**可点** —— 选「全部已导入」或某个月。
+           不新增任何视觉元素（就点这行文字），首屏仍是三行。 -->
+      <view class="muted menu-range-pickable" bindtap="onPickMonth">{{rangeText}} <text class="menu-range-arrow">▾</text></view>
     </view>
 
     <!-- 🔴 R913i：就地导入堂食销量表 —— 粘贴框 + 选文件兜底，不再跳外卖页。
@@ -145,17 +147,22 @@
         </view>
         <view class="quad-table" wx:if="{{quadTableOpen && quadrant.allRows.length}}">
           <view class="qt-row qt-cat" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr" wx:if="{{qr.catFirst}}">{{qr.cat}}</view>
+          <!-- 🔴 R913o（李老师：总贡献额 / 每份毛利 / 毛利率 三个排名）：三个表头**可点**，点一下按该维度降序、再点升序 -->
           <view class="qt-row qt-head">
             <text class="qt-name">菜品</text>
             <text class="qt-quad">象限</text>
             <text class="qt-num">份数</text>
-            <text class="qt-num">每份毛利</text>
+            <text class="qt-num qt-sort {{rankSort === 'cm' ? 'qt-sort-on' : ''}}" data-key="cm" bindtap="onSortTable">每份{{rankSort === 'cm' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
+            <text class="qt-num qt-sort {{rankSort === 'gross' ? 'qt-sort-on' : ''}}" data-key="gross" bindtap="onSortTable">贡献{{rankSort === 'gross' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
+            <text class="qt-num qt-sort {{rankSort === 'margin' ? 'qt-sort-on' : ''}}" data-key="margin" bindtap="onSortTable">毛利率{{rankSort === 'margin' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
           </view>
           <view class="qt-row" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr">
             <text class="qt-name">{{qr.name}}</text>
             <text class="qt-quad qt-{{qr.qKey}}">{{qr.qLabel}}</text>
             <text class="qt-num">{{qr.qty}}</text>
             <text class="qt-num">{{qr.cmText}}</text>
+            <text class="qt-num">{{qr.grossText}}</text>
+            <text class="qt-num">{{qr.marginPct == null ? '—' : qr.marginPct + '%'}}</text>
             <view class="qt-action">{{qr.action}}</view>
           </view>
         </view>

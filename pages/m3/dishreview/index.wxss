@@ -168,3 +168,14 @@
 .menu-or { display: flex; align-items: center; margin: 22rpx 0 14rpx; }
 .menu-or-line { flex: 1; height: 2rpx; background: #E6E3D8; }
 .menu-or-t { margin: 0 18rpx; font-size: 28rpx; color: #6B665C; }
+
+/* 🔴 R913n（口径 C）：期间那行可点（切「全部已导入」或某个月），不加新控件只加视觉暗示 */
+.menu-range-pickable { padding: 4rpx 0; }
+.menu-range-arrow { color: #1e3a5f; }
+
+/* 🔴 R913o：速查表 4→6 列（菜/象限/份数/每份/贡献/毛利率），列宽重算防挤压 */
+.qt-row .qt-name { width: 28%; }
+.qt-row .qt-quad { width: 12%; }
+.qt-row .qt-num { width: 15%; }
+.qt-sort { color: #8A8578; }
+.qt-sort-on { color: #1e3a5f; font-weight: 600; }

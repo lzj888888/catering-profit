@@ -261,6 +261,9 @@ Page({
     noteOpen: false,
     // 🔴 R874/R877：全量速查表默认收起、外卖榜默认收起（保留数据与导入通道，只折层级）
     quadTableOpen: false,
+    // R913o：速查表排序维度（gross=总贡献毛利额 / cm=每份毛利 / margin=毛利率）
+    rankSort: 'gross',
+    rankDir: 'desc',
     takeawayFoldOpen: false,
     exporting: false,
     threshold: 30,           // 用户自定义阈值（默认占位值，非警戒线）
@@ -614,6 +617,11 @@ Page({
             qKey: d.key,
             qty: Number(r.qty) || 0,
             cmText: fmtYuan(Math.round(cmOf(r))),
+            // R913o：三维排名需要数值（cmText 是字符串排不了）
+            cmFen: Math.round(cmOf(r)),
+            grossFen: Math.round(Number(r.grossFen) || 0),
+            grossText: fmtYuan(Math.round(Number(r.grossFen) || 0)),
+            marginPct: r.marginPct == null ? null : Number(r.marginPct),
             action: qAction[d.key],
           });
           lastCat.v = cat;
@@ -671,9 +679,14 @@ Page({
     //   不传 ⇒ 云端不过滤 ⇒ 榜**跨月累计**（正是 R301 修的缺陷）⇒ 由守卫钉住"必须传"（见 NOTE 的判据）。
     //   `month` 缺省自愈为当前月：与 `init()` 的默认**同一个口径**（只此一处兜底，不新增语义），
     //   避免"某条路径没先 init 就 load"时静默退回**不过滤**（那会把跨月累计这个缺陷放回来）。
-    const month = this.data.month || ui.nowMonth();
-    const rng = ui.monthRange(month);
-    const d = await api.call('getDishReview', { biz_date_from: rng.from, biz_date_to: rng.to });
+    // 🔴 R913n（口径 C，李老师拍板）：「老板导入的表本身就是**一个时间段**，不需要咱们再设时间区间」。
+    //   默认 **month 为空 ⇒ 不传区间** ⇒ 统计 = 数据实际覆盖期（跨月也不切；原来按自然月切，
+    //   实测导 11-20~12-05 只算到 12-01~05，11 月那半月在库里但页面看不到）。
+    //   想看某个月时，点期间那行选月 ⇒ month 有值 ⇒ 才传该月区间（口径 C 的「可切月」）。
+    const month = this.data.month || '';
+    const d = month
+      ? await api.call('getDishReview', { biz_date_from: ui.monthRange(month).from, biz_date_to: ui.monthRange(month).to })
+      : await api.call('getDishReview', {});
     // 🔴 R301 期间标注：云端**如实回** `range{from,to,days}` ⇒ 有区间就报
     //   「本榜统计 YYYY-MM，共 N 天有数据」（N 直接把"这个月只有 7 天数据"暴露出来）；
     //   没有区间（旧客户端 / 只给一端 ⇒ 云端不过滤）就**明说"不是单月"**，**绝不假装是本月**。
@@ -682,9 +695,16 @@ Page({
     //   ⇒ 三条文案分支（优先级：含汇总表 > 含旧版导入 > 常规）。
     //   **前端不许自己推粒度** —— 判据全在云端 `coverageStats`，前端只负责把它讲成人话。
     //   典型场景：堂食 7 天汇总表 + 外卖 7 天逐日，两栏都显示"7"，但前者其实是"7 天记在 1 天"。
+    // 🔴 R913n：现在云端回的是**数据实际首末日**（可能是跨月两段日期）⇒ 文案按日期区间说，
+    //   不再往自然月里套（那正是跨月被切断、页面还说"统计 2026-12"的根源）。
     let rangeText;
     if (rg.from && rg.to) {
-      if (rg.has_interval) rangeText = TERMS.card.reviewRangeSpan(month, rg.covered_days || rg.days || 0);
+      if (!month) {
+        // 未选月份 = 全部已导入 ⇒ 说真实首末日
+        if (rg.has_interval) rangeText = TERMS.card.reviewRangeBetweenSpan(rg.from, rg.to, rg.covered_days || rg.days || 0);
+        else if (rg.has_unknown) rangeText = TERMS.card.reviewRangeBetweenLegacy(rg.from, rg.to, rg.days || 0);
+        else rangeText = TERMS.card.reviewRangeBetween(rg.from, rg.to, rg.days || 0);
+      } else if (rg.has_interval) rangeText = TERMS.card.reviewRangeSpan(month, rg.covered_days || rg.days || 0);
       else if (rg.has_unknown) rangeText = TERMS.card.reviewRangeLegacy(month, rg.days || 0);
       else rangeText = TERMS.card.reviewRangeOf(month, rg.days || 0);
     } else {
@@ -1343,6 +1363,35 @@ Page({
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
   // R874：全量速查表 / R877：外卖榜默认收起（只切展示，不切算法、不切数据源）
   toggleQuadTable() { this.setData({ quadTableOpen: !this.data.quadTableOpen }); },
+  // 🔴 R913o（李老师：总贡献额 / 每份毛利 / 毛利率 三个排名）：点表头任一列 ⇒ 该类目内按该维度排。
+  //   类目分段保留 —— 跨类目比毛利额没意义（一份牛肉和一杯可乐不可比）。
+  onSortTable(e) {
+    const key = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.key) || '');
+    if (!key) return;
+    const cur = this.data.rankSort || 'gross';
+    const nextDir = (cur === key) ? ((this.data.rankDir || 'desc') === 'desc' ? 'asc' : 'desc') : 'desc';
+    this.setData({ rankSort: key, rankDir: nextDir });
+    this.applyTableSort();
+  },
+  applyTableSort() {
+    const q = this.data.quadrant;
+    if (!q || !q.allRows || !q.allRows.length) return;
+    const key = this.data.rankSort || 'gross';
+    const dir = (this.data.rankDir || 'desc') === 'asc' ? 1 : -1;
+    const val = (r) => {
+      if (key === 'margin') return r.marginPct == null ? -1 : Number(r.marginPct);
+      if (key === 'cm') return Number(r.cmFen) || 0;
+      return Number(r.grossFen) || 0;
+    };
+    const byCat = {}; const catOrder = [];
+    q.allRows.forEach((r) => { const c = r.cat || ''; if (!byCat[c]) { byCat[c] = []; catOrder.push(c); } byCat[c].push(r); });
+    const out = []; let lastCat = null;
+    catOrder.forEach((c) => {
+      byCat[c].slice().sort((a, b) => { const va = val(a); const vb = val(b); return va === vb ? 0 : (va > vb ? dir : -dir); })
+        .forEach((r) => { out.push(Object.assign({}, r, { idx: out.length, catFirst: c !== lastCat })); lastCat = c; });
+    });
+    this.setData({ 'quadrant.allRows': out });
+  },
   // R877：导出四象限 Excel（付费 scope，与 m3_cards 同一付费墙）。
   // 🔴 R883：改成「3 张表」，对应李老师要的「按象限分组、能打印开会」：
   //   表1 四象限分析 —— 抬头 + 四个区块（每区列该象限的菜/份数/每份毛利/动作）+ 本月结论 + 会后行动清单
@@ -1470,6 +1519,30 @@ Page({
 
   // 顶部红色待办条「去挂」⇒ 直接滚到未匹配区（不新增页面、不跳走，免得打断看榜）
   // 🔴 R913l：格内「还有 N 道 ›」⇒ 展开并滚到全量速查表（200 道菜的店靠它逐道查）
+  // 🔴 R913n（口径 C）：点期间那行 ⇒ 选「全部已导入」或某个月。
+  //   为什么用 actionSheet 不用 picker：picker(mode=date,fields=month) **选不回「全部」**，
+  //   而「全部已导入」才是默认口径（老板导的是什么段就看什么段）。
+  onPickMonth() {
+    const bills = this.data.bills || [];
+    const ms = [];
+    bills.forEach((b) => {
+      const d = String(b.biz_date || '');
+      const ym = d.slice(0, 7);
+      if (ym && ms.indexOf(ym) < 0) ms.push(ym);
+    });
+    ms.sort().reverse();                       // 最近的月份在前
+    const items = [TERMS.card.reviewMonthAll].concat(ms.slice(0, 4));
+    wx.showActionSheet({
+      itemList: items,
+      success: (r) => {
+        const picked = r.tapIndex === 0 ? '' : items[r.tapIndex];
+        if (picked === (this.data.month || '')) return;
+        this.setData({ month: picked });
+        this.load();
+      },
+    });
+  },
+
   gotoQuadTable() {
     if (!this.data.quadTableOpen) this.setData({ quadTableOpen: true });
     wx.pageScrollTo({ selector: '#quadtable', duration: 200 });
