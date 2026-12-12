@@ -746,6 +746,19 @@ function section14() {
     && /monthRange\(ym\)\s*\{/.test(uiSrc)
     && !/const rng = ui\.monthRange\(month\);/.test(pageSrc));
 
+  // ⑦ 🔴 R913n：跨月数据不传区间 ⇒ 全部保留且首末日正确（这是口径 C 的核心行为）
+  //   为什么单列一条：R301 那条「必须传月区间」已经反转，但「反转后是否真不切断」需要行为证据。
+  {
+    const cross = [
+      { biz_date: '2026-11-28' }, { biz_date: '2026-11-30' },
+      { biz_date: '2026-12-01' }, { biz_date: '2026-12-02' },
+    ];
+    const rc = require(path.join(ROOT, 'cloudfunctions/getDishReview/service.js')).filterByRange(cross, '', '');
+    check('14-⑦ 跨月数据不传区间 ⇒ 不切断（4 行全在）且首末日 = 11-28 ~ 12-02',
+      rc.rows.length === 4 && rc.from === '2026-11-28' && rc.to === '2026-12-02' && rc.days === 4,
+      rc.rows.length + ' 行 / ' + rc.from + ' ~ ' + rc.to);
+  }
+
   // ⑥ 期间**可见**：R913i 李老师「月份选择没必要，本来就是导一张销量表」⇒ 首屏 picker 去掉，
   //   但**期间文案必须仍在**（云端如实回的 range，前端不猜）—— 这条守住"期间口径可见"的本意。
   // 🔴 R913n：文案改为「本榜统计 a 至 b」（数据真实首末日），无区间时仍要明说
