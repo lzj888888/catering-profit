@@ -131,6 +131,7 @@ Page({
       // 🔴 R913h：未匹配一行提示（漏映射 ⇒ 渲染成空白且零报错，R124 同族）
       reviewUnmatchedLine: TERMS.card.reviewUnmatchedLine,
       reviewDupNamesLine: TERMS.card.reviewDupNamesLine,
+      reviewZeroQtyLine: TERMS.card.reviewZeroQtyLine,
       // 🔴 R913i：就地导入堂食销量表（不再跳外卖页）
       menuIntro: TERMS.card.menuIntro,
       menuColsTip: TERMS.card.menuColsTip,
@@ -278,6 +279,7 @@ Page({
     takeaway: null,          // 外卖：null=空态；否则 [{ platform, platformName, ranked, totals }]
     unmatched: [],           // 未匹配菜品
     dupNames: [],            // R913q：重名菜品（两卡归一后同名，销量会算到错的那道）
+    zeroQty: [],             // R913v：qty<=0 但有销售额（口味询问/赠品），没算进四象限
     totals: null,
     empty: false,
     // R888c：占比估算 data 字段已下线（M3/M1 独立 + 算法基数错）
@@ -1012,6 +1014,7 @@ Page({
       unmatched,
       // 🔴 R913q：重名菜品（云端 dup_names）—— 页面必须报，否则销量静默算错
       dupNames: (d && d.dup_names) || [],
+      zeroQty: (d && d.zero_qty) || [],
       totals,
       shortCardGap,
       shortCardText,

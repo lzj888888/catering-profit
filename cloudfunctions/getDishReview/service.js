@@ -136,6 +136,11 @@ function rankReview(sales, cards, deps) {
   const unmatched = [];
   // 🔴 R786：卡的成本不可信（全行成本为 0 / 0 元卡）⇒ 不进排名，单列
   const noCost = [];
+  // 🔴 R913v（最严审计发现）：qty=0 但有销售额的菜（口味询问/赠品/录入错）原来会进榜 ——
+  //   totalCost = qty×成本 = 0 ⇒ 毛利 = 全部销售额 ⇒ 毛利率 100% ⇒ **排第一**。
+  //   这是 R786「0 元成本不准进榜」的同类错，只是原因不同（那边是成本缺，这边是没卖）。
+  //   现在单列 zeroQty，页面必须说出来（缺数 ≠ 0，红线）。
+  const zeroQty = [];
   for (const [dishKey, a] of agg) {
     let cardCode = '';
     if (typeof lookupCardCode === 'function') {
@@ -167,6 +172,12 @@ function rankReview(sales, cards, deps) {
         card_code: cardCode,
         reason: (card.cost_missing && card.cost_missing[0]) || '成本未填全',
       });
+      continue;
+    }
+    // qty<=0 ⇒ 算不出「每份毛利」，不许进榜（否则毛利/毛利率全失真）
+    if (!(Number(a.qty) > 0)) {
+      zeroQty.push({ dish_key: dishKey, name: card.name || dishKey, qty: Number(a.qty) || 0,
+        amountFen: a.amountFen, card_code: cardCode });
       continue;
     }
     const unitCostFen = Number(card.total_cost) || 0;
@@ -201,7 +212,7 @@ function rankReview(sales, cards, deps) {
     noCostCount: noCost.length,
   };
 
-  return { ranked, unmatched, noCost, totals, dupNames };
+  return { ranked, unmatched, noCost, totals, dupNames, zeroQty };
 }
 
 /**
@@ -212,8 +223,8 @@ function rankReview(sales, cards, deps) {
  * @returns {{dine_in:Array, unmatched:Array, totals:Object}}
  */
 function buildDishReview(sales, cards, deps) {
-  const { ranked, unmatched, noCost, totals, dupNames } = rankReview(sales, cards, deps);
-  return { dine_in: ranked, unmatched, noCost, totals, dupNames: dupNames || [] };
+  const { ranked, unmatched, noCost, totals, dupNames, zeroQty } = rankReview(sales, cards, deps);
+  return { dine_in: ranked, unmatched, noCost, totals, dupNames: dupNames || [], zeroQty: zeroQty || [] };
 }
 
 /**

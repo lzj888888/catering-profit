@@ -114,7 +114,7 @@ exports.main = async (event) => {
   //   🔴 分流在 service 层做（splitSales 可复算），不在 index 做业务判断。
   const { dineIn, takeaway: takeawaySales } = splitSales(allSales);
   const deps = { normalizeDishName, toMonth, lookupCardCode };
-  const { dine_in: ranked, unmatched, noCost: dineNoCost, totals: dineTotals, dupNames: dineDupNames } = buildDishReview(dineIn, cards, deps);
+  const { dine_in: ranked, unmatched, noCost: dineNoCost, totals: dineTotals, dupNames: dineDupNames, zeroQty: dineZeroQty } = buildDishReview(dineIn, cards, deps);
   const takeawayResult = buildTakeawayReview(takeawaySales, cards, deps);
 
   // 🔴🔴 R254：顶层 totals 必须是【堂食 + 外卖】的全渠道合计 —— 原只取堂食一份，
@@ -266,6 +266,8 @@ exports.main = async (event) => {
     no_cost: dineNoCost,
     // 🔴 R913q：重名菜品（两卡归一后同名）—— 页面必须报出来，否则销量静默算到错的那道菜
     dup_names: dineDupNames || [],
+    // 🔴 R913v：qty<=0 但有销售额的菜（没算进四象限，必须说出来，否则像丢数据）
+    zero_qty: dineZeroQty || [],
     totals,                 // 🔴 R254：全渠道合计（堂食 + 各外卖平台），不再是「仅堂食」
     // R272：覆盖率 C 档口径 + 自助餐人均食材成本（分母剔除零售、自助计分子；自助另走人均成本）
     coverageA: coverage.coverageA,
