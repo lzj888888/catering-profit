@@ -129,9 +129,8 @@
     p.data.t.reviewEmpty.indexOf('点「导入销量表」') < 0, p.data.t.reviewEmpty);
   check('F4 占比估算的孤儿口径旁注 quadScopeNote 已从 WXML 删除',
     !/quadScopeNote/.test(wxml));
-  check('F5 错账/合规提示未被折叠（外卖毛利警示常驻）',
-    wxml.indexOf('reviewTakeawayMarginNote') >= 0
-    && !/hidden="\{\{!noteOpen\}\}"[^>]*>\{\{t\.reviewTakeawayMarginNote\}\}/.test(wxml));
+  // R913c：外卖榜已从本页删除（页面只留堂食四象限）⇒ F5 原断言的「外卖毛利警示常驻」无对象。
+  //   外卖毛利虚高的风险改由「外卖每单赚多少」页承担。
   check('F6 占比估算 WXML 块已删（无 splitRows/onSplitCalc）',
     !/splitRows|onSplitCalc|splitResult/.test(wxml));
 

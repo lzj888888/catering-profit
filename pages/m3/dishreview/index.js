@@ -1337,7 +1337,6 @@ Page({
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
   // R874：全量速查表 / R877：外卖榜默认收起（只切展示，不切算法、不切数据源）
   toggleQuadTable() { this.setData({ quadTableOpen: !this.data.quadTableOpen }); },
-  toggleTakeawayFold() { this.setData({ takeawayFoldOpen: !this.data.takeawayFoldOpen }); },
   // R877：导出四象限 Excel（付费 scope，与 m3_cards 同一付费墙）。
   // 🔴 R883：改成「3 张表」，对应李老师要的「按象限分组、能打印开会」：
   //   表1 四象限分析 —— 抬头 + 四个区块（每区列该象限的菜/份数/每份毛利/动作）+ 本月结论 + 会后行动清单

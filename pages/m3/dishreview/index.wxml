@@ -269,26 +269,6 @@
       <button class="btn btn-small ghost quad-export" wx:if="{{quadrant.ok}}" bindtap="onExportQuadrant" disabled="{{exporting}}">{{exporting ? t.quadExporting : t.quadExportBtn}}</button>
     </block>
 
-    <view class="section-title">{{t.reviewDineIn}} · {{tier === 'free' ? t.reviewFreeRankTitle : t.reviewRankTitle}}</view>
-    <view class="card2" wx:if="{{dineIn.length}}">
-      <view class="row head">
-        <text class="c-name">{{t.reviewDish}}</text>
-        <text class="c-qty">{{t.reviewQty}}</text>
-        <text class="c-num">{{t.reviewRevenue}}</text>
-        <text class="c-num" wx:if="{{tier !== 'free'}}">{{t.reviewGross}}</text>
-        <text class="c-num" wx:if="{{tier !== 'free'}}">{{t.reviewMargin}}</text>
-      </view>
-      <view class="row {{item.below ? 'below' : ''}}" wx:for="{{dineIn}}" wx:key="name">
-        <view class="c-name">
-          <text>{{item.name}}</text>
-          <text class="snap" wx:if="{{item.snapshotNote}}">{{item.snapshotNote}}</text>
-        </view>
-        <text class="c-qty">{{item.qty}}</text>
-        <text class="c-num">{{t.cur}}{{item.revenueText}}</text>
-        <text class="c-num" wx:if="{{tier !== 'free'}}">{{t.cur}}{{item.grossText}}</text>
-        <text class="c-num" wx:if="{{tier !== 'free'}}">{{item.marginText}}</text>
-      </view>
-    </view>
 
     <!-- A8 免费档说明 + 升级入口（付费档不渲染）
          措辞顺序：先讲他已拿到什么，再讲还差什么 —— 见 terms.js reviewFree* 注释。 -->
@@ -305,83 +285,6 @@
          🔴 R299-Q（豆包评审采纳）：这张卡此前**没有标题**，而它夹在「堂食榜」与「外卖榜」之间
          ⇒ 老板极易读成「堂食小计」（读错一次就误判堂食盈利）。术语 `reviewTotals` 自引入起
          从未被渲染（死键）⇒ 借它补上标题（零新增键），并把口径写进键值「汇总（堂食+外卖）」。
-         ⚠️ 卡片**位置**下移到外卖榜之后属**版式调整**（需老板拍板）⇒ 本轮只补标题、不动位置（已登记）。 -->
-    <view class="section-title">{{t.reviewTotals}}</view>
-    <view class="card2" wx:if="{{totals}}">
-      <view class="cell"><text class="lbl">{{t.reviewTotalQty}}</text><text class="val">{{totals.qty}}</text></view>
-      <view class="cell"><text class="lbl">{{t.reviewTotalRevenue}}</text><text class="val">{{t.cur}}{{totals.revenueText}}</text></view>
-      <!-- A8：免费档合计里没有成本/毛利（那是加工结论）⇒ 整行不渲染，而不是显示 0.00 -->
-      <view class="cell" wx:if="{{tier !== 'free'}}"><text class="lbl">{{t.reviewTotalCost}}</text><text class="val">{{t.cur}}{{totals.costText}}</text></view>
-      <view class="cell" wx:if="{{tier !== 'free'}}"><text class="lbl">{{t.reviewTotalGross}}</text><text class="val">{{t.cur}}{{totals.grossText}}</text></view>
-    </view>
-
-    <!-- 🔴 R451：两款毛利率口径并列提示（李老师拍板「并列摆、不强行统一」）。
-         本页毛利＝菜品卡现算，M2 选址测算的毛利＝用户手填 ⇒ 保本数会不同，同屏把差在哪讲清即可。
-         样式复用本页 .muted（index.wxss:7，28rpx ≥ AD 门禁），零新增样式。 -->
-    <view class="muted" wx:if="{{totals}}" hidden="{{!noteOpen}}">{{t.reviewTwoMarginNote}}</view>
-
-    <!-- R272c：自助餐块已上移到覆盖率 C 档之后（页面顶部），此处不再重复渲染。 -->
-
-    <!-- 外卖榜（v1.7 实态：按平台分块；无数据 ⇒ 空态，红线 18 不默认 0） -->
-    <block wx:if="{{takeaway}}">
-      <!-- R259：外卖毛利率的**口径说明**（李老师 2026-10-10 裁定：指标名保持「毛利率」，
-           不叫"食材毛利率" ⇒ 防误导靠**同屏把差在哪讲清**，不靠改名）。
-           为什么必须有：复盘毛利 = 销量表金额 − 销量×卡内成本，而**外卖侧那个金额是
-           平台侧金额（顾客实付/商品原价）、不是商家到手** ⇒ 佣金与配送被算进了毛利
-           （实测锚点：规范 v1.2 §1.1 外卖到手率仅 66.67%）⇒ 不说明就是让用户拿虚高数定价。
-           ⚠️ 只放外卖区块：堂食侧那个金额就是售价，`售价 − 食材成本` 叫毛利率没毛病。 -->
-      <view class="muted">{{t.reviewTakeawayMarginNote}}</view>
-      <!-- 🔴 R877：外卖榜默认收起（李老师拍板）——保留数据与导入通道，只折层级；
-           折叠条把"按原价算、毛利虚高"的风险前置，点开才看明细。守卫 check_dishreview_engine
-           的 by_platform/unmatched/emptyReason 渲染逻辑仍在源码里（只是多一层 wx:if）。 -->
-      <view class="tk-fold-bar" bindtap="toggleTakeawayFold">
-        <text class="tk-fold-t">{{t.reviewTakeawayFoldBar}}</text>
-        <text class="tk-fold-act">{{takeawayFoldOpen ? t.reviewTakeawayFoldClose : t.reviewTakeawayFoldOpen}}</text>
-      </view>
-      <view class="tk-fold-hint">{{t.reviewTakeawayFoldHint}}</view>
-      <block wx:if="{{takeawayFoldOpen}}">
-      <block wx:for="{{takeaway}}" wx:key="platform">
-        <view class="section-title">{{t.reviewTakeaway}} · {{item.platformName}}</view>
-        <view class="card2" wx:if="{{item.ranked.length}}">
-          <view class="row head">
-            <text class="c-name">{{t.reviewDish}}</text>
-            <text class="c-qty">{{t.reviewQty}}</text>
-            <text class="c-num">{{t.reviewRevenue}}</text>
-            <text class="c-num">{{t.reviewGross}}</text>
-            <text class="c-num">{{t.reviewMargin}}</text>
-          </view>
-          <view class="row {{it.below ? 'below' : ''}}" wx:for="{{item.ranked}}" wx:for-item="it" wx:key="name">
-            <view class="c-name">
-              <text>{{it.name}}</text>
-              <text class="snap" wx:if="{{it.snapshotNote}}">{{it.snapshotNote}}</text>
-              <text class="zero" wx:if="{{it.zeroAmount}}">{{t.reviewZeroAmount}}</text>
-            </view>
-            <text class="c-qty">{{it.qty}}</text>
-            <text class="c-num">{{t.cur}}{{it.revenueText}}</text>
-            <text class="c-num">{{t.cur}}{{it.grossText}}</text>
-            <text class="c-num">{{it.marginText}}</text>
-          </view>
-        </view>
-        <!-- 🔴 R251：平台小结（份数 / 营收 / 未匹配项数）+ **空榜成因**。
-             此前：① 后端算好的 `totals` **一次都没渲染过** ⇒ 用户看不到「到底导进来多少」；
-                   ② `ranked` 为空时本块**只留一个光标题** ⇒ 看着像混进了脏数据。
-             成因由 `item.emptyReason` 给出（账单级 / 全未匹配，两种措辞，见 terms.js 注释）。 -->
-        <view class="card2">
-          <view class="muted" wx:if="{{item.emptyReason}}">{{item.emptyReason}}</view>
-          <view class="cell"><text class="lbl">{{t.reviewTotalQty}}</text><text class="val">{{item.totals.qty}}</text></view>
-          <view class="cell"><text class="lbl">{{t.reviewTotalRevenue}}</text><text class="val">{{t.cur}}{{item.totals.revenueText}}</text></view>
-          <view class="cell" wx:if="{{item.unmatchedCount}}"><text class="lbl">{{t.reviewUnmatched}}</text><text class="val">{{item.unmatchedCount}}</text></view>
-        </view>
-      </block>
-      </block>
-    </block>
-    <block wx:else>
-      <view class="section-title">{{t.reviewTakeaway}}</view>
-      <view class="card2">
-        <view class="muted">{{t.reviewTakeawayEmpty}}</view>
-      </view>
-    </block>
-
     <!-- 未匹配菜品（红线 17：不静默归零，单列 + 去映射入口）
          🔴 R281 O2：加 id 作为顶部待办条「去挂」的滚动锚点（不新增页面）。 -->
     <view class="section-title" id="unmatched" wx:if="{{unmatched.length}}">{{t.reviewUnmatched}}</view>

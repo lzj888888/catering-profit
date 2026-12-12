@@ -59,7 +59,7 @@
     { id: '外卖每单赚多少', wxml: 'subpkg/biz/takeaway/index.wxml', js: 'subpkg/biz/takeaway/index.js', cls: 'base-note' },
     { id: '团购每单赚多少', wxml: 'subpkg/biz/groupon/index.wxml', js: 'subpkg/biz/groupon/index.js', cls: 'base-note' },
     // R912b：「账上利润和实际营收对不对」对账卡已删（页面整页下线）—— 见 review/DECISION_2026-12-11_不做采购耗用对照.md
-    { id: '菜品赚多赚少排行榜', wxml: 'pages/m3/dishreview/index.wxml', js: 'pages/m3/dishreview/index.js', cls: 'afterfact' },
+    { id: '菜单分析', wxml: 'pages/m3/dishreview/index.wxml', js: 'pages/m3/dishreview/index.js', cls: 'afterfact' },
   ];
 
   let pass = 0, failN = 0;
