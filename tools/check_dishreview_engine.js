@@ -741,10 +741,11 @@ function section14() {
     && /ui\.monthRange\(month\)/.test(pageSrc)
     && /monthRange\(ym\)\s*\{/.test(uiSrc));
 
-  // ⑥ 期间**可见**：月份选择器 + 期间文案渲染；且"没有区间"时必须**明说不是单月**（不许假装本月）
-  check('14-⑥ 期间可见：页面有月份选择器 + 渲染期间文案；且未过滤时必须**明说"不是单月"**',
-    /fields="month"/.test(wxmlSrc) && /bindchange="onMonth"/.test(wxmlSrc)
-    && /\{\{rangeText\}\}/.test(wxmlSrc) && /reviewRangeAll/.test(pageSrc)
+  // ⑥ 期间**可见**：R913i 李老师「月份选择没必要，本来就是导一张销量表」⇒ 首屏 picker 去掉，
+  //   但**期间文案必须仍在**（云端如实回的 range，前端不猜）—— 这条守住"期间口径可见"的本意。
+  check('14-⑥ 期间可见：渲染期间文案（rangeText）；且未过滤时必须**明说"不是单月"**',
+    /\{\{rangeText\}\}/.test(wxmlSrc)
+    && /reviewRangeAll/.test(pageSrc)
     && /reviewRangeAll:/.test(rd('miniprogram/i18n/terms.js')));
   const lf = (a) => a.replace(/\r?\n/g, ' ');
   check('14-⑦ 反恒真：把「不传区间」的旧前端形态喂给 14-⑤ 的判据 ⇒ 必须判不通过',

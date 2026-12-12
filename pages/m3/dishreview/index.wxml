@@ -15,32 +15,28 @@
       <text class="tk-fold-act">{{noteOpen ? t.reviewMoreClose : t.reviewMoreOpen}}</text>
     </view>
 
-    <!-- ===== R301：统计期间（**必须先于任何数字**）=====
-         为什么放最上面：在此之前本榜是**跨月累计**却按"当前月"呈现 ⇒ 老板会以为"这道菜这个月卖过"
-         （真样本就是 7 天表，"一段"冒充"整月"）。**期间口径决定下面每个数怎么读**，不能埋在末尾。
-         · 月份选择用系统 `<picker fields="month">`（零新术语、零新数据源）
-         · 期间文案来自云端回的 `range`（`rangeText`），**前端不猜** -->
-    <view class="field">
-      <text class="lbl">{{t.reviewMonthPick}}</text>
-      <picker mode="date" fields="month" value="{{month}}" bindchange="onMonth">
-        <view class="val-input">{{month}}</view>
-      </picker>
+    <!-- 🔴 R913i（李老师 2026-12-12）：顶部只留「这页干什么 + 期间」，月份选择器下移/去入口。
+         老板原话：「选月份的月份都其实都没必要……它本身就是导进一个菜品销量那个表来」。
+         月份仍由 `month` 内部用于取数（onMonth 保留供已有守卫/深链），但首屏不再放 picker。 -->
+    <view class="menu-hero">
+      <view class="menu-hero-title">{{t.quadSectionTitle}}</view>
+      <view class="menu-hero-desc">{{t.menuIntro}}</view>
+      <view class="muted">{{rangeText}}</view>
     </view>
-    <view class="muted">{{rangeText}}</view>
 
-    <!-- ===== R707：销量导入的**就地入口** =====
-         🔴 为什么在本页：本页是本仓唯一吃「菜品级销量」的分析页，排行榜没数据时老板
-           需要的是「现在就能导」，不是「退出→回 M3→找导入卡→导完→退出来→再点回来」。
-           李老师 2026-11-11：「他正常就是进去之后他就需要看每单赚多少，然后你说导进去
-           退出来再去别处进，好多人没那个习惯」。M3 上那张「销量表导入」卡已因此撤掉。
-         ⚠️ 判据用 `!bills.length`：bills 是**已导入账单清单**（getSalesBills 读侧），
-           读取失败时 loadBills 会 setData({bills: []}) ⇒ 会显示本块。这是刻意的：
-           宁可多给一个"去导入"的入口，也不让老板对着一片空白猜。
-         ⚠️ 不在本块里写「支持哪些表 / 去哪下载」—— 那是导入页自己的折叠说明的活。 -->
-    <view class="card2" wx:if="{{!bills.length}}">
-      <view class="muted">{{t.reviewNoBillTitle}}</view>
-      <view class="muted">{{t.reviewNoBillDesc}}</view>
-      <button class="btn primary" bindtap="goImport">{{t.reviewNoBillBtn}}</button>
+    <!-- 🔴 R913i：就地导入堂食销量表 —— 粘贴框 + 选文件兜底，不再跳外卖页。
+         旧 `goImport()` 跳 /subpkg/biz/takeaway/index?tab=import，那页顶上挂着「外卖每单赚多少」
+         tab + 一堆平台说明；老板只想导一张堂食表却掉进外卖配置页（真机截图 微信图片_002）。
+         有账单时本块收起，改由底部「已导入账单」区的「导入销量表」按钮二次进入。 -->
+    <view class="card2" wx:if="{{!bills.length || menuImportOpen}}">
+      <view class="menu-import-hint">{{t.menuColsTip}}</view>
+      <textarea class="menu-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
+                placeholder="{{t.reviewPastePh}}" maxlength="-1" auto-height />
+      <button class="btn primary" bindtap="onMenuImport" disabled="{{importBusy}}">{{t.menuImportBtn}}</button>
+      <view class="menu-fallback">{{t.menuFallback}}</view>
+      <button class="btn ghost" bindtap="onMenuChooseFile" disabled="{{importBusy}}">{{t.menuChooseFile}}</button>
+      <view class="warn" wx:if="{{importErrText}}">{{importErrText}}</view>
+      <view class="menu-done" wx:if="{{importDoneText}}">{{importDoneText}}</view>
     </view>
 
     <!-- ===== R299：数据截断的**可见降级** =====
@@ -253,7 +249,7 @@
       <!-- 🔴 R707：二次导入的常驻入口（首屏那块只在 `!bills.length` 出现；
            已导过的老板想补一个月的数据，就从这个折叠区进来，不必回 M3 找入口）。 -->
       <view class="field-save">
-        <button class="btn-small ghost" bindtap="goImport">{{t.reviewImportBtn}}</button>
+        <button class="btn-small ghost" bindtap="toggleMenuImport">{{menuImportOpen ? t.reviewMoreClose : t.reviewImportBtn}}</button>
       </view>
 
       <view class="muted" wx:if="{{!bills.length}}">{{t.reviewBillsEmpty}}</view>

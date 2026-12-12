@@ -154,3 +154,12 @@
 .tk-fold-t { font-size: 28rpx; color: #5F5E5A; }
 .tk-fold-act { font-size: 28rpx; color: #5F5E5A; }
 .tk-fold-hint { margin: 8rpx 4rpx 12rpx; font-size: 28rpx; color: #9A5B00; line-height: 1.4; }
+
+/* 🔴 R913i：就地导入（像「做活动划算吗」那样：说明做什么 → 一个导入 → 直接看结果） */
+.menu-hero { padding: 8rpx 4rpx 20rpx; }
+.menu-hero-title { font-size: 36rpx; font-weight: 600; color: #2C2C2A; }
+.menu-hero-desc { margin-top: 10rpx; font-size: 28rpx; color: #5F5E5A; line-height: 1.6; }
+.menu-import-hint { font-size: 28rpx; color: #5F5E5A; line-height: 1.5; margin-bottom: 14rpx; }
+.menu-paste-ta { width: 100%; min-height: 200rpx; padding: 16rpx; font-size: 28rpx; line-height: 1.5; color: #2C2C2A; background: #FAF9F5; border: 2rpx solid #E6E3D8; border-radius: 8rpx; box-sizing: border-box; }
+.menu-fallback { margin: 20rpx 0 12rpx; font-size: 28rpx; color: #776C5E; line-height: 1.5; }
+.menu-done { margin-top: 16rpx; font-size: 28rpx; color: #3B6D11; line-height: 1.5; }

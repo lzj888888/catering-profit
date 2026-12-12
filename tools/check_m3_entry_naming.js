@@ -94,15 +94,18 @@ const DRJ = fs.readFileSync(P('pages/m3/dishreview/index.js'), 'utf8');
  *   （首屏空态块 + 数据设置折叠区），抠掉首屏那个照样过 ⇒ 假绿。
  *   ⇒ 必须数**恰好 2 处**，且首屏那块里必须真有按钮（A-④c）。
  */
-const goBtnN = (DRW.match(/bindtap="goImport"/g) || []).length;
-ok('A-④ 排行榜页有就地导入入口：wxml 两处绑定（首屏 + 折叠区）+ js 真实现 + 落点带 tab=import',
-  goBtnN === 2
-  && /goImport\(\) \{ wx\.navigateTo\(\{ url: '\/subpkg\/biz\/takeaway\/index\?tab=import' \}\); \}/.test(DRJ),
-  '绑定 ' + goBtnN + ' 处');
-// 守「通往销量导入的 URL 只此一处」：M3 已无该 URL，排行榜恰好一处（多一处必是又开了岔路）
-ok('A-④b 通往销量导入的 URL 全仓只有排行榜这一处（M3 不再有第二条，避免走岔）',
+// 🔴 R913i（李老师：点导入就跳外卖页、一堆平台说明 —— 改为就地导入，不再跳走）
+ok('A-④ 菜单分析页就地导入：首屏粘贴框 + 解析按钮 + 选文件兜底，三条都在 js 有真实现',
+  /bindinput="onPasteInput"/.test(DRW)
+  && /bindtap="onMenuImport"/.test(DRW)
+  && /bindtap="onMenuChooseFile"/.test(DRW)
+  && /async onMenuImport\(\)/.test(DRJ)
+  && /async onMenuChooseFile\(\)/.test(DRJ)
+  && /importSalesBill/.test(DRJ),
+  '就地导入三件套');
+ok('A-④b 不再跳外卖导入页：全仓（hub + 排行榜）都无 takeaway/index?tab=import  URL',
   (HUBJ.match(/takeaway\/index\?tab=import/g) || []).length === 0
-  && (DRJ.match(/takeaway\/index\?tab=import/g) || []).length === 1,
+  && (DRJ.match(/takeaway\/index\?tab=import/g) || []).length === 0,
   'hub=' + (HUBJ.match(/takeaway\/index\?tab=import/g) || []).length
   + ' dr=' + (DRJ.match(/takeaway\/index\?tab=import/g) || []).length);
 /**
@@ -111,10 +114,10 @@ ok('A-④b 通往销量导入的 URL 全仓只有排行榜这一处（M3 不再�
  *   ⇒ 把首屏整块挪走 / 关掉，判据仍被折叠区那行满足 ⇒ 假绿。
  *   ⇒ 必须定位到**那个 card2 块本身**，并确认块内有按钮。
  */
-const emptyIdx = DRW.indexOf('<view class="card2" wx:if="{{!bills.length}}">');
+const emptyIdx = DRW.indexOf('<view class="card2" wx:if="{{!bills.length || menuImportOpen}}">');
 const emptyBlock = emptyIdx >= 0 ? DRW.slice(emptyIdx, emptyIdx + 600) : '';
-ok('A-④c 未导入时首屏那块 card2 里就有导入按钮（不能只藏在折叠区：老板看不到就不会点）',
-  emptyIdx >= 0 && emptyBlock.indexOf('bindtap="goImport"') >= 0,
+ok('A-④c 未导入时首屏那块 card2 里就有就地导入（不能只藏在折叠区：老板看不到就不会点）',
+  emptyIdx >= 0 && emptyBlock.indexOf('bindtap="onMenuImport"') >= 0 && emptyBlock.indexOf('menu-paste-ta') >= 0,
   '首屏块@' + emptyIdx + ' 按钮在内=' + (emptyBlock.indexOf('bindtap="goImport"') >= 0));
 ok('A-⑤ takeaway 有 syncTitle，且 load() 与 onTab 都调用（标题随 tab 与进页参数走）',
   /syncTitle\(tab\)\s*\{/.test(TKJ) && /this\.syncTitle\(this\.data\.tab\)/.test(TKJ)

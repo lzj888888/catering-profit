@@ -15,6 +15,8 @@ const { openPaywall } = require('../../../utils/paywall.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 // R260：菜名映射「建议卡」纯函数（**只预选、不落库**，规范 v1.9 §0 D32）
 const { suggestCardIndex, BATCH_CHUNK } = require('../../../utils/dishMapSuggest.js');
+// R913i：就地导入堂食销量表 —— 复用与外卖页**同一份**粘贴解析器（单源，不另写一套）
+const { parsePastedText, detectColumnsByHeader, validateRows } = require('../../../utils/pasteParser.js');
 // R299：云函数出参 `truncated` 的**可见降级**唯一谓词（单源）。
 //   为什么：`dataAdapter.js::listAll` 明文要求调用方把「已到读取上限、可能不全」透传到**用户面前**
 //   （可见降级），服务端照做了、前端此前零消费 ⇒ 超上限时静默少行。见 `utils/dataHealth.js` 头注。
@@ -127,6 +129,15 @@ Page({
       reviewUnmatched: TERMS.card.reviewUnmatched,
       // 🔴 R913h：未匹配一行提示（漏映射 ⇒ 渲染成空白且零报错，R124 同族）
       reviewUnmatchedLine: TERMS.card.reviewUnmatchedLine,
+      // 🔴 R913i：就地导入堂食销量表（不再跳外卖页）
+      menuIntro: TERMS.card.menuIntro,
+      menuColsTip: TERMS.card.menuColsTip,
+      menuFallback: TERMS.card.menuFallback,
+      menuChooseFile: TERMS.card.menuChooseFile,
+      menuImportBtn: TERMS.card.menuImportBtn,
+      menuImportFail: TERMS.card.menuImportFail,
+      menuImportDone: TERMS.card.menuImportDone,
+      reviewPastePh: TERMS.card.reviewPastePh,
       reviewUnmatchedHint: TERMS.card.reviewUnmatchedHint,
       reviewGoMap: TERMS.card.reviewGoMap,
       reviewGoCard: TERMS.card.reviewGoCard,
@@ -227,6 +238,16 @@ Page({
     month: '',
     // 期间标注文案（由云端回的 `range` 如实生成；**不许前端猜**）
     rangeText: '',
+    // 🔴 R913i：就地导入堂食销量（不再跳外卖页）。粘贴/选文件两条通道都走 importSalesBill 单源。
+    importPasteText: '',
+    importPasteMatrix: null,
+    importFileID: '',
+    importRows: 0,
+    importBusy: false,
+    importErrText: '',
+    importDoneText: '',
+    // 已导过账单时导入区默认收起，点底部「补导销量表」就地展开（不跳页）
+    menuImportOpen: false,
     // R299：本页是否有**已被服务端标记为「已达读取上限」**的读取（复盘榜 / 成本卡 / 账单任一）。
     //   为 true ⇒ 页面顶部显示可见降级提示 —— 见 utils/dataHealth.js 头注（为什么不能静默）。
     truncated: false,
@@ -1184,7 +1205,84 @@ Page({
    *   而 `importSalesBill` 云函数本就是同一个。此处只负责**把人送到那里**。
    * ⚠️ 返回后本页 `onShow` 会重跑 `loadBills`，导完直接能看到新数据，不用刷新。
    */
-  goImport() { wx.navigateTo({ url: '/subpkg/biz/takeaway/index?tab=import' }); },
+  // 🔴 R913i（李老师 2026-12-12）：导入**就在这页做**，不再跳外卖页。
+  //   旧做法 `goImport()` 跳外卖页的导入 tab —— 那页顶上还挂着
+  //   「外卖每单赚多少」tab + 一堆平台说明，老板只想导一张堂食销量表却掉进外卖配置页。
+  //   现在两条通道（粘贴 / 选文件）都复用同一份 pasteParser + importSalesBill（与外卖页同源）。
+  onPasteInput(e) {
+    this.setData({ importPasteText: (e && e.detail && e.detail.value) || '', importErrText: '' });
+  },
+  async onMenuImport() {
+    if (this.data.importBusy) return;
+    const text = (this.data.importPasteText || '').trim();
+    if (!text) { this.setData({ importErrText: '请先粘贴表格内容' }); return; }
+    const matrix = parsePastedText(text);
+    const hdr = matrix.findIndex((r) => detectColumnsByHeader(r).name >= 0 && detectColumnsByHeader(r).qty >= 0);
+    const hint = hdr >= 0 ? detectColumnsByHeader(matrix[hdr]) : { date: 0, name: 1, qty: 2, amount: 3 };
+    const schema = {
+      dateIdx: hint.date >= 0 ? hint.date : 0,
+      nameIdx: hint.name >= 0 ? hint.name : 1,
+      qtyIdx: hint.qty >= 0 ? hint.qty : 2,
+      amountIdx: hint.amount >= 0 ? hint.amount : 3,
+    };
+    const checked = validateRows(matrix, schema);
+    if (!checked.valid.length) {
+      this.setData({ importErrText: TERMS.card.menuImportFail, importPasteMatrix: null });
+      return;
+    }
+    // 归一成云端要的 4 列 + 表头（与外卖页 onParsePaste 同口径，platform='pos' 堂食）
+    const rows = [['日期', '商品名称', '销量', '销售额']].concat(
+      checked.valid.map((r) => [r.date || '', r.name, String(r.qty), String(r.amountFen / 100)]));
+    this.setData({ importBusy: true, importErrText: '' });
+    wx.showLoading({ title: TERMS.ui.loading, mask: true });
+    try {
+      const res = await api.call('importSalesBill', {
+        action: 'paste_import', matrix: { rows }, platform: 'pos', confirm: true,
+      });
+      wx.hideLoading();
+      this.setData({
+        importBusy: false, importPasteText: '', importPasteMatrix: null,
+        importRows: checked.valid.length,
+        importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(checked.valid.length)),
+        importFileID: '',
+      });
+      // 导完就地刷新：load() 会重算四象限 + 账单清单（看清有没有未匹配）
+      await this.load();
+    } catch (err) {
+      wx.hideLoading();
+      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail });
+    }
+  },
+  // 兜底：从微信聊天/文件传输助手里选一张表（文件通道同外卖页，上传后直接 confirm 落库）
+  async onMenuChooseFile() {
+    if (this.data.importBusy) return;
+    let file;
+    try {
+      const res = await wx.chooseMessageFile({ count: 1, type: 'file', extension: ['xlsx', 'csv', 'xls'] });
+      file = res.tempFiles && res.tempFiles[0];
+    } catch (e) {
+      return;   // 用户取消 ≠ 业务失败（R712 同宗：不弹"系统异常"）
+    }
+    if (!file) return;
+    this.setData({ importBusy: true, importErrText: '' });
+    wx.showLoading({ title: TERMS.ui.loading, mask: true });
+    try {
+      const sid = String((getApp().globalData && getApp().globalData.shop_id) || 'NOSHOP');
+      const cloudPath = 'sales_bills/' + sid + '/' + Date.now() + '_' + (file.name || 'bill.xlsx');
+      const up = await wx.cloud.uploadFile({ cloudPath, filePath: file.path });
+      await api.call('importSalesBill', { fileID: up.fileID, platform: 'pos', confirm: true });
+      wx.hideLoading();
+      this.setData({ importBusy: false, importFileID: '', importDoneText: '表格已导入，四象限在下面。' });
+      await this.load();
+    } catch (err) {
+      wx.hideLoading();
+      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail });
+    }
+  },
+  // 二次导入（已导过时底部那颗「补导销量表」）：就地展开同一块导入区，不跳外卖页。
+  toggleMenuImport() { this.setData({ menuImportOpen: !this.data.menuImportOpen }); },
+  // ⚠️ 兼容旧深链/守卫：goImport 不再跳走，改为就地展开（R913i）
+  goImport() { this.setData({ menuImportOpen: true }); },
 
   // 全部清除（二次确认 → clearSalesBills({all,confirm_all}) ）
   onClearAllBills() {

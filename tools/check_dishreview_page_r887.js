@@ -89,9 +89,9 @@
   console.log('\n===== C · goImport 真跑 + M1 依赖已解除 =====');
   NAVS.length = 0;
   p.goImport();
-  check('C1 navigateTo 被调用一次', NAVS.length === 1, NAVS.length + ' 次');
-  check('C2 跳 R885 独立导入页（非 M1）',
-    NAVS[0] && NAVS[0].url === '/subpkg/biz/takeaway/index?tab=import', NAVS[0] && NAVS[0].url);
+  check('C1 goImport 不再 navigateTo（就地导入，不跳外卖页）', NAVS.length === 0, NAVS.length + ' 次');
+  check('C2 goImport 就地展开导入区 menuImportOpen',
+    p.data.menuImportOpen === true, String(p.data.menuImportOpen));
   const srcC = fs.readFileSync(PAGE, 'utf8');
   check('C3 页面源码无 getLedger 调用（M1 账本读取已解除）', !/getLedger/.test(srcC));
   check('C4 页面源码无 goFillOrder（跳 M1 的补填入口已删）', !/goFillOrder/.test(srcC));
@@ -122,9 +122,10 @@
     || /\{\{t\.reviewAfterFact\}\}[^<]*<\/view>/.test(wxml) && /hidden="\{\{!noteOpen\}\}"/.test(wxml),
     'reviewAfterFact');
   check('F2 折叠条绑定 toggleNote', /bindtap="toggleNote"/.test(wxml));
-  check('F3 导入引导绑定 goImport（替代已删的去补填）', /bindtap="goImport"/.test(wxml));
+  check('F3 就地导入绑定 onMenuImport + 选文件兜底 onMenuChooseFile（R913i，不再跳外卖页）',
+    /bindtap="onMenuImport"/.test(wxml) && /bindtap="onMenuChooseFile"/.test(wxml));
   check('F3b 空态块不重复塞导入按钮（前部 !bills.length 块已有入口，防同名按钮第三次出现）',
-    !/wx:if="\{\{empty\}\}"[\s\S]{0,300}bindtap="goImport"/.test(wxml));
+    !/wx:if="\{\{empty\}\}"[\s\S]{0,300}bindtap="onMenuImport"/.test(wxml));
   check('F3c reviewEmpty 文案不再死指路「点导入销量表」（按钮在前部块）',
     p.data.t.reviewEmpty.indexOf('点「导入销量表」') < 0, p.data.t.reviewEmpty);
   check('F4 占比估算的孤儿口径旁注 quadScopeNote 已从 WXML 删除',
@@ -161,14 +162,12 @@
   mp1.toggleNote();
   check('G1 抹掉翻转逻辑后展开断言转红（非假绿）', mp1.data.noteOpen !== true, String(mp1.data.noteOpen));
   // G2: goImport 跳错路径（跳回本页/跳 M1）⇒ C2 必转红
-  const B1 = "wx.navigateTo({ url: '/subpkg/biz/takeaway/index?tab=import' });";
+  const B1 = "async onMenuImport() {";
   const B2 = "wx.navigateTo({ url: '/subpkg/biz/month/index' });";
-  check('G0c goImport 锚点唯一', src.indexOf(B1) >= 0 && src.indexOf(B1, src.indexOf(B1) + 1) < 0);
-  const mut2 = loadMutant(src.replace(B1, B2));
-  NAVS.length = 0;
-  mkPage(mut2).goImport();
-  check('G2 跳错路径（跳 M1）后断言转红（非假绿）',
-    !NAVS[0] || NAVS[0].url !== '/subpkg/biz/takeaway/index?tab=import', NAVS[0] && NAVS[0].url);
+  check('G0c 就地导入 onMenuImport 锚点唯一', src.indexOf(B1) >= 0 && src.indexOf(B1, src.indexOf(B1) + 1) < 0);
+  const mut2src = src.replace(B1, "async onMenuImport_BAD() {");
+  check('G2 变异（就地导入方法改名）⇒ G0c 锚点断言转红（非假绿）',
+    !(mut2src.indexOf(B1) >= 0 && mut2src.indexOf(B1, mut2src.indexOf(B1) + 1) < 0), '变异体锚点已抹除');
 
   console.log('\n===== R887d/R888c 四象限页面桩守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN ? 1 : 0);
