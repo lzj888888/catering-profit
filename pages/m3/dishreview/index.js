@@ -1465,6 +1465,12 @@ Page({
   },
 
   // 顶部红色待办条「去挂」⇒ 直接滚到未匹配区（不新增页面、不跳走，免得打断看榜）
+  // 🔴 R913l：格内「还有 N 道 ›」⇒ 展开并滚到全量速查表（200 道菜的店靠它逐道查）
+  gotoQuadTable() {
+    if (!this.data.quadTableOpen) this.setData({ quadTableOpen: true });
+    wx.pageScrollTo({ selector: '#quadtable', duration: 200 });
+  },
+
   gotoUnmatched() {
     wx.pageScrollTo({ selector: '#unmatched', duration: 200 });
   },

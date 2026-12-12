@@ -111,7 +111,10 @@
                 <text class="quad-nm {{it.below ? 'quad-nm-below' : ''}}">{{it.name}}</text>
                 <text class="quad-nm-share" wx:if="{{it.cmShare !== null}}">占毛利 {{it.cmShare}}%</text>
               </view>
-              <text class="quad-more" wx:if="{{qc.moreText}}">{{qc.moreText}}</text>
+              <!-- 🔴 R913l（李老师：200 道菜的店，一格几十道怎么办）：每格只露前 3 道（按贡献毛利降序），
+                   其余收在下面这行「还有 N 道」里并**可点** —— 点了滚到页面底部的全量速查表
+                   （那张表是全部菜、带象限标签与每份毛利，可逐道查）。不刷屏、也不丢信息。 -->
+              <text class="quad-more" wx:if="{{qc.moreText}}" bindtap="gotoQuadTable">{{qc.moreText}} ›</text>
             </view>
             <view class="quad-names quad-none" wx:else>—</view>
             <!-- 🔴 R781：卖不到 10 份的菜先观察，别让老板按标签直接砍掉试销款 -->
@@ -131,7 +134,7 @@
         <!-- 🔴 R786：成本待补的菜也不进四格 —— 必须点名，否则"少了 N 道"看着像丢数据 -->
         <view class="quad-unc" wx:if="{{quadrant.noCostText}}">{{quadrant.noCostText}}</view>
         <!-- 🔴 R874：全量速查表（点开才列全部菜，默认收起；按类目分段，每道带象限+销量+每份毛利+动作） -->
-        <view class="quad-table-bar" wx:if="{{quadrant.allRows.length}}" bindtap="toggleQuadTable">
+        <view class="quad-table-bar" id="quadtable" wx:if="{{quadrant.allRows.length}}" bindtap="toggleQuadTable">
           <text class="quad-table-t">{{t.quadTableTitle}}（{{quadrant.allRows.length}} 道）</text>
           <text class="quad-table-act">{{quadTableOpen ? t.quadTableClose : t.quadTableOpen}}</text>
         </view>
