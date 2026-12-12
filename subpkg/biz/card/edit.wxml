@@ -373,7 +373,9 @@
   <!-- 分类：**自由填写**（火锅的锅底/荤菜/素菜、营销栏目"大口吃肉"都选不出来 ⇒ 不能只给下拉）。
        组件用 input + chips 而非 picker 弹层：弹层×键盘在真机上是死结（见 PITFALLS §6）。 -->
   <!-- 🔴 R660（Phase 1 元数据归位）：分类收进「更多设置」。首屏只留 菜名→配料→售价→毛利率 -->
-  <view class="line" wx:if="{{inputMode === 'pro' || showMore}}">
+  <!-- 🔴 R913（三司会诊一致）：类目提到**首屏常驻** —— 四象限要"分类目比"，
+       而 category 原先藏在「更多设置」里等于骨架悬空。长按删除提示仍留在更多设置（高级操作）。 -->
+  <view class="line">
     <text class="lbl">{{t.category}}</text>
     <input class="cat-input" value="{{category}}" placeholder="{{t.categoryPh}}" bindinput="onCategoryInput" adjust-position="{{true}}" cursor-spacing="20" />
     <view class="chip-row" wx:if="{{catChips.length}}">
@@ -384,7 +386,7 @@
       </block>
     </view>
     <text class="muted">{{t.categoryHint}}</text>
-    <text class="muted" style="display:block;font-size:22rpx;">{{t.categoryLongPressTip}}</text>
+    <text class="muted" style="display:block;font-size:22rpx;" wx:if="{{showMore}}">{{t.categoryLongPressTip}}</text>
   </view>
   <view class="field" wx:if="{{inputMode === 'pro' || showMore}}">
     <text class="lbl">{{t.tags}}</text>

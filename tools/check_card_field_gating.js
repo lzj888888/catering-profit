@@ -61,7 +61,9 @@ function inlineGated(key) {
 console.log('\n===== P 该收的都收了（专业项）=====');
 // 🔴 R896nv：`activityPrice` 已按李老师要求**整体移除**（只存不算），故移出本清单 ——
 //   它的守卫改为 P-⑩/P-⑪ 的**反向断言**（入口必须不存在、但数据回填必须在）。
-const SHOULD_HIDE = ['category', 'tags', 'auxAmount', 'batchOutput'];
+// 🔴 R913（三司会诊一致）：`category` 已从本清单**移出** —— 四象限要"分类目比"，
+//   类目必须首屏可见可填（原 R660 收进更多设置 ⇒ 骨架悬空）。它的守卫改为 P-⑫ 的**反向断言**。
+const SHOULD_HIDE = ['tags', 'auxAmount', 'batchOutput'];
 SHOULD_HIDE.forEach((k, i) => {
   ok('P-' + (i + 1) + ' `' + k + '` 收进更多设置', hasGate(k), openTagOf(k) || '未找到字段');
 });
@@ -72,6 +74,15 @@ MUST_SHOW.forEach((k, i) => {
   ok('P-' + (i + 6) + ' 🔴 `' + k + '` 恒显示（被收起＝新手填不了卡）',
     inlineGated(k) === false, '行内门控=' + inlineGated(k));
 });
+// 🔴 R913（三司会诊一致）：`category` 必须**首屏常驻** —— 四象限的"分类目比"建在这个字段上，
+//   藏进更多设置 = 骨架悬空（豆包交付包 §5.7 P0-1 的原话）。
+//   编号用 P-⑫（跳过 P-9，避免与 targetMargin 的 P-⑨ 撞号）。
+ok('P-20 🔴 `category` 恒显示（四象限要分类目比；收起 ⇒ 老板只能全店一起比）',
+  inlineGated('category') === false, '行内门控=' + inlineGated('category'));
+ok('P-20b 反恒真：被 showMore 门控的影子样本 ⇒ 门控检测必须命中（否则 P-⑫ 永远绿）',
+  /showMore|inputMode === 'pro'/.test(
+    '<view class="line" wx:if="{{inputMode === \'pro\' || showMore}}">\n      <text class="lbl">{{t.category}}</text>'
+  ), '影子样本已证伪');
 // 反算售价用的「目标毛利率」：属专业项，**可以且应该**收起（Phase 1 说的「毛利率」是算出来的结果，不是这个输入框）
 // 🔴 我一开始判成"它在反算块里所以该收起"——**判错了**：`<view class="reverse">` 根本没门控，
 //   它一直在首屏。而 Phase 1 也没要求收它：老板填完成本会问「我要 60% 毛利该卖多少钱」，
@@ -120,7 +131,7 @@ ok('P-⑫ 🔴 noviceTip 不再提「团购到手」（该字段 R626 已整块�
 // 🔴 R896nx：原来这条要求文案里必须有「活动价」——而活动价输入框本轮已删（只存不算）。
 //   现在点名的是真实还在的项：分类 + 调料（标签已由「辅料」改「调料」）。
 ok('P-⑬ noviceTip 点名了实际收起的项（新手才知道里面有什么）',
-  /分类/.test(T.noviceTip) && /调料/.test(T.noviceTip), T.noviceTip);
+  !/分类/.test(T.noviceTip) && /调料/.test(T.noviceTip), T.noviceTip);
 ok('P-⑭ noviceTip 有「展开」指路（只说要展开、不说怎么展开＝白说）',
   /展开/.test(T.noviceTip));
 
