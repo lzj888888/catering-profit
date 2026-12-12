@@ -102,6 +102,12 @@
     <!-- R689（M3 优化 A）：四象限 —— 先给**结论**（哪些菜该主推、哪些该换），再给下面 21 行明细分。
          之所以放在明细榜之前：老板打开这个页面要的是"我该动哪道菜"，
          逐行看 21 个数只会让他关掉页面。分界线用本店中位数，页脚已注明依据。 -->
+    <!-- 🔴 R913h（红线 17：不静默归零）：未匹配菜品必须有一行可见提示 + 可点关联。
+         极简化时删了 51 行清单，但 js 仍在算 ⇒ 之前等于"少了菜却一个字不说"。 -->
+    <view class="warn" wx:if="{{unmatched.length}}" bindtap="onMapUnmatched">
+      {{unmatched.length}}{{t.reviewUnmatchedLine}} ›
+    </view>
+
     <block wx:if="{{quadrant}}">
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
       <view class="section-title">{{t.quadSectionTitle}}</view>

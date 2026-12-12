@@ -125,6 +125,8 @@ Page({
       reviewThreshold: TERMS.card.reviewThreshold,
       reviewThresholdHint: TERMS.card.reviewThresholdHint,
       reviewUnmatched: TERMS.card.reviewUnmatched,
+      // 🔴 R913h：未匹配一行提示（漏映射 ⇒ 渲染成空白且零报错，R124 同族）
+      reviewUnmatchedLine: TERMS.card.reviewUnmatchedLine,
       reviewUnmatchedHint: TERMS.card.reviewUnmatchedHint,
       reviewGoMap: TERMS.card.reviewGoMap,
       reviewGoCard: TERMS.card.reviewGoCard,
@@ -1269,6 +1271,21 @@ Page({
         }
         body1.push(['', '', '', '', '']);
       });
+      // 🔴 R913h（三家一致：不交代盲区的结论是有缺陷的结论）。核对后修正：
+      //   ① 菜名对不上成本卡的，**导出早有第 3 张表 s3**（菜名/份数/销售额/状态）⇒ 表1 只放摘要，不重复列。
+      //   ② 真缺口是「有成本卡但原料没填价」的菜（noCost）—— 页面上只印了数量，**导出一个字都没有**。
+      const unCnt = (this.data.unmatched || []).length;
+      const ncCnt = Number((q && q.noCostCount) || 0);
+      if (unCnt || ncCnt) {
+        body1.push(['数据范围说明（哪些菜没算进来）', '', '', '', '']);
+        const parts = [];
+        if (unCnt) parts.push(unCnt + ' 道菜名对不上成本卡');
+        if (ncCnt) parts.push(ncCnt + ' 道有成本卡但原料未填价');
+        body1.push(['', '另有 ' + parts.join('、') + '，均未纳入本次分析 —— 四象限只覆盖已算全成本的菜。', '', '', '']);
+        if (unCnt) body1.push(['', '菜名对不上成本卡的那 ' + unCnt + ' 道，明细见第 3 张表。', '', '', '']);
+        if (ncCnt) body1.push(['', '原料未填价的那 ' + ncCnt + ' 道，去成本卡把原料单价补齐后重算。', '', '', '']);
+        body1.push(['', '', '', '', '']);
+      }
       // 本月结论（自动生成三句）
       body1.push(['本月结论', '', '', '', '']);
       const total = q.total || rows.length;
@@ -1379,6 +1396,39 @@ Page({
 
   // 「去映射」= 去建缺失的成本卡（未匹配菜品没有对应卡 ⇒ 建了卡即自动匹配）
   goMap() { wx.navigateTo({ url: '/subpkg/biz/card/index' }); },
+  // 🔴 R913h（修 R913e 的副作用）：未匹配菜品原本有 51 行清单 + 逐行 picker，极简化时整块删了，
+  //   但 js 仍在算 unmatched（39 处）⇒ 页面一个字都不显示 = **静默少算**（红线 17 同族）。
+  //   现在改成：主页一行提示 + 两次 showActionSheet 逐道关联，不新建页面、不占首屏。
+  async onMapUnmatched() {
+    if (this.data.mappingBusy) return;
+    const rows = this.data.unmatched || [];
+    if (!rows.length) return;
+    const MAX = 6;   // showActionSheet 单项上限
+    const list = rows.slice(0, MAX).map((r) => String(r.name) + (r.qty != null ? '（' + r.qty + ' 份）' : ''));
+    const pickIdx = await new Promise((res) => {
+      wx.showActionSheet({ itemList: list, success: (r) => res(r.tapIndex), fail: () => res(-1) });
+    });
+    if (pickIdx < 0) return;
+    const row = rows[pickIdx];
+    const cards = (this.data.cardOptions || []).slice(0, MAX).map((c) => c.name);
+    if (!cards.length) { wx.showToast({ title: '先去建一张成本卡', icon: 'none' }); return; }
+    const cardIdx = await new Promise((res) => {
+      wx.showActionSheet({ itemList: cards, success: (r) => res(r.tapIndex), fail: () => res(-1) });
+    });
+    if (cardIdx < 0) return;
+    const cardCode = (this.data.cardCodes || [])[cardIdx];
+    if (!cardCode) return;
+    this.setData({ mappingBusy: true });
+    try {
+      await api.call('saveDishMapping', { dish_key: row.dishKey, card_code: cardCode });
+      wx.showToast({ title: TERMS.card.reviewMapOk, icon: 'none' });
+      await this.load();
+    } catch (err) {
+      api.toastError(err);
+    } finally {
+      this.setData({ mappingBusy: false });
+    }
+  },
   // 🔴 R783：类目缺失时的直达入口。R572 的教训：入口必须回到「看见缺口的那一行」，
   //   只在文字里写"去成本卡"而页面上没有入口 = 死指路（老板点了没反应/无处可点）。
   goFillCategory() { wx.navigateTo({ url: '/subpkg/biz/card/index' }); },
