@@ -627,7 +627,8 @@ exports.main = async (event) => {
     const normSheet = (s, name) => {
       if (!s || typeof s !== 'object' || !Array.isArray(s.header) || !Array.isArray(s.rows)) return null;
       const hdr = s.header.slice(0, 16).map((h) => String(h == null ? '' : h).slice(0, 40));
-      const rows = s.rows.slice(0, 300).map((r) => (Array.isArray(r) ? r : [])
+      // 🔴 R913s：300 → 2000（原值会静默截断大菜单的未挂卡清单）
+      const rows = s.rows.slice(0, 2000).map((r) => (Array.isArray(r) ? r : [])
         .slice(0, 16).map((c) => String(c == null ? '' : c).slice(0, 500)));
       return { name, header: hdr, rows };
     };

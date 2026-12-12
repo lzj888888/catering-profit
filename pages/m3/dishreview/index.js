@@ -1514,7 +1514,10 @@ Page({
       const unmatched = (this.data.unmatched || []);
       const s3 = unmatched.length ? {
         header: ['菜名', '份数', '销售额(元)', '状态'],
-        rows: unmatched.slice(0, 300).map((u) => [u.name, u.qty, u.amountText || '', '未建成本卡，未计入四象限']),
+        // 🔴 R913s（豆包：≤300 行不能静默截断）：改成全量给（200 道菜最多 200 行，原来 300 是够的，
+        //   但 500 道菜的季节菜单就会静默丢）；真超 2000 才截，且**明写一行说明**。
+        rows: unmatched.slice(0, 2000).map((u) => [u.name, u.qty, u.amountText || '', '未建成本卡，未计入四象限'])
+          .concat(unmatched.length > 2000 ? [['（仅列前 2000 道，共 ' + unmatched.length + ' 道）', '', '', '']] : []),
       } : null;
 
       const payload = { scope: 'm3_dishreview', format: 'xlsx', month, sheets: s3 ? [s1, s2, s3] : [s1, s2],
