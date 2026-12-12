@@ -129,6 +129,7 @@ Page({
       reviewUnmatched: TERMS.card.reviewUnmatched,
       // 🔴 R913h：未匹配一行提示（漏映射 ⇒ 渲染成空白且零报错，R124 同族）
       reviewUnmatchedLine: TERMS.card.reviewUnmatchedLine,
+      reviewDupNamesLine: TERMS.card.reviewDupNamesLine,
       // 🔴 R913i：就地导入堂食销量表（不再跳外卖页）
       menuIntro: TERMS.card.menuIntro,
       menuColsTip: TERMS.card.menuColsTip,
@@ -270,6 +271,7 @@ Page({
     quadrant: null,
     takeaway: null,          // 外卖：null=空态；否则 [{ platform, platformName, ranked, totals }]
     unmatched: [],           // 未匹配菜品
+    dupNames: [],            // R913q：重名菜品（两卡归一后同名，销量会算到错的那道）
     totals: null,
     empty: false,
     // R888c：占比估算 data 字段已下线（M3/M1 独立 + 算法基数错）
@@ -983,6 +985,8 @@ Page({
       quadrant,
       takeaway,
       unmatched,
+      // 🔴 R913q：重名菜品（云端 dup_names）—— 页面必须报，否则销量静默算错
+      dupNames: (d && d.dup_names) || [],
       totals,
       shortCardGap,
       shortCardText,
@@ -1514,12 +1518,31 @@ Page({
   // 🔴 R913h（修 R913e 的副作用）：未匹配菜品原本有 51 行清单 + 逐行 picker，极简化时整块删了，
   //   但 js 仍在算 unmatched（39 处）⇒ 页面一个字都不显示 = **静默少算**（红线 17 同族）。
   //   现在改成：主页一行提示 + 两次 showActionSheet 逐道关联，不新建页面、不占首屏。
+  // 🔴 R913q：点重名提示 ⇒ 逐条说明「哪两道菜重名了」，让老板去改名。
+  //   不做「自动帮我改」——改名要老板自己决定，系统猜错更麻烦。
+  onShowDupNames() {
+    const rows = this.data.dupNames || [];
+    if (!rows.length) return;
+    const first = rows.slice(0, 3).map((r) => String(r.name)).join("、");
+    wx.showModal({
+      title: "有 " + rows.length + " 道重名",
+      content: first + (rows.length > 3 ? " 等" : "") + "：两张卡名字一样，销量只会算到其中一张上。请去成本卡里把其中一个改名（比如加规格）。",
+      showCancel: false,
+      confirmText: "去改名",
+      success: (r) => { if (r.confirm) wx.navigateTo({ url: "/subpkg/biz/card/index" }); },
+    });
+  },
+
   async onMapUnmatched() {
     if (this.data.mappingBusy) return;
     const rows = this.data.unmatched || [];
     if (!rows.length) return;
     const MAX = 6;   // showActionSheet 单项上限
-    const list = rows.slice(0, MAX).map((r) => String(r.name) + (r.qty != null ? '（' + r.qty + ' 份）' : ''));
+    // R913q：带上云端给的「疑似同一道菜」建议（只作提示，选卡仍由老板决定，不自动匹配）
+    const list = rows.slice(0, MAX).map((r) => {
+      const base = String(r.name) + (r.qty != null ? '（' + r.qty + ' 份）' : '');
+      return r.suggest ? base + ' 疑似「' + r.suggest.name + '」' : base;
+    });
     const pickIdx = await new Promise((res) => {
       wx.showActionSheet({ itemList: list, success: (r) => res(r.tapIndex), fail: () => res(-1) });
     });

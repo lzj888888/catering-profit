@@ -74,6 +74,11 @@
     <view class="warn" wx:if="{{unmatched.length}}" bindtap="onMapUnmatched">
       {{unmatched.length}}{{t.reviewUnmatchedLine}} ›
     </view>
+    <!-- 🔴 R913q（功夫会诊点破的命门）：「红烧肉」与「本店红烧肉」重名时，销量会静默算到错的那道菜上。
+         这是最坏的错法（不报错、数还像对的）⇒ 必须明说，让老板去改名。 -->
+    <view class="warn" wx:if="{{dupNames.length}}" bindtap="onShowDupNames">
+      {{dupNames.length}}{{t.reviewDupNamesLine}} ›
+    </view>
 
     <block wx:if="{{quadrant}}">
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->

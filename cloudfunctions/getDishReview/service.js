@@ -39,11 +39,72 @@ function rankReview(sales, cards, deps) {
   }
 
   // ===== 2. 归一名称 → card_code（最新版本）=====
+  // 🔴 R913q（功夫会诊点破的命门 + 李老师「菜名对不上」）：**别名此前存了却从不读 = 死字段**。
+  //   `saveMaterial` 一直有 `aliases` 字段并入库，但本函数只拿 `c.name` 建索引
+  //   ⇒ 老板给「红烧肉」填了别名「本店红烧肉」，销量表写「本店红烧肉」照样落 unmatched。
+  //   现在把别名一并注册进索引（同一 card_code）。
+  //
+  // 🔴 同时加**重名检测**：两个卡（或卡与别名）归一后撞同一个名字时，
+  //   原来 `nameToCode.set` 会**后者覆盖前者** ⇒ 销量静默算到错的那道菜上（最坏的错法：不报错、数还像对的）。
+  //   现在**先到先得 + 记入 dupNames**，由页面告诉老板"这两个菜重名了，得改一个"。
   const nameToCode = new Map();
+  const dupNames = [];          // [{name, keep:{code,name}, conflict:{code,name}}]
+  const regName = (nm, cc) => {
+    if (!nm) return;
+    if (nameToCode.has(nm)) {
+      const keep = nameToCode.get(nm);
+      if (keep !== cc) {
+        const kc = latestByCode.get(keep) || {}; const nc = latestByCode.get(cc) || {};
+        dupNames.push({ name: nm, keep_code: keep, keep_name: kc.name || nm,
+          conflict_code: cc, conflict_name: nc.name || nm });
+      }
+      return;                  // 先到先得：不许覆盖（覆盖 = 静默算错）
+    }
+    nameToCode.set(nm, cc);
+  };
   for (const [cc, c] of latestByCode) {
-    const nm = normalizeDishName(c.name);
-    if (nm) nameToCode.set(nm, cc);
+    regName(normalizeDishName(c.name), cc);
+    // 别名：库内存的是 JSON 字符串（saveMaterial 契约），容错解析
+    let al = [];
+    try { al = JSON.parse(c.aliases || '[]'); } catch (e) { al = []; }
+    if (Array.isArray(al)) for (const a of al) regName(normalizeDishName(a), cc);
   }
+
+  // 未匹配菜名 → 疑似成本卡（给老板「一键确认」用，而不是让他自己一条条挂）
+  //   为什么需要：老板把「红烧肉」写成「本店红烧肉」「红烧肉(大份)」这类变体极常见，
+  //   而 normalizeDishName 只做 trim+NFKC、**保留括号与修饰** ⇒ 必然落 unmatched。
+  //   这里只给**建议**（score 过 0.5 才给），绝不自动匹配 —— 猜错比不猜更伤人。
+  const stripDeco = (s) => String(s || '')
+    .replace(/[（(][^）)]*[）)]/g, '')      // 去括号内容（规格/备注）
+    .replace(/[\s·・\-_—/\\]/g, '');       // 去分隔符
+  const suggestFor = (rawName) => {
+    const n = normalizeDishName(rawName);
+    if (!n) return null;
+    const ns = stripDeco(n);
+    let best = null;
+    for (const [nm, cc] of nameToCode) {
+      if (!nm) continue;
+      let score = 0;
+      const ms = stripDeco(nm);
+      // 🔴 顺序很重要：「红烧肉(大份)」与「红烧肉」**只差括号里的规格**，这是最常见的写法差异。
+      //   若先按"包含"算长度比 ⇒ 3/7=0.43 被阈值滤掉（实测漏判）。
+      //   所以先判"去掉括号/分隔符后是否完全相等"，那才是强信号。
+      if (n === nm) score = 1;
+      else if (ns && ms && ns.length >= 2 && ns === ms) score = 0.95;   // 只差规格括号/分隔符
+      else if (n.length >= 2 && nm.length >= 2 && (n.indexOf(nm) >= 0 || nm.indexOf(n) >= 0)) {
+        // 纯包含（如「可乐」⊂「可乐鸡翅」）**故意给低分** —— 那可能是两道不同的菜，不能强推
+        score = Math.min(n.length, nm.length) / Math.max(n.length, nm.length);
+      } else if (ns && ms && ns.length >= 2 && (ns.indexOf(ms) >= 0 || ms.indexOf(ns) >= 0)) {
+        score = 0.6;
+      }
+      if (score > 0.5 && (!best || score > best.score)) {
+        const c = latestByCode.get(cc) || {};
+        // 相似度取两位（不是金额 ⇒ 不用 *100 写法，避免撞 money-precision 守卫）
+        best = { card_code: cc, name: c.name || nm, score: Number(score.toFixed(2)) };
+      }
+    }
+    return best;
+  };
 
   // ===== 3. 按 dish_key 聚合销量 =====
   // 🔴 R253：聚合桶带上 `platform` —— 映射表唯一键是 (shop_id, platform, external_ref_id)
@@ -85,7 +146,9 @@ function rankReview(sales, cards, deps) {
     }
     const card = cardCode ? latestByCode.get(cardCode) : null;
     if (!card) {
-      unmatched.push({ dish_key: dishKey, name: dishKey, qty: a.qty, amountFen: a.amountFen });
+      unmatched.push({ dish_key: dishKey, name: dishKey, qty: a.qty, amountFen: a.amountFen,
+        // R913q：疑似同一道菜的现有卡（score>0.5 才给，只作建议不自动匹配）
+        suggest: suggestFor(dishKey) });
       continue;
     }
     // 🔴 R786（交叉审计 F2）：**0 元成本的卡不进排名**。
@@ -138,7 +201,7 @@ function rankReview(sales, cards, deps) {
     noCostCount: noCost.length,
   };
 
-  return { ranked, unmatched, noCost, totals };
+  return { ranked, unmatched, noCost, totals, dupNames };
 }
 
 /**
@@ -149,8 +212,8 @@ function rankReview(sales, cards, deps) {
  * @returns {{dine_in:Array, unmatched:Array, totals:Object}}
  */
 function buildDishReview(sales, cards, deps) {
-  const { ranked, unmatched, noCost, totals } = rankReview(sales, cards, deps);
-  return { dine_in: ranked, unmatched, noCost, totals };
+  const { ranked, unmatched, noCost, totals, dupNames } = rankReview(sales, cards, deps);
+  return { dine_in: ranked, unmatched, noCost, totals, dupNames: dupNames || [] };
 }
 
 /**
