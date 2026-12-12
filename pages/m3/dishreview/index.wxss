@@ -24,6 +24,8 @@
 .quad-nm-row { display: flex; align-items: center; gap: 8rpx; }
 .quad-nm-row .quad-nm { flex: 1; min-width: 0; }
 .quad-nm-share { flex-shrink: 0; color: #8a8f99; font-size: 28rpx; }
+/* 🔴 R913c：毛利率低于老板设的阈值 ⇒ 菜名标红（堂食榜删了，标红能力迁到四象限） */
+.quad-nm-below { color: #c0392b; }
 /* 🔴 R913：四象限口径说明（毛利额不含人工/房租/出餐时间）——不写这句老板会当成净利 */
 .quad-cm-scope { display: block; margin-top: 10rpx; color: #8a8f99; font-size: 28rpx; line-height: 1.5; }
 .quad-more { display: block; font-size: 28rpx; color: #776C5E; }

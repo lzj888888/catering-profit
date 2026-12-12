@@ -217,7 +217,7 @@
               <!-- 🔴 R913（三司会诊一致）：每道菜后面标「占毛利 X%」——见「它到底多重要」，
                   不只「它是哪一类」。分母＝全店正毛利，与集中度同源。 -->
               <view class="quad-nm-row" wx:for="{{qc.items}}" wx:key="name" wx:for-item="it">
-                <text class="quad-nm">{{it.name}}</text>
+                <text class="quad-nm {{it.below ? 'quad-nm-below' : ''}}">{{it.name}}</text>
                 <text class="quad-nm-share" wx:if="{{it.cmShare !== null}}">占毛利 {{it.cmShare}}%</text>
               </view>
               <text class="quad-more" wx:if="{{qc.moreText}}">{{qc.moreText}}</text>

@@ -538,10 +538,13 @@ Page({
         badge: d.badge,   // R876：方位角标（纯展示，不参与任何分档判据）
         count: list.length,
         // R913：格内前 3 道带上「占毛利 X%」；names 保留（其余代码与守卫仍按字符串数组用）
+        // R913c（李老师：毛利率标红阈值要留）：同时带上 marginPct，供 markRows() 标红 ——
+        //   堂食榜删掉后，标红必须落到四象限的菜名上，否则这个能力就静默消失了。
         items: list.slice(0, 3).map((x) => ({
           name: x.name,
           cmShare: totalCmPos > 0
             ? Math.round((Math.max(Number(x.grossFen), 0) / totalCmPos) * 1000) / 10 : null,
+          marginPct: x.marginPct == null ? null : x.marginPct,
         })),
         names: list.slice(0, 3).map((x) => x.name),
         moreText: list.length > 3
@@ -1470,7 +1473,20 @@ Page({
           ranked: b.ranked.map((x) => Object.assign({}, x, { below: x.marginPct < th })),
         }))
       : null;
-    this.setData({ dineIn, takeaway });
+    // 🔴 R913c（李老师：毛利率标红阈值要留）：堂食榜删了，但标红能力必须留住 ——
+    //   落到四象限格内每道菜上：marginPct < 老板设的阈值 ⇒ 菜名标红。
+    //   免费档不下发 marginPct（A8 红线）⇒ 该字段为 null，自然不标红。
+    const quad = this.data.quadrant;
+    const quadrant = quad && quad.cells
+      ? Object.assign({}, quad, {
+          cells: quad.cells.map((c) => Object.assign({}, c, {
+            items: (c.items || []).map((it) => Object.assign({}, it, {
+              below: it.marginPct != null && Number(it.marginPct) < th,
+            })),
+          })),
+        })
+      : quad;
+    this.setData({ dineIn, takeaway, quadrant });
   },
 
   // 「去映射」= 去建缺失的成本卡（未匹配菜品没有对应卡 ⇒ 建了卡即自动匹配）
