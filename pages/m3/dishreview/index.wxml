@@ -23,7 +23,8 @@
       <view class="menu-hero-desc">{{t.menuIntro}}</view>
       <!-- 🔴 R913n（口径 C）：期间那行**可点** —— 选「全部已导入」或某个月。
            不新增任何视觉元素（就点这行文字），首屏仍是三行。 -->
-      <view class="muted menu-range-pickable" bindtap="onPickMonth">{{rangeText}} <text class="menu-range-arrow">▾</text></view>
+      <!-- R913w：rangeText 为空时（还没导过数据）不渲染这一行 —— 否则只剩一个箭头，看着像个孤字 -->
+      <view class="muted menu-range-pickable" wx:if="{{rangeText}}" bindtap="onPickMonth">{{rangeText}} <text class="menu-range-arrow">▾</text></view>
     </view>
 
     <!-- 🔴 R913i：就地导入堂食销量表 —— 粘贴框 + 选文件兜底，不再跳外卖页。

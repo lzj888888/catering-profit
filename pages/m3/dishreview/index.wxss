@@ -182,3 +182,57 @@
 
 /* 🔴 R913t：清除后的「撤销」条（30 分钟窗口） */
 .undo-strip { margin: 8rpx 0 12rpx; font-weight: 600; }
+
+/* ══════════════════════════════════════════════════════════════════
+   🔴 R913w（李老师：整体排版优化，看起来更舒服）
+   只做「层级 / 呼吸感 / 主次」，不加任何新元素、不改任何功能：
+   ① 顶部「怎么算的」原来是灰底块（88rpx 高）压住标题 ⇒ 降成一行淡字
+   ② 标题加大加粗立起来，说明退到浅灰（AD 红线要求正文 ≥28rpx，所以层级只能靠字重+颜色）
+   ③ 期间行用细分隔线与说明分开，两端对齐（左边文字、右边箭头）
+   ④ 卡片间距 16→22rpx（更透气），粘贴框 200→150rpx（不虚占屏幕）
+   ⑤ 次要按钮从「描边」降为「浅底无边」，拉开与主按钮的主次
+   ⚠️ 只在本页覆盖，不动 app.wxss —— 其他页面的按钮/卡片不受影响
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ① 「这些数字怎么算的？展开」：灰块 → 淡字行 */
+.tk-fold-bar {
+  background: transparent;
+  padding: 8rpx 4rpx 2rpx;
+  min-height: 0;
+  line-height: 1.5;
+  justify-content: flex-start;
+}
+.tk-fold-t { color: #8A8578; margin-right: 10rpx; }
+.tk-fold-act { color: #1e3a5f; }
+
+/* ② 标题立起来，说明退后 */
+.menu-hero { padding: 10rpx 4rpx 18rpx; }
+.menu-hero-title { font-size: 40rpx; font-weight: 700; line-height: 1.32; letter-spacing: -0.4rpx; }
+.menu-hero-desc { margin-top: 10rpx; color: #6B665C; line-height: 1.62; }
+
+/* ③ 期间行：细分隔线 + 两端对齐 */
+.menu-range-pickable {
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #EDE9DE;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #6B665C;
+}
+.menu-range-arrow { color: #1e3a5f; margin-left: 8rpx; }
+
+/* ④ 卡片与输入区呼吸感 */
+.card2 { margin-bottom: 22rpx; }
+.menu-paste-ta { min-height: 150rpx; }
+
+/* ⑤ 本页内次要按钮降级（作用域限定，不影响其他页面的 .btn.ghost） */
+.card2 .btn.ghost {
+  background: #F4F1E9;
+  border: none;
+  color: #1e3a5f;
+  box-shadow: none;
+}
+
+/* ⑥ 「或者」分隔更轻 */
+.menu-or { margin: 20rpx 0 12rpx; }

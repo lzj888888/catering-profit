@@ -355,7 +355,11 @@ Page({
     try {
       await api.ensureShop();
       ui.setTitle(TERMS.card.reviewTitle);
-      this.setData({ curMonth: ui.nowMonth(), month: ui.nowMonth() });
+      // 🔴 R913w（审计发现）：R913n 改了 load() 的口径 C（month 空 ⇒ 不传区间 ⇒ 统计=数据实际覆盖期），
+      //   但**漏改这里** —— init 仍把 month 设成当前月 ⇒ load 走「按月」分支 ⇒ 口径 C 实际没生效，
+      //   用户看到的还是被月边界切过的数（跨月导入仍只算本月那几天）。
+      //   curMonth 保留（快照提示要用），month 必须留空 = 默认「全部已导入」。
+      this.setData({ curMonth: ui.nowMonth(), month: '' });
       await this.load();
     } catch (e) {
       this.setData({ loading: false });
