@@ -1240,10 +1240,16 @@ Page({
         action: 'paste_import', matrix: { rows }, platform: 'pos', confirm: true,
       });
       wx.hideLoading();
+      // 🔴 AUDIT-G1：云端「表认不出/缺列」走 ok 通道回 {diagnosis}（不抛错！api.js 只 throw code≠SUCCESS）。
+      //   不判就当成成功 ⇒ 误报"已导入 N 行"+清空输入，实际一行没进 ⇒ 老板以为系统坏了。
+      if (!res || res.diagnosis || typeof res.written !== 'number') {
+        this.setData({ importBusy: false, importErrText: TERMS.card.menuImportFail });
+        return;   // 保留输入，让老板改表重试
+      }
       this.setData({
         importBusy: false, importPasteText: '', importPasteMatrix: null,
-        importRows: checked.valid.length,
-        importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(checked.valid.length)),
+        importRows: res.written,
+        importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
         importFileID: '',
       });
       // 导完就地刷新：load() 会重算四象限 + 账单清单（看清有没有未匹配）
@@ -1270,9 +1276,17 @@ Page({
       const sid = String((getApp().globalData && getApp().globalData.shop_id) || 'NOSHOP');
       const cloudPath = 'sales_bills/' + sid + '/' + Date.now() + '_' + (file.name || 'bill.xlsx');
       const up = await wx.cloud.uploadFile({ cloudPath, filePath: file.path });
-      await api.call('importSalesBill', { fileID: up.fileID, platform: 'pos', confirm: true });
+      const res = await api.call('importSalesBill', { fileID: up.fileID, platform: 'pos', confirm: true });
       wx.hideLoading();
-      this.setData({ importBusy: false, importFileID: '', importDoneText: '表格已导入，四象限在下面。' });
+      // 🔴 AUDIT-G1（同粘贴通道）：diagnosis / 无 written ⇒ 一行没进，绝不报成功
+      if (!res || res.diagnosis || typeof res.written !== 'number') {
+        this.setData({ importBusy: false, importErrText: TERMS.card.menuImportFail });
+        return;
+      }
+      this.setData({
+        importBusy: false, importFileID: '',
+        importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
+      });
       await this.load();
     } catch (err) {
       wx.hideLoading();

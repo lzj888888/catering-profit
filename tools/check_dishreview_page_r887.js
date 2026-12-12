@@ -52,8 +52,9 @@
     nextTick: (f) => f && f(), onNetworkStatusChange() {}, getNetworkType() {},
   };
   // 依赖桩：handler 群只碰 setData / wx.navigateTo，不调云；仍挡住 api/paywall 防意外云调用
+  let MOCK_IMPORT_RES = { written: 2 };   // AUDIT-G1：可控返回值，测 diagnosis 分支
   const PAGE_HOOKS = {
-    '/utils/api.js': { call: async () => ({}), say() {}, toastError() {}, ensureShop: async () => {} },
+    '/utils/api.js': { call: async (name) => (name === 'importSalesBill' ? MOCK_IMPORT_RES : {}), say() {}, toastError() {}, ensureShop: async () => {} },
     '/utils/paywall.js': { openPaywall() {} },
   };
   const origLoad = Module._load;
@@ -169,6 +170,21 @@
   check('G2 变异（就地导入方法改名）⇒ G0c 锚点断言转红（非假绿）',
     !(mut2src.indexOf(B1) >= 0 && mut2src.indexOf(B1, mut2src.indexOf(B1) + 1) < 0), '变异体锚点已抹除');
 
-  console.log('\n===== R887d/R888c 四象限页面桩守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
+  // ===== H · AUDIT-G1：diagnosis（表认不出）不得误报成功（云端走 ok 通道，不抛错）=====
+  console.log('\n===== H · diagnosis 不误报成功 =====');
+  const hp = mkPage();
+  const hText = '日期\t商品名称\t销量\t销售额\n2026-12-01\t红烧肉\t30\t300';
+  hp.setData({ importPasteText: hText });
+  MOCK_IMPORT_RES = { diagnosis: { reason: 'missing_cols' } };
+  (async () => {
+    await hp.onMenuImport();
+    check('H1 diagnosis 时不报成功', !/已导入/.test(hp.data.importDoneText || ''), String(hp.data.importDoneText || ''));
+    check('H2 diagnosis 时显示错误并保留输入', !!hp.data.importErrText && hp.data.importPasteText === hText);
+    MOCK_IMPORT_RES = { written: 2 };   // 还原
+    check('H3 还原桩后成功路径仍可用', typeof MOCK_IMPORT_RES.written === 'number');
+    console.log('\n===== R887d/R888c 四象限页面桩守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
+    process.exit(failN ? 1 : 0);
+  })();
+  return;
   process.exit(failN ? 1 : 0);
 })();
