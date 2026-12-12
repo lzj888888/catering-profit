@@ -77,6 +77,8 @@ Page({
       // 🔴 R781：换轴后新增的上屏文案（漏登记 = 页面静默空白，守 check_page_terms）
       quadConc: TERMS.card.quadConc,
       quadConcHigh: TERMS.card.quadConcHigh,
+      // 🔴 R913：四象限口径说明（毛利额不含人工/房租/出餐时间）
+      quadCmScope: TERMS.card.quadCmScope,
       quadConcLow: TERMS.card.quadConcLow,
       // 🔴 R783：类目缺失的直达按钮文案（漏登记 = 按钮空白，守 check_page_terms）
       quadFillCat: TERMS.card.quadFillCat,
@@ -513,6 +515,11 @@ Page({
       }
     }
 
+    // 🔴 R913（三司会诊一致）：格内每道菜要能看出「它到底多重要」。
+    //   豆包原建议画圆点（大小=销量占比、深浅=毛利贡献占比）；我方简化为**一个数**：
+    //   名字后标「占毛利 X%」——四格空间小，圆点+文字会挤，而数字更准、老板也读得懂。
+    //   分母统一按**全店正毛利**（不含亏损菜），与集中度口径同源，避免两个百分比打架。
+    const totalCmPos = valid.reduce((s2, r) => s2 + Math.max(Number(r.grossFen), 0), 0);
     const cells = defs.map((d) => {
       // 🔴 R781：格内按**总毛利额**降序（谁最值得先处理），销量只作次序。
       // 🔴 R782：但 cut 格必须**反过来**（升序）—— 这一格里总毛利额是负数，
@@ -530,6 +537,12 @@ Page({
         hint: d.hint,
         badge: d.badge,   // R876：方位角标（纯展示，不参与任何分档判据）
         count: list.length,
+        // R913：格内前 3 道带上「占毛利 X%」；names 保留（其余代码与守卫仍按字符串数组用）
+        items: list.slice(0, 3).map((x) => ({
+          name: x.name,
+          cmShare: totalCmPos > 0
+            ? Math.round((Math.max(Number(x.grossFen), 0) / totalCmPos) * 1000) / 10 : null,
+        })),
         names: list.slice(0, 3).map((x) => x.name),
         moreText: list.length > 3
           ? TERMS.card.quadMore.replace('{n}', String(list.length - 3)) : '',

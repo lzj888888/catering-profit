@@ -20,6 +20,12 @@
 .quad-hint { font-size: 28rpx; color: #776C5E; margin-bottom: 8rpx; }
 .quad-names { font-size: 28rpx; color: #4A4238; line-height: 1.4; }
 .quad-nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 🔴 R913：格内每道菜一行 = 菜名（可截断）+ 占毛利 X%（固定不缩） */
+.quad-nm-row { display: flex; align-items: center; gap: 8rpx; }
+.quad-nm-row .quad-nm { flex: 1; min-width: 0; }
+.quad-nm-share { flex-shrink: 0; color: #8a8f99; font-size: 28rpx; }
+/* 🔴 R913：四象限口径说明（毛利额不含人工/房租/出餐时间）——不写这句老板会当成净利 */
+.quad-cm-scope { display: block; margin-top: 10rpx; color: #8a8f99; font-size: 28rpx; line-height: 1.5; }
 .quad-more { display: block; font-size: 28rpx; color: #776C5E; }
 .quad-none { color: #8A8073; }
 .quad-note { margin-top: 16rpx; font-size: 28rpx; }

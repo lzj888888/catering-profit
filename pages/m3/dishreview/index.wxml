@@ -214,7 +214,12 @@
             <view class="quad-badge">{{qc.badge}}</view>
             <view class="quad-hint">{{qc.hint}}</view>
             <view class="quad-names" wx:if="{{!qc.empty}}">
-              <text class="quad-nm" wx:for="{{qc.names}}" wx:key="*this" wx:for-item="nm">{{nm}}</text>
+              <!-- 🔴 R913（三司会诊一致）：每道菜后面标「占毛利 X%」——见「它到底多重要」，
+                  不只「它是哪一类」。分母＝全店正毛利，与集中度同源。 -->
+              <view class="quad-nm-row" wx:for="{{qc.items}}" wx:key="name" wx:for-item="it">
+                <text class="quad-nm">{{it.name}}</text>
+                <text class="quad-nm-share" wx:if="{{it.cmShare !== null}}">占毛利 {{it.cmShare}}%</text>
+              </view>
               <text class="quad-more" wx:if="{{qc.moreText}}">{{qc.moreText}}</text>
             </view>
             <view class="quad-names quad-none" wx:else>—</view>
@@ -222,6 +227,9 @@
             <view class="quad-low" wx:if="{{qc.lowSampleText}}">{{qc.lowSampleText}}</view>
           </view>
         </view>
+        <!-- 🔴 R913（三司会诊一致）：口径必须写在页面上 —— 每份毛利额只扣食材，
+             不含人工/房租/出餐时间。不写这句，老板会把它当"净赚"，据此砍菜就砍错。 -->
+        <view class="quad-cm-scope">{{t.quadCmScope}}</view>
         <!-- 🔴 R781：集中度 —— 回答「菜单是不是太长」 -->
         <view class="quad-conc" wx:if="{{quadrant.concText}}">
           <text class="quad-conc-main">{{quadrant.concText}}</text>
