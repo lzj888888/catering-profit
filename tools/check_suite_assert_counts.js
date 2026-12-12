@@ -217,7 +217,6 @@ const CASES = [
   { key: 'check_exp_struct', rel: 'tools/check_exp_struct.js' },        // 14 条（A/B/C/D 四组）
   { key: 'check_quadrant', rel: 'tools/check_quadrant.js' },            // 44 条（R781 换轴 + R782 审计六处 10 条 + R783 类目出口/纯外卖店 4 条；A/B 基础、C 分类目比 4、D 样本门槛、E 全亏、F 集中度 5、G 变异 3）
   { key: 'check_mom_explain', rel: 'tools/check_mom_explain.js' },      // 25 条（A/B/C/D/E 五组）
-  { key: 'check_card_prefill', rel: 'tools/check_card_prefill.js' },    // 22 条（A/B/C/D/E 五组）
   { key: 'check_bill_realworld', rel: 'tools/check_bill_realworld.js' },  // 9 条（真实风格账单实测）
   { key: 'check_bill_realtables', rel: 'tools/check_bill_realtables.js' },  // 56 条（A8+B8+C7+D3+E6 出处 + R703 F12+G8+H4 全量真表）
   { key: 'check_import_paste_guard', rel: 'tools/check_import_paste_guard.js' },  // 21 条（A4 + B8 + C5 + D4）

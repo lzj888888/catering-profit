@@ -49,91 +49,7 @@
          🔴 放在最上方：这是"整页数字还准不准"的前提，不能折进「更多分析」里。 -->
     <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
 
-    <!-- ===== R281 O2：顶部红色待办条（未匹配菜品）=====
-         原来未匹配区埋在 21 行堂食榜 + 一长串清单之后 ⇒ 老板进来看不到"还有活没干"。
-         ⇒ 顶部红条 + 「去挂」直达（滚到下方未匹配区）；详情仍在下方，**不删只提提示**。 -->
-    <view class="todo-bar" wx:if="{{unmatched.length}}">
-      <text class="todo-txt">{{t.reviewTodoPre}}{{unmatched.length}}{{t.reviewTodoSuf}}</text>
-      <button class="btn-small todo-btn" bindtap="gotoUnmatched">{{t.reviewTodoBtn}}</button>
-    </view>
-
-    <!-- ===== R281 O2：「更多分析」折叠入口（覆盖率 / C 档 / 自助餐 / 阈值）=====
-         🔴 只**折层级、不删**（守 R264/R272）；入口行上仍带覆盖率摘要 ⇒ 折了也不算"藏了"。 -->
-    <view class="more-bar" bindtap="toggleMore">
-      <text class="more-t">{{t.reviewMoreTitle}}</text>
-      <text class="more-sum" wx:if="{{coverageCount}}">{{coverageText}}</text>
-      <text class="more-act">{{moreOpen ? t.reviewMoreClose : t.reviewMoreOpen}}</text>
-    </view>
-    <block wx:if="{{moreOpen}}">
-
-    <!-- ===== R264：覆盖率明示 =====
-         真机实证：外卖 51 道菜、店里 3 张成本卡 ⇒ 界面只说「未匹配 51 道」，
-         用户看不到"已经算出几道"、也无从判断"先建哪道最划算" ⇒ 面对长清单无从下手。
-         🔴 覆盖率按**金额**算（不按行数：0 元的口味询问类 SKU 会把分母稀释）。 -->
-    <block wx:if="{{coverageCount}}">
-      <view class="afterfact">{{coverageText}}</view>
-      <view class="muted">{{t.reviewCoverageHint}}</view>
-    </block>
-
-    <!-- ===== R272：覆盖率 C 档（制作类 + 自助 / 剔除零售转售）=====
-         为什么单列：A 档分母含零售转售（烟/酒/饮料）与自助餐，会稀释真实烹饪业务的覆盖率；
-         C 档分母 = 制作类 + 自助餐营收、剔除零售转售，才是"你会做的菜的毛利覆盖了多少"。 -->
-    <block wx:if="{{coverageCount}}">
-      <view class="afterfact">{{coverageCText}}</view>
-      <view class="muted">{{t.reviewCoverageCHint}}</view>
-    </block>
-
-    <!-- ===== R272c：自助餐（快餐=随便吃）人均食材成本 · 上移到顶部，避免在 21 行堂食榜 + 244 行未匹配的长页面里被埋 =====
-         自助餐不建单品成本卡，改走「人均食材成本 = 本月自助线食材消耗 ÷ 售出份数」口径；
-         消耗总额由店铺设置录入（单位：分），未填则提示去设置页填写。 -->
-    <block wx:if="{{buffet_meals > 0}}">
-      <view class="section-title highlight">{{t.reviewBuffetTitle}}</view>
-      <view class="card2">
-        <view class="cell"><text class="lbl">{{t.reviewBuffetRevenue}}</text><text class="val">{{t.cur}}{{buffet_revenueText}}</text></view>
-        <view class="cell"><text class="lbl">{{t.reviewBuffetMeals}}</text><text class="val">{{buffet_meals}} 份</text></view>
-        <view class="cell"><text class="lbl">{{t.reviewBuffetPerCapitaPrice}}</text><text class="val">{{t.cur}}{{buffet_perCapitaPriceText}}</text></view>
-        <view class="cell"><text class="lbl">{{t.reviewBuffetPerCapitaCost}}</text>
-          <text class="val" wx:if="{{buffet_hasCostInput}}">{{t.cur}}{{buffet_perCapitaCostText}}</text>
-          <text class="val" wx:else>{{t.reviewBuffetNoCost}}</text>
-        </view>
-        <!-- ===== R738：自助线食材消耗总额 · **就地录入** =====
-             🔴 缺口：R272 的提示写「在『设置』页填写本月自助食材消耗」，而店铺设置页
-                （subpkg/tools/shop/setting）**从来没有这个输入框** —— 后端 saveShopSetting 支持该键、
-                getDishReview 也在读，唯独前端零写入入口 ⇒ 老板按提示去设置页只会扑空（死指路）。
-             ⇒ 入口放到**看见「待填写」的同一行旁边**：填完立刻重算人均成本，不用跳页。
-             ⚠️ 该键是**店铺级单值**（不按月存）⇒ 已填时下面回显「已录 ¥X（日期）」，
-                若录的月份不等于本页统计月份，再补一句「请按本月实际更新」（否则会拿旧数算本月人均）。 -->
-        <view class="bf-row">
-          <text class="lbl">{{t.reviewBuffetCostLabel}}</text>
-          <input class="bf-inp" type="digit" value="{{buffetCostYuan}}" placeholder="{{t.reviewBuffetCostPh}}"
-                 adjust-position="{{true}}" cursor-spacing="24" bindinput="onBuffetCostInput" />
-          <text class="bf-unit">{{t.reviewBuffetCostUnit}}</text>
-        </view>
-        <view class="bf-ops">
-          <text class="muted bf-note" wx:if="{{buffetCostRecordedText}}">{{buffetCostRecordedText}}</text>
-          <button class="btn-small bf-save" catchtap="onSaveBuffetCost" disabled="{{buffetCostSaving}}">{{t.reviewBuffetCostSave}}</button>
-        </view>
-        <view class="muted bf-warn" wx:if="{{buffetCostStale}}">{{t.reviewBuffetCostStale}}</view>
-        <view class="cell" wx:if="{{buffet_hasCostInput}}"><text class="lbl">{{t.reviewBuffetGrossMargin}}</text><text class="val">{{buffet_grossMarginText}}</text></view>
-        <!-- R272b：行业基准带（网上平均数据）-->
-        <view class="subtitle">{{t.reviewBuffetBenchTitle}}</view>
-        <view class="cell"><text class="lbl">{{t.reviewBuffetBenchLow}}</text><text class="val">{{t.cur}}{{buffet_benchLowText}} <text class="muted">（成本率{{buffet_rateLowPct}}%）</text></text></view>
-        <view class="cell"><text class="lbl">{{t.reviewBuffetBenchMid}}</text><text class="val">{{t.cur}}{{buffet_benchMidText}} <text class="muted">（成本率{{buffet_rateMidPct}}%）</text></text></view>
-        <view class="cell"><text class="lbl">{{t.reviewBuffetBenchHigh}}</text><text class="val">{{t.cur}}{{buffet_benchHighText}} <text class="muted">（成本率{{buffet_rateHighPct}}%）</text></text></view>
-        <view class="cell" wx:if="{{buffet_hasCostInput && buffet_actualRateText}}"><text class="lbl">{{t.reviewBuffetActual}}</text><text class="val {{buffet_flagClass}}">{{buffet_actualRateText}}</text></view>
-      </view>
-      <view class="muted">{{t.reviewBuffetHint}}</view>
-      <view class="muted">{{t.reviewBuffetBenchHint}}</view>
-    </block>
-
-    <!-- 毛利率标红阈值（用户自定义，默认占位值，非警戒线） -->
-    <view class="field">
-      <text class="lbl">{{t.reviewThreshold}}</text>
-      <input class="val-input" type="digit" value="{{thresholdInput}}" bindinput="onThreshold" adjust-position="{{true}}" cursor-spacing="20" />
-    </view>
-    <view class="muted">{{t.reviewThresholdHint}}</view>
-    <!-- ▲ 关闭「更多分析」折叠区（覆盖率 / C 档 / 自助餐 / 阈值 都在这里面，只是折起来） -->
-    </block>
+    <!-- R913e（李老师：做得像「做活动划算吗」那样简单）：顶部待办条 + 「更多分析」折叠（覆盖率/C档/自助餐/毛利率阈值）整块删除 -->
 
     <!-- 空态：R888c 占比估算下线后只留纯状态说明。不给按钮——
          上方 !bills.length 块已有【导入销量表】入口（goImport），这里再加就是第三个重复按钮
@@ -269,6 +185,14 @@
       <button class="btn btn-small ghost quad-export" wx:if="{{quadrant.ok}}" bindtap="onExportQuadrant" disabled="{{exporting}}">{{exporting ? t.quadExporting : t.quadExportBtn}}</button>
     </block>
 
+    <!-- 🔴 R913e（李老师：毛利率标红阈值要留）：从「更多分析」挪到四象限下面 —— 一行，不占首屏，
+         但低于阈值的菜名会在四象限里标红（R913d 已把标红接到格内菜名）。 -->
+    <view class="field" style="margin-top:24rpx;">
+      <text class="lbl">{{t.reviewThreshold}}</text>
+      <input class="val-input" type="digit" value="{{thresholdInput}}" bindinput="onThreshold" placeholder="0" adjust-position="{{true}}" cursor-spacing="20" />
+    </view>
+    <view class="muted">{{t.reviewThresholdHint}}</view>
+
 
     <!-- A8 免费档说明 + 升级入口（付费档不渲染）
          措辞顺序：先讲他已拿到什么，再讲还差什么 —— 见 terms.js reviewFree* 注释。 -->
@@ -285,88 +209,7 @@
          🔴 R299-Q（豆包评审采纳）：这张卡此前**没有标题**，而它夹在「堂食榜」与「外卖榜」之间
          ⇒ 老板极易读成「堂食小计」（读错一次就误判堂食盈利）。术语 `reviewTotals` 自引入起
          从未被渲染（死键）⇒ 借它补上标题（零新增键），并把口径写进键值「汇总（堂食+外卖）」。
-    <!-- 未匹配菜品（红线 17：不静默归零，单列 + 去映射入口）
-         🔴 R281 O2：加 id 作为顶部待办条「去挂」的滚动锚点（不新增页面）。 -->
-    <view class="section-title" id="unmatched" wx:if="{{unmatched.length}}">{{t.reviewUnmatched}}</view>
-    <view class="card2" wx:if="{{unmatched.length}}">
-      <view class="muted">{{t.reviewUnmatchedHint}}</view>
-      <!-- ===== R262：**卡不够挂** 的显式引导 =====
-           真机实证：店里 3 张成本卡 vs 外卖 51 道菜 ⇒ 每行 picker 只有这 3 张可选。
-           界面既没显示"没卡"（cardOptions 非空）、也没提示"卡不够" ⇒ 用户只能盲目关联，
-           而**挂错卡 = 食材成本算错**，比"暂时不算"更坏（用户会信那个错数）。
-           ⇒ 缺口 > 0 时明说还差几道菜，并给「新建成本卡」入口。 -->
-      <block wx:if="{{shortCardGap > 0}}">
-        <view class="snap">{{shortCardText}}</view>
-        <view class="field-save">
-          <button class="btn-small ghost" bindtap="goMap">{{t.reviewGoCard}}</button>
-        </view>
-      </block>
-      <view class="row" wx:for="{{unmatched}}" wx:key="name">
-        <view class="c-name">
-          <text>{{item.name}}</text>
-          <!-- 🔴 R251：来源平台（跨平台合并后否则看不出这菜来自哪）+ 口味询问类 SKU 标记 -->
-          <text class="plat" wx:if="{{item.platformText}}">{{item.platformText}}</text>
-          <text class="zero" wx:if="{{item.zeroAmount}}">{{t.reviewZeroAmount}}</text>
-          <!-- R255：映射**写了却没生效**（挂到的卡被删了 / platform 不匹配）时用户看到的仍是未匹配，
-               最容易困惑 ⇒ 把已关联的卡名显示出来，提示"挂过但没生效"。 -->
-          <text class="snap" wx:if="{{item.mappedCardName}}">{{t.reviewMapLinked}}{{item.mappedCardName}}</text>
-          <!-- R260：批量模式下本机已选（尚未提交）+ "这是建议"标记 -->
-          <text class="snap" wx:if="{{batchMode && item.selLabel}}">{{t.reviewMapLinked}}{{item.selLabel}}</text>
-          <text class="plat" wx:if="{{batchMode && item.suggestHow}}">{{t.reviewBatchSuggest}}</text>
-        </view>
-        <text class="c-qty">{{item.qty}}</text>
-        <text class="c-num">{{t.cur}}{{item.amountText}}</text>
-        <!-- R255：关联到成本卡。用 <picker>（系统选择器，**不触发键盘**）
-             ⇒ 避开「弹层 × 键盘 = 死结」；也无需新增页面/弹层。
-             R260：批量模式下换成 `onPickLocal` —— **只改本机状态**，
-                   不调云函数、也不重载整页（这才是"批量"省下来的东西）。 -->
-        <block wx:if="{{batchMode}}">
-          <picker wx:if="{{cardOptions.length}}" range="{{cardOptions}}" value="{{item.pickIdx}}"
-                  data-idx="{{index}}" bindchange="onPickLocal" disabled="{{batchSaving}}">
-            <view class="btn-small ghost">{{item.selLabel || t.reviewMapPick}}</view>
-          </picker>
-          <view class="del" wx:if="{{item.selCode}}" data-idx="{{index}}" bindtap="onClearLocal">×</view>
-        </block>
-        <block wx:else>
-          <picker wx:if="{{cardOptions.length}}" range="{{cardOptions}}"
-                  data-idx="{{index}}" bindchange="onPickCard" disabled="{{mappingBusy}}">
-            <view class="btn-small ghost">{{t.reviewMapPick}}</view>
-          </picker>
-        </block>
-        <!-- R264：行内「去建卡」—— 带着这道菜名跳建卡页并预填（免手打，打错字就白建一张）。
-             卡不够时（见上方引导）这是**唯一**该点的按钮。 -->
-        <button class="btn-small ghost" data-name="{{item.name}}" data-amt="{{item.amountFen}}" data-qty="{{item.qty}}" bindtap="goNewCard">{{t.reviewNewCard}}</button>
-      </view>
-      <view class="muted" wx:if="{{!cardOptions.length}}">{{t.reviewMapNoCard}}</view>
-      <!-- ===== R260：批量关联（规范 v1.9）=====
-           「一道菜一次 picker + 选完整页重算」在 51 道外卖菜 / 270 行堂食菜上太慢
-           ⇒ 先在本机把选择攒起来，点一次「保存全部关联」再提交（分块 ≤ BATCH_CHUNK）。
-           ⚠️ 建议标记（`suggestHow`）只表示"系统按名字猜的预选"，**必须人工核对**：
-              归一化匹配会误判（如"来点辣椒?吗"这类口味询问 SKU 本就不该匹配任何菜）。 -->
-      <!-- 🔴 R264 P1-B：**卡不够时不再给「批量关联」主按钮**。
-           卡数 < 未匹配数 ⇒ 必然有菜挂不上，而批量模式会按名字**猜**一批预选
-           ⇒ 猜错的被一次性写进库，成本算错且毛利照常出数（用户会信那个数），
-           比"暂时算不出"坏得多 ⇒ 此时只留上方「新建成本卡」一条路。 -->
-      <block wx:if="{{cardOptions.length && shortCardGap <= 0}}">
-        <view class="field-save">
-          <button class="btn-small ghost" bindtap="onToggleBatch" disabled="{{mappingBusy || batchSaving}}">
-            {{batchMode ? t.reviewBatchExit : t.reviewBatchEnter}}
-          </button>
-        </view>
-        <block wx:if="{{batchMode}}">
-          <view class="muted">{{t.reviewBatchHint}}</view>
-          <view class="field-save">
-            <button class="btn primary" bindtap="onSaveBatch" disabled="{{batchSaving || !batchCount}}">
-              {{t.reviewBatchSave}} · {{batchCount}}
-            </button>
-          </view>
-        </block>
-      </block>
-      <view class="field-save">
-        <button class="btn-small ghost" bindtap="goMap">{{t.reviewGoMap}}</button>
-      </view>
-    </view>
-
+    <!-- R913e：未匹配明细清单整块删除 → 改为四象限上方一行提示 + 去关联入口 -->
     <!-- ===== R281 O2：「数据设置」折叠区（已关联 / 已导入账单）=====
          🔴 R255 解除入口、R252 已导入账单清除 **都在里面，只是折起来，不是删掉**；
             首屏因此只剩「未匹配待办条 + 堂食榜 + 外卖榜」，信息密度降下来。 -->

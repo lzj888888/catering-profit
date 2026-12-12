@@ -1061,24 +1061,6 @@ Page({
   //   🔴 键口径（与读侧 lookupCardCode 对齐，错位 = 挂了也读不到、静默失效）：
   //     · `dish_key` = **原始菜名**（不归一 —— 读侧按原样查）；
   //     · `platform` **不传**（空 ⇒ 跨所有平台生效，读侧有 mapIndex.get('|' + k) 兜底）。
-  async onPickCard(e) {
-    if (this.data.mappingBusy) return;
-    const pick = Number(e.detail.value);
-    const rowIdx = Number(e.currentTarget.dataset.idx);
-    const row = this.data.unmatched[rowIdx];
-    const cardCode = this.data.cardCodes[pick];
-    if (!row || !cardCode) return;
-    this.setData({ mappingBusy: true });
-    try {
-      await api.call('saveDishMapping', { dish_key: row.dishKey, card_code: cardCode });
-      wx.showToast({ title: TERMS.card.reviewMapOk, icon: 'none' });
-      await this.load();   // 重算：该菜应从 unmatched 变 ranked
-    } catch (err) {
-      api.toastError(err);
-    } finally {
-      this.setData({ mappingBusy: false });
-    }
-  },
 
   // ===================== R260：批量关联（规范 v1.9）=====================
   // 现状痛点（实测）：R255 的入口是「一道菜一次 picker + 选完 `await this.load()` 重算整页」
@@ -1108,72 +1090,12 @@ Page({
     return (rows || []).filter((x) => x.selCode).length;
   },
 
-  onToggleBatch() {
-    if (this.data.batchSaving) return;
-    if (this.data.batchMode) { this.setData({ batchMode: false, batchCount: 0 }); return; }
-    if (!this.data.cardOptions.length) { api.say(TERMS.card.reviewMapNoCard); return; }
-    const rows = this.applyBatchSuggestions(this.data.unmatched);
-    this.setData({ batchMode: true, unmatched: rows, batchCount: this.countBatchSel(rows) });
-  },
 
   // 行内选择：**只改本地**（不调云函数、不重载整页）
-  onPickLocal(e) {
-    if (this.data.batchSaving) return;
-    const idx = Number(e.currentTarget.dataset.idx);
-    const pick = Number(e.detail.value);
-    const code = (this.data.cardCodes || [])[pick];
-    if (!code) return;
-    const rows = this.data.unmatched.slice();
-    if (!rows[idx]) return;
-    rows[idx] = Object.assign({}, rows[idx], {
-      pickIdx: pick, selCode: code, selLabel: this.data.cardOptions[pick],
-      // 用户改过 ⇒ 不再是"建议"（界面上的「建议」标记随之消失，避免误导"这是系统推荐的"）
-      suggestHow: '',
-    });
-    this.setData({ unmatched: rows, batchCount: this.countBatchSel(rows) });
-  },
 
   // 行内清掉本地选择（保留本行在未匹配清单里，稍后再选）
-  onClearLocal(e) {
-    if (this.data.batchSaving) return;
-    const idx = Number(e.currentTarget.dataset.idx);
-    const rows = this.data.unmatched.slice();
-    if (!rows[idx]) return;
-    rows[idx] = Object.assign({}, rows[idx], { selCode: '', selLabel: '', suggestHow: '' });
-    this.setData({ unmatched: rows, batchCount: this.countBatchSel(rows) });
-  },
 
   // 一次提交（分块 ≤ BATCH_CHUNK；上限的硬约束在云端 MAX_BATCH，守卫钉住两者关系）
-  async onSaveBatch() {
-    if (this.data.batchSaving) return;
-    const items = this.data.unmatched
-      .filter((x) => x.selCode)
-      .map((x) => ({ dish_key: x.dishKey, card_code: x.selCode }));
-    if (!items.length) { wx.showToast({ title: TERMS.card.reviewBatchNone, icon: 'none' }); return; }
-    this.setData({ batchSaving: true });
-    wx.showLoading({ title: TERMS.card.reviewBatchSaving });
-    let done = 0;
-    try {
-      for (let i = 0; i < items.length; i += BATCH_CHUNK) {
-        const chunk = items.slice(i, i + BATCH_CHUNK);
-        await api.call('saveDishMapping', {
-          items: chunk,
-          client_request_id: 'dm_' + Date.now() + '_' + i,
-        });
-        done += chunk.length;
-        wx.showLoading({ title: TERMS.card.reviewBatchSaving + ' ' + done + '/' + items.length });
-      }
-      wx.hideLoading();
-      wx.showToast({ title: TERMS.card.reviewBatchDone + ' ' + done, icon: 'success' });
-      // 重算：已挂上的菜从候选里消失、剩下的重新给建议（batchMode 保持开启，便于继续）
-      await this.load();
-    } catch (err) {
-      wx.hideLoading();
-      api.toastError(err);
-    } finally {
-      this.setData({ batchSaving: false });
-    }
-  },
 
   // ===== R255：**解除**已关联（card_code 传空串即解除）=====
   async onUnlinkMap(e) {
@@ -1197,40 +1119,7 @@ Page({
   //   为什么在这页填：老板看到的是「人均食材成本 待填写」，入口就应该在这一行旁边 ——
   //   跳去「设置」页那条路此前是**死指路**（设置页没有这个输入框，全仓零写入入口）。
   //   后端：saveShopSetting 的 `buffet_food_cost_total` 只收**非负整数（分）**，null = 清空（删行）。
-  onBuffetCostInput(e) {
-    this.setData({ buffetCostYuan: (e && e.detail && e.detail.value) || '' });
-  },
 
-  async onSaveBuffetCost() {
-    if (this.data.buffetCostSaving) return;
-    const raw = String(this.data.buffetCostYuan == null ? '' : this.data.buffetCostYuan).trim();
-    let fen = null;                       // null = 清空（老板把框删空再保存 = 撤掉这个数）
-    if (raw !== '') {
-      const num = Number(raw);
-      if (!isFinite(num) || num < 0) {
-        wx.showToast({ title: TERMS.card.reviewBuffetCostBad, icon: 'none' });
-        return;                           // 不许把脏输入发到云端（后端会拒，但错误码对老板没意义）
-      }
-      // 老板按**元**填；库内一律「分」整数（全仓铁律）⇒ 在此换算，四舍五入到分。
-      //   ⚠️ 十进制安全形态（check_money_precision C-④）：0.07*100 = 7.000000000000001，
-      //   必须把乘积放进 toFixed(10) 里再取整 —— 否则会出现 700.0000000000001 这类非整数分。
-      fen = Math.round(Number((num * 100).toFixed(10)));
-    }
-    this.setData({ buffetCostSaving: true });
-    try {
-      await api.call('saveShopSetting', {
-        buffet_food_cost_total: fen,
-        client_request_id: 'bc_' + Date.now(),
-      });
-      wx.showToast({ title: TERMS.card.reviewBuffetCostSaved, icon: 'success' });
-      // 重算：人均食材成本 / 人均毛利率 / 实际成本率三处都吃这个值，必须整页重拉
-      await this.load();
-    } catch (err) {
-      api.toastError(err);
-    } finally {
-      this.setData({ buffetCostSaving: false });
-    }
-  },
 
   // ===== R252：已导入账单（查看 + 清除）=====
   //   为什么单独一次调用：`getSalesBills` 与 `getDishReview` 是两个读侧函数
@@ -1334,7 +1223,6 @@ Page({
   // ===== R281 O2：首屏重构 —— 折叠区开关 =====
   // R804：该动哪道菜 —— 折叠其余建议
   toggleDecRest() { this.setData({ decRestOpen: !this.data.decRestOpen }); },
-  toggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
   // R887c：纯口径说明折叠开关（默认收起，只折层级不删文案）
   toggleNote() { this.setData({ noteOpen: !this.data.noteOpen }); },
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
@@ -1510,19 +1398,4 @@ Page({
   //   ⚠️ 只在能算出**有效正数**时才带：qty=0 或金额缺失 ⇒ 不带（绝不塞一个 0 元售价进去，
   //      那会让老板以为系统知道价格，实际是编的）。
   //   ⚠️ 均价含活动价（团购/满减），可能低于门市价 ⇒ 建卡页给了提示让他核对（见 terms.card.prefillPriceNote）。
-  goNewCard(e) {
-    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
-    const nm = ds.name || '';
-    const amtFen = Number(ds.amt) || 0;
-    const qty = Number(ds.qty) || 0;
-    let priceQ = '';
-    if (qty > 0 && amtFen > 0) {
-      const yuan = amtFen / 100 / qty;
-      // 保留两位；小于 0.01 元视作异常（数据脏）不带
-      if (yuan >= 0.01 && Number.isFinite(yuan)) priceQ = '&price=' + yuan.toFixed(2);
-    }
-    wx.navigateTo({
-      url: '/subpkg/biz/card/edit?card_code=&dish_name=' + encodeURIComponent(nm) + priceQ,
-    });
-  },
 });

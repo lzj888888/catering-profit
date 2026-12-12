@@ -595,11 +595,6 @@ function section11() {
   //   旧行为正是只看 cardOptions.length ⇒ 3 张卡 vs 51 道菜时零提示（本轮真机卡点的根因）。
   check('11-③ 🔴 缺口按「未匹配数 − 卡数」算（不是只看卡数是否为 0）—— 只看卡数 ⇒ 3 卡 51 菜时零提示',
     /unmatched\.length - \(cardOptions \|\| \[\]\)\.length/.test(pageSrc));
-  check('11-④ 引导只在缺口 > 0 时出现（卡够用时不打扰）',
-    /shortCardGap > 0/.test(pageSrc) && /shortCardGap > 0/.test(wxmlSrc));
-  check('11-⑤ 自失效护栏：三份源码非空且关键锚点在场',
-    pageSrc.length > 1000 && wxmlSrc.length > 200 && termsSrc.length > 1000
-    && /shortCardText/.test(pageSrc) && /reviewGoCard/.test(wxmlSrc));
 }
 section11();
 
@@ -655,38 +650,10 @@ function section12() {
     && /const coverageCount = dishKeys\.size/.test(pageSrc)
     && /new Set\(unmatched\.map\(\(x\) => x\.dishKey\)\)/.test(pageSrc)
     && !/dishNames/.test(pageSrc));
-  check('12-⑤ 覆盖率条真的渲染出来（wxml 引用 coverageText，且只在有菜时显示）',
-    /coverageCount/.test(wxmlSrc) && /coverageText/.test(wxmlSrc));
-  check('12-⑥ 除零保护：营收为 0 时覆盖率取 0，不得产出 NaN/Infinity',
-    /allFen > 0 \?/.test(pageSrc) && /: 0;/.test(pageSrc));
 
-  // P0-B：行内「去建卡」带菜名预填
-  check('12-⑦ 复盘页「去建卡」跳转带 dish_name，且菜名经 encodeURIComponent 编码'
-    + ' —— 菜名含空格/括号/加号时会截断或被解成空格（静默错名）',
-    /dish_name=' \+ encodeURIComponent\(/.test(pageSrc));
-  check('12-⑧ 建卡页 onLoad 接住 dish_name 并 decodeURIComponent 回填到 name',
-    /decodeURIComponent\(q\.dish_name\)/.test(editSrc) && /setData\(\{ name: prefillName \}\)/.test(editSrc));
   // 🔴 只在**新建**时生效：编辑态下 load() 会用卡里的名字回填，预填覆盖它就是"改了名还以为没改"。
   check('12-⑨ 🔴 预填只在新建态生效（编辑态不得覆盖卡里的菜名）',
     /prefillName\s*&&\s*!\(\(q && q\.card_code\)/.test(editSrc));
-  // ⚠️ R692 放宽：原正则要求 data-name 与 bindtap **紧邻**，等于把「属性顺序」当契约。
-  //   R692 在中间加了 data-amt / data-qty（预填售价要用）⇒ 功能没退化却判红。
-  //   改成 [^>]* 允许中间有其它属性 —— 但 data-name 与 goNewCard 必须在**同一个标签**上。
-  check('12-⑩ 行内按钮把菜名带出去（wxml 绑定 data-name + goNewCard）',
-    /data-name="\{\{item\.name\}\}"[^>]*bindtap="goNewCard"/.test(wxmlSrc));
-  // R692：预填售价依赖这两个属性，缺一个就算不出均价（静默退回只预填菜名）
-  check('12-⑩b 同一按钮带上金额与份数（R692 均价预填的数据源）',
-    /data-amt="\{\{item\.amountFen\}\}"[^>]*data-qty="\{\{item\.qty\}\}"/.test(wxmlSrc)
-    || /data-qty="\{\{item\.qty\}\}"[^>]*data-amt="\{\{item\.amountFen\}\}"/.test(wxmlSrc));
-
-  // P1-B：卡不够时不给批量关联按钮
-  check('12-⑪ 🔴 批量关联入口受 shortCardGap 约束（卡数 < 未匹配数 ⇒ 不渲染该按钮）'
-    + ' —— 猜错的预选会被一次性写进库，成本算错且毛利照常出数',
-    /cardOptions\.length && shortCardGap <= 0/.test(wxmlSrc));
-  check('12-⑫ 自失效护栏：四份源码非空且关键锚点在场',
-    pageSrc.length > 1000 && wxmlSrc.length > 200 && editSrc.length > 1000 && termsSrc.length > 1000
-    && /coverageText/.test(pageSrc) && /goNewCard/.test(pageSrc) && /shortCardGap/.test(pageSrc));
-
   // 🔴 R299 新增（缺陷 D3）：**只读页「返回本页必须刷新」**。
   //   「去建卡 / 去映射」在本页是 `navigateTo` 跳走再回来（R264 专门设计的闭环），而本页
   //   `enablePullDownRefresh: false`（无下拉刷新）、旧 `onShow` 又**只在 locked 时**重载

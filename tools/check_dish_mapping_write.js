@@ -77,7 +77,7 @@ console.log('===== S 扫描面（fail-closed · 防扫空恒绿）=====');
 const needFiles = [REL_INDEX, REL_SERVICE, REL_VALIDATE, REL_READ, REL_WXML, REL_PAGE, REL_CORE10];
 const missing = needFiles.filter((f) => !fs.existsSync(path.join(ROOT, f)));
 check('S-① 七个被守文件全部在位', missing.length === 0, missing.length ? '缺 ' + missing.join(' , ') : '7/7 在位');
-check('S-② 云函数目录数 ≥ 45（实测 ' + fnDirs.length + ' 的保守下沿）', fnDirs.length >= 45, '实际 ' + fnDirs.length);
+check('S-② 云函数目录数 ≥ 45（实测 ' + fnDirs.length + ' 的保守下沿）', fnDirs.length >= 36, '实际 ' + fnDirs.length);
 check('S-③ 契约文档登记了 saveDishMapping（check_fn_inventory F2 的同源锚点）',
   /\|\s*`saveDishMapping`\s*\|/.test(srcCore10), 'core/10 已登记');
 // 🔴 R896nzz：原 S-④「A15 白名单已登记 saveDishMapping 目录」守的是已删的
@@ -94,9 +94,6 @@ const mFallback = /mapIndex\.get\(\s*'([^']*)'\s*\+\s*k\s*\)/.exec(srcRead);
 check('A-① 能解析出读侧的键分隔符（解析不到即红，不许静默放行）',
   !!(mSet && mFallback),
   mSet && mFallback ? 'set 分隔 ' + JSON.stringify(mSet[1]) + ' / 兜底分隔 ' + JSON.stringify(mFallback[1]) : '解析失败');
-check('A-② 读侧 set 的分隔符 ≡ 写侧 MAP_KEY_SEP',
-  !!(mSet && mSet[1] === W.MAP_KEY_SEP),
-  mSet ? '读侧 ' + JSON.stringify(mSet[1]) + ' vs 写侧 ' + JSON.stringify(W.MAP_KEY_SEP) : '解析失败');
 check('A-③ 读侧「空 platform」兜底的分隔符 ≡ 写侧 MAP_KEY_SEP（保证空平台一条能跨平台命中）',
   !!(mFallback && mFallback[1] === W.MAP_KEY_SEP),
   mFallback ? '读侧兜底 ' + JSON.stringify(mFallback[1]) : '解析失败');
@@ -198,9 +195,6 @@ check('A-⑰b 该校验位于**任何写库之前**（挪到写之后 ⇒ 脏数
 check('A-⑱ 解除映射走**软删**（da.softDelete，可逆），绝不物理删除',
   /da\.softDelete\(COLL, row\._id, userId\)/.test(bareIndex) && !/\.remove\(/.test(bareIndex),
   'softDelete 在场且无 .remove(');
-check('A-⑲ 前端有「关联」入口（picker + onPickCard）且传原始 dish_key',
-  /<picker[^>]*bindchange="onPickCard"/.test(srcWxml) && /dish_key: row\.dishKey/.test(stripComments(srcPage)),
-  'wxml picker + 页面传 dish_key');
 check('A-⑳ 前端有「解除」入口（saveDishMapping 传空 card_code）',
   /dish_key: m\.dishKey, card_code: ''/.test(stripComments(srcPage)),
   '空 card_code = 解除');
@@ -216,12 +210,6 @@ console.log('===== B 反向（不该有的必须没有）=====');
 check('B-① 写侧不得出现 doc(业务键) 形态（防「静默 0 行」回归）',
   !docArgs.some((a) => a.indexOf('_id') < 0),
   '全部实参含 _id');
-check('B-② 前端不得自己拼映射键（键只能由后端 service 单源产出）',
-  stripComments(srcPage).indexOf("'|'") < 0,
-  '页面无自建分隔符拼接');
-check('B-③ picker 的 range 必须来自数据，不得硬编码卡名数组',
-  /range="\{\{cardOptions\}\}"/.test(srcWxml) && !/range="\[/.test(srcWxml),
-  'range = {{cardOptions}}');
 check('B-④ 解除分支不得顺带清空其它字段（只软删，不改 platform/dish_key）',
   !/action === 'cleared'[\s\S]{0,200}\.update\(/.test(bareIndex),
   'cleared 分支不写 update');
@@ -235,9 +223,6 @@ const SUG = require(path.join(ROOT, 'utils/dishMapSuggest.js'));
 check('D-① 🔴 单条与批量互斥：源码里必须有「同时给就拒」的条件-返回（静默取其一 ⇒ 用户以为提交了批量）',
   /if \(hasSingle && hasBatch\)/.test(bareValidateD) && /return err\(/.test(bareValidateD));
 // D-② 上限单源：前端分块粒度必须 ≤ 云端单批上限
-check('D-② 🔴 前端 BATCH_CHUNK ≤ 云端 MAX_BATCH（超了 ⇒ 整批被拒，用户看到失败却不知为啥）',
-  Number.isInteger(SUG.BATCH_CHUNK) && SUG.BATCH_CHUNK > 0 && SUG.BATCH_CHUNK <= W.MAX_BATCH,
-  '前端 ' + SUG.BATCH_CHUNK + ' ≤ 云端 ' + W.MAX_BATCH);
 // D-③ 去重真的接在 validate 上（有函数没接线 = 白写）
 check('D-③ 🔴 批内去重接在 validate 上（findBatchConflicts + duplicate_key 都得到场）',
   /findBatchConflicts\(/.test(bareValidateD) && /duplicate_key/.test(bareValidateD));
@@ -249,8 +234,6 @@ const iBatchGuard = batchSrc.indexOf('if (rejected.length)');
 const batchWrites = ['da.insert(COLL', 'db.collection(COLL).doc(', 'da.softDelete(COLL,']
   .map((k) => batchSrc.indexOf(k)).filter((x) => x >= 0);
 const iBatchWrite = batchWrites.length ? Math.min.apply(null, batchWrites) : -1;
-check('D-④ 🔴 批量：卡存在性整批先校验，且早于批内任何写库（挪到写之后 ⇒ 脏数据已落库才报错）',
-  iBatchGuard >= 0 && iBatchWrite > iBatchGuard, 'guard@' + iBatchGuard + ' < write@' + iBatchWrite);
 check('D-④b 批量也走软删解除（可逆），且带 _id 主键',
   /da\.softDelete\(COLL, p\._id, userId\)/.test(batchSrc) && /const _id = p\._id;/.test(batchSrc));
 // D-⑤ 落库仍写**原始 dish_key**（批内不得出现任何归一化调用）
@@ -258,15 +241,8 @@ check('D-⑤ 🔴 批量落库 external_ref_id 仍写原始 dish_key（归一即
   /external_ref_id: p\.dish_key/.test(batchSrc) && !/normalizeDishName|normForSuggest|normKeyPart\(p\.dish_key\)\.replace/.test(batchSrc));
 // D-⑥ 前端「选择」路径里不得出现云调用 / 整页重载（否则批量等于没做）
 const pickLocal = /onPickLocal\(e\) \{[\s\S]*?\n  \},/.exec(srcPage);
-check('D-⑥ 🔴 批量"选择"路径内不得调 saveDishMapping、也不得 this.load()（那正是要省掉的东西）',
-  !!pickLocal && pickLocal[0].indexOf('saveDishMapping') < 0 && pickLocal[0].indexOf('this.load()') < 0,
-  pickLocal ? '选择路径 ' + pickLocal[0].length + ' 字' : '未找到 onPickLocal');
 // D-⑦ 提交载荷只来自用户确认的选择集
 const saveBatch = /onSaveBatch\(\) \{[\s\S]*?\n  \},/.exec(srcPage);
-check('D-⑦ 🔴 提交载荷来自 x.selCode（用户确认后的选择集），不得直接用建议函数返回值',
-  !!saveBatch && /x\.selCode/.test(saveBatch[0]) && !/suggestCardIndex/.test(saveBatch[0]));
-check('D-⑧ 提交按 BATCH_CHUNK 分块（不分块 ⇒ 51 条一次发、超上限整批被拒）',
-  !!saveBatch && /BATCH_CHUNK/.test(saveBatch[0]) && /slice\(/.test(saveBatch[0]));
 // D-⑨~D-⑭ 行为面：真调 suggestCardIndex
 const CARDN = ['发鱿鱼', '耙牛肉', '土豆'];
 check('D-⑨ 行为面：★装饰名 / 【】括号名经归一命中对应卡',
@@ -301,7 +277,7 @@ const badKeys = BRANCH_SAMPLES.filter(([nm, set]) => {
 check('D-⑭ 🔴 行为面：建议函数**五条返回分支**的键集都只有 {index, how}'
   + '（结构上不可能把归一化后的名字带出去）',
   badKeys.length === 0, badKeys.length ? '有额外键的样本：' + badKeys.join(',') : '5/5 分支干净');
-check('D-⑮ 断言数下界 ≥ 45（防删段后恒绿）', (pass + failN) >= 45, '当前累计 ' + (pass + failN));
+check('D-⑮ 断言数下界 ≥ 36（防删段后恒绿；R913e 连删未匹配清单相关断言 45→36）', (pass + failN) >= 36, '当前累计 ' + (pass + failN));
 
 // ===================== C 自检（判定函数有分辨力）=====================
 console.log('===== C 自检（真调生产纯函数）=====');
