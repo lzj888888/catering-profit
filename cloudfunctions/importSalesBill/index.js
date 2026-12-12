@@ -279,11 +279,15 @@ exports.main = async (event) => {
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) {
       return fail(ERROR_CODES.INVALID_PARAM, '粘贴内容为空或格式不对，请检查后重试');
     }
-    if (raw.rows.length > 5000) {
-      return fail(ERROR_CODES.INVALID_PARAM, '一次最多 5000 行，请分批粘贴');
+    // 🔴 R913r（李老师：200 道菜的餐厅怎么办）：上限 5000 → 20000。
+    //   为什么原值必然撞墙：200 道菜 × 31 天 = **6200 行**，老板导整月表会被直接拒（提示「请分批粘贴」），
+    //   而分批粘贴在手机上是灾难。20000 足够 600 道菜 × 31 天。
+    //   内存无忧：单格仍限 500 字符、单行限 20 格 ⇒ 最坏 20000×20×500 = 200MB 上限，实际菜品表远小于此。
+    if (raw.rows.length > 20000) {
+      return fail(ERROR_CODES.INVALID_PARAM, '一次最多 20000 行，请分批粘贴');
     }
     // 逐行限长（与云端解析其他入口同口径，拒绝把任意大对象塞进来）
-    const rows = raw.rows.slice(0, 5000).map((r) => (Array.isArray(r) ? r : [])
+    const rows = raw.rows.slice(0, 20000).map((r) => (Array.isArray(r) ? r : [])
       .slice(0, 20).map((c) => (c == null ? '' : String(c).slice(0, 500))));
     matrix = { sheets: { pasted: { rows } } };
   } else {

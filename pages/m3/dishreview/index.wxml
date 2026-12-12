@@ -167,6 +167,8 @@
           </view>
         </view>
         <view class="muted quad-note">{{t.quadNote}}</view>
+        <!-- 🔴 R913r（豆包会诊）：不说清成本口径，老板改完配方回看历史会觉得"系统算错了" -->
+        <view class="muted quad-note">{{t.menuCostBasisNote}}</view>
       </view>
       <view class="card2" wx:else>
         <view class="muted">{{quadrant.needText || quadrant.notText}}</view>

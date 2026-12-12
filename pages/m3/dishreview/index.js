@@ -74,6 +74,7 @@ Page({
       reviewTakeawayFoldOpen: TERMS.card.reviewTakeawayFoldOpen,
       reviewTakeawayFoldClose: TERMS.card.reviewTakeawayFoldClose,
       quadNote: TERMS.card.quadNote,
+      menuCostBasisNote: TERMS.card.menuCostBasisNote,
       quadNeed: TERMS.card.quadNeed,
       quadAllLoss: TERMS.card.quadAllLoss,
       // 🔴 R781：换轴后新增的上屏文案（漏登记 = 页面静默空白，守 check_page_terms）
@@ -1255,6 +1256,28 @@ Page({
     // 归一成云端要的 4 列 + 表头（与外卖页 onParsePaste 同口径，platform='pos' 堂食）
     const rows = [['日期', '商品名称', '销量', '销售额']].concat(
       checked.valid.map((r) => [r.date || '', r.name, String(r.qty), String(r.amountFen / 100)]));
+    // 🔴 R913r（李老师：覆盖丢数据要提示）：云端是「整段替换」语义 ——
+    //   实测：12-05 原有 9 行，再导一张只含 1 行的 12-05 表 ⇒ 那天只剩 1 行。
+    //   老板很可能以为自己在「补一道菜」，实际把整天替换了。所以**落库前先看一眼**。
+    const importDates = [];
+    checked.valid.forEach((r) => { if (r.date && importDates.indexOf(r.date) < 0) importDates.push(r.date); });
+    const clash = (this.data.bills || []).filter((b) => String(b.platform || 'pos') === 'pos'
+      && importDates.indexOf(String(b.biz_date || '')) >= 0);
+    if (clash.length) {
+      const totalRows = clash.reduce((t, b) => t + (Number(b.row_count) || 0), 0);
+      const dList = clash.map((b) => String(b.biz_date)).slice(0, 3).join('、');
+      const goOn = await new Promise((res2) => wx.showModal({
+        title: TERMS.card.menuCoverTitle,
+        content: TERMS.card.menuCoverBody
+          .replace('{d}', dList + (clash.length > 3 ? ' 等' : ''))
+          .replace('{n}', String(totalRows))
+          .replace('{m}', String(checked.valid.length)),
+        confirmText: TERMS.card.menuCoverOk,
+        cancelText: TERMS.card.menuCoverCancel,
+        success: (r2) => res2(!!r2.confirm), fail: () => res2(false),
+      }));
+      if (!goOn) { this.setData({ importBusy: false }); return; }
+    }
     this.setData({ importBusy: true, importErrText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {

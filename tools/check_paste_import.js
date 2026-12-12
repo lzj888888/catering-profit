@@ -110,6 +110,17 @@
   try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
   check('F1 抹掉表头/合计过滤后，「合计」混进 valid（判据有牙）', mutOk === true);
 
+  // 🔴 R913r：一次导入上限必须容得下「200 道菜 × 31 天 = 6200 行」——
+  //   原来 5000 行，老板导整月大菜单表会被直接拒（提示「请分批粘贴」，手机上分批是灾难）。
+  //   这里只钉**源码里的上限字面量**与**切片上限**都不许退回 5000。
+  const billSrc = fs.readFileSync(path.join(ROOT, 'cloudfunctions/importSalesBill/index.js'), 'utf8');
+  const capM = billSrc.match(/raw\.rows\.length > (\d+)/);
+  const sliceM = billSrc.match(/raw\.rows\.slice\(0, (\d+)\)/);
+  const cap = capM ? Number(capM[1]) : 0;
+  const sliceCap = sliceM ? Number(sliceM[1]) : 0;
+  check('G1 行数上限 ≥ 6200（200 道菜 × 31 天得导得进来）', cap >= 6200, '上限=' + cap);
+  check('G2 切片上限与校验上限一致（不许校验放行、切片又截断）', sliceCap === cap, '切片=' + sliceCap + ' / 上限=' + cap);
+
   console.log('\n===== R885 粘贴导入守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN ? 1 : 0);
 })();

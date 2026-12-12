@@ -2267,6 +2267,14 @@ const TERMS = {
     //   类目/全店两种说明拆成下面两条，页面按 scope 选（守 check_page_terms：登记了才能上屏）。
     // R888c：占比估算下线，splitFillBtn/quadScopeNote/quadCalcFoldTitle 三个孤儿键已删
     quadNote: '横轴按销量、纵轴按每份留住多少钱；分界线取「该组总毛利额 ÷ 总份数」，不是各菜百分比的平均',
+    // 🔴 R913r：覆盖前二次确认（云端是整段替换语义，老板常误以为在「补一道菜」）
+    menuCoverTitle: '这些日期已有数据',
+    menuCoverBody: '{d} 已有 {n} 行，这次导入的 {m} 行会替换它们（不是追加）。要继续吗？',
+    menuCoverOk: '替换',
+    menuCoverCancel: '取消',
+    // 🔴 R913r（豆包会诊）：成本卡是**标准配方成本**，不是实际采购成本；改卡后历史毛利会跟着变
+    //   不说清楚，老板会以为系统算错（「我上个月明明不是这个数」）
+    menuCostBasisNote: '毛利按当前成本卡估算，不是实际采购成本；改了成本卡，历史数字也会跟着变',
     quadScopeCategory: '四格都在同类目内比（热菜跟热菜、饮品跟饮品），不同类目之间不能横向比',
     // 🔴 R783：动作从文字改成按钮（见 wxml 的 goFillCategory）—— 文字说"去成本卡"但没入口＝死指路（R572 教训）
     quadScopeWhole: '还没填类目（或同类菜不足 3 道），现在是全店一起比 —— 主菜和饮料混在一起会失真',
