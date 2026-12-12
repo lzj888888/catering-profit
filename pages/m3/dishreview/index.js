@@ -193,6 +193,8 @@ Page({
       reviewEmpty: TERMS.card.reviewEmpty,
       // R252：已导入账单「查看 + 清除」
       reviewBillsTitle: TERMS.card.reviewBillsTitle,
+      reviewUndoLine: TERMS.card.reviewUndoLine,
+      reviewUndoAct: TERMS.card.reviewUndoAct,
       reviewBillsHint: TERMS.card.reviewBillsHint,
       reviewBillsEmpty: TERMS.card.reviewBillsEmpty,
       reviewBillsBill: TERMS.card.reviewBillsBill,
@@ -283,6 +285,8 @@ Page({
     bills: [],
     billsSummary: null,
     clearing: false,
+    undoClearRows: 0,      // R913t：刚清掉的行数（>0 时页面显示「撤销」）
+    undoing: false,
     // ===== R255：菜名映射写侧 =====
     cardOptions: [],      // picker 的 range（成本卡名）
     cardCodes: [],        // 与 cardOptions 同序的 card_code（picker 只给索引 ⇒ 必须自己对齐）
@@ -1360,13 +1364,35 @@ Page({
     });
   },
 
+  // 🔴 R913t：撤销上一次清除（30 分钟窗口）。只翻回软删标记，不碰新导入的数据。
+  async onUndoClear() {
+    if (this.data.undoing) return;
+    this.setData({ undoing: true });
+    try {
+      const sid = (getApp().globalData && getApp().globalData.shop_id) || '';
+      const r = await api.call('clearSalesBills', { shop_id: sid, action: 'undo' });
+      const n = (r && r.restored_rows) || 0;
+      this.setData({ undoClearRows: 0 });
+      wx.showToast({ title: n > 0 ? TERMS.card.reviewUndoOk.replace('{n}', String(n)) : TERMS.card.reviewUndoNone, icon: 'none' });
+      await this.loadBills();
+      await this.load();
+    } catch (e) {
+      api.toastError(e);
+    } finally {
+      this.setData({ undoing: false });
+    }
+  },
+
   async doClear(targets, all) {
     if (this.data.clearing) return;         // 防连点（同一动作并发 = 幂等键之外的第二道闸）
     this.setData({ clearing: true });
     try {
       const req = { shop_id: (getApp().globalData && getApp().globalData.shop_id) || '' };
       if (all) { req.all = true; req.confirm_all = true; } else { req.targets = targets; }
-      await api.call('clearSalesBills', req);
+      const cr = await api.call('clearSalesBills', req);
+      // 🔴 R913t：清除成功后给 30 分钟撤销窗口（方案 A：只做「清错了能恢复」）
+      const clearedN = (cr && cr.cleared_rows) || 0;
+      if (clearedN > 0) this.setData({ undoClearRows: clearedN });
       wx.showToast({ title: TERMS.card.reviewBillsClearedToast, icon: 'success' });
       // 清除后**两个区都要刷**：账单区（行消失/标已清除）+ 复盘主区（数字自然不含被清的行）
       await this.loadBills();

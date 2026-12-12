@@ -179,3 +179,6 @@
 .qt-row .qt-num { width: 15%; }
 .qt-sort { color: #8A8578; }
 .qt-sort-on { color: #1e3a5f; font-weight: 600; }
+
+/* 🔴 R913t：清除后的「撤销」条（30 分钟窗口） */
+.undo-strip { margin: 8rpx 0 12rpx; font-weight: 600; }

@@ -47,6 +47,34 @@ exports.main = async (event) => {
   const prior = await common.idempotency.findPriorResult(db, shopId, clientRequestId);
   if (prior) return ok(prior);
 
+  // 🔴 R913t（方案 A：只做「清错了能恢复」，不做撤销导入）：
+  //   软删本来就有 delete_at 时间戳 ⇒ 不用改数据模型，只要按时间窗把行翻回未删。
+  //   为什么限 30 分钟：再久就分不清「我清错了」和「我确实不要这批数据了」，误恢复会造成数据重复。
+  if (event && event.action === 'undo') {
+    const nowU = nowUtc();
+    const since = nowU - 30 * 60 * 1000;
+    let candidates = [];
+    try {
+      const rs = await db.collection('external_sales_daily')
+        .where({ shop_id: shopId, is_deleted: true, delete_at: db.command.gte(since) })
+        .field({ _id: true })
+        .limit(1000)
+        .get();
+      candidates = rs.data || [];
+    } catch (e) { candidates = []; }
+    let restored = 0;
+    for (const c of candidates) {
+      try {
+        await db.collection('external_sales_daily').doc(c._id).update({
+          data: { is_deleted: false, delete_at: null, delete_by: '' },
+        });
+        restored++;
+      } catch (e) { /* 单条失败不阻断，返回实际恢复数 */ }
+    }
+    return ok({ shop_id: shopId, restored_rows: restored, window_ms: 30 * 60 * 1000 });
+  }
+
+
   // ===== 4. 取该店**未清除**的流水（软删的不再重复处理）=====
   const da = makeAdapter(db);
   const res = await da.listAll('external_sales_daily', { shop_id: shopId });

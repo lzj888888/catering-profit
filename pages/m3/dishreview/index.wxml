@@ -235,6 +235,11 @@
          ⇒ 导错了看不见也删不掉。此处列出该店导过的账单（一平台一天一条），可单条或全部清除。 -->
     <view class="section-title">{{t.reviewBillsTitle}}</view>
     <view class="card2">
+      <!-- 🔴 R913t（方案 A：清错了能恢复）：清除后 30 分钟内可撤销。
+           只翻回软删标记，不碰新导入的数据 —— 所以不会出现「同日期两份」。 -->
+      <view class="warn undo-strip" wx:if="{{undoClearRows > 0}}" bindtap="onUndoClear">
+        {{t.reviewUndoLine}}({{undoClearRows}}) · {{t.reviewUndoAct}} ›
+      </view>
       <view class="muted">{{t.reviewBillsHint}}</view>
       <!-- 🔴 R707：二次导入的常驻入口（首屏那块只在 `!bills.length` 出现；
            已导过的老板想补一个月的数据，就从这个折叠区进来，不必回 M3 找入口）。 -->

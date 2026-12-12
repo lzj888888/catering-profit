@@ -17,6 +17,11 @@ function validateInput(event) {
   const src = event.input || event;
   if (typeof src.shop_id !== 'string' || !src.shop_id) return err('shop_id 必须是非空字符串');
 
+  // 🔴 R913t：undo（撤销清除）不针对具体 targets ⇒ 只校验 shop_id，跳过清除目标校验。
+  if (src.action === 'undo') {
+    return { error: null, all: false, targets: [], input: { client_request_id: src.client_request_id || '' }, undo: true };
+  }
+
   const all = src.all === true;
   const confirmAll = src.confirm_all === true;
   const rawTargets = Array.isArray(src.targets) ? src.targets : [];

@@ -3574,6 +3574,11 @@ const TERMS = {
     //   背景：`external_sales_daily` 全站只有写入、没有删除 ⇒ 导错了**看不见也删不掉**
     //   （李老师 2026-10-09 真机报障：「菜品毛利复盘没有清除键 或者其他键正常吗？只有一个 去映射。」）
     reviewBillsTitle: '已导入账单',
+    // R913t：清除后 30 分钟内可撤销（方案 A：只做「清错了能恢复」）
+    reviewUndoLine: '刚清掉 {n} 行',
+    reviewUndoAct: '撤销',
+    reviewUndoOk: '已恢复 {n} 行',
+    reviewUndoNone: '没有可恢复的数据',
     reviewBillsHint: '这里是本店已导入的销量数据。导错了可在此清除（清除后复盘不再统计，数据仍可追溯）。',
     reviewBillsEmpty: '还没有导入任何账单。',
     // 🔴 R707：销量导入不再是 M3 上的一张卡（它是个动作，不是目的地）⇒
