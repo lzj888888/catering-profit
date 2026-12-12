@@ -1,0 +1,359 @@
+diff --git a/cloudfunctions/getDishReview/service.js b/cloudfunctions/getDishReview/service.js
+index f955210..7c36eba 100644
+--- a/cloudfunctions/getDishReview/service.js
++++ b/cloudfunctions/getDishReview/service.js
+@@ -332,7 +332,27 @@ function filterByRange(sales, from, to) {
+   const rows0 = sales || [];
+   const f = (from == null ? '' : String(from)).trim();
+   const t = (to == null ? '' : String(to)).trim();
+-  if (!f || !t) return { rows: rows0, from: '', to: '', days: countDataDays(rows0) };
++  if (!f || !t) {
++    // 🔴 R913n（李老师 2026-12-12）：「老板导的表本身就是一段时间」⇒ 不传区间时**以数据实际覆盖期为统计区间**。
++    //   原来这里回 `from:'', to:''` ⇒ 前端没法如实显示期间，R301 只好强制前端传自然月，
++    //   结果**跨月导入被月份边界切断**（实测：导 11-20~12-05 只算 12-01~05，11 月那半月静默丢掉）。
++    //   现在把真实首末日算出来：数据是什么段，统计就是什么段，页面照实说。
++    const ds = [];
++    for (const s of rows0) {
++      const d = (s && s.biz_date == null ? '' : String(s.biz_date)).trim();
++      if (d) ds.push(d);
++      const pf = (s && s.period_from ? String(s.period_from) : '').trim();
++      const pt = (s && s.period_to ? String(s.period_to) : '').trim();
++      if (pf && pt) { ds.push(pf); ds.push(pt); }
++    }
++    ds.sort();
++    return {
++      rows: rows0,
++      from: ds.length ? ds[0] : '',
++      to: ds.length ? ds[ds.length - 1] : '',
++      days: countDataDays(rows0),
++    };
++  }
+   if (f > t) return { rows: [], from: f, to: t, days: 0 };
+   const rows = [];
+   for (const s of rows0) {
+diff --git a/miniprogram/i18n/terms.js b/miniprogram/i18n/terms.js
+index 1fe308d..55c14be 100644
+--- a/miniprogram/i18n/terms.js
++++ b/miniprogram/i18n/terms.js
+@@ -3425,7 +3425,7 @@ const TERMS = {
+     reviewThresholdHint: '低于此阈值的菜品标红，仅提示、不影响核算。',
+     reviewUnmatched: '未匹配菜品',
+     // 🔴 R913h：未匹配一行提示（主页只留这一句，不再恢复 51 行清单）
+-    reviewUnmatchedLine: ' 道菜名对不上成本卡，没算进四象限，点这里关联',
++    reviewUnmatchedLine: ' 道菜没有成本卡（或菜名不一致），未算入；上面的「占毛利」只按有卡的菜算 · 点这里去建卡/关联',
+     // R913i（李老师：像「做活动划算吗」那样，进去就说干什么 + 一个导入 + 直接看结果）
+     menuIntro: '导入堂食销量表，直接出四象限 —— 哪道菜在扛毛利、哪道在拖后腿。',
+     menuColsTip: '表里只要有四列：日期、菜名、销量、销售额。从 Excel 复制，直接粘下面。',
+@@ -3436,6 +3436,8 @@ const TERMS = {
+     menuImportBtn: '导入并看结果',
+     menuImportFail: '没认出这张表，请检查是不是有日期 / 菜名 / 销量 / 销售额四列。',
+     menuImportDone: '已导入 {n} 行，四象限在下面。',
++    // R913m：覆盖了同期旧数据时必须说（实测：导入 12-05 一张 3 行的表，把那天原有 9 行整段替换）
++    menuImportPruned: '（同期原有 {n} 行已被替换）',
+     // R913i：就地导入粘贴框占位（示例直接给四列，老板照着贴）
+     reviewPastePh: '日期\t商品名称\t销量\t销售额\n2026-12-01\t红烧肉\t30\t300\n2026-12-02\t红烧肉\t28\t280',
+     reviewUnmatchedHint: '以下菜品未匹配到成本卡，无法计算毛利。请点「去映射」或新建成本卡。',
+@@ -3593,6 +3595,17 @@ const TERMS = {
+     //   · `reviewRangeAll`：**没有**按区间统计时用（旧客户端 / 只给了一端区间）—— 必须明说"不是单月"
+     reviewMonthPick: '统计月份',
+     reviewRangeOf: (m, d) => `本榜统计 ${m}，共 ${d} 天有数据`,
++    // 🔴 R913n（李老师：导入的表本身就是一段）⇒ 按**数据实际首末日**说，不再套自然月。
++    //   例：导 11-20~12-05 ⇒「本榜统计 2026-11-20 至 2026-12-05，共 16 天有数据」。
++    reviewRangeBetween: (a, b, d) => a === b
++      ? `本榜统计 ${a}，共 ${d} 天有数据`
++      : `本榜统计 ${a} 至 ${b}，共 ${d} 天有数据`,
++    reviewRangeBetweenSpan: (a, b, c) => a === b
++      ? `本榜统计 ${a}，覆盖 ${c} 天（含汇总表，非逐日）`
++      : `本榜统计 ${a} 至 ${b}，覆盖 ${c} 天（含汇总表，非逐日）`,
++    reviewRangeBetweenLegacy: (a, b, d) => a === b
++      ? `本榜统计 ${a}，共 ${d} 天有数据（含旧版导入，天数可能偏少）`
++      : `本榜统计 ${a} 至 ${b}，共 ${d} 天有数据（含旧版导入，天数可能偏少）`,
+     reviewRangeAll: (d) => `本榜统计全部已导入数据（共 ${d} 天），不是单月`,
+     // 🔴 R574 / #110：**粒度**也要讲给老板听（上两条只说"几天"，分不清"7 天逐日"与"7 天的汇总记在 1 天"）。
+     //   触发条件由云端 `range.has_interval` / `range.has_unknown` 决定，**前端不许自己判断**。
+diff --git a/pages/m3/dishreview/index.js b/pages/m3/dishreview/index.js
+index ed13f01..3f1581a 100644
+--- a/pages/m3/dishreview/index.js
++++ b/pages/m3/dishreview/index.js
+@@ -138,6 +138,7 @@ Page({
+       menuImportBtn: TERMS.card.menuImportBtn,
+       menuImportFail: TERMS.card.menuImportFail,
+       menuImportDone: TERMS.card.menuImportDone,
++      menuImportPruned: TERMS.card.menuImportPruned,
+       reviewPastePh: TERMS.card.reviewPastePh,
+       reviewUnmatchedHint: TERMS.card.reviewUnmatchedHint,
+       reviewGoMap: TERMS.card.reviewGoMap,
+@@ -260,6 +261,9 @@ Page({
+     noteOpen: false,
+     // 🔴 R874/R877：全量速查表默认收起、外卖榜默认收起（保留数据与导入通道，只折层级）
+     quadTableOpen: false,
++    // 🔴 R913o：速查表排序维度（gross=总贡献毛利额 / cm=每份毛利 / margin=毛利率）
++    rankSort: 'gross',
++    rankDir: 'desc',
+     takeawayFoldOpen: false,
+     exporting: false,
+     threshold: 30,           // 用户自定义阈值（默认占位值，非警戒线）
+@@ -612,6 +616,13 @@ Page({
+             qKey: d.key,
+             qty: Number(r.qty) || 0,
+             cmText: fmtYuan(Math.round(cmOf(r))),
++            // 🔴 R913o（李老师：总贡献额 / 每份毛利 / 毛利率 三个维度要能看）：
++            //   速查表原来只有「每份毛利」一列且顺序固定（类目→象限→贡献额），三个维度只能看一个。
++            //   带上数值字段 ⇒ 表头可点、按任一维度重排（数值才能排，cmText 是字符串不行）。
++            cmFen: Math.round(cmOf(r)),                      // 每份毛利（分）
++            grossFen: Math.round(Number(r.grossFen) || 0),    // 总贡献毛利额（分）
++            grossText: fmtYuan(Math.round(Number(r.grossFen) || 0)),
++            marginPct: r.marginPct == null ? null : Number(r.marginPct),
+             action: qAction[d.key],
+           });
+           lastCat.v = cat;
+@@ -669,9 +680,14 @@ Page({
+     //   不传 ⇒ 云端不过滤 ⇒ 榜**跨月累计**（正是 R301 修的缺陷）⇒ 由守卫钉住"必须传"（见 NOTE 的判据）。
+     //   `month` 缺省自愈为当前月：与 `init()` 的默认**同一个口径**（只此一处兜底，不新增语义），
+     //   避免"某条路径没先 init 就 load"时静默退回**不过滤**（那会把跨月累计这个缺陷放回来）。
++    // 🔴 R913n（李老师 2026-12-12 点破）：「餐饮老板导入的表格本身就是**一个时间段**，
++    //   不需要咱们再设置时间区间」。原来这里按自然月切（monthRange）⇒ **跨月导入被切断**：
++    //   实测导 11-20~12-05，只算到 12-01~05，11 月那半月静默丢掉（库里还在，页面看不到）。
++    //   现在**不传区间** ⇒ 云端按数据实际覆盖期统计，并如实回 `range{from,to,days}` 由页面呈现。
++    //   R301 当年怕的"跨月累计却按本月呈现"，现在由 rangeText **明说真实首末日**解决，不再需要切月。
+     const month = this.data.month || ui.nowMonth();
+-    const rng = ui.monthRange(month);
+-    const d = await api.call('getDishReview', { biz_date_from: rng.from, biz_date_to: rng.to });
++    // 不传 biz_date_from/to：统计区间 = 已导入数据的实际覆盖期（见上方 R913n）
++    const d = await api.call('getDishReview', {});
+     // 🔴 R301 期间标注：云端**如实回** `range{from,to,days}` ⇒ 有区间就报
+     //   「本榜统计 YYYY-MM，共 N 天有数据」（N 直接把"这个月只有 7 天数据"暴露出来）；
+     //   没有区间（旧客户端 / 只给一端 ⇒ 云端不过滤）就**明说"不是单月"**，**绝不假装是本月**。
+@@ -680,11 +696,13 @@ Page({
+     //   ⇒ 三条文案分支（优先级：含汇总表 > 含旧版导入 > 常规）。
+     //   **前端不许自己推粒度** —— 判据全在云端 `coverageStats`，前端只负责把它讲成人话。
+     //   典型场景：堂食 7 天汇总表 + 外卖 7 天逐日，两栏都显示"7"，但前者其实是"7 天记在 1 天"。
++    // 🔴 R913n：现在云端回的是**数据实际首末日**（可能是跨月的两段日期）⇒ 文案按日期区间说，
++    //   不再往自然月里套（那正是跨月导入被切断、页面还说"统计 2026-12"的根源）。
+     let rangeText;
+     if (rg.from && rg.to) {
+-      if (rg.has_interval) rangeText = TERMS.card.reviewRangeSpan(month, rg.covered_days || rg.days || 0);
+-      else if (rg.has_unknown) rangeText = TERMS.card.reviewRangeLegacy(month, rg.days || 0);
+-      else rangeText = TERMS.card.reviewRangeOf(month, rg.days || 0);
++      if (rg.has_interval) rangeText = TERMS.card.reviewRangeBetweenSpan(rg.from, rg.to, rg.covered_days || rg.days || 0);
++      else if (rg.has_unknown) rangeText = TERMS.card.reviewRangeBetweenLegacy(rg.from, rg.to, rg.days || 0);
++      else rangeText = TERMS.card.reviewRangeBetween(rg.from, rg.to, rg.days || 0);
+     } else {
+       rangeText = TERMS.card.reviewRangeAll(rg.days || 0);
+     }
+@@ -1228,6 +1246,14 @@ Page({
+       this.setData({ importErrText: TERMS.card.menuImportFail, importPasteMatrix: null });
+       return;
+     }
++    // 🔴 R913m（李老师：一张表里混着别的东西）：**部分行被丢弃时必须说出来**。
++    //   `stats.skipped` 含表头/合计行（正常），而 `errors` 才是真坏行（列对不上/日期认不出/金额不是数）。
++    //   实测场景：表里插了第二段表头且列顺序不同 ⇒ 那段数据静默丢掉，老板以为全导进去了。
++    const badRows = (checked.errors || []);
++    const badText = badRows.length
++      ? '有 ' + badRows.length + ' 行没导进去（第 ' + badRows[0].row + ' 行：'
++        + String(badRows[0].reason || '格式不对') + (badRows.length > 1 ? ' 等' : '') + '）'
++      : '';
+     // 归一成云端要的 4 列 + 表头（与外卖页 onParsePaste 同口径，platform='pos' 堂食）
+     const rows = [['日期', '商品名称', '销量', '销售额']].concat(
+       checked.valid.map((r) => [r.date || '', r.name, String(r.qty), String(r.amountFen / 100)]));
+@@ -1247,7 +1273,12 @@ Page({
+       this.setData({
+         importBusy: false, importPasteText: '', importPasteMatrix: null,
+         importRows: res.written,
+-        importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
++        // 成功提示后面挂上「有 N 行没导进去」（不能只报成功的部分 = 静默丢数据）
++        // 与「同期原有 N 行已被替换」（实测：导 12-05 的 3 行表会把那天原有 9 行整段换掉，不说老板会以为只是"补充"）
++        importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written))
++          + (Number(res.pruned) > 0 ? String(TERMS.card.menuImportPruned).replace('{n}', String(res.pruned)) : '')
++          + (badText ? '；' + badText : ''),
++        importErrText: '',
+         importFileID: '',
+       });
+       // 导完就地刷新：load() 会重算四象限 + 账单清单（看清有没有未匹配）
+@@ -1339,6 +1370,49 @@ Page({
+   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
+   // R874：全量速查表 / R877：外卖榜默认收起（只切展示，不切算法、不切数据源）
+   toggleQuadTable() { this.setData({ quadTableOpen: !this.data.quadTableOpen }); },
++  // 🔴 R913o：速查表按维度重排（李老师要的三个排名）。
++  //   点表头「贡献额 / 每份毛利 / 毛利率」任一列 ⇒ 该类目内按该维度降序；再点同一列切升序。
++  //   类目分段保留（跨类目比毛利额没意义：一份牛肉和一杯可乐不可比）。
++  onSortTable(e) {
++    const key = String((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.key) || '');
++    if (!key) return;
++    const cur = this.data.rankSort || 'gross';
++    const nextDir = (cur === key) ? ((this.data.rankDir || 'desc') === 'desc' ? 'asc' : 'desc') : 'desc';
++    this.setData({ rankSort: key, rankDir: nextDir });
++    this.applyTableSort();
++  },
++  applyTableSort() {
++    const q = this.data.quadrant;
++    if (!q || !q.allRows || !q.allRows.length) return;
++    const key = this.data.rankSort || 'gross';
++    const dir = (this.data.rankDir || 'desc') === 'asc' ? 1 : -1;
++    const val = (r) => {
++      if (key === 'margin') return r.marginPct == null ? -1 : Number(r.marginPct);
++      if (key === 'cm') return Number(r.cmFen) || 0;
++      return Number(r.grossFen) || 0;      // gross = 总贡献毛利额（默认）
++    };
++    // 按类目分段 → 段内排序 → 重算 catFirst
++    const byCat = {};
++    const catOrder = [];
++    q.allRows.forEach((r) => {
++      const c = r.cat || '';
++      if (!byCat[c]) { byCat[c] = []; catOrder.push(c); }
++      byCat[c].push(r);
++    });
++    const out = [];
++    let lastCat = null;
++    catOrder.forEach((c) => {
++      byCat[c].slice().sort((a, b) => {
++        const va = val(a); const vb = val(b);
++        if (va === vb) return 0;
++        return va > vb ? dir : -dir;
++      }).forEach((r) => {
++        out.push(Object.assign({}, r, { idx: out.length, catFirst: c !== lastCat }));
++        lastCat = c;
++      });
++    });
++    this.setData({ 'quadrant.allRows': out });
++  },
+   // R877：导出四象限 Excel（付费 scope，与 m3_cards 同一付费墙）。
+   // 🔴 R883：改成「3 张表」，对应李老师要的「按象限分组、能打印开会」：
+   //   表1 四象限分析 —— 抬头 + 四个区块（每区列该象限的菜/份数/每份毛利/动作）+ 本月结论 + 会后行动清单
+diff --git a/pages/m3/dishreview/index.wxml b/pages/m3/dishreview/index.wxml
+index 8a90ddf..f2cb77e 100644
+--- a/pages/m3/dishreview/index.wxml
++++ b/pages/m3/dishreview/index.wxml
+@@ -140,17 +140,23 @@
+         </view>
+         <view class="quad-table" wx:if="{{quadTableOpen && quadrant.allRows.length}}">
+           <view class="qt-row qt-cat" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr" wx:if="{{qr.catFirst}}">{{qr.cat}}</view>
++          <!-- 🔴 R913o（李老师：总贡献额 / 每份毛利 / 毛利率 三个排名）：表头三列**可点**，
++               点一下按该维度降序、再点切升序；类目分段保留（跨类目比毛利额没意义）。 -->
+           <view class="qt-row qt-head">
+             <text class="qt-name">菜品</text>
+             <text class="qt-quad">象限</text>
+             <text class="qt-num">份数</text>
+-            <text class="qt-num">每份毛利</text>
++            <text class="qt-num qt-sort {{rankSort === 'cm' ? 'qt-sort-on' : ''}}" data-key="cm" bindtap="onSortTable">每份毛利{{rankSort === 'cm' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
++            <text class="qt-num qt-sort {{rankSort === 'gross' ? 'qt-sort-on' : ''}}" data-key="gross" bindtap="onSortTable">贡献额{{rankSort === 'gross' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
++            <text class="qt-num qt-sort {{rankSort === 'margin' ? 'qt-sort-on' : ''}}" data-key="margin" bindtap="onSortTable">毛利率{{rankSort === 'margin' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
+           </view>
+           <view class="qt-row" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr">
+             <text class="qt-name">{{qr.name}}</text>
+             <text class="qt-quad qt-{{qr.qKey}}">{{qr.qLabel}}</text>
+             <text class="qt-num">{{qr.qty}}</text>
+             <text class="qt-num">{{qr.cmText}}</text>
++            <text class="qt-num">{{qr.grossText}}</text>
++            <text class="qt-num">{{qr.marginPct == null ? '—' : qr.marginPct + '%'}}</text>
+             <view class="qt-action">{{qr.action}}</view>
+           </view>
+         </view>
+diff --git a/pages/m3/dishreview/index.wxss b/pages/m3/dishreview/index.wxss
+index 5ca267e..bc7b1b0 100644
+--- a/pages/m3/dishreview/index.wxss
++++ b/pages/m3/dishreview/index.wxss
+@@ -168,3 +168,10 @@
+ .menu-or { display: flex; align-items: center; margin: 22rpx 0 14rpx; }
+ .menu-or-line { flex: 1; height: 2rpx; background: #E6E3D8; }
+ .menu-or-t { margin: 0 18rpx; font-size: 28rpx; color: #6B665C; }
++
++/* 🔴 R913o：速查表从 4 列扩到 6 列（菜名/象限/份数/每份毛利/贡献额/毛利率），列宽重算防挤压 */
++.qt-row .qt-name { width: 30%; }
++.qt-row .qt-quad { width: 13%; }
++.qt-row .qt-num { width: 14%; }
++.qt-sort { color: #8A8578; }
++.qt-sort-on { color: #1e3a5f; font-weight: 600; }
+diff --git a/specs/dev-specs/i18n/terms.js b/specs/dev-specs/i18n/terms.js
+index 1fe308d..55c14be 100644
+--- a/specs/dev-specs/i18n/terms.js
++++ b/specs/dev-specs/i18n/terms.js
+@@ -3425,7 +3425,7 @@ const TERMS = {
+     reviewThresholdHint: '低于此阈值的菜品标红，仅提示、不影响核算。',
+     reviewUnmatched: '未匹配菜品',
+     // 🔴 R913h：未匹配一行提示（主页只留这一句，不再恢复 51 行清单）
+-    reviewUnmatchedLine: ' 道菜名对不上成本卡，没算进四象限，点这里关联',
++    reviewUnmatchedLine: ' 道菜没有成本卡（或菜名不一致），未算入；上面的「占毛利」只按有卡的菜算 · 点这里去建卡/关联',
+     // R913i（李老师：像「做活动划算吗」那样，进去就说干什么 + 一个导入 + 直接看结果）
+     menuIntro: '导入堂食销量表，直接出四象限 —— 哪道菜在扛毛利、哪道在拖后腿。',
+     menuColsTip: '表里只要有四列：日期、菜名、销量、销售额。从 Excel 复制，直接粘下面。',
+@@ -3436,6 +3436,8 @@ const TERMS = {
+     menuImportBtn: '导入并看结果',
+     menuImportFail: '没认出这张表，请检查是不是有日期 / 菜名 / 销量 / 销售额四列。',
+     menuImportDone: '已导入 {n} 行，四象限在下面。',
++    // R913m：覆盖了同期旧数据时必须说（实测：导入 12-05 一张 3 行的表，把那天原有 9 行整段替换）
++    menuImportPruned: '（同期原有 {n} 行已被替换）',
+     // R913i：就地导入粘贴框占位（示例直接给四列，老板照着贴）
+     reviewPastePh: '日期\t商品名称\t销量\t销售额\n2026-12-01\t红烧肉\t30\t300\n2026-12-02\t红烧肉\t28\t280',
+     reviewUnmatchedHint: '以下菜品未匹配到成本卡，无法计算毛利。请点「去映射」或新建成本卡。',
+@@ -3593,6 +3595,17 @@ const TERMS = {
+     //   · `reviewRangeAll`：**没有**按区间统计时用（旧客户端 / 只给了一端区间）—— 必须明说"不是单月"
+     reviewMonthPick: '统计月份',
+     reviewRangeOf: (m, d) => `本榜统计 ${m}，共 ${d} 天有数据`,
++    // 🔴 R913n（李老师：导入的表本身就是一段）⇒ 按**数据实际首末日**说，不再套自然月。
++    //   例：导 11-20~12-05 ⇒「本榜统计 2026-11-20 至 2026-12-05，共 16 天有数据」。
++    reviewRangeBetween: (a, b, d) => a === b
++      ? `本榜统计 ${a}，共 ${d} 天有数据`
++      : `本榜统计 ${a} 至 ${b}，共 ${d} 天有数据`,
++    reviewRangeBetweenSpan: (a, b, c) => a === b
++      ? `本榜统计 ${a}，覆盖 ${c} 天（含汇总表，非逐日）`
++      : `本榜统计 ${a} 至 ${b}，覆盖 ${c} 天（含汇总表，非逐日）`,
++    reviewRangeBetweenLegacy: (a, b, d) => a === b
++      ? `本榜统计 ${a}，共 ${d} 天有数据（含旧版导入，天数可能偏少）`
++      : `本榜统计 ${a} 至 ${b}，共 ${d} 天有数据（含旧版导入，天数可能偏少）`,
+     reviewRangeAll: (d) => `本榜统计全部已导入数据（共 ${d} 天），不是单月`,
+     // 🔴 R574 / #110：**粒度**也要讲给老板听（上两条只说"几天"，分不清"7 天逐日"与"7 天的汇总记在 1 天"）。
+     //   触发条件由云端 `range.has_interval` / `range.has_unknown` 决定，**前端不许自己判断**。
+diff --git a/tools/check_dishreview_engine.js b/tools/check_dishreview_engine.js
+index c18cd63..18d2ff2 100644
+--- a/tools/check_dishreview_engine.js
++++ b/tools/check_dishreview_engine.js
+@@ -729,17 +729,21 @@ function section14() {
+     && r1.rows.every((x) => x.biz_date >= '2026-10-01' && x.biz_date <= '2026-10-31'));
+   const r2 = SVC ? SVC.filterByRange(ROWS, '2026-10-01', '') : null;
+   const r3 = SVC ? SVC.filterByRange(ROWS, '2026-11-01', '2026-10-01') : null;
+-  check('14-④ 行为：**任一端缺 ⇒ 不过滤**（`range.from` 回空串，前端据此明说"不是单月"）'
++  // 🔴 R913n 口径变更：不传区间 ⇒ 不过滤，且 **from/to 回数据真实首末日**（不再回空串）。
++  //   理由：老板导入的表本身就是一段时间；回空串会让前端只能退化成"不是单月"的模糊说法，
++  //   而 R301 为此强制前端传自然月 ⇒ 跨月导入被切断（实测 11-20~12-05 只算到 12-01~05）。
++  check('14-④ 行为：**任一端缺 ⇒ 不过滤且回真实首末日**（不再是空串）'
+     + ' + **区间反了 ⇒ 空集**（不静默当全量）',
+-    !!r2 && r2.rows.length === 5 && r2.from === '' && r2.days === 5
++    !!r2 && r2.rows.length === 5 && r2.from !== '' && r2.to !== '' && r2.days === 5
++    && r2.from <= r2.to
+     && !!r3 && r3.rows.length === 0 && r3.days === 0);
+ 
+-  // ⑤ 前端**必须传**区间（这是"不许退回跨月累计"的前端侧钉子）+ 月→区间走单源
+-  check('14-⑤ 🔴 复盘页 load() 必须传 `biz_date_from/to`，且月→区间走单源 `utils/ui.js::monthRange`'
+-    + ' —— 不传 ⇒ 云端不过滤 ⇒ 跨月累计这个缺陷会**悄悄回来**',
+-    /api\.call\('getDishReview',\s*\{\s*biz_date_from:\s*rng\.from,\s*biz_date_to:\s*rng\.to\s*\}\)/.test(pageSrc)
+-    && /ui\.monthRange\(month\)/.test(pageSrc)
+-    && /monthRange\(ym\)\s*\{/.test(uiSrc));
++  // ⑤ 🔴 R913n 反转：前端**不许**再按自然月切（那会切断跨月导入）。
++  //   正解 = 不传区间（云端按数据实际覆盖期统计）+ 用云端 `range{from,to}` 如实呈现。
++  check('14-⑤ 🔴 复盘页 load() **不得**再按自然月传区间（防跨月导入被切断），改用云端 range 呈现',
++    /api\.call\('getDishReview',\s*\{\s*\}\)/.test(pageSrc)
++    && !/biz_date_from:\s*rng\.from/.test(pageSrc)
++    && /rg\.from/.test(pageSrc) && /rg\.to/.test(pageSrc));
+ 
+   // ⑥ 期间**可见**：R913i 李老师「月份选择没必要，本来就是导一张销量表」⇒ 首屏 picker 去掉，
+   //   但**期间文案必须仍在**（云端如实回的 range，前端不猜）—— 这条守住"期间口径可见"的本意。
+@@ -932,12 +936,14 @@ function section16() {
+   const P = rd('pages/m3/dishreview/index.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+   check('16-① 前端消费 `has_interval` / `has_unknown` / `covered_days` 三个云端字段（缺一即红）',
+     /has_interval/.test(P) && /has_unknown/.test(P) && /covered_days/.test(P));
+-  check('16-② 三条文案分支都在用（reviewRangeSpan / reviewRangeLegacy / reviewRangeOf）',
+-    /reviewRangeSpan\(/.test(P) && /reviewRangeLegacy\(/.test(P) && /reviewRangeOf\(/.test(P));
++  // 🔴 R913n：文案从「统计某月」换成「统计 a 至 b」（数据实际首末日）
++  check('16-② 三条文案分支都在用（reviewRangeBetweenSpan / ...BetweenLegacy / ...Between）',
++    /reviewRangeBetweenSpan\(/.test(P) && /reviewRangeBetweenLegacy\(/.test(P)
++    && /reviewRangeBetween\(/.test(P));
+   // 反恒真：把"只有一条文案"的旧形态喂给 ② ⇒ 必须判不通过
+-  const oldForm = 'rangeText = TERMS.card.reviewRangeOf(month, rg.days || 0);';
++  const oldForm = 'rangeText = TERMS.card.reviewRangeBetween(a, b, d);';
+   check('16-③ 反恒真：只有一条文案的旧形态 ⇒ ② 的判据必须不通过',
+-    !(/reviewRangeSpan\(/.test(oldForm) && /reviewRangeLegacy\(/.test(oldForm)));
++    !(/reviewRangeBetweenSpan\(/.test(oldForm) && /reviewRangeBetweenLegacy\(/.test(oldForm)));
+ }
+ section16();
+ 
