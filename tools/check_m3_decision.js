@@ -31,12 +31,12 @@ const Y = (n) => Math.round(n * 100);
 console.log('===== A 接线 / 登记 / 合规 =====');
 ok('A-① 四个纯函数都导出', ['buildDishDecision', 'buildComboDecision', 'buildTakeawayWaterfall', 'projectCostRise']
   .every((k) => typeof D[k] === 'function'));
-ok('A-② 复盘页 require 决策模块且 data 顶层有 decision（防顶层绑定静默空白）',
-  /require\('\.\.\/\.\.\/\.\.\/utils\/m3Decision\.js'\)/.test(PAGE_JS)
-  && /^\s{4}decision: null,/m.test(PAGE_JS));
-ok('A-③ wxml 真渲染 decision.actions / medianLine / insufficientText',
-  /\{\{decision\.actions\}\}/.test(PAGE_WXML) && /\{\{decision\.medianLine\}\}/.test(PAGE_WXML)
-  && /\{\{decision\.insufficientText\}\}/.test(PAGE_WXML));
+// 🔴 R913j（李老师：简单）：复盘页的「该动哪道菜」决策块已删 —— 它与四象限同一分界口径
+//   （本店销量/毛利率中位数）且同样给动作 ⇒ 功能重复。决策纯函数仍被外卖页瀑布（A-⑧）使用，不动。
+ok('A-② 复盘页不再渲染决策块（由四象限取代，避免同口径两处展示）',
+  !/^\s{4}decision: null,/m.test(PAGE_JS));
+ok('A-③ wxml 不再渲染 decision.*（决策块已删）',
+  !/\{\{decision\./.test(PAGE_WXML));
 ok('A-④ 页面 t:{} 登记了全部 16 个 dec* 键（漏登记 ⇒ 静默空白）', (() => {
   const keys = ['decTitle', 'decSub', 'decMedianLine', 'decKindCut', 'decKindRaise', 'decKindBundle',
     'decKindPush', 'decCutText', 'decRaiseText', 'decBundleText', 'decPushText',

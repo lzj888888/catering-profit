@@ -61,40 +61,7 @@
     <!-- 堂食榜（两来源分开呈现；外卖空态另列，不混榜）
          🔴 A8（2026-11-05）：免费档只给「销量排行」—— 表头与行都**隐藏毛利/毛利率两列**
          （用 wx:if 而不是显示「—」：五列表头写着"毛利排行榜"、下面全是横杠，老板会以为页面坏了）。 -->
-    <!-- 🔴 R615 M3 决策台：该动哪道菜（读现有复盘出参，零云函数改动）
-         分界线 = 本店当月销量 / 毛利率中位数，并把分界值写在页面上（不用行业阈值，D14）。
-         有结论 ⇒ 动作清单（先砍在亏的 → 再提价 → 再搭售 → 最后主推）；样本不足 ⇒ 只给原因、不给动作。 -->
-    <block wx:if="{{decision}}">
-      <view class="dec">
-        <view class="dec-hd">
-          <text class="dec-title">{{t.decTitle}}</text>
-          <text class="dec-sub">{{t.decSub}}</text>
-        </view>
-        <view class="dec-ins" wx:if="{{decision.insufficient}}">{{decision.insufficientText}}</view>
-        <block wx:else>
-          <view class="dec-median" wx:if="{{decision.medianLine}}">{{decision.medianLine}}</view>
-          <view class="dec-row" wx:for="{{decision.actions}}" wx:key="name">
-            <text class="dec-kind dec-{{item.kind}}">{{item.kindText}}</text>
-            <text class="dec-name">{{item.name}}</text>
-            <text class="dec-text">{{item.text}}</text>
-          </view>
-          <!-- 🔴 R804：其余建议折叠（同诊断页「最该动的3件」） -->
-          <view class="ind-rest" wx:if="{{decision.restText}}" bindtap="toggleDecRest">
-            <text class="muted">{{decision.restText}}</text>
-            <text class="ind-rest-btn">{{decRestOpen ? t.collapse : t.expand}}</text>
-          </view>
-          <block wx:if="{{decRestOpen}}">
-            <view class="dec-row" wx:for="{{decision.restActions}}" wx:key="name">
-              <text class="dec-kind dec-{{item.kind}}">{{item.kindText}}</text>
-              <text class="dec-name">{{item.name}}</text>
-              <text class="dec-text">{{item.text}}</text>
-            </view>
-          </block>
-          <view class="dec-free" wx:if="{{decision.free}}">{{decision.freeNote}}</view>
-        </block>
-      </view>
-    </block>
-
+    <!-- R913j（李老师：简单）：删「该动哪道菜」决策块 —— 它与四象限同一分界口径（本店中位数）、同样给动作，属重复；四象限每格已带 action -->
     <!-- R689（M3 优化 A）：四象限 —— 先给**结论**（哪些菜该主推、哪些该换），再给下面 21 行明细分。
          之所以放在明细榜之前：老板打开这个页面要的是"我该动哪道菜"，
          逐行看 21 个数只会让他关掉页面。分界线用本店中位数，页脚已注明依据。 -->
@@ -106,7 +73,6 @@
 
     <block wx:if="{{quadrant}}">
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
-      <view class="section-title">{{t.quadSectionTitle}}</view>
       <view class="quad-boundary">{{t.quadBoundary}}</view>
       <!-- 🔴 R883：四象限的**前置条件**（李老师要求：要有地方提示带哪些列、必须先建成本卡、
            菜名要和收银系统一致）。做成**一行常驻提示**，点它去建卡/关联页 ——

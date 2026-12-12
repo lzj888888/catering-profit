@@ -267,7 +267,6 @@ Page({
     dineIn: [],              // 堂食排行（已预处理展示字段）
     // R689（M3 优化 A）：四象限（销量 × 毛利）。null = 还没算/不该算（免费档或菜太少）
     quadrant: null,
-    decision: null,          // R615：该动哪道菜（null = 还没算）
     takeaway: null,          // 外卖：null=空态；否则 [{ platform, platformName, ranked, totals }]
     unmatched: [],           // 未匹配菜品
     totals: null,
@@ -1021,9 +1020,7 @@ Page({
       cardOptions,
       cardCodes,
       mappings,
-      decision,
       // R804：每次重算都复位折叠态（避免上次展开让首屏又变长）
-      decRestOpen: false,
       empty: dineIn.length === 0 && unmatched.length === 0 && !takeaway,
       // R260：批量模式开着时，刷新后重新算建议（已挂上的菜会消失，剩下的重算）
       batchCount: this.data.batchMode ? this.countBatchSel(unmatched) : 0,
@@ -1336,7 +1333,6 @@ Page({
   // 阈值变化 → 重标红（仅提示，不影响任何计算口径）
   // ===== R281 O2：首屏重构 —— 折叠区开关 =====
   // R804：该动哪道菜 —— 折叠其余建议
-  toggleDecRest() { this.setData({ decRestOpen: !this.data.decRestOpen }); },
   // R887c：纯口径说明折叠开关（默认收起，只折层级不删文案）
   toggleNote() { this.setData({ noteOpen: !this.data.noteOpen }); },
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
