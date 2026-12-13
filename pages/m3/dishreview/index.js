@@ -345,7 +345,13 @@ Page({
   //   本页是**只读页**（零未保存输入）⇒ 返回时重载是安全且期待的。
   //   对照 `subpkg/biz/card/index.js:122` 同类只读页即 `onShow(){this.load()}` —— 说明这是遗漏，不是设计选择。
   //   首次进入不重复拉：onLoad 的 init() 已经在拉，`_shown` 此时仍为 false。
+  // 🔴 R913x（真机报障）：页面卸载后，进行中的异步回调（尤其上传）若再 setData，
+  //   微信会抛「setData 但页面已卸载」⇒ 用户看到的是**「系统异常」弹窗**。
+  //   所以在 onUnload 打标记，异步链路每步回来先查它。
+  onUnload() { this._alive = false; },
+
   onShow() {
+    this._alive = true;
     if (this.data.locked) { this.init(); return; }   // 从付费弹窗返回后重试
     if (this._shown) this.load();
     this._shown = true;
@@ -1326,13 +1332,28 @@ Page({
       return;   // 用户取消 ≠ 业务失败（R712 同宗：不弹"系统异常"）
     }
     if (!file) return;
+    // 🔴 R913x：大文件预检 —— 上传卡死是本次真机报障的主因之一，超限直接引导粘贴
+    const sizeMb = (Number(file.size) || 0) / 1024 / 1024;
+    if (sizeMb > 10) {
+      wx.showModal({ title: TERMS.card.menuFileTooBigTitle, content: TERMS.card.menuFileTooBigBody,
+        showCancel: false, confirmText: TERMS.buttons.gotIt });
+      return;
+    }
     this.setData({ importBusy: true, importErrText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
       const sid = String((getApp().globalData && getApp().globalData.shop_id) || 'NOSHOP');
-      const cloudPath = 'sales_bills/' + sid + '/' + Date.now() + '_' + (file.name || 'bill.xlsx');
-      const up = await wx.cloud.uploadFile({ cloudPath, filePath: file.path });
+      // 🔴 R913x：文件名清洗 —— 聊天里发来的文件名常含空格/括号/逗号，直接拼进 cloudPath 会让上传失败或卡住
+      const safeName = String(file.name || 'bill.xlsx').replace(/[^\w\u4e00-\u9fa5.\-]/g, '_').slice(-80);
+      const cloudPath = 'sales_bills/' + sid + '/' + Date.now() + '_' + safeName;
+      // 🔴 R913x：上传加 30s 超时 —— 原来无超时，网络不好时永久转圈（用户只能退出，退出就撞上面的系统异常）
+      const up = await Promise.race([
+        wx.cloud.uploadFile({ cloudPath, filePath: file.path }),
+        new Promise((_, rej) => setTimeout(() => rej({ msg: TERMS.card.menuUploadTimeout }), 30000)),
+      ]);
+      if (this._alive === false) return;                 // 页面已卸载 ⇒ 不许再 setData
       const res = await api.call('importSalesBill', { fileID: up.fileID, platform: 'pos', confirm: true });
+      if (this._alive === false) return;
       wx.hideLoading();
       // 🔴 AUDIT-G1（同粘贴通道）：diagnosis / 无 written ⇒ 一行没进，绝不报成功
       if (!res || res.diagnosis || typeof res.written !== 'number') {

@@ -121,6 +121,27 @@
   check('G1 行数上限 ≥ 6200（200 道菜 × 31 天得导得进来）', cap >= 6200, '上限=' + cap);
   check('G2 切片上限与校验上限一致（不许校验放行、切片又截断）', sliceCap === cap, '切片=' + sliceCap + ' / 上限=' + cap);
 
+  // 🔴 R913y（三司会诊 P0）：区间汇总表不许被 normalizeDate 截成单日 ——
+  //   原来「2026-06-12~2026-07-15」会变成 2026-06-12 ⇒ 30 天的量记到 1 天（静默算错，门禁也拦不到）。
+  {
+    const src2 = fs.readFileSync(path.join(ROOT, 'cloudfunctions/importSalesBill/service.js'), 'utf8');
+    const m1 = src2.match(/const RANGE_LINK[\s\S]*?^function isDateRangeLike\(v\) \{[\s\S]*?^\}/m);
+    const m2 = src2.match(/^function normalizeDate\(v\) \{[\s\S]*?^\}/m);
+    let isRange = null, nd = null;
+    if (m1 && m2) {
+      const mod = new Function(m1[0] + '\n' + m2[0] + '\nreturn { isDateRangeLike, normalizeDate };')();
+      isRange = mod.isDateRangeLike; nd = mod.normalizeDate;
+    }
+    check('G3 区间表被识别（含 ~ / 至 / 中文月日）',
+      !!isRange && isRange('2026-06-12~2026-07-15') === true && isRange('7月1日至7月15日') === true
+        && isRange('6月12日-7月15日') === true);
+    check('G4 🔴 区间表归一后不被截成单日（防「30 天量记到 1 天」）',
+      !!nd && nd('2026-06-12~2026-07-15') === '2026-06-12~2026-07-15',
+      nd ? nd('2026-06-12~2026-07-15') : '(抽不到函数)');
+    check('G5 单日不被误判成区间（防误拦正常表）',
+      !!isRange && isRange('2026-06-12') === false && isRange('20260612') === false && isRange('6月12日') === false);
+  }
+
   console.log('\n===== R885 粘贴导入守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN ? 1 : 0);
 })();

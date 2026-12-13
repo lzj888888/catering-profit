@@ -3447,6 +3447,10 @@ const TERMS = {
     menuOr: '或者',
     menuImportBtn: '导入并看结果',
     menuImportFail: '没认出这张表，请检查是不是有日期 / 菜名 / 销量 / 销售额四列。',
+    // R913x（真机报障）：选文件「卡住 + 退出后系统异常」的三处兜底
+    menuFileTooBigTitle: '文件太大',
+    menuFileTooBigBody: '超过 10MB 传不上去。请把表另存成 csv，或用上面的「粘贴」方式（打开表格选中区域复制即可）',
+    menuUploadTimeout: '上传超时，请检查网络后重试，或改用粘贴方式',
     menuImportDone: '已导入 {n} 行，四象限在下面。',
     // R913i：就地导入粘贴框占位（示例直接给四列，老板照着贴）
     reviewPastePh: '日期\t商品名称\t销量\t销售额\n2026-12-01\t红烧肉\t30\t300\n2026-12-02\t红烧肉\t28\t280',
