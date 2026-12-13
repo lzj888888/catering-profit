@@ -131,6 +131,30 @@ module.exports = {
   },
 
   toastError(e) {
+    // 🔴🔴 R914（真机血案复盘）：**前端 JS 抛错**（TypeError 之类）也会流到这里，
+    //   而这类错误**没有 code** ⇒ `(e && e.msg)` 为空 ⇒ 一律显示「系统异常，请稍后重试」。
+    //   本次「打开菜单分析就报系统异常」的真因是 `TT.decRestText is not a function`，
+    //   一句「系统异常」把它盖了整整几轮排查（连云端日志都显示 SUCCESS，看前端像见鬼）。
+    //   ⇒ 两条处置，都不改老板看到的文案：
+    //     ① 开发期（非 release）把**原始 message/stack** 弹出来 —— 预览模式看不到 console，
+    //        不弹就等于没有（R469 同源教训：真实原因被"网络不可用"吞掉那次）。
+    //     ② 任何环境都往 console.error 打一条带栈的日志（真机调试/日志可查）。
+    const raw = String((e && (e.stack || e.message)) || (e && e.msg) || e || '');
+    if (!(e && e.code)) {
+      try { console.error('[api.toastError] 收到无 code 的异常（多为前端 JS 抛错）:', raw.slice(0, 2000)); } catch (i) { /* ignore */ }
+      try {
+        const envVersion = (wx.getAccountInfoSync && wx.getAccountInfoSync().miniProgram.envVersion) || 'release';
+        if (envVersion !== 'release' && raw) {
+          wx.showModal({
+            title: '页面出错（开发期可见）',
+            content: raw.slice(0, 300),
+            showCancel: false,
+            confirmText: '知道了',
+          });
+          return;
+        }
+      } catch (i2) { /* 诊断弹窗失败不影响主流程 */ }
+    }
     const terms = require('../miniprogram/i18n/terms.js');
     const fallback = (terms && terms.msgOf) ? terms.msgOf('SYSTEM_ERROR') : '操作失败';
     this.say((e && e.msg) || fallback, { title: '操作没成功' });

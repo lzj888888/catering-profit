@@ -662,15 +662,32 @@ function section12() {
   //   本页是**只读页**（零未保存输入）⇒ 返回时重载是安全且期待的；对照 `subpkg/biz/card/index.js:122`
   //   同类只读页即 `onShow(){this.load()}` ⇒ 说明这是遗漏，不是设计选择。
   //   判据 = `onShow` 的非 locked 路径必须重载 + 用 `_shown` 哨兵避免首次进入重复拉。
-  const ON_SHOW_RELOAD = /onShow\(\)\s*\{[\s\S]{0,400}?if\s*\(this\._shown\)\s*this\.load\(\)/;
+  //   🔴 R914：判据放宽 —— 允许 `this.load()` 后接 `.catch(...)`。
+  //   起因：本轮真机血案里「点导入后下方全白」的机制就是这条**裸 load()**：
+  //     `loading:false` 只在 load() 走到底时 setData，而容器是 `wx:if="{{!loading}}"`，
+  //     load() 一抛错 loading 永远 true ⇒ 整块不渲染（只剩标题）。
+  //   ⇒ 修法必须给它加 catch（复位 loading + 报错），于是写法从
+  //     `if (this._shown) this.load();` 变成 `if (this._shown) { this.load().catch(...) }`。
+  //   ⚠️ 判据要跟着**语义**走，不能钉死字面量（那是把"能防白屏的写法"判成红）：
+  //     仍要求 ① onShow 里有 `_shown` 哨兵 + load 重载 ② 重载带错误兜底（catch/setData loading:false）
+  //     ③ onLoad 的 `_shown=false` 初始化 ④ 无下拉刷新。
+  const ON_SHOW_RELOAD = /onShow\(\)\s*\{[\s\S]{0,1200}?this\._shown\)[\s\S]{0,400}?this\.load\(\)/;
+  const ON_SHOW_GUARD = /onShow\(\)\s*\{[\s\S]{0,1600}?this\.load\(\)[\s\S]{0,300}?\.catch\(/;
   check('12-⑬ 🔴 只读页返回时必须刷新（`onShow` 非 locked 路径重载 + `_shown` 哨兵防首次重复拉）'
     + ' —— 旧写法只在 locked 时重载 ⇒「去建卡」回来卡列表还是旧的，用户以为没建上',
     ON_SHOW_RELOAD.test(pageSrc) && /onLoad\(\)\s*\{\s*this\._shown\s*=\s*false;/.test(pageSrc)
     && /enablePullDownRefresh"\s*:\s*false/.test(rd('pages/m3/dishreview/index.json')));
+  // 🔴 R914 新增 12-⑬b：重载**必须带错误兜底** —— 否则 load() 一抛错就白屏（本次真机现象）。
+  check('12-⑬b 🔴 onShow 的 load() 必须带 catch 兜底（防「抛错 ⇒ loading 卡 true ⇒ 整页空白」）',
+    ON_SHOW_GUARD.test(pageSrc));
   // 反恒真：把**旧写法**（只在 locked 时重载）喂给上面那条判据 ⇒ 必须判不通过。
   const OLD_ONSHOW = "onShow() { if (this.data.locked) this.init(); },";
   check('12-⑭ 反恒真：旧 onShow（只在 locked 时重载）必须判不通过（证明 ⑬ 有分辨力，不是恒真）',
     !ON_SHOW_RELOAD.test(OLD_ONSHOW));
+  // 反恒真（⑬b）：裸 load() 无 catch 必须判不通过。
+  const BARE_ONSHOW = "onShow() { if (this._shown) this.load(); this._shown = true; }";
+  check('12-⑭b 反恒真：裸 load() 无 catch 必须判不通过（证明 ⑬b 有分辨力）',
+    !ON_SHOW_GUARD.test(BARE_ONSHOW));
 
   // 🔴 R299-Q（豆包评审采纳）：**汇总卡必须带标题**，且标题要写明口径「堂食+外卖」。
   //   为什么：那张「份数/营收/成本/毛利」卡的数据源是 `mergeTotals(堂食, 外卖)`＝**全渠道合计**，

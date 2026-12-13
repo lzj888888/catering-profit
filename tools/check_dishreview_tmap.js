@@ -1,0 +1,145 @@
+// tools/check_dishreview_tmap.js —— R914 守卫：`data.t` 白名单只能放字符串
+//
+// 为什么必须有这一套（真机血案 R914）：
+//   老板打开「菜单分析」直接弹「系统异常，请稍后重试」，点导入数据下方全白。
+//   真因：`restText: decActions.length > 2 ? TT.decRestText(...) : ''`
+//     —— `TT` = `this.data.t`，而 `decRestText` 从 R804 起**从未注册进白名单**；
+//     且它是**函数**，就算注册进 `data` 也会在 JSON 序列化时被丢掉（本次实测：注册后仍报同一句）。
+//   ⇒ 抛 `TypeError: TT.decRestText is not a function` → 被 init/load 的 catch 接住
+//     → `api.toastError(e)` 拿不到 code → `msgOf(undefined)` 兜底成「系统异常」。
+//   ⚠️ 为什么门禁此前全绿：**空数据时 decActions=0，那行根本不执行**。
+//      只有"真导了销量、真算出 >2 条动作"的店才崩 —— 空态自测、页面桩（无数据）都碰不到。
+//
+// 三条判据（全部静态可判，不依赖数据）：
+//   A. `t:{}` 里**不许出现函数**（值必须来自 TERMS 的字符串字段）——否则序列化必丢。
+//   B. 代码里凡 `TT.<name>(` 以**调用**形式出现 ⇒ `<name>` 必须能从 `TERMS` 直接取到函数，
+//      且**不许**依赖 `data.t`（`TT` 是 data 副本）。
+//   C. 变异回灌：把正确写法改回 `TT.<name>(` ⇒ B 必须转红。
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const PAGE = path.join(ROOT, 'pages/m3/dishreview/index.js');
+const src = fs.readFileSync(PAGE, 'utf8');
+const TERMS = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS;
+
+// 🔴 必须**先剥注释**再扫描：
+//   本仓反复踩「被注释喂成恒真/恒假」——本轮首跑就中标：修复注释里写了
+//   `TT.decRestText(...)` 作反例，被扫描当成"真有这个调用"⇒ B1/A2 假红。
+//   注释不是代码，判据一律只看**去掉注释后的源码**。
+//   ⚠️ 别用正则一把梭剥注释（会误伤字符串里的 `//`，如 URL）：这里按字符走一遍。
+function stripComments(code) {
+  let out = '';
+  let i = 0;
+  const n = code.length;
+  let state = 'code';   // code | line | block | sq | dq | tpl
+  while (i < n) {
+    const c = code[i], c2 = code[i + 1];
+    if (state === 'code') {
+      if (c === '/' && c2 === '/') { state = 'line'; i += 2; continue; }
+      if (c === '/' && c2 === '*') { state = 'block'; i += 2; continue; }
+      if (c === "'") { state = 'sq'; out += c; i += 1; continue; }
+      if (c === '"') { state = 'dq'; out += c; i += 1; continue; }
+      if (c === '`') { state = 'tpl'; out += c; i += 1; continue; }
+      out += c; i += 1; continue;
+    }
+    if (state === 'line') { if (c === '\n') { state = 'code'; out += c; } i += 1; continue; }
+    if (state === 'block') { if (c === '*' && c2 === '/') { state = 'code'; i += 2; } else i += 1; continue; }
+    // 字符串内：原样保留，处理转义
+    if (c === '\\') { out += c + (c2 === undefined ? '' : c2); i += 2; continue; }
+    if ((state === 'sq' && c === "'") || (state === 'dq' && c === '"') || (state === 'tpl' && c === '`')) {
+      state = 'code';
+    }
+    out += c; i += 1;
+  }
+  return out;
+}
+const srcNoComment = stripComments(src);
+// 行数必须守恒（剥注释不删行）⇒ 报错行号仍对得上
+const lineGap = src.split('\n').length - srcNoComment.split('\n').length;
+// 行数不必严格守恒（块注释整行被吞就会少几行），只做上限宽松校验
+if (lineGap > 30) { console.log('🔴 剥注释后行数差 ' + lineGap + '，剥注释实现有问题'); process.exit(1); }
+
+let pass = 0, fail = 0;
+const t = (n, c, x) => { c ? pass++ : fail++; console.log((c ? '✅ ' : '🔴 ') + n + (x ? ' —— ' + x : '')); };
+
+// ---- 切出 data.t 块 ----
+const tStart = srcNoComment.indexOf('    t: {');
+const tEnd = srcNoComment.indexOf('\n    },', tStart);
+if (tStart < 0 || tEnd < 0) { console.log('🔴 找不到 data.t 块'); process.exit(1); }
+const tBlock = srcNoComment.slice(tStart, tEnd);
+
+// ---- A：t 块里每一项的值形态 ----
+// 逐行抓 `key: <expr>,`，判断 expr 是否是「纯 TERMS.xxx 取值」（允许 TERMS.card.xxx / 三元走 TERMS）
+const entries = [];
+const re = /^\s{6}([A-Za-z_$][\w$]*)\s*:\s*([\s\S]*?),?\s*$/gm;
+let m;
+while ((m = re.exec(tBlock)) !== null) entries.push({ key: m[1], expr: m[2].trim() });
+
+t('A0 data.t 条目数 > 100（确认切块正确）', entries.length > 100, '条数=' + entries.length);
+
+// 值里出现 `=>`/`function`/`(` 紧跟参数 ⇒ 视为函数
+const funcLike = entries.filter((e) => /=>|function\s*\(/.test(e.expr));
+t('A1 data.t 里没有箭头函数/function（data 走序列化，函数必丢）',
+  funcLike.length === 0, funcLike.map((e) => e.key).join(',') || '无');
+
+// 更实的判据：取值必须落在 TERMS 命名空间（不是直接 require 之外的运行时值）
+const notFromTerms = entries.filter((e) => !/^TERMS\.|^'|^"|^[0-9.]+$/.test(e.expr));
+t('A2 data.t 的值都直接取自 TERMS（单源，不在这里现算）',
+  notFromTerms.length === 0, notFromTerms.map((e) => e.key + '=' + e.expr.slice(0, 40)).join(' | ') || '全部合规');
+
+// ---- B：函数型文案必须直取 TERMS，不许经 TT ----
+// 抓所有 `TT.<name>(` 调用（TT 是 data.t 的副本，函数到不了）
+const ttCalls = [];
+const reCall = /\bTT\.([A-Za-z_$][\w$]*)\s*\(/g;
+while ((m = reCall.exec(srcNoComment)) !== null) {
+  // 排除 "const TT = this.data.t;" 这类声明本身（不匹配，因带 `(` 才算）
+  ttCalls.push({ name: m[1], idx: m.index });
+}
+t('B1 没有 `TT.xxx(` 形式的调用（TT=data.t 副本，函数型文案必失效）',
+  ttCalls.length === 0, ttCalls.map((c) => c.name).join(',') || '无');
+
+// 正向：函数型文案确实从 TERMS 直取，且 TERMS 里真的是函数
+const directCalls = [];
+const reDirect = /\bTERMS\.card\.([A-Za-z_$][\w$]*)\s*\(/g;
+while ((m = reDirect.exec(srcNoComment)) !== null) directCalls.push(m[1]);
+const badDirect = directCalls.filter((n) => typeof TERMS.card[n] !== 'function');
+t('B2 所有 `TERMS.card.xxx(` 的 xxx 在单源里真是函数',
+  badDirect.length === 0, badDirect.join(',') || '共 ' + directCalls.length + ' 处全对');
+
+// 关键回归锚点：R914 的那段死算（R615 决策台）必须**整段不再存在**。
+//   ⚠️ 首版这条写的是「decRestText 必须以 TERMS 直取形态存在」—— 后来 R914 收尾时发现
+//     那段计算**算完从未进 setData、wxml 零引用**（R913j 删块时只清了 data 字段、漏清计算）
+//     ⇒ 正确处置是**整段删除**，不是"修好让它继续白算"。
+//   ⇒ 判据改为：`decision` 对象与 buildDishDecision 调用都不得在本页复活。
+//     这比钉某个函数调用的写法更稳：只要有人把决策台接回来，A/B 判据管写法，这条管"该不该有"。
+t('B3 本页不得复活 R615 决策台（decision 对象 / buildDishDecision 调用）—— R913j 已删、R914 清残留',
+  !/\bconst\s+decision\s*=/.test(srcNoComment) && !/buildDishDecision\s*\(/.test(srcNoComment),
+  /\bconst\s+decision\s*=/.test(srcNoComment) ? 'decision 对象复活了' : '已清干净');
+
+// ---- C：变异回灌（证守卫有分辨力）----
+//   往变异体里塞一句 `TT.decRestText(x)` ⇒ B1 必须转红（证明 B1 不是恒真）。
+{
+  const BAD_LINE = "const restText = TT.decRestText(1);";
+  const mutated = srcNoComment.replace('const totals = this.fmtTotals(d.totals);',
+    'const totals = this.fmtTotals(d.totals);\n    ' + BAD_LINE);
+  const stillClean = mutated === srcNoComment;
+  // 变异体里重算 B1 判据
+  const mutCalls = [];
+  const reMut = /\bTT\.([A-Za-z_$][\w$]*)\s*\(/g;
+  let mm;
+  while ((mm = reMut.exec(mutated)) !== null) mutCalls.push(mm[1]);
+  t('C1 变异回灌：塞入 TT.decRestText( 后 B1 必须转红（守卫有分辨力）',
+    !stillClean && mutCalls.indexOf('decRestText') >= 0,
+    stillClean ? '变异未注入（锚点文本已变，需同步守卫）' : '变异后 TT 调用=' + mutCalls.join(','));
+}
+// C2：把 decision 对象塞回去 ⇒ B3 必须判红。
+{
+  const mutated2 = srcNoComment.replace('const totals = this.fmtTotals(d.totals);',
+    'const totals = this.fmtTotals(d.totals);\n    const decision = {};');
+  const b3 = !/\bconst\s+decision\s*=/.test(mutated2);
+  t('C2 变异回灌：把 decision 对象塞回去 ⇒ B3 必须判红', b3 === false, b3 ? '变异失败' : '变异有效');
+}
+
+console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
+process.exit(fail ? 1 : 0);

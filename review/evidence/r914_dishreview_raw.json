@@ -1,0 +1,330 @@
+{
+  "ok": true,
+  "port": "9420",
+  "connected": true,
+  "probe": {
+    "shopLoaded": true,
+    "shopId": "shop_u_mu6j87t1a283_sc_1792852528523",
+    "shopName": "Abc",
+    "result": {
+      "code": "SUCCESS",
+      "msg": "ok",
+      "data": {
+        "shop_id": "shop_u_mu6j87t1a283_sc_1792852528523",
+        "tier": "full",
+        "mapping": [],
+        "range": {
+          "from": "2026-11-01",
+          "to": "2026-12-10",
+          "days": 22,
+          "covered_days": 22,
+          "has_interval": false,
+          "has_unknown": false
+        },
+        "dine_in": [
+          {
+            "dish_key": "鲜榨橙汁",
+            "name": "鲜榨橙汁",
+            "card_code": "cc_mxka9i02qfs",
+            "qty": 670,
+            "amountFen": 2700800,
+            "totalCostFen": 134000,
+            "grossFen": 2566800,
+            "marginPct": 95.04,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "娃娃鱼",
+            "name": "娃娃鱼",
+            "card_code": "cc_mxdwexqeigbw",
+            "qty": 620,
+            "amountFen": 2232000,
+            "totalCostFen": 99200,
+            "grossFen": 2132800,
+            "marginPct": 95.56,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "红烧肉",
+            "name": "红烧肉",
+            "card_code": "cc_mxka9dvm8tw1",
+            "qty": 647,
+            "amountFen": 2311800,
+            "totalCostFen": 768636,
+            "grossFen": 1543164,
+            "marginPct": 66.75,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "土豆丝",
+            "name": "土豆丝",
+            "card_code": "cc_mxka9goa4ee9",
+            "qty": 519,
+            "amountFen": 1575000,
+            "totalCostFen": 166080,
+            "grossFen": 1408920,
+            "marginPct": 89.46,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "可乐",
+            "name": "可乐",
+            "card_code": "cc_mxka9hc3d1qd",
+            "qty": 547,
+            "amountFen": 1310300,
+            "totalCostFen": 218800,
+            "grossFen": 1091500,
+            "marginPct": 83.3,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "京酱肉丝",
+            "name": "京酱肉丝",
+            "card_code": "cc_mxdizaus2kkk",
+            "qty": 380,
+            "amountFen": 912000,
+            "totalCostFen": 323000,
+            "grossFen": 589000,
+            "marginPct": 64.58,
+            "category": "热菜",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "酸梅汤",
+            "name": "酸梅汤",
+            "card_code": "cc_mxka9fsoftpc",
+            "qty": 366,
+            "amountFen": 682800,
+            "totalCostFen": 94428,
+            "grossFen": 588372,
+            "marginPct": 86.17,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "宫保鸡丁",
+            "name": "宫保鸡丁",
+            "card_code": "cc_mxka9eu6hike",
+            "qty": 119,
+            "amountFen": 182300,
+            "totalCostFen": 115668,
+            "grossFen": 66632,
+            "marginPct": 36.55,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "测试套餐",
+            "name": "测试套餐",
+            "card_code": "cc_mxbbemaf7fvc",
+            "qty": 160,
+            "amountFen": 208000,
+            "totalCostFen": 144000,
+            "grossFen": 64000,
+            "marginPct": 30.77,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "滑肉",
+            "name": "滑肉",
+            "card_code": "cc_mxbg9rf9bdsz",
+            "qty": 80,
+            "amountFen": 72000,
+            "totalCostFen": 25520,
+            "grossFen": 46480,
+            "marginPct": 64.56,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "测试酸菜鱼",
+            "name": "测试酸菜鱼",
+            "card_code": "cc_mxbbelfbcbw8",
+            "qty": 120,
+            "amountFen": 132000,
+            "totalCostFen": 108000,
+            "grossFen": 24000,
+            "marginPct": 18.18,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "双人餐",
+            "name": "双人餐",
+            "card_code": "cc_mxbgcvzj9c7b",
+            "qty": 80,
+            "amountFen": 72000,
+            "totalCostFen": 85680,
+            "grossFen": -13680,
+            "marginPct": -19,
+            "category": "",
+            "snapshot_month": "2026-12"
+          },
+          {
+            "dish_key": "水果",
+            "name": "水果",
+            "card_code": "cc_mxd7aiyleifi",
+            "qty": 60,
+            "amountFen": 48000,
+            "totalCostFen": 150000,
+            "grossFen": -102000,
+            "marginPct": -212.5,
+            "category": "水果捞",
+            "snapshot_month": "2026-12"
+          }
+        ],
+        "takeaway": null,
+        "unmatched": [],
+        "no_cost": [],
+        "dup_names": [
+          {
+            "name": "滑肉",
+            "keep_code": "cc_mxbg9rf9bdsz",
+            "keep_name": "滑肉",
+            "conflict_code": "cc_mxd7dfdk9xjk",
+            "conflict_name": "滑肉"
+          },
+          {
+            "name": "京酱肉丝",
+            "keep_code": "cc_mxdizaus2kkk",
+            "keep_name": "京酱肉丝",
+            "conflict_code": "cc_mxdj04ye5k01",
+            "conflict_name": "京酱肉丝"
+          },
+          {
+            "name": "红烧肉",
+            "keep_code": "cc_mxka9dvm8tw1",
+            "keep_name": "红烧肉",
+            "conflict_code": "cc_mxkaaxyi79sh",
+            "conflict_name": "红烧肉"
+          },
+          {
+            "name": "宫保鸡丁",
+            "keep_code": "cc_mxka9eu6hike",
+            "keep_name": "宫保鸡丁",
+            "conflict_code": "cc_mxkaaywjlanm",
+            "conflict_name": "宫保鸡丁"
+          },
+          {
+            "name": "酸梅汤",
+            "keep_code": "cc_mxka9fsoftpc",
+            "keep_name": "酸梅汤",
+            "conflict_code": "cc_mxkaazuciu0w",
+            "conflict_name": "酸梅汤"
+          },
+          {
+            "name": "土豆丝",
+            "keep_code": "cc_mxka9goa4ee9",
+            "keep_name": "土豆丝",
+            "conflict_code": "cc_mxkab1qb264i",
+            "conflict_name": "土豆丝"
+          },
+          {
+            "name": "可乐",
+            "keep_code": "cc_mxka9hc3d1qd",
+            "keep_name": "可乐",
+            "conflict_code": "cc_mxkab2uc2212",
+            "conflict_name": "可乐"
+          },
+          {
+            "name": "鲜榨橙汁",
+            "keep_code": "cc_mxka9i02qfs",
+            "keep_name": "鲜榨橙汁",
+            "conflict_code": "cc_mxkab3pfdj8w",
+            "conflict_name": "鲜榨橙汁"
+          },
+          {
+            "name": "红烧肉",
+            "keep_code": "cc_mxka9dvm8tw1",
+            "keep_name": "红烧肉",
+            "conflict_code": "cc_mxkabmjpdeio",
+            "conflict_name": "红烧肉"
+          },
+          {
+            "name": "宫保鸡丁",
+            "keep_code": "cc_mxka9eu6hike",
+            "keep_name": "宫保鸡丁",
+            "conflict_code": "cc_mxkabnqnjxbq",
+            "conflict_name": "宫保鸡丁"
+          },
+          {
+            "name": "酸梅汤",
+            "keep_code": "cc_mxka9fsoftpc",
+            "keep_name": "酸梅汤",
+            "conflict_code": "cc_mxkabwdk92y0",
+            "conflict_name": "酸梅汤"
+          },
+          {
+            "name": "土豆丝",
+            "keep_code": "cc_mxka9goa4ee9",
+            "keep_name": "土豆丝",
+            "conflict_code": "cc_mxkabxck7ehg",
+            "conflict_name": "土豆丝"
+          },
+          {
+            "name": "可乐",
+            "keep_code": "cc_mxka9hc3d1qd",
+            "keep_name": "可乐",
+            "conflict_code": "cc_mxkac5kqd452",
+            "conflict_name": "可乐"
+          },
+          {
+            "name": "鲜榨橙汁",
+            "keep_code": "cc_mxka9i02qfs",
+            "keep_name": "鲜榨橙汁",
+            "conflict_code": "cc_mxkac67u2lcu",
+            "conflict_name": "鲜榨橙汁"
+          }
+        ],
+        "zero_qty": [],
+        "totals": {
+          "qty": 4368,
+          "amountFen": 12439000,
+          "costFen": 2433012,
+          "grossFen": 10005988,
+          "dishCount": 13,
+          "unmatchedCount": 0,
+          "noCostCount": 0
+        },
+        "coverageA": {
+          "pct": 100
+        },
+        "coverageC": {
+          "pct": 100,
+          "madeRevenueFen": 11128700,
+          "buffetRevenueFen": 0,
+          "retailRevenueFen": 1310300,
+          "matchedMadeRevenueFen": 11128700
+        },
+        "buffet": {
+          "revenueFen": 0,
+          "meals": 0,
+          "perCapitaPriceFen": 0,
+          "perCapitaCostFen": null,
+          "grossMarginPct": null,
+          "hasCostInput": false,
+          "foodCostTotalFen": null,
+          "foodCostUpdatedAt": 0,
+          "benchmark": {
+            "rateLowPct": 30,
+            "rateMidPct": 40,
+            "rateHighPct": 50,
+            "costLowFen": 0,
+            "costMidFen": 0,
+            "costHighFen": 0,
+            "actualRatePct": null,
+            "actualFlagCode": ""
+          }
+        },
+        "truncated": false,
+        "client_request_id": ""
+      }
+    }
+  }
+}

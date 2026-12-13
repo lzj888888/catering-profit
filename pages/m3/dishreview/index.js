@@ -21,8 +21,10 @@ const { parsePastedText, detectColumnsByHeader, validateRows } = require('../../
 //   为什么：`dataAdapter.js::listAll` 明文要求调用方把「已到读取上限、可能不全」透传到**用户面前**
 //   （可见降级），服务端照做了、前端此前零消费 ⇒ 超上限时静默少行。见 `utils/dataHealth.js` 头注。
 const dh = require('../../../utils/dataHealth.js');
-// R615 M3 决策台：把复盘出参组织成「该动哪道菜」（纯函数，零云函数改动）
-const M3D = require('../../../utils/m3Decision.js');
+// 🔴 R914：本页原先 require 了 `utils/m3Decision.js`（R615 决策台）。
+//   R913j 删掉决策块后，本页对该模块的**唯一**调用点（load 里的 buildDishDecision）成了死算，
+//   R914 已把那段一并删除 ⇒ 这里也不再需要它（该模块仍被外卖页用于 buildTakeawayWaterfall，
+//   故只删本页引用，不动模块本身）。
 // 🔴 R307：占比拆分参考榜（纯函数）—— 外卖销量拿不到时的**轻量补位**，见模块头注（含三条铁律）
 
 const fenYuan = (fen) => (Number(fen) || 0) / 100;
@@ -130,6 +132,18 @@ Page({
       decInsNoDishes: TERMS.card.decInsNoDishes,
       decInsNoMargin: TERMS.card.decInsNoMargin,
       decFreeNote: TERMS.card.decFreeNote,
+      // 🔴🔴 R914（真机报障：「打开菜单分析就弹系统异常」）—— **别再往这里加函数**。
+      //   `decRestText` 是函数（{n} → 「还有 N 条」），R804 起就在 load() 里被调用：
+      //     `restText: decActions.length > 2 ? TT.decRestText(decActions.length - 2) : ''`
+      //   但本白名单**从来没注册它** ⇒ 决策动作 > 2 条（真实数据必达）就抛
+      //     `TypeError: TT.decRestText is not a function`
+      //   ⚠️ 为什么藏了这么久：抛错被 init/load 的 catch 接住 → `api.toastError(e)` 拿不到 code
+      //     → `msgOf(undefined)` 兜底「系统异常，请稍后重试」。而**空数据时 decActions=0，这行根本不执行**
+      //     ⇒ 只有"真导了销量、真算出动作"的店才崩 —— 空态自测与门禁都碰不到。
+      //   🔴 第一次修法错了（把它注册进 `t:{}`）：`data` 会走 JSON 序列化传给渲染层，
+      //     **函数在这一步就被丢掉** ⇒ 注册了照样是 undefined（本仓实测：改完复跑仍报同一句）。
+      //   ⇒ 正解：**函数型文案不进 data**，在 load() 里直接从单源 `TERMS` 取。见下方 restText 处。
+      //   ⇒ 判据已固化为守卫 `tools/check_dishreview_tmap.js`：data.t 只许放**字符串**。
       reviewThreshold: TERMS.card.reviewThreshold,
       reviewThresholdHint: TERMS.card.reviewThresholdHint,
       reviewUnmatched: TERMS.card.reviewUnmatched,
@@ -358,7 +372,22 @@ Page({
   onShow() {
     this._alive = true;
     if (this.data.locked) { this.init(); return; }   // 从付费弹窗返回后重试
-    if (this._shown) this.load();
+    // 🔴🔴 R914（第二个真机症状：**点导入数据后页面只剩标题、下方全白**）：
+    //   原来这里是裸的 `this.load()` —— 既没 catch 也没 finally。
+    //   而 `loading:false` **只在 load() 走到底的 setData 里**设置（见 load 末尾），
+    //   容器又是 `<view wx:if="{{!loading}}">` ⇒ load() 一旦抛错，loading 永远停在 true，
+    //   **整块内容都不渲染**，老板看到的正是"上面有标题、下面一片白"。
+    //   本次真凶（TT.decRestText）恰好就在有数据的路径上，所以「一导入就白屏」完全对得上。
+    //   ⇒ 两条一起补：① 这里兜住异常并复位 loading（让错误可见、页面不死锁）
+    //              ② 根因在 load() 内修（函数型文案直取 TERMS，见 restText 处）
+    //   ⚠️ 别只修根因不修这条：任何**下一次** load() 抛错都会重演同款白屏，
+    //     而白屏是所有症状里最难查的（没有任何提示，用户只会说"页面坏了"）。
+    if (this._shown) {
+      this.load().catch((e) => {
+        this.setData({ loading: false });
+        api.toastError(e);
+      });
+    }
     this._shown = true;
   },
 
@@ -890,52 +919,18 @@ Page({
     }));
     const totals = this.fmtTotals(d.totals);
 
-    // ===== R615 M3 决策台：该动哪道菜 =====
-    //   分界线用本店当月**中位数**；菜数 <10 或营收覆盖 <60% 只给原因、不给动作；
-    //   免费档后端本就不下发毛利 ⇒ 只给销量结构，绝不拿「营收 − 0 成本」凑毛利。
-    const decRows = ((isFree ? d.free_top : d.dine_in) || []).map((x) => ({
-      name: x.name || x.dish_key || '',
-      qty: Number(x.qty) || 0,
-      amountFen: Number(x.amountFen) || 0,
-      totalCostFen: x.totalCostFen == null ? null : Number(x.totalCostFen),
-      grossFen: x.grossFen == null ? null : Number(x.grossFen),
-    }));
-    const decUnmatchedAmount = unmatchedSorted.reduce((s, x) => s + (Number(x.amountFen) || 0), 0);
-    const decRaw = M3D.buildDishDecision({
-      rows: decRows, unmatchedAmountFen: decUnmatchedAmount, tier: isFree ? 'free' : 'full',
-    });
-    const TT = this.data.t;
-    const decFill = (tpl, map) => String(tpl || '').replace(/\{(\w+)\}/g,
-      (m, k) => (map[k] == null ? '' : String(map[k])));
-    const decInsText = !decRaw.insufficient ? '' : decFill(
-      decRaw.reason === 'few_dishes' ? TT.decInsFew
-        : decRaw.reason === 'low_coverage' ? TT.decInsCoverage
-          : decRaw.reason === 'no_dishes' ? TT.decInsNoDishes : TT.decInsNoMargin,
-      { n: decRaw.dishCount, pct: decRaw.coveragePct == null ? '—' : decRaw.coveragePct });
-    const decActions = (decRaw.actions || []).map((a) => {
-      if (a.kind === 'cut') return { kind: a.kind, kindText: TT.decKindCut, name: a.name,
-        text: decFill(TT.decCutText, { loss: fmtYuan(a.lossFen), cost: fmtYuan(a.costFen) }) };
-      if (a.kind === 'raise') return { kind: a.kind, kindText: TT.decKindRaise, name: a.name,
-        text: decFill(TT.decRaiseText, { margin: a.marginPct, gain: fmtYuan(a.gainFen) }) };
-      if (a.kind === 'bundle') return { kind: a.kind, kindText: TT.decKindBundle, name: a.name,
-        text: decFill(TT.decBundleText, { gross: fmtYuan(a.grossFen) }) };
-      return { kind: a.kind, kindText: TT.decKindPush, name: a.name,
-        text: decFill(TT.decPushText, { gross: fmtYuan(a.grossFen), share: a.sharePct == null ? '—' : a.sharePct }) };
-    });
-    const decision = {
-      insufficient: !!decRaw.insufficient,
-      insufficientText: decInsText,
-      free: !!decRaw.free,
-      freeNote: decRaw.free ? TT.decFreeNote : '',
-      medianLine: decRaw.insufficient ? '' : decFill(TT.decMedianLine, {
-        qty: decRaw.medianQty == null ? '—' : decRaw.medianQty,
-        margin: decRaw.medianMarginPct == null ? '—' : decRaw.medianMarginPct,
-      }),
-      // 🔴 R804：与诊断页同构 —— 默认露 2 条，其余折叠（重算时复位收起）
-      actions: decActions.slice(0, 2),
-      restActions: decActions.slice(2),
-      restText: decActions.length > 2 ? TT.decRestText(decActions.length - 2) : '',
-    };
+    // 🔴🔴 R914：**整段「R615 M3 决策台：该动哪道菜」计算已删除** —— 它是 R913j 的漏改残留。
+    //   R913j（李老师：简单）删掉了 wxml 里的决策块，提交说明也写了「清 decision/decRestOpen 死字段」，
+    //   但**只清了 data 字段、没清这段计算** ⇒ 每次 load() 仍白算一遍 M3D.buildDishDecision，
+    //   算出的 `decision` 对象**从未进 setData、wxml 里零引用**（本行上方 30 行内可自证）。
+    //   ⇒ 后果不是"浪费算力"这么轻，而是它成了本次真机 P0 的**唯一现场**：
+    //     `restText: decActions > 2 ? TT.decRestText(...)` 抛 TypeError ⇒ 被 catch 兜成「系统异常」，
+    //     而这段代码**产出的东西一行都没被用过** —— 白算、白崩、还躲过了删块时的审查。
+    //   ⇒ 处置：整段删除（含 M3D 在本页的唯一引用点）。
+    //   ⚠️ 别把它"修好"重新接回页面：四象限每格已带 action，两者同一分界口径（本店中位数）
+    //      ⇒ 同时给等于让老板看两遍同一句建议（李老师 R913j 的原判定，此处不改判）。
+    //   ⚠️ `utils/m3Decision.js` 本身仍在用（外卖页 buildTakeawayWaterfall），别顺手删文件；
+    //     守卫 `tools/check_m3_decision.js` 的 A-②/A-③ 已改为「不再渲染」口径，与本删除一致。
 
     // ===== R255：「已关联菜品」列表（**解除入口**）=====
     //   为什么必须有这一块：**关联成功后该菜会从 unmatched 变 ranked** ⇒ 未匹配清单里没有它了。

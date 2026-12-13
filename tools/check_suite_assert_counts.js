@@ -147,6 +147,10 @@ const CASES = [
   // 🔴 R913v：四象限极端边界（最严审计固化）—— 33 条（跨年/0销量/负毛利/1000道菜/免费档/成本0）
   { key: 'check_dishreview_edge', rel: 'tools/check_dishreview_edge.js' },
   { key: 'check_dishreview_candidates', rel: 'tools/check_dishreview_candidates.js' },   // 16 条（含 R913ae 看板 5 条）
+  // 🔴 R914：`data.t` 白名单只能放字符串 + 函数型文案必须直取 TERMS（7 条，含变异回灌）。
+  //   真机血案：`TT.decRestText is not a function` 被 catch 兜成「系统异常」，
+  //   且只在「有数据 + 决策动作 > 2 条」时触发 ⇒ 空态自测全绿也照样崩（藏了很久）。
+  { key: 'check_dishreview_tmap', rel: 'tools/check_dishreview_tmap.js' },
   { key: 'check_tabbar', rel: 'tools/check_tabbar.js' },
   // R896j：净料成本的单位词必须随原料计量族（重量→克 / 体积→毫升 / 计数→个）。
   //   李老师实测「生抽最终单位是毫升，结果变成克」—— 改前所有文案硬写「元/克」。
