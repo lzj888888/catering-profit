@@ -140,6 +140,30 @@
       nd ? nd('2026-06-12~2026-07-15') : '(抽不到函数)');
     check('G5 单日不被误判成区间（防误拦正常表）',
       !!isRange && isRange('2026-06-12') === false && isRange('20260612') === false && isRange('6月12日') === false);
+
+  // 🔴 R913z（李老师：表头名称在不同表格里可能不一致）：别名扩充后
+  //   ① 老板真实写法（品名/菜名/产品名称/份数/营业额…）必须认得出
+  //   ② 不能把费用表/库存表/营收日报误吞成菜品销售表（这是扩别名最大的风险）
+  {
+    const Module2 = require('module');
+    const origLoad = Module2._load;
+    Module2._load = function (req) { if (req === 'xlsx') return { read: () => ({}), utils: {} }; return origLoad.apply(this, arguments); };
+    let svc = null;
+    try { svc = require(path.join(ROOT, 'cloudfunctions/importSalesBill/service.js')); } catch (e) { svc = null; }
+    Module2._load = origLoad;
+    const mx = (hdr) => ({ sheets: { s: { rows: [hdr, [], hdr] } } });
+    const C = svc ? svc.DISH_SHAPES.C : null;
+    const shapeOf = (hdr) => (svc ? svc.detectDishMatrix(mx(hdr)).shape : null);
+    check('G6 表头变体识别：品名/菜名/产品名称 三种写法都认成菜品销售表',
+      !!svc && shapeOf(['日期', '品名', '销量', '总销售额']) === C
+        && shapeOf(['日期', '菜名', '销售量', '营业额']) === C
+        && shapeOf(['日期', '产品名称', '份数', '销售金额']) === C);
+    check('G7 别名不许误吞：费用表 / 库存表 / 营收日报 都不能被认成菜品销售表',
+      !!svc && shapeOf(['日期', '费用类型', '金额']) !== C
+        && shapeOf(['日期', '原料', '数量', '单价']) !== C
+        && shapeOf(['日期', '班次', '现金', '微信']) !== C);
+    check('G8 原标准列名不回归', !!svc && shapeOf(['日期', '商品名称', '销量', '销售额']) === C);
+  }
   }
 
   console.log('\n===== R885 粘贴导入守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
