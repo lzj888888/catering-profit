@@ -164,6 +164,21 @@
 .menu-fallback { margin: 20rpx 0 12rpx; font-size: 28rpx; color: #776C5E; line-height: 1.5; }
 .menu-done { margin-top: 16rpx; font-size: 28rpx; color: #3B6D11; line-height: 1.5; }
 
+/* ===== R915 导入前预览 =====
+   底色用暖黄（#FFF9F2，与四象限候选池同族）—— 它是「插在流程里的一步」，
+   不是错误提示（红）也不是成功（绿），不能让人误判。
+   字号一律 ≥28rpx：老板在手机上开张表就要看，不给他放大。 */
+.menu-pv { margin-top: 20rpx; padding: 22rpx; background: #FFF9F2;
+  border: 2rpx solid #F0D9B5; border-radius: 10rpx; }
+.menu-pv-title { font-size: 30rpx; font-weight: 600; color: #2C2C2A; margin-bottom: 12rpx; }
+.menu-pv-line { font-size: 28rpx; color: #3A3A38; line-height: 1.6; }
+.menu-pv-names { margin-top: 6rpx; font-size: 28rpx; color: #8A5A2B; line-height: 1.5; }
+.menu-pv-warn { margin-top: 10rpx; font-size: 28rpx; color: #A2410B; line-height: 1.5; }
+.menu-pv-ok { margin-top: 10rpx; font-size: 28rpx; color: #3B6D11; line-height: 1.5; }
+/* 两个按钮竖排：手机上并排会挤成"确认导"「再看看」，点错代价不可逆 */
+.menu-pv-btns { margin-top: 18rpx; }
+.menu-pv-btns .btn { margin-top: 12rpx; }
+
 /* 🔴 R913k：两条导入通道的分隔（「或者」），让顺序一目了然 */
 .menu-or { display: flex; align-items: center; margin: 22rpx 0 14rpx; }
 .menu-or-line { flex: 1; height: 2rpx; background: #E6E3D8; }

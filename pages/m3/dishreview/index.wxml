@@ -38,12 +38,35 @@
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
       <textarea class="menu-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
                 placeholder="{{t.reviewPastePh}}" maxlength="-1" auto-height />
-      <button class="btn primary" bindtap="onMenuImport" disabled="{{importBusy}}">{{t.menuImportBtn}}</button>
+      <button class="btn primary" bindtap="onMenuImport" disabled="{{importBusy || pvBusy}}">{{pvBusy ? t.menuPvBusy : t.menuImportBtn}}</button>
       <view class="menu-or"><text class="menu-or-line"></text><text class="menu-or-t">{{t.menuOr}}</text><text class="menu-or-line"></text></view>
-      <button class="btn ghost" bindtap="onMenuChooseFile" disabled="{{importBusy}}">{{t.menuChooseFile}}</button>
+      <button class="btn ghost" bindtap="onMenuChooseFile" disabled="{{importBusy || pvBusy}}">{{t.menuChooseFile}}</button>
       <view class="menu-fallback">{{t.menuFallback}}</view>
       <view class="warn" wx:if="{{importErrText}}">{{importErrText}}</view>
+      <view class="warn" wx:if="{{pvErrText}}">{{pvErrText}}</view>
       <view class="menu-done" wx:if="{{importDoneText}}">{{importDoneText}}</view>
+
+      <!-- ===== R915 导入前预览（李老师 2026-12-13）=====
+           为什么要有：原来点一下直接落库，表和成本卡对不上要等导完才在「未匹配」里看到，
+           老板会以为"系统把数据弄丢了"。现在先摆出这张表会带来什么，看清楚再导。
+           🔴 三段必须都在：几行几天（规模）· 几行没卡（后果）· 会不会覆盖（不可逆）
+           ⚠️ 文案全部在 js 里拼好（scaleText/matchText/coverText/goText）——
+              wxml 不做 `{n}` 替换，占位符会原样漏到屏幕上 -->
+      <view class="menu-pv" wx:if="{{pv}}">
+        <view class="menu-pv-title">{{t.menuPvTitle}}</view>
+        <view class="menu-pv-line">{{pv.scaleText}}</view>
+        <view class="menu-pv-line" wx:if="{{pv.from && pv.to && pv.from !== pv.to}}">{{pv.from}} 至 {{pv.to}}</view>
+        <view class="menu-pv-line">{{pv.matchText}}</view>
+        <view class="menu-pv-names" wx:if="{{pv.namesText}}">{{pv.namesText}}</view>
+        <view class="menu-pv-warn" wx:if="{{pv.missingWarn}}">{{pv.missingWarn}}</view>
+        <!-- 覆盖：不可逆的那件事，必须显眼 -->
+        <view class="menu-pv-warn" wx:if="{{pv.isCover}}">{{pv.coverText}}</view>
+        <view class="menu-pv-ok" wx:else>{{pv.coverText}}</view>
+        <view class="menu-pv-btns">
+          <button class="btn primary" bindtap="onMenuConfirm" disabled="{{importBusy}}">{{pv.goText}}</button>
+          <button class="btn ghost" bindtap="onMenuPvBack" disabled="{{importBusy}}">{{t.menuPvBack}}</button>
+        </view>
+      </view>
     </view>
 
     <!-- ===== R299：数据截断的**可见降级** =====

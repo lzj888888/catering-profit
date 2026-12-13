@@ -160,6 +160,23 @@ Page({
       menuImportBtn: TERMS.card.menuImportBtn,
       menuImportFail: TERMS.card.menuImportFail,
       menuImportDone: TERMS.card.menuImportDone,
+      // 🔴 R915：导入前预览文案。全部是**字符串**（本白名单只许字符串，见 tools/check_dishreview_tmap.js）。
+      menuPvTitle: TERMS.card.menuPvTitle,
+      menuPvRows: TERMS.card.menuPvRows,
+      menuPvDays: TERMS.card.menuPvDays,
+      menuPvOneDay: TERMS.card.menuPvOneDay,
+      menuPvRange: TERMS.card.menuPvRange,
+      menuPvMatched: TERMS.card.menuPvMatched,
+      menuPvMissing: TERMS.card.menuPvMissing,
+      menuPvMissingList: TERMS.card.menuPvMissingList,
+      menuPvMissingMore: TERMS.card.menuPvMissingMore,
+      menuPvMissingWarn: TERMS.card.menuPvMissingWarn,
+      menuPvCover: TERMS.card.menuPvCover,
+      menuPvCoverNone: TERMS.card.menuPvCoverNone,
+      menuPvGo: TERMS.card.menuPvGo,
+      menuPvBack: TERMS.card.menuPvBack,
+      menuPvBusy: TERMS.card.menuPvBusy,
+      menuPvFailed: TERMS.card.menuPvFailed,
       reviewPastePh: TERMS.card.reviewPastePh,
       reviewUnmatchedHint: TERMS.card.reviewUnmatchedHint,
       reviewGoMap: TERMS.card.reviewGoMap,
@@ -271,6 +288,15 @@ Page({
     importBusy: false,
     importErrText: '',
     importDoneText: '',
+    // 🔴 R915：导入前预览（李老师 2026-12-13）。
+    //   为什么要有：原来「点一下 = 直接落库」，表和成本卡对不上要等导完才在「未匹配」里看到，
+    //   老板会以为"系统把数据弄丢了"。现在改成两段式：先拿预览 → 看清楚 → 点「确认导入」才写。
+    //   数据来源：云端 `importSalesBill` 在 `confirm=false` 时就返回 existing/cardCheck/preview，
+    //   前端此前一直没接（R883 就做好了，废着没用）。这里接上，**不新增云函数**。
+    //   pv = null 表示"还没预览"；非 null 表示"已识别，等着确认"。
+    pv: null,          // { rows, days, from, to, matched, missing[], missingMore, existing }
+    pvBusy: false,
+    pvErrText: '',
     // 已导过账单时导入区默认收起，点底部「补导销量表」就地展开（不跳页）
     menuImportOpen: false,
     // R299：本页是否有**已被服务端标记为「已达读取上限」**的读取（复盘榜 / 成本卡 / 账单任一）。
@@ -1306,7 +1332,7 @@ Page({
     this.setData({ importPasteText: (e && e.detail && e.detail.value) || '', importErrText: '' });
   },
   async onMenuImport() {
-    if (this.data.importBusy) return;
+    if (this.data.importBusy || this.data.pvBusy) return;
     const text = (this.data.importPasteText || '').trim();
     if (!text) { this.setData({ importErrText: '请先粘贴表格内容' }); return; }
     const matrix = parsePastedText(text);
@@ -1326,11 +1352,112 @@ Page({
     // 归一成云端要的 4 列 + 表头（与外卖页 onParsePaste 同口径，platform='pos' 堂食）
     const rows = [['日期', '商品名称', '销量', '销售额']].concat(
       checked.valid.map((r) => [r.date || '', r.name, String(r.qty), String(r.amountFen / 100)]));
-    // 🔴 R913r（李老师：覆盖丢数据要提示）：云端是「整段替换」语义 ——
-    //   实测：12-05 原有 9 行，再导一张只含 1 行的 12-05 表 ⇒ 那天只剩 1 行。
-    //   老板很可能以为自己在「补一道菜」，实际把整天替换了。所以**落库前先看一眼**。
+    this._pendingRows = rows;                       // 确认落库时复用，不重解析
+    this._pendingMatrix = { rows };
+    this._pendingFileID = null;                    // 🔴 R915b：粘贴通道开工 ⇒ 清掉文件通道的暂存，防串通道
+    await this._runPreview({ action: 'paste_import', matrix: { rows }, platform: 'pos' }, checked);
+  },
+
+  // 🔴 R915：第一段 —— 只预览，不落库（`confirm:false`）。
+  //   云端 R883 起就支持 confirm=false 返预览（existing / cardCheck / preview），前端此前没接。
+  //   为什么要两段：老板"以为自己补一道菜、实际把整天替换了"这类事故，只要落库前把
+  //   「几行 / 几天 / 几行没卡 / 会覆盖多少」摆出来就能挡住，代价只是多看一眼。
+  async _runPreview(callData, localChecked) {
+    this.setData({ pvBusy: true, pvErrText: '', pv: null, importErrText: '' });
+    try {
+      const res = await api.call('importSalesBill', Object.assign({ confirm: false }, callData));
+      if (this._alive === false) return;
+      const p = (res && res.preview) || null;
+      // 表认不出（diagnosis）/ 没有 preview ⇒ 退回原报错语义，别假装预览成功
+      if (!res || res.diagnosis || !p) {
+        this.setData({ pvBusy: false, pv: null, pvErrText: TERMS.card.menuPvFailed,
+          importErrText: TERMS.card.menuImportFail });
+        return;
+      }
+      const rowsN = Number(p.totals && p.totals.rows) || (p.rows || []).length
+        || (localChecked && localChecked.valid.length) || 0;
+      const from = p.periodFrom || p.bizDate || '';
+      const to = p.periodTo || p.bizDate || '';
+      // 天数：优先用云端 granularity 口径；拿不到就按 localChecked.stats.days（粘贴通道本地就有）
+      let days = Number(p.granularity && p.granularity.days) || 0;
+      if (!days && localChecked && localChecked.stats) days = Number(localChecked.stats.days) || 0;
+      if (!days && from && to && from === to) days = 1;
+      const cc = res.cardCheck || {};
+      const total = Number(cc.total) || 0;
+      const matched = Number(cc.matched) || 0;
+      const missing = Array.isArray(cc.missing) ? cc.missing : [];
+      const ex = res.existing || null;
+      const missingN = Math.max(0, total - matched);
+
+      // 🔴 文案在这里拼好再进 data（wxml 不做字符串替换，`{n}` 不会被填）。
+      const fill = (tpl, map) => String(tpl || '').replace(/\{(\w+)\}/g,
+        (m, k) => (map[k] == null ? '' : String(map[k])));
+      const scaleText = fill(TERMS.card.menuPvRows, { n: rowsN })
+        + (days > 1 ? fill(TERMS.card.menuPvDays, { d: days })
+          : days === 1 ? fill(TERMS.card.menuPvOneDay, { d: days }) : '');
+      const matchText = fill(TERMS.card.menuPvMatched, { ok: matched })
+        + (missingN > 0 ? fill(TERMS.card.menuPvMissing, { bad: missingN }) : '');
+      const namesText = missing.length
+        ? fill(TERMS.card.menuPvMissingList, { names: missing.slice(0, 5).join('、') })
+          + (missing.length > 5 ? fill(TERMS.card.menuPvMissingMore, { n: missing.length - 5 }) : '')
+        : '';
+      const coverText = (ex && Number(ex.rows) > 0)
+        ? fill(TERMS.card.menuPvCover, { n: Number(ex.rows) })
+        : TERMS.card.menuPvCoverNone;
+      const goText = fill(TERMS.card.menuPvGo, { n: rowsN });
+
+      this.setData({
+        pvBusy: false,
+        pv: {
+          rows: rowsN,
+          days: days,
+          from: from,
+          to: to,
+          matched: matched,
+          total: total,
+          missingN: missingN,
+          missing: missing.slice(0, 5),
+          scaleText: scaleText,
+          matchText: matchText,
+          namesText: namesText,
+          coverText: coverText,
+          goText: goText,
+          isCover: !!(ex && Number(ex.rows) > 0),
+          missingWarn: missingN > 0 ? TERMS.card.menuPvMissingWarn : '',
+        },
+      });
+    } catch (err) {
+      if (this._alive === false) return;
+      // 预览失败不该把老板卡死：允许他直接导（老路还在），只是少了这一眼
+      this.setData({ pvBusy: false, pv: null,
+        pvErrText: (err && err.msg) || TERMS.card.menuPvFailed });
+    }
+  },
+
+  // 放弃预览（「再看看 / 改一改」）
+  onMenuPvBack() {
+    // 🔴 R915b：两条通道的暂存一起清 —— 不清的话，下次"粘贴导入"会顶着上一张表的 fileID 走文件通道
+    this._pendingFileID = null;
+    this.setData({ pv: null, pvErrText: '' });
+  },
+
+  // 🔴 R915 第二段 —— 老板看过预览、点「确认导入」才真正落库（`confirm:true`）。
+  //   ⚠️ 覆盖二次确认（R913r 的弹窗）**保留不动**：预览卡是"先看",弹窗是"最后一道闸"。
+  //     两道都留不是重复 —— 预览卡说的是"你想导的这张表长什么样"，
+  //     弹窗说的是"点下去的那一刻，库里这些行会消失"。后者不可逆，必须单独点头。
+  //   🔴 R915b：预览卡只有**一颗**确认按钮（老板眼里不该出现"两条通道两个按钮"），
+  //     所以它必须自己按通道分发：有 `_pendingFileID` ⇒ 走选文件通道，否则走粘贴通道。
+  //     （漏了分发就会出现：选文件 → 点确认 → 报"导入失败"，因为粘贴通道的 rows 是空的。）
+  async onMenuConfirm() {
+    if (this.data.importBusy) return;
+    if (this._pendingFileID) return this.onMenuConfirmFile();
+    const rows = this._pendingRows;
+    const matrix = this._pendingMatrix;
+    if (!rows) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
+
+    // R913r：覆盖前再问一次（口径同旧逻辑，按「导入日期 ∩ 库里已有 pos 账单」）
     const importDates = [];
-    checked.valid.forEach((r) => { if (r.date && importDates.indexOf(r.date) < 0) importDates.push(r.date); });
+    rows.slice(1).forEach((r) => { const d = String(r[0] || ''); if (d && importDates.indexOf(d) < 0) importDates.push(d); });
     const clash = (this.data.bills || []).filter((b) => String(b.platform || 'pos') === 'pos'
       && importDates.indexOf(String(b.biz_date || '')) >= 0);
     if (clash.length) {
@@ -1341,18 +1468,19 @@ Page({
         content: TERMS.card.menuCoverBody
           .replace('{d}', dList + (clash.length > 3 ? ' 等' : ''))
           .replace('{n}', String(totalRows))
-          .replace('{m}', String(checked.valid.length)),
+          .replace('{m}', String(rows.length - 1)),
         confirmText: TERMS.card.menuCoverOk,
         cancelText: TERMS.card.menuCoverCancel,
         success: (r2) => res2(!!r2.confirm), fail: () => res2(false),
       }));
-      if (!goOn) { this.setData({ importBusy: false }); return; }
+      if (!goOn) return;
     }
+
     this.setData({ importBusy: true, importErrText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
       const res = await api.call('importSalesBill', {
-        action: 'paste_import', matrix: { rows }, platform: 'pos', confirm: true,
+        action: 'paste_import', matrix: matrix, platform: 'pos', confirm: true,
       });
       wx.hideLoading();
       // 🔴 AUDIT-G1：云端「表认不出/缺列」走 ok 通道回 {diagnosis}（不抛错！api.js 只 throw code≠SUCCESS）。
@@ -1363,10 +1491,11 @@ Page({
       }
       this.setData({
         importBusy: false, importPasteText: '', importPasteMatrix: null,
-        importRows: res.written,
+        importRows: res.written, pv: null, pvErrText: '',
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
         importFileID: '',
       });
+      this._pendingRows = null; this._pendingMatrix = null;
       // 导完就地刷新：load() 会重算四象限 + 账单清单（看清有没有未匹配）
       await this.load();
     } catch (err) {
@@ -1405,7 +1534,28 @@ Page({
         new Promise((_, rej) => setTimeout(() => rej({ msg: TERMS.card.menuUploadTimeout }), 30000)),
       ]);
       if (this._alive === false) return;                 // 页面已卸载 ⇒ 不许再 setData
-      const res = await api.call('importSalesBill', { fileID: up.fileID, platform: 'pos', confirm: true });
+      // 🔴 R915：选文件通道也走预览 —— 上传后先 `confirm=false` 拿预览，不直接落库。
+      //   两条通道口径必须一致（用户不该因为"选了文件"就少看一眼）。
+      //   文件已上传（有 fileID），确认时直接复用它，**不重复上传**。
+      this._pendingFileID = up.fileID;
+      wx.hideLoading();
+      this.setData({ importBusy: false });
+      await this._runPreview({ fileID: up.fileID, platform: 'pos' }, null);
+      return;
+    } catch (err) {
+      wx.hideLoading();
+      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail });
+    }
+  },
+  // 🔴 R915：选文件通道的「确认导入」（复用已上传的 fileID，不重复上传）
+  async onMenuConfirmFile() {
+    if (this.data.importBusy) return;
+    const fileID = this._pendingFileID;
+    if (!fileID) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
+    this.setData({ importBusy: true, importErrText: '' });
+    wx.showLoading({ title: TERMS.ui.loading, mask: true });
+    try {
+      const res = await api.call('importSalesBill', { fileID: fileID, platform: 'pos', confirm: true });
       if (this._alive === false) return;
       wx.hideLoading();
       // 🔴 AUDIT-G1（同粘贴通道）：diagnosis / 无 written ⇒ 一行没进，绝不报成功
@@ -1414,9 +1564,10 @@ Page({
         return;
       }
       this.setData({
-        importBusy: false, importFileID: '',
+        importBusy: false, importFileID: '', pv: null, pvErrText: '',
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
       });
+      this._pendingFileID = null;
       await this.load();
     } catch (err) {
       wx.hideLoading();

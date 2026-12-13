@@ -3461,6 +3461,34 @@ const TERMS = {
     menuFileTooBigBody: '超过 10MB 传不上去。请把表另存成 csv，或用上面的「粘贴」方式（打开表格选中区域复制即可）',
     menuUploadTimeout: '上传超时，请检查网络后重试，或改用粘贴方式',
     menuImportDone: '已导入 {n} 行，四象限在下面。',
+
+    // ===== R915 导入前预览（李老师 2026-12-13：落库前先说清"这张表会带来什么"）=====
+    // 为什么要做：原来点下去**直接落库**，表和成本卡对不上要等导完才在「未匹配」里看到，
+    //   老板会以为"系统把数据弄丢了"。现在先给一张预览卡，看清楚再决定导不导。
+    // 口径来源：云端 `importSalesBill` 在 `confirm=false` 时**本来就返回** existing/cardCheck/preview
+    //   （`index.js:697` 堂食 · `:830` 外卖），前端此前一直没接 ⇒ 等于把现成能力废着。
+    menuPvTitle: '导入前先看一眼',
+    // 几行 / 几天（{n} 行、{d} 天；单日表不显示"共 1 天"）
+    menuPvRows: '共 {n} 行',
+    menuPvDays: '，跨 {d} 天',
+    menuPvOneDay: '，就这 {d} 天',
+    menuPvRange: '（{a} 至 {b}）',
+    // 菜名匹配：「{ok} 行能对上成本卡」；有不匹配时追加下一句
+    menuPvMatched: '{ok} 行能对上成本卡',
+    menuPvMissing: '，{bad} 行对不上',
+    // 对不上时的明细（最多列 5 个名字，多了说"等 N 个"）
+    menuPvMissingList: '对不上的：{names}',
+    menuPvMissingMore: '等 {n} 个',
+    // 对不上会造成什么（必须说清后果，不能只报数）
+    menuPvMissingWarn: '这些菜没有成本卡，能进销量排行，但算不出毛利、进不了四象限。',
+    // 覆盖警告（与 menuCoverBody 不同：这里是预览卡里的常驻提示，不弹窗）
+    menuPvCover: '⚠️ 这段时间已经有 {n} 行数据，导入会替换它们（不是追加）。',
+    menuPvCoverNone: '这段时间还没有数据，是新增。',
+    // 按钮
+    menuPvGo: '确认导入 {n} 行',
+    menuPvBack: '再看看 / 改一改',
+    menuPvBusy: '正在识别…',
+    menuPvFailed: '没能读出预览，可以直接导入或换个表试试。',
     // R913i：就地导入粘贴框占位（示例直接给四列，老板照着贴）
     reviewPastePh: '日期\t商品名称\t销量\t销售额\n2026-12-01\t红烧肉\t30\t300\n2026-12-02\t红烧肉\t28\t280',
     reviewUnmatchedHint: '以下菜品未匹配到成本卡，无法计算毛利。请点「去映射」或新建成本卡。',
