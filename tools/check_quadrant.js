@@ -254,10 +254,16 @@ const PART_CAT = [
 ];
 const qPart = build(PART_CAT);
 const sumPart = qPart.cells.reduce((s2, c) => s2 + c.count, 0);
-check('H-⑥ 🔴 混合类目 ⇒ 未归类的 1 道不进四格（四格合计 6 道，不是 7）',
-  sumPart === 6 && qPart.unclassifiedCount === 1, `四格 ${sumPart} / 未归类 ${qPart.unclassifiedCount}`);
+// 🔴 R913ab（李老师问「有的菜单没分凉菜热菜呢」）：口径**反过来了**。
+//   原来是「未归类的不进四格」—— 实测他 27 张成本卡只有 3 张填了品类（89% 空），
+//   这条旧规则等于让大部分菜在图里消失（静默丢数据）。
+//   现在：未归类的合成「其他」组，按该组自身中位数单独算分界，**仍然进四格**。
+check('H-⑥ 🔴 混合类目 ⇒ 未归类的 1 道**并入「其他」组进四格**（四格合计 7 道，不是 6）',
+  sumPart === 7 && qPart.unclassifiedCount === 1, `四格 ${sumPart} / 未归类 ${qPart.unclassifiedCount}`);
+check('H-⑥c 分了品类且还有其他组 ⇒ scope 标成 by_category_with_rest',
+  qPart.scope === 'by_category_with_rest', String(qPart.scope));
 check('H-⑥b 未归类必须说出来并带菜名，不许静默吞掉',
-  typeof qPart.unclassifiedText === 'string' && qPart.unclassifiedText.indexOf('没填类目') >= 0,
+  typeof qPart.unclassifiedText === 'string' && qPart.unclassifiedText.indexOf('没填类目') >= 0 && qPart.unclassifiedText.indexOf('一起比') >= 0,
   String(qPart.unclassifiedText).slice(0, 30));
 
 // ===== I. R783：类目缺失的出口 + 纯外卖店文案（页面层，源码级）=====

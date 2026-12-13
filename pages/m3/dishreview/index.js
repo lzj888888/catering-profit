@@ -545,6 +545,14 @@ Page({
       groups = [valid];
       scope = 'whole_shop';
       unclassified = [];            // 全店比时所有菜都参与，不存在"没归类"
+    } else if (unclassified.length > 0) {
+      // 🔴 R913ab（李老师问「有的菜单没分凉菜热菜呢」）：不够 3 道的品类 / 没填品类的菜，
+      //   原来**不进四格** —— 实测他 27 张卡只有 3 张填了品类（89% 空），
+      //   等于大部分菜在图里根本看不见，这是"静默丢数据"。
+      //   改成：合成「其他」组，按全店口径（该组自身的中位数）单独算一次分界，仍然进图。
+      //   ⚠️ 不并进某个具体品类 —— 那会拿凉菜的尺子量热菜。
+      groups = catGroups.concat([unclassified]);
+      scope = 'by_category_with_rest';
     } else {
       groups = catGroups;
       scope = 'by_category';
@@ -679,12 +687,18 @@ Page({
       // 🔴 R782：四格是"按类目比"还是"全店一起比"—— 页面据此选说明文案，
       //   不再无条件印「主菜跟主菜比」（没填类目时那句话是假的）。
       scope,
-      scopeText: scope === 'by_category' ? TERMS.card.quadScopeCategory : TERMS.card.quadScopeWhole,
+      scopeText: scope === 'by_category'
+        ? TERMS.card.quadScopeCategory
+        : (scope === 'by_category_with_rest'
+          ? TERMS.card.quadScopeCatWithRest.replace('{n}', String(unclassified.length))
+          : TERMS.card.quadScopeWhole),
       // 🔴 R782：部分亏损的顶部警示（全亏时走上面的 all_loss 分支，不会到这）
       lossWarnText,
       // 🔴 R782：没进四格的菜（无类目 / 类目内不足 3 道）—— 单独列出来，不静默吞掉
       unclassifiedCount: unclassified.length,
       unclassifiedNames: unclassified.slice(0, 3).map((x) => x.name),
+      // 🔴 R913ab：这条文案的口径反了 —— 原来叫"没法参与分类比较"，现在它们**是参与了的**
+      //   （单独成「其他」组按全店口径比）。必须如实说，否则老板以为那几道还是没算。
       unclassifiedText: unclassified.length === 0 ? ''
         : TERMS.card.quadUnclassified
           .replace('{n}', String(unclassified.length))
