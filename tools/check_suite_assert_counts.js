@@ -110,7 +110,7 @@ const CASES = [
   { key: 'check_unit_family', rel: 'tools/check_unit_family.js' },   // 91 条（含 C1~C37 影子；R798 U-⑨~⑫ 原始录入留痕/防误报投影，R800 W 组两层损耗率口径R792 U 组 5 条，R793 U-⑥ 读侧透传+U-② 收紧，R794 U-⑦⑧ 提示单位词跟换算单位走：基准单位必须落库/回填优先/判跨族用基准单位；其余：含 C1~C37 影子；round152 加 ⑩~⑬ 与 C7~C12；round153 加 ⑭~⑳ 与 C13~C23；round155 加 ㉑~㉕/整包口径 与 C24~C37；R566 公式收归 units.js 后加「编辑页消费单源、无第二份实现」1 条）
   { key: 'check_list_query_limit', rel: 'tools/check_list_query_limit.js' }, // 22 条（R154：L1~L5 + S1~S3 + C1~C7 反恒真含替身正负样本；R157 加 L6/L7 + C8~C11：listAll 必须真的分页取全 + 调用点不得回退 list）
   { key: 'check_list_ux', rel: 'tools/check_list_ux.js' },               // 37 条（R156：L1~L6 + S1~S3 + C1~C6；R298 扩面：L6 通用正则+全仓扫描+剥注释，L6b 渲染源，C4b~C4f 互证）
-  { key: 'check_index_field_alignment', rel: 'tools/check_index_field_alignment.js' }, // 11 条（R157：L1 化石索引 + L2 锚点对齐 + L3 字段真在用 + S1~S3 + C1~C3 反恒真）
+  { key: 'check_index_field_alignment', rel: 'tools/check_index_field_alignment.js' }, // 16 条（含 R913ae 看板 5 条）（R157：L1 化石索引 + L2 锚点对齐 + L3 字段真在用 + S1~S3 + C1~C3 反恒真）
   { key: 'check_snapshot_fields', rel: 'tools/check_snapshot_fields.js' }, // 19 条（R144：L1 读侧全集 + L2 写侧全集 + L3 两读侧集合≡ + L4 fail-soft + L5 Controller + L6 validate 区间 + S1~S2 + C1~C3 反恒真）
   { key: 'check_paywall_coverage', rel: 'tools/check_paywall_coverage.js' }, // 40 条（2026-11-23 加 L9-⑨ 售后客服入口文案禁"开通"+反恒真：门禁全绿但订单页真显示「联系客服开通」，L9-③ 只扫 paywall 文案扫不到页面级入口；R746：G1 禁词扫描扩到 ERR/card + 反恒真；R159：L1 三单源解析 + L2 能力⊆放行 + L3 放行有文案 + L4 四字段非空 + L5 影子正负 + L6 云函数双向 + L7 自失效护栏；R213 修假绿：L6-② 改「穷尽分类」+4 条；R443 扩面：L8 改按页面配清单，外卖 15 下界保留 + 团购 8 下界新增 + L8-⑥ 跨页隔离反恒真，22 → 26）
   // 2026-11-24（R1 修复配套）：订单流水「跨函数字段/状态契约」守卫。
@@ -136,9 +136,9 @@ const CASES = [
   { key: 'selftest_m3_impact', rel: 'tools/selftest_m3_impact.js' }, // 17 条（M3.19：C-a/C-a2/C-b/dry-run）
 
   { key: 'selftest_bill_parse', rel: 'tools/selftest_bill_parse.js' }, // 70 条（批次 F 15 + R245 P1 京东串味 5 + P2~P6 京东两形态/取数/日期 17 + 平台枚举三副本 2 + R250 平台自动判定逐候选行试签名 14 + R253 D 段多平台同时命中 17）
-  { key: 'selftest_grade_gate', rel: 'tools/selftest_grade_gate.js' }, // 11 条（批次 F：甲级三门）
+  { key: 'selftest_grade_gate', rel: 'tools/selftest_grade_gate.js' }, // 16 条（含 R913ae 看板 5 条）（批次 F：甲级三门）
   // round181p 扩面：打包体积 / ignore 规则守卫同批纳入 —— 它的 S 段三道自失效护栏（扫描面非退化 / 关键入口在包内 / 匹配器四类正负样本互证）与 P-②「预算常量 < 微信硬上限」正是「非恒真」凭据；而 11 条删掉一批仍 > 0 ⇒ A0-② 的「通过数为 0」下界抓不到，只有 A2「声明 ≡ 实跑」能发现（与 round73 立本守卫的根因同族）。
-  { key: 'check_pack_size', rel: 'tools/check_pack_size.js' }, // 11 条（R182：S1~S3 + P-①~③ + G-①~④）
+  { key: 'check_pack_size', rel: 'tools/check_pack_size.js' }, // 16 条（含 R913ae 看板 5 条）（R182：S1~S3 + P-①~③ + G-①~④）
   { key: 'selftest_m3_per100g', rel: 'tools/selftest_m3_per100g.js' }, // 7 条（M3.31：A-d 锚点 975/876 + 反例 + findPreset 键名严格）
   { key: 'check_spec_per100g_identity', rel: 'tools/check_spec_per100g_identity.js' }, // 6 条（R141：P1 存在 + P2 全1 + P3 反恒真 + P4 unit_label + 反向×2）
   // R194 扩面：鉴权返回形状守卫同批纳入 —— 它的 G1/G6 两条扫描面下界护栏正是「非恒真」凭据；
@@ -146,7 +146,7 @@ const CASES = [
   { key: 'check_auth_guard_shape', rel: 'tools/check_auth_guard_shape.js' }, // 20 条（R835 +3 反短路；R194：G1 扫描面非退化 / G2 分支带 error / G3 无 ok()·fail() / G4 派生同形 / G5 锚点在场 / G6 调用点形状）
   // 🔴 R913v：四象限极端边界（最严审计固化）—— 33 条（跨年/0销量/负毛利/1000道菜/免费档/成本0）
   { key: 'check_dishreview_edge', rel: 'tools/check_dishreview_edge.js' },
-  { key: 'check_dishreview_candidates', rel: 'tools/check_dishreview_candidates.js' },   // 11 条
+  { key: 'check_dishreview_candidates', rel: 'tools/check_dishreview_candidates.js' },   // 16 条（含 R913ae 看板 5 条）
   { key: 'check_tabbar', rel: 'tools/check_tabbar.js' },
   // R896j：净料成本的单位词必须随原料计量族（重量→克 / 体积→毫升 / 计数→个）。
   //   李老师实测「生抽最终单位是毫升，结果变成克」—— 改前所有文案硬写「元/克」。
@@ -298,7 +298,7 @@ const CASES = [
   // D4（2026-10-27 拍板）：矩阵与单页管理费口径统一（manage 键，不再派生房租×占比）—— 19 条 = P4 + A6 + B3 + C4 + E2
   { key: 'check_m2_matrix_manage', rel: 'tools/check_m2_matrix_manage.js' }, // 19 条（P 前置 + A 键在空/填 + B 键缺失派生相异 + C 源锚锁 R533/单页收敛/删键回退 + E 自失效）
   // D6（2026-10-27 拍板）：透视表按人工过滤（fixLabor 生效，不再被覆盖）—— 11 条 = P2 + A4 + B1 + C2 + E2
-  { key: 'check_m2_matrix_pivot', rel: 'tools/check_m2_matrix_pivot.js' }, // 11 条（P 前置加载 + A 真实 buildPivot 按人工过滤/cells 两态相异 + B 回退第一档 + C 源锚锁 R534/删条件回退 + E 自失效）
+  { key: 'check_m2_matrix_pivot', rel: 'tools/check_m2_matrix_pivot.js' }, // 16 条（含 R913ae 看板 5 条）（P 前置加载 + A 真实 buildPivot 按人工过滤/cells 两态相异 + B 回退第一档 + C 源锚锁 R534/删条件回退 + E 自失效）
   { key: 'check_diag_engine', rel: 'tools/check_diag_engine.js' }, // 72 条（E/J/F/S 各组；R789 加 T 组 2 条：商圈/借贷枚举不许漏进 note —— 真机在「最该动的 3 件」里看到 heavy/slight_down）
   // 2-D 批次（2026-11-05）：M1 三字段 + A11 摊销三件套 + A20 补录通道 —— 32 条 = S2 + A7 + B7 + C4 + D9 + E1 + 下界自证 2
   { key: 'check_m1_extra_fields', rel: 'tools/check_m1_extra_fields.js' }, // 32 条（含 4 条反面断言：禁参考利润 / 禁 ?0 兜底 / 禁裸键 / 禁中文枚举进载荷；变异复核 3/3 点名转红）

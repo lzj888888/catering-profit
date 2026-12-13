@@ -578,6 +578,9 @@ Page({
     //   名字后标「占毛利 X%」——四格空间小，圆点+文字会挤，而数字更准、老板也读得懂。
     //   分母统一按**全店正毛利**（不含亏损菜），与集中度口径同源，避免两个百分比打架。
     const totalCmPos = valid.reduce((s2, r) => s2 + Math.max(Number(r.grossFen), 0), 0);
+    // 🔴 R913ae：看板分母 —— 销售额取全店合计（负值不计），毛利取全店正毛利（与格内 % 同源）
+    const amountTotal = valid.reduce((s3, r) => s3 + Math.max(Number(r.amountFen) || 0, 0), 0);
+    const grossPosTotal = totalCmPos;
     const cells = defs.map((d) => {
       // 🔴 R781：格内按**总毛利额**降序（谁最值得先处理），销量只作次序。
       // 🔴 R782：但 cut 格必须**反过来**（升序）—— 这一格里总毛利额是负数，
@@ -587,6 +590,11 @@ Page({
       const list = bucket[d.key].slice().sort(isCut
         ? ((a, b) => (Number(a.grossFen) - Number(b.grossFen)) || (Number(a.qty) - Number(b.qty)))
         : ((a, b) => (Number(b.grossFen) - Number(a.grossFen)) || (Number(b.qty) - Number(a.qty))));
+      // 🔴 R913ae（李老师：看板要显示每象限品项数、合计销售额占比、合计毛利占比）：
+      //   占比的分母用**全店正口径**，与格内「占毛利 X%」同源，不另造一个分母（两个百分比打架最坑）。
+      //   注意 cut 格里可能是负毛利 ⇒ 毛利占比可以是负数，这是事实，不裁成 0（裁了就是撒谎）。
+      const cellAmountFen = list.reduce((s3, r) => s3 + Math.max(Number(r.amountFen) || 0, 0), 0);
+      const cellGrossFen = list.reduce((s3, r) => s3 + (Number(r.grossFen) || 0), 0);
       // 低样本：卖不到 10 份的菜，贴强标签会害人；页面据此加"样本不足"提示
       const lowCnt = list.filter((x) => Number(x.qty) < LOW_SAMPLE_QTY).length;
       return {
@@ -595,6 +603,13 @@ Page({
         hint: d.hint,
         badge: d.badge,   // R876：方位角标（纯展示，不参与任何分档判据）
         count: list.length,
+        // 🔴 R913ae：看板三件（品项数 / 销售额占比 / 毛利占比）
+        amountShare: amountTotal > 0
+          ? Math.round((cellAmountFen / amountTotal) * 1000) / 10 : null,
+        grossShare: grossPosTotal > 0
+          ? Math.round((cellGrossFen / grossPosTotal) * 1000) / 10 : null,
+        amountText: fmtYuan(cellAmountFen),
+        grossText: fmtYuan(cellGrossFen),
         // R913：格内前 3 道带上「占毛利 X%」；names 保留（其余代码与守卫仍按字符串数组用）
         // R913c（李老师：毛利率标红阈值要留）：同时带上 marginPct，供 markRows() 标红 ——
         //   堂食榜删掉后，标红必须落到四象限的菜名上，否则这个能力就静默消失了。

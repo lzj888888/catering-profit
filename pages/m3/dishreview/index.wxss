@@ -248,3 +248,10 @@
 .quad-cand-qty { font-size: 28rpx; color: #7A6A55; margin-right: 10rpx; }
 .quad-cand-tag { font-size: 28rpx; color: #7A6A55; background: #F4EDE1; border-radius: 8rpx; padding: 2rpx 10rpx; }
 .quad-cand-more { font-size: 28rpx; color: #7A6A55; margin-top: 12rpx; }
+
+/* 🔴 R913ae：四象限看板（每格占营业额/占毛利）—— 轻量一行，不抢菜名的位置。
+   字号 ≥28rpx（AD 红线）；用底部分隔线与菜名区分开。 */
+.quad-share { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8rpx 12rpx;
+  margin-top: 12rpx; padding-top: 12rpx; border-top: 1rpx solid #EDE6DA; }
+.quad-share-k { font-size: 28rpx; color: #7A6A55; }
+.quad-share-v { font-size: 28rpx; color: #2C2C2A; font-weight: 600; margin-right: 8rpx; }

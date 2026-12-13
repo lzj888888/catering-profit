@@ -61,5 +61,35 @@ t('⑩ 超过 5 条只显示 5 条', (q3.candidates || []).length === 5, '条数
 t('⑪ 提示还有几条', typeof q3.candidatesMoreText === 'string' && /\d/.test(q3.candidatesMoreText),
   q3.candidatesMoreText);
 
+// ===== R913ae：四象限看板（每格品项数 + 销售额占比 + 毛利占比）=====
+// 为什么单独钉：占比最容易出的错是「分母口径不一致」—— 格内已有「占毛利 X%」，
+// 若看板另造一个分母，两个百分比就会打架，老板会同时看到 87% 和 92%，不知道信哪个。
+{
+  // ⚠️ row(name, qty, grossFen) 只有 3 个参数（amountFen 由 qty 推算），
+  //   一开始我按 4 个参数造数据，结果每份毛利被算成 wildly 不同，明星格占比 0%。
+  const rows8 = [
+    row('A1', 200, 100000), row('A2', 180, 90000),
+    row('A3', 160, 80000), row('A4', 140, 70000),
+    row('B1', 20, 2000), row('B2', 15, 1500),
+    row('B3', 10, 1000), row('B4', 5, 500),
+  ];
+  const q8 = P.buildQuadrant(rows8);
+  const cs = q8.cells || [];
+
+  const sumAmt = cs.reduce((a, c) => a + (c.amountShare || 0), 0);
+  const sumGross = cs.reduce((a, c) => a + (c.grossShare || 0), 0);
+  t('S13 看板：四格销售额占比合计 = 100%（分母全店唯一）', Math.abs(sumAmt - 100) < 0.5, sumAmt.toFixed(1) + '%');
+  t('S14 看板：四格毛利占比合计 = 100%', Math.abs(sumGross - 100) < 0.5, sumGross.toFixed(1) + '%');
+  t('S15 看板：每格都带品项数',
+    cs.every((c) => typeof c.count === 'number'), cs.map((c) => c.count).join('/'));
+  t('S16 看板：每格都带金额/毛利文字（空态也要有 0.00，不能空白）',
+    cs.every((c) => typeof c.amountText === 'string' && c.amountText.length > 0
+      && typeof c.grossText === 'string' && c.grossText.length > 0),
+    cs.map((c) => c.amountText).join(' | '));
+  const star8 = cs.find((c) => c.key === 'star');
+  t('S17 看板：明星格占比确实是最高那格（4 道高销高毛利占大头）',
+    !!star8 && star8.amountShare > 60, star8 ? star8.amountShare + '%' : '-');
+}
+
 console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

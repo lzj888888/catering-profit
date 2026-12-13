@@ -132,6 +132,15 @@
             <!-- 🔴 R876：方位角标（如实反映 2×2 渲染位置；纯展示，不改分档） -->
             <view class="quad-badge">{{qc.badge}}</view>
             <view class="quad-hint">{{qc.hint}}</view>
+            <!-- 🔴 R913ae（李老师要的看板）：每格一行小账 —— 这一格占了多少营业额、多少毛利。
+                 为什么放这里而不是另起一块：老板看四格时脑里问的是「这一格的菜到底占多少分量」，
+                 分开摆就得来回对照。占比分母与格内「占毛利 X%」同源（全店正口径），不另造一套。 -->
+            <view class="quad-share" wx:if="{{!qc.empty}}">
+              <text class="quad-share-k">占营业额</text>
+              <text class="quad-share-v">{{qc.amountShare === null ? '—' : qc.amountShare + '%'}}</text>
+              <text class="quad-share-k">占毛利</text>
+              <text class="quad-share-v">{{qc.grossShare === null ? '—' : qc.grossShare + '%'}}</text>
+            </view>
             <view class="quad-names" wx:if="{{!qc.empty}}">
               <!-- 🔴 R913（三司会诊一致）：每道菜后面标「占毛利 X%」——见「它到底多重要」，
                   不只「它是哪一类」。分母＝全店正毛利，与集中度同源。 -->
