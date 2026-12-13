@@ -74,6 +74,11 @@ Page({
       reviewTakeawayFoldOpen: TERMS.card.reviewTakeawayFoldOpen,
       reviewTakeawayFoldClose: TERMS.card.reviewTakeawayFoldClose,
       quadNote: TERMS.card.quadNote,
+      quadCandTitle: TERMS.card.quadCandTitle,
+      quadCandHint: TERMS.card.quadCandHint,
+      quadCandMore: TERMS.card.quadCandMore,
+      quadCandLowSample: TERMS.card.quadCandLowSample,
+      quadQtyUnit: TERMS.card.quadQtyUnit,
       menuCostBasisNote: TERMS.card.menuCostBasisNote,
       quadNeed: TERMS.card.quadNeed,
       quadAllLoss: TERMS.card.quadAllLoss,
@@ -646,6 +651,24 @@ Page({
       });
     });
 
+    // 🔴 R913aa（三司会诊定稿·豆包方案）：全局砍菜候选池。
+    //   为什么必须单独有这一块：老板的真实决策是「全店哪 3 道该撤」，而四象限是按品类比的
+    //   （实测他 27 张卡只有 3 张填了品类 ⇒ 分品类基本不生效）。用象限解决排序必然要改轴；
+    //   用一块排序清单解决排序，象限一根手指都不用动。
+    //   · 只收「占位菜」（低销 + 低单位毛利额）—— 高毛利小众品在潜力股格，天然不进池，不被误杀
+    //   · 按总毛利额升序：负毛利最该先砍，其次是赚得最少的（砍掉损失最小）
+    //   · 卖不到 10 份的打「样本不足」标 —— 试销款别急着动
+    const CAND_MAX = 5;
+    const cutSorted = bucket.cut.slice().sort((a, b) =>
+      (Number(a.grossFen) - Number(b.grossFen)) || (Number(a.qty) - Number(b.qty)));
+    const candidates = cutSorted.slice(0, CAND_MAX).map((x) => ({
+      name: x.name,
+      qty: Number(x.qty) || 0,
+      grossText: fmtYuan(Number(x.grossFen) || 0),
+      marginPct: x.marginPct == null ? null : x.marginPct,
+      lowSample: (Number(x.qty) || 0) < LOW_SAMPLE_QTY,
+    }));
+
     return {
       ok: true,
       allRows,
@@ -673,6 +696,12 @@ Page({
           .replace('{p}', String(byGross.length))
           .replace('{v}', String(concPct)),
       cells,
+      // 🔴 R913aa：候选池三件套（池子本体 / 标题 / 折叠提示）
+      candidates,
+      candidatesText: candidates.length === 0 ? ''
+        : TERMS.card.quadCandTitle.replace('{n}', String(bucket.cut.length)),
+      candidatesMoreText: bucket.cut.length > CAND_MAX
+        ? TERMS.card.quadCandMore.replace('{n}', String(bucket.cut.length - CAND_MAX)) : '',
     };
   },
 

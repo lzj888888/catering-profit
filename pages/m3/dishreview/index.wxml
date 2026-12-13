@@ -88,6 +88,24 @@
     <block wx:if="{{quadrant}}">
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
       <view class="quad-boundary">{{t.quadBoundary}}</view>
+
+      <!-- 🔴 R913aa（三司会诊定稿·豆包方案）：全局砍菜候选池 —— 放在四象限**之前**。
+           为什么在这里：老板进来第一件事是「我这菜单该撤哪几道」，不是「看四个格子」。
+           为什么不用全店四象限替代：全店混比会误杀高毛利小众品（精酿/无糖甜品在品类内是潜力股、
+           全店比时因价格低卖得少被判该砍，豆包测算占非主菜 20-30%）。候选池只从"占位菜"里挑，不会误杀。
+           · 排序按毛利额升序：负毛利最该先砍，其次赚得最少的
+           · 卖不到 10 份打「样本不足」标：试销款别急着动 -->
+      <view class="quad-cand" wx:if="{{quadrant.ok && quadrant.candidates.length}}">
+        <view class="quad-cand-hd">{{quadrant.candidatesText}}</view>
+        <view class="quad-cand-hint">{{t.quadCandHint}}</view>
+        <view class="quad-cand-row" wx:for="{{quadrant.candidates}}" wx:key="name" wx:for-item="cd">
+          <text class="quad-cand-name">{{cd.name}}</text>
+          <text class="quad-cand-num">{{cd.grossText}}</text>
+          <text class="quad-cand-qty">{{cd.qty}}{{t.quadQtyUnit}}</text>
+          <text class="quad-cand-tag" wx:if="{{cd.lowSample}}">{{t.quadCandLowSample}}</text>
+        </view>
+        <view class="quad-cand-more" wx:if="{{quadrant.candidatesMoreText}}">{{quadrant.candidatesMoreText}}</view>
+      </view>
       <!-- 🔴 R883：四象限的**前置条件**（李老师要求：要有地方提示带哪些列、必须先建成本卡、
            菜名要和收银系统一致）。做成**一行常驻提示**，点它去建卡/关联页 ——
            不折叠、不新增交互（本页没有折叠机制，为一段说明新造一套不划算）。

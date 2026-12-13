@@ -146,6 +146,7 @@ const CASES = [
   { key: 'check_auth_guard_shape', rel: 'tools/check_auth_guard_shape.js' }, // 20 条（R835 +3 反短路；R194：G1 扫描面非退化 / G2 分支带 error / G3 无 ok()·fail() / G4 派生同形 / G5 锚点在场 / G6 调用点形状）
   // 🔴 R913v：四象限极端边界（最严审计固化）—— 33 条（跨年/0销量/负毛利/1000道菜/免费档/成本0）
   { key: 'check_dishreview_edge', rel: 'tools/check_dishreview_edge.js' },
+  { key: 'check_dishreview_candidates', rel: 'tools/check_dishreview_candidates.js' },   // 11 条
   { key: 'check_tabbar', rel: 'tools/check_tabbar.js' },
   // R896j：净料成本的单位词必须随原料计量族（重量→克 / 体积→毫升 / 计数→个）。
   //   李老师实测「生抽最终单位是毫升，结果变成克」—— 改前所有文案硬写「元/克」。

@@ -2267,6 +2267,13 @@ const TERMS = {
     //   类目/全店两种说明拆成下面两条，页面按 scope 选（守 check_page_terms：登记了才能上屏）。
     // R888c：占比估算下线，splitFillBtn/quadScopeNote/quadCalcFoldTitle 三个孤儿键已删
     quadNote: '横轴按销量、纵轴按每份留住多少钱；分界线取「该组总毛利额 ÷ 总份数」，不是各菜百分比的平均',
+    // R913aa（三司会诊定稿）：全局砍菜候选池 —— 回答「全店哪几道该撤」
+    quadCandTitle: '如果只能砍几道，先看这 {n} 道',
+    quadCandHint: '只挑「卖得少又赚得少」的，按毛利额从低到高排；标「样本不足」的先观察,别急着砍',
+    quadCandMore: '还有 {n} 道没列（展开全部能看）',
+    quadCandLowSample: '样本不足',
+    quadQtyUnit: '份',
+
     // 🔴 R913r：覆盖前二次确认（云端是整段替换语义，老板常误以为在「补一道菜」）
     menuCoverTitle: '这些日期已有数据',
     menuCoverBody: '{d} 已有 {n} 行，这次导入的 {m} 行会替换它们（不是追加）。要继续吗？',

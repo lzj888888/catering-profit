@@ -236,3 +236,15 @@
 
 /* ⑥ 「或者」分隔更轻 */
 .menu-or { margin: 20rpx 0 12rpx; }
+
+/* 🔴 R913aa：全局砍菜候选池（四象限上方）—— 暖色底，跟四象限的冷色区分开，
+   因为它是"行动清单"，不是"分析图"。字号全部 ≥28rpx（AD 红线）。 */
+.quad-cand { background: #FFF9F2; border: 2rpx solid #EFDFC8; border-radius: 16rpx; padding: 20rpx 22rpx; margin-bottom: 20rpx; }
+.quad-cand-hd { font-size: 30rpx; font-weight: 600; color: #8A4B00; line-height: 1.4; }
+.quad-cand-hint { font-size: 28rpx; color: #7A6A55; line-height: 1.5; margin-top: 6rpx; }
+.quad-cand-row { display: flex; align-items: center; padding: 14rpx 0; border-top: 1rpx solid #F2E7D6; }
+.quad-cand-name { flex: 1; font-size: 28rpx; color: #2C2C2A; }
+.quad-cand-num { font-size: 28rpx; color: #8A4B00; font-weight: 600; margin-right: 14rpx; }
+.quad-cand-qty { font-size: 28rpx; color: #7A6A55; margin-right: 10rpx; }
+.quad-cand-tag { font-size: 28rpx; color: #7A6A55; background: #F4EDE1; border-radius: 8rpx; padding: 2rpx 10rpx; }
+.quad-cand-more { font-size: 28rpx; color: #7A6A55; margin-top: 12rpx; }
