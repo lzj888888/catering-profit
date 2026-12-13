@@ -439,7 +439,7 @@ exports.main = async (event) => {
   }
 
   // ===== 5b. 分流：堂食菜品销售表（批次 G）优先，识别不出再走外卖账单（批次 F）=====
-  const dishDetect = detectDishMatrix(matrix);
+  const dishDetect = detectDishMatrix(matrix, v.platform);
   if (dishDetect.shape) {
     // 🔴 R584：DSI-1 标准格式走**独立 handler** —— 它一份文件可能含多个渠道/平台
     //   （堂食 + 美团 + 淘宝闪购），而其余形态一份文件只有一个 platform。
@@ -676,6 +676,14 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
   // 形态 C：外卖商品销量 —— v1.7 C-2~C-7 本批实现真导入（platform 由调用方显式传入）
   if (dishDetect.shape === DISH_SHAPES.C || dishDetect.shape === DISH_SHAPES.D) {
     return handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform });
+  }
+  // 🔴 R913ad：通用菜品表（老板自己做的表）—— 必须走 C 的解析器，**绝不能落到下面 A 的主路径**。
+  //   为什么：A 是硬编码列位（名称第1列/数量第2列/销售额第4列/收入第6列），
+  //   一张 4 列的「日期 品名 销量 销售额」喂进去，第 6 列不存在 ⇒ 收入恒 0 ⇒ 毛利全算错。
+  //   C 的解析器本来就按**列名**取（含别名表），结构同构，直接复用零分叉。
+  //   platform 固定 pos（这是堂食自己的表，不是外卖榜；不按文件名猜，是形态先天决定）。
+  if (dishDetect.shape === DISH_SHAPES.G) {
+    return handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform: 'pos' });
   }
   // 仅形态 A 走主路径
   const sheetRows = matrix.sheets[dishDetect.sheet].rows;

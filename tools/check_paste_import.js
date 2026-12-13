@@ -163,6 +163,37 @@
         && shapeOf(['日期', '原料', '数量', '单价']) !== C
         && shapeOf(['日期', '班次', '现金', '微信']) !== C);
     check('G8 原标准列名不回归', !!svc && shapeOf(['日期', '商品名称', '销量', '销售额']) === C);
+
+    // 🔴 R913ad（李老师：「有的菜单没分凉菜热菜」「品名/菜名/产品名称叫法不一致」）：
+    //   老板自己做的表（4 列：日期/品名/销量/销售额）必须能读进来。
+    //   形态 A 是硬编码列位，救不了这种表 ⇒ 新增通用形态 G，按列名定位。
+    //   判据靠 platform（前端显式传的 pos），因为别名归一后堂食表与外卖表头长得一样。
+    const mx2 = (rows) => ({ sheets: { s: { rows } } });
+    const boss = [['日期', '品名', '销量', '销售额'],
+      ['2026-12-01', '红烧肉', '30', '990'], ['2026-12-01', '拍黄瓜', '50', '600']];
+    const G = svc ? svc.DISH_SHAPES.G : null;
+    const shapeDeep = (rows, pf) => (svc ? svc.detectDishMatrix(mx2(rows), pf).shape : null);
+
+    check('G9 通用表：老板自己的 4 列表在堂食语境下认成 G（不再要求收取银机那种固定排布）',
+      !!svc && shapeDeep(boss, 'pos') === G, String(shapeDeep(boss, 'pos')));
+    check('G10 同一张表在外卖语境下仍认成 C（不许因为加 G 而抢走外卖表）',
+      !!svc && shapeDeep(boss, 'meituan') === C, String(shapeDeep(boss, 'meituan')));
+
+    // 真解析一遍：必须取出 2 行、红烧肉 30 份 / 990 元（不是 0 —— 0 就是落回了硬编码列位）
+    let gRows = [];
+    if (svc && shapeDeep(boss, 'pos') === G) {
+      const r = svc.parseDishSalesC(boss, { platform: 'pos' });
+      gRows = (r.groups || []).reduce((a, g) => a.concat(g.rows || []), []);
+    }
+    const hong = gRows.find((x) => String(x.name).indexOf('红烧肉') >= 0);
+    check('G11 通用表真解析：红烧肉 30 份 / 990 元（若是 0 说明落回了硬编码列位）',
+      !!hong && Number(hong.qty) === 30 && Number(hong.amountFen) === 99000,
+      hong ? ('qty=' + hong.qty + ' amountFen=' + hong.amountFen) : '(没解析出行)');
+
+    check('G12 通用表不许误吞：库存表 / 费用表 / 营收日报都不能认成 G',
+      !!svc && shapeDeep([['日期', '原料', '数量', '单价']], 'pos') !== G
+        && shapeDeep([['日期', '费用类型', '金额']], 'pos') !== G
+        && shapeDeep([['日期', '班次', '现金', '微信']], 'pos') !== G);
   }
   }
 

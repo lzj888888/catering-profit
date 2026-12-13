@@ -42,6 +42,10 @@ const DISH_SHAPES = {
   C: 'waimai_goods',
   // R432（队列 #43）：京东外卖「订单导出」—— 商品混装在一列，云函数侧新解
   D: 'jd_order_export',
+  // 🔴 R913ad：通用菜品表（老板自己做的表：日期/品名/销量/销售额）。
+  //   必须与云函数逐字一致 —— 漏了就是  ⇒ 恒假 ⇒ 掉进账单分支。
+  //   伴侣守卫：tools/check_shape_machine_value.js（V-2-⑤ 查「页面键集 ⊇ 云函数键集」）。
+  G: 'generic_menu',
   // 🔴 R585：DSI-1 标准格式（AI 整理好的表）。**必须与云函数逐字一致** ——
   //   这是本页第二份副本，改云函数时极易漏改 ⇒ 漏了就是 `DISH_SHAPES.S === undefined`
   //   ⇒ `d.shape === undefined` 恒假 ⇒ DSI-1 掉进账单分支 `p.totals.amountFen` 抛 TypeError

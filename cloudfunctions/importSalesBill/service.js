@@ -463,6 +463,10 @@ const DISH_SHAPES = {
   A: 'dish_sales',    // 堂食《菜品销售统计》（美团收银 POS）—— 主路径
   B: 'combo_detail',  // 团购《套餐销售明细》—— 仅交叉校验，不入库
   C: 'waimai_goods',  // 外卖「商品销量」—— 🔴 样例已到货（R258/R259 实测：淘宝闪购「商品下载」355 行 = 7 天 × 51 商品）
+  // 🔴 R913ad：通用菜品表 —— 老板自己做的表（日期/品名/销量/销售额，4~5 列，1 行表头）。
+  //   与 C 的区别**只在识别条件**：C 要求三列齐全（名称+销量+销售额），G 只要求名称+销量。
+  //   解析器完全复用 parseDishSalesC（它本来就按列名取，不是按列位）。
+  G: 'generic_menu',  // 老板自己做的菜品表（列名可换叫法）
   // R432（队列 #43）：京东外卖「订单导出」—— 20 列，商品混装在一列，无独立销量/销售额列
   D: 'jd_order_export',
   // 🔴 R584：DSI-1 标准导入格式（契约 specs/core/店算标准导入格式_v1.md，解析器 dsi1.js）。
@@ -551,7 +555,7 @@ function findDishCCol(hdr, canon) {
 //   C ← 有 ('商品名称' 或 '菜品名称') + ('商品销量' 或 '销量') + '销售额' 且 R2 **不含** '销售方式'
 //       （最后一项是**冗余防御**：实测两套列名天然不重叠，A 用「销售数量」、C 用「销量」，
 //         即使删掉也不会误判 —— 见 v1.7 §4.2 与锚点 C-1i~C-1l。保留以防将来列名趋同。）
-function detectDishShape(sheetRows) {
+function detectDishShape(sheetRows, platform) {
   const rows = sheetRows || [];
   // 🔴 R584：DSI-1 **必须最先判**。它同样是「商品名称+销量+销售额」三列齐全，
   //   但形态 C 的判据更松（允许「菜品名称」别名）⇒ 放 C 之后会被抢走，
@@ -566,11 +570,23 @@ function detectDishShape(sheetRows) {
   const r2 = (rows[1] || []).map((x) => (x == null ? '' : String(x))).join('');  // R2 参数自述
   const has = (c) => hdr.indexOf(c) >= 0;      // A/B 判据：原样列名
   const hasC = (c) => hdrC.indexOf(c) >= 0;    // C 判据：别名归一后的列名
+  // 🔴 R913ad：通用表要排除的「别的表专有列」——加宽松判据最大的风险是误吞库存/费用/营收表
+  const GENERIC_BLOCK = ['费用类型', '原料', '原料名称', '单价', '班次', '现金', '支出', '成本项目'];
   if (has('菜品名称') && has('销售数量') && r2.indexOf('销售方式') >= 0) return DISH_SHAPES.A;
   if (has('套餐') && has('单品名称')) return DISH_SHAPES.B;
   // 🔴 R272d：京东/其他「订单级结算账单」也带 sku名称/sku数量/商品售价（与商品销量同列名），
   //   若只靠 sku 别名会误判成形态 C（把账单当商品销量导入 ⇒ 绕过账单暂停 ⇒ 静默错账，本仓红线）。
   //   ⇒ 负向守卫：表内含「费用类型」（结算账单专属列）⇒ 一律判为账单(null→暂停路径)，不进 C。
+  // 🔴 R913ad：**堂食语境优先判 G**。
+  //   为什么必须靠 platform 而不是表头：别名扩充后「品名→商品名称」，老板的堂食表
+  //   和外卖「商品销量」表在表头上**长得一模一样**，纯靠列名分不开。
+  //   而 platform 是前端显式传的（堂食='pos'），不是猜的 ⇒ 用它分流是可靠的。
+  //   放在 C 之前：否则堂食表会被判成外卖表，页面还会问「选哪个外卖平台」。
+  if (platform === 'pos'
+    && hasC('商品名称')
+    && hasC('销量')
+    && GENERIC_BLOCK.filter((c) => has(c)).length === 0
+    && r2.indexOf('销售方式') < 0) return DISH_SHAPES.G;
   if (hasC('商品名称')
     && hasC('销量')
     && hasC('销售额')
@@ -582,14 +598,22 @@ function detectDishShape(sheetRows) {
   //   判据取「商品信息」+（「顾客实付」或「订单编号」）—— 这三列是京东外卖订单导出的稳定签名。
   //   ⚠️ 必须放在 C 之后：C 的判据更严（三列齐），先判 C 不会误吞 D。
   if (has('商品信息') && (has('顾客实付') || has('订单编号'))) return DISH_SHAPES.D;
+
+  // 🔴 R913ad（李老师：「有的菜单没分凉菜热菜呢」「品名/菜名/产品名称这些叫法不一致」）：
+  //   通用菜品表。为什么需要它：形态 A 是**硬编码列位**（colName=1/colQty=2/colSales=4/colIncome=6），
+  //   只认收银机导出的那种「前两行标题 + 第 3 行表头 + 第 5 行起数据」的固定排布；
+  //   老板自己做一张 4 列的「日期 品名 销量 销售额」，A 一行都读不进来，改别名也救不了。
+  //   判据**只要两列**：有名称类 + 有销量类（销售额可选 —— 只有销量也能出销量榜）。
+  //   防误吞（这是加宽松判据最大的风险）：显式排除库存/费用/营收日报的专有列。
+
   return null;
 }
 
 // 从矩阵里找第一个可识别的菜品表（供入口分流用）。返回 { shape, sheet }；识别不出 ⇒ shape null。
-function detectDishMatrix(matrix) {
+function detectDishMatrix(matrix, platform) {
   const sheets = (matrix && matrix.sheets) || {};
   for (const name of Object.keys(sheets)) {
-    const shape = detectDishShape((sheets[name] || {}).rows);
+    const shape = detectDishShape((sheets[name] || {}).rows, platform);
     if (shape) return { shape, sheet: name };
   }
   return { shape: null, sheet: '' };
