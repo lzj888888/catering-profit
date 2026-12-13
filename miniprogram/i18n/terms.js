@@ -2356,7 +2356,7 @@ const TERMS = {
     category: '菜品分类',
     tags: '标签',
     categoryPh: '填写或点选，如 锅底 / 荤菜',
-    categoryHint: '跟菜单栏目一致即可；填过的分类会记住，下次点一下就行',
+    categoryHint: '跟菜单栏目一致即可。填了才能在菜单分析里分类比（同类菜之间才知道谁该砍）；不填也能用，只是所有菜放在一起比',
     // 🔴 R896nx（李老师）：候选能加不能删 ⇒ 长按可删（只删自己打错的）。
     categoryLongPressTip: '长按候选可删除（只删自己填过的）',
     catDelTitle: '删除这个分类？',
