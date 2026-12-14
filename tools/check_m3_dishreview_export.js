@@ -203,16 +203,45 @@
       && EXPORT_PAYLOAD.month === '2026-11', EXPORT_PAYLOAD && EXPORT_PAYLOAD.scope + '/' + EXPORT_PAYLOAD.month);
     const s1 = EXPORT_PAYLOAD && EXPORT_PAYLOAD.sheets && EXPORT_PAYLOAD.sheets[0];
     const s2 = EXPORT_PAYLOAD && EXPORT_PAYLOAD.sheets && EXPORT_PAYLOAD.sheets[1];
-    // R883：表1 改成「四象限分区表」（5 列：区域/菜名/份数/每份毛利/动作），表2 变成「数据明细」（10 列）
-    check('B2 表1 是四象限分区表（5 列）且有数据行', !!s1 && s1.header.length === 5 && s1.rows.length > 0,
+    // 🔴 R916：表1 改成「四象限逐菜分析表」（7 列：菜名/角色/现状诊断/建议动作/调整原因/执行人/完成日期），
+    //   两家会诊定稿（豆包议题C）。旧的 5 列结构（区域/菜名/份数/每份毛利/建议动作）已作废：
+    //   它把「处境·动作·原因」压成一列，且同格 20 道菜共用一句格级文案 ⇒ 打印出来没法照做。
+    check('B2 表1 是四象限逐菜分析表（7 列）且有数据行',
+      !!s1 && s1.header.length === 7 && s1.rows.length > 0,
       s1 ? s1.header.length + '列/' + s1.rows.length + '行' : '无');
-    // 区块标题用的是象限的正式名（如「卖得好、每份也留得多」），不是短名 —— 判「有 4 个【】区块」
+    check('B2a 表1 列名与会诊定稿一致（菜名/角色/现状诊断/建议动作/调整原因/执行人/完成日期）',
+      !!s1 && s1.header.join('|') === '菜名|角色|现状诊断|建议动作|调整原因|执行人|完成日期',
+      s1 ? s1.header.join('|') : '无');
+    // 区块标题用的是象限的正式名（R916 起为台柱子/忙活菜/潜力菜/鸡肋菜），不是旧长句 —— 判「有 4 个【】区块」
     const blockHeads = s1 ? s1.rows.filter((r) => String(r[0]).indexOf('【') >= 0) : [];
     check('B2b 表1 含四个象限区块标题', blockHeads.length === 4,
       blockHeads.map((r) => String(r[0]).slice(0, 14)).join(' | '));
-    check('B2c 表1 含本月结论与会后行动清单',
+    // 🔴 R916：旧的「会后行动清单」已合并进表1 的「执行人/完成日期」两列（会诊要求这两列恒留空、开会手写），
+    //   独立清单块已删 ⇒ 判据只判「本月结论」在，且必须**不再**出现独立清单块（防重复给两份待办）。
+    check('B2c 表1 含本月结论（会场行动清单已并入执行人/完成日期两列）',
       !!s1 && s1.rows.some((r) => String(r[0]).indexOf('本月结论') >= 0)
-      && s1.rows.some((r) => String(r[0]).indexOf('会后行动清单') >= 0));
+      && !s1.rows.some((r) => String(r[0]).indexOf('会后行动清单') >= 0));
+    // 🔴 R916b：四个象限里**每格有菜的都必须给处理意见**。
+    //   这条是自我复核发现的真缺陷：focusPool（cut10+potential3+traffic2）不含 star
+    //   ⇒ 台柱子格只剩一行「本格另有 N 道未逐条给建议」，最挣钱的格反而一句意见都没有。
+    const ROLE_NAMES = ['台柱子', '忙活菜', '潜力菜', '鸡肋菜'];
+    const emptyAdvice = ROLE_NAMES.filter((role) => {
+      const i = s1 ? s1.rows.findIndex((r) => String(r[0]).indexOf('【' + role) === 0) : -1;
+      if (i < 0) return false;
+      let j = i + 1;
+      while (j < s1.rows.length && String(s1.rows[j][0] || '').indexOf('【') !== 0
+        && String(s1.rows[j][0] || '') !== '') j++;
+      const seg = s1.rows.slice(i + 1, j);
+      // 空象限（只有一行「（本象限暂无菜品）」）不算"没意见" —— 没菜本来就没意见可给
+      if (seg.length === 1 && /本象限暂无菜品/.test(String(seg[0][0] || ''))) return false;
+      return !seg.some((r) => String(r[3] || '').length > 10 || /整体处理原则/.test(String(r[0] || '')));
+    });
+    check('B2d 每格有菜的象限都给了处理意见（不许只有数量、没有结论）',
+      emptyAdvice.length === 0, emptyAdvice.length ? '没意见：' + emptyAdvice.join('、') : '四格都有');
+    // 🔴 R916c：执行人 / 完成日期两列**系统恒留空**（会诊死口径：严禁预填）
+    const prefilled = s1 ? s1.rows.filter((r) => String(r[5] || '') !== '' || String(r[6] || '') !== '').length : -1;
+    check('B2e 执行人、完成日期两列全部留空（系统严禁预填）', prefilled === 0,
+      '被填了 ' + prefilled + ' 行');
     check('B3 表2 是数据明细 10 列，行数=菜数', !!s2 && s2.header.length === 10 && s2.rows.length === novNames.length,
       s2 ? s2.header.length + '列/' + s2.rows.length + '行' : '无');
     check('B3b 明细每行都带统计月份且是十一月',
@@ -220,11 +249,19 @@
     check('B4 明细菜名只来自十一月（导出不串月）',
       !!s2 && s2.rows.every((r) => NOV.indexOf(r[1]) >= 0),
       s2 ? s2.rows.map((r) => r[1]).join(',') : '无');
-    // 表1 里第 2 列（菜名位）可能被结论/表头文字占用才判失败 ⇒ 只判「落在菜名位的值都来自十一月」
-    const CELL_TEXTS = ['菜名', '□完成', '（本象限暂无菜品）'];
-    const s1Names = s1 ? s1.rows.map((r) => String(r[1] == null ? '' : r[1]))
-      .filter((v) => v && CELL_TEXTS.indexOf(v) < 0 && v.indexOf('共 ') !== 0
-        && v.indexOf('占位菜') !== 0 && v.indexOf('潜力菜') !== 0 && v.indexOf('数据口径') !== 0) : [];
+    // 🔴 R916：表1 改成 7 列后，菜名在**第 1 列**（旧结构在第 2 列）。
+    //   判据改为「第 1 列里长得像菜名的值都来自十一月」——
+    //   排除抬头/区块头/统计句/原则句/说明句（这些也占第 1 列）。
+    const SKIP_1 = ['菜单分析四象限', '本月结论', '数据范围说明（哪些菜没算进来）', '（本象限暂无菜品）'];
+    const s1Names = s1 ? s1.rows.map((r) => String(r[0] == null ? '' : r[0]))
+      .filter((v) => v && SKIP_1.indexOf(v) < 0 && v.indexOf('【') !== 0
+        && v.indexOf('本格') !== 0 && v.indexOf('共 ') !== 0 && v.indexOf('其中 ') !== 0
+        && v.indexOf('系统判断不了') !== 0 && v.indexOf('⚠') !== 0
+        && v.indexOf('数据口径') !== 0 && v.indexOf('执行人和完成日期') !== 0
+        && v.indexOf('口径：') !== 0 && v.indexOf('另有 ') !== 0
+        && v.indexOf('菜名对不上') !== 0 && v.indexOf('原料未填价') !== 0
+        // 抬头的「<店名> · <月份>」行也占第 1 列，按「含 · 」排除
+        && v.indexOf(' · ') < 0) : [];
     check('B5 表1 里的菜名也全部来自十一月', s1Names.length > 0 && s1Names.every((v) => NOV.indexOf(v) >= 0),
       s1Names.join(','));
 

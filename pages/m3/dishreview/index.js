@@ -29,6 +29,10 @@ const dh = require('../../../utils/dataHealth.js');
 
 const fenYuan = (fen) => (Number(fen) || 0) / 100;
 const fmtYuan = (fen) => fenYuan(fen).toFixed(2);
+// 🔴 R916：单菜样本门槛提到模块级（原为 buildQuadrant 内部局部量）。
+//   为什么提出来：导出「本月结论」要报「其中 N 道卖出不到 10 份」——**数必须与分档用同一个门槛**，
+//   留在函数里就得在导出处再写一个 10（两处门槛会各自漂移，这是本仓反复踩的坑）。
+const LOW_SAMPLE_QTY = 10;
 // R738：录入时间戳 → 「YYYY-MM-DD」/「YYYY-MM」。
 //   只用于**展示与跨月判断**，不参与任何金额计算；刻意不用 toISOString（会按 UTC 偏移串日）。
 const _pad2 = (n) => (n < 10 ? '0' + n : String(n));
@@ -146,6 +150,12 @@ Page({
       //   ⇒ 判据已固化为守卫 `tools/check_dishreview_tmap.js`：data.t 只许放**字符串**。
       reviewThreshold: TERMS.card.reviewThreshold,
       reviewThresholdHint: TERMS.card.reviewThresholdHint,
+      // 🔴 R916：改完阈值必须给回执（「共 N 道低于 T%」）+ 说清它不是筛选器
+      reviewThresholdCount: TERMS.card.reviewThresholdCount,
+      reviewThresholdScope: TERMS.card.reviewThresholdScope,
+      // 🔴 R916 三司会诊：判断不了的类别 + 强动作依据不足（两家一致要求必须写在页面上）
+      quadCantKnow: TERMS.card.quadCantKnow,
+      quadBasisWeak: TERMS.card.quadBasisWeak,
       reviewUnmatched: TERMS.card.reviewUnmatched,
       // 🔴 R913h：未匹配一行提示（漏映射 ⇒ 渲染成空白且零报错，R124 同族）
       reviewUnmatchedLine: TERMS.card.reviewUnmatchedLine,
@@ -505,9 +515,9 @@ Page({
   //   真正的失败形态是"被一道爆款拉到只剩一两条算高销量"，中位数恰好防住了这个（见守卫 B-①）。
   buildQuadrant(rows) {
     const MIN_QUAD_N = 6;
-    // 🔴 R781：单菜样本门槛 —— 卖不到 10 份的菜波动极大，贴"占位菜"标签会让老板直接砍掉试销款。
+    // 🔴 R781：单菜样本门槛 —— 卖不到 10 份的菜波动极大，贴"鸡肋菜"标签会让老板直接砍掉试销款。
     //   仍参与分档（否则小样本会消失），但标 `lowSample` 由页面提示"样本不足，先观察"。
-    const LOW_SAMPLE_QTY = 10;
+    //   🔴 R916：门槛值已提到模块级 `LOW_SAMPLE_QTY`（导出口径与分档必须同源）⇒ 此处不再重复定义。
     // 只算「有成本卡、有毛利、销量>0」的菜：无卡（unmatched）与零销量的都分不出高低
     const valid = (rows || []).filter((r) => r && r.hasMargin
       && r.grossFen != null && Number(r.qty) > 0);
@@ -560,11 +570,16 @@ Page({
 
     // 🔴 R876：角标方位只**如实反映实际 2×2 渲染位置**（grid 顺序 star/traffic/potential/cut
     //   ⇒ 左上 star、右上 traffic、左下 potential、右下 cut），不照搬教科书方位，避免角标与画面自相矛盾。
+    // 🔴🔴 R916（李老师：「这个『留』字改一下，这几个象限人没理解」）：
+    //   标题改成两层 —— `title` 角色名（好记、能口头说）+ `sub` 纯描述（一眼看懂是哪格）。
+    //   两家会诊一致：两层必须同屏。单独角色名老板看不懂，单独描述记不住。
+    //   第 4 格「占位菜」→「鸡肋菜」：两家同时否掉「占位菜」——我方自造词，且暗示必砍，
+    //   而这一格里常有凉菜/主食/配菜这类带动点单的菜。
     const defs = [
-      { key: 'star', title: TERMS.card.quadStar, hint: TERMS.card.quadStarHint, badge: TERMS.card.quadBadgeStar },
-      { key: 'traffic', title: TERMS.card.quadTraffic, hint: TERMS.card.quadTrafficHint, badge: TERMS.card.quadBadgeTraffic },
-      { key: 'potential', title: TERMS.card.quadPotential, hint: TERMS.card.quadPotentialHint, badge: TERMS.card.quadBadgePotential },
-      { key: 'cut', title: TERMS.card.quadCut, hint: TERMS.card.quadCutHint, badge: TERMS.card.quadBadgeCut },
+      { key: 'star', title: TERMS.card.quadStar, sub: TERMS.card.quadStarSub, hint: TERMS.card.quadStarHint, badge: TERMS.card.quadBadgeStar },
+      { key: 'traffic', title: TERMS.card.quadTraffic, sub: TERMS.card.quadTrafficSub, hint: TERMS.card.quadTrafficHint, badge: TERMS.card.quadBadgeTraffic },
+      { key: 'potential', title: TERMS.card.quadPotential, sub: TERMS.card.quadPotentialSub, hint: TERMS.card.quadPotentialHint, badge: TERMS.card.quadBadgePotential },
+      { key: 'cut', title: TERMS.card.quadCut, sub: TERMS.card.quadCutSub, hint: TERMS.card.quadCutHint, badge: TERMS.card.quadBadgeCut },
     ];
     const bucket = { star: [], traffic: [], potential: [], cut: [] };
     // 🔴 R781：**分类目比**（主菜跟主菜比，不跨类目）。
@@ -655,6 +670,7 @@ Page({
       return {
         key: d.key,
         title: d.title,
+        sub: d.sub,          // R916：副标题（纯描述，与角色名同屏）
         hint: d.hint,
         badge: d.badge,   // R876：方位角标（纯展示，不参与任何分档判据）
         count: list.length,
@@ -672,6 +688,15 @@ Page({
           name: x.name,
           cmShare: totalCmPos > 0
             ? Math.round((Math.max(Number(x.grossFen), 0) / totalCmPos) * 1000) / 10 : null,
+          marginPct: x.marginPct == null ? null : x.marginPct,
+        })),
+        // 🔴 R916 ②：格内**全部**菜（不只前 3 道）。
+        //   为什么：改阈值时老板盯的是"哪道变红了"，而前 3 道之外的菜原来**永远标不出来**
+        //   ⇒ 他改 30→35 看不到变化，以为阈值没生效。这份给 markRows 打标、给「展开本格」用。
+        allItems: list.map((x) => ({
+          name: x.name,
+          qty: Number(x.qty) || 0,
+          cmText: fmtYuan(Math.round(cmOf(x))),
           marginPct: x.marginPct == null ? null : x.marginPct,
         })),
         names: list.slice(0, 3).map((x) => x.name),
@@ -706,6 +731,13 @@ Page({
     const allRows = [];
     (groups || []).forEach((grp) => {
       const cat = String((grp[0] && grp[0].category) || '').trim() || TERMS.card.reviewUnmatched;
+      // 🔴 R916：该组的分界值 —— 供导出逐菜诊断用。
+      //   算法与上面分档**完全同一个口径**（销量中位数 / 每份毛利额加权平均），
+      //   只是把它带出来给下游，绝不另算一套（两套分母必然打架，这是本仓反复踩过的坑）。
+      const _gQty = medianOf(grp.map((r) => Number(r.qty) || 0));
+      const _gQtySum = grp.reduce((s2, r) => s2 + Number(r.qty), 0);
+      const _gCmSum = grp.reduce((s2, r) => s2 + Number(r.grossFen), 0);
+      const _gCmMid = _gQtySum > 0 ? _gCmSum / _gQtySum : 0;
       defs.forEach((d) => {
         bucket[d.key].filter((r) => grp.indexOf(r) >= 0).forEach((r) => {
           allRows.push({
@@ -723,6 +755,14 @@ Page({
             grossText: fmtYuan(Math.round(Number(r.grossFen) || 0)),
             marginPct: r.marginPct == null ? null : Number(r.marginPct),
             action: qAction[d.key],
+            // 🔴🔴 R916（三司会诊：导出表要**逐菜诊断**，不能整格一句话）：
+            //   要给「这道菜卖得比同类多还是少、每份赚得比同类多还是少」，就必须带上
+            //   它所在组的分界值（销量中位数 / 每份毛利额加权平均）。
+            //   这两个值 buildQuadrant 本来就算过（gQty / gCmMid），只是没往下传 ⇒ 顺手带出来，
+            //   零新增计算。**不许**在导出时另算一套分界（两套分母必然打架）。
+            qtyMid: Number(_gQty) || 0,
+            cmMid: Math.round(Number(_gCmMid) || 0),
+            lowSample: Number(r.qty) < LOW_SAMPLE_QTY,
           });
           lastCat.v = cat;
         });
@@ -733,7 +773,7 @@ Page({
     //   为什么必须单独有这一块：老板的真实决策是「全店哪 3 道该撤」，而四象限是按品类比的
     //   （实测他 27 张卡只有 3 张填了品类 ⇒ 分品类基本不生效）。用象限解决排序必然要改轴；
     //   用一块排序清单解决排序，象限一根手指都不用动。
-    //   · 只收「占位菜」（低销 + 低单位毛利额）—— 高毛利小众品在潜力股格，天然不进池，不被误杀
+    //   · 只收「占位菜」（低销 + 低单位毛利额）—— 高毛利小众品在潜力菜格，天然不进池，不被误杀
     //   · 按总毛利额升序：负毛利最该先砍，其次是赚得最少的（砍掉损失最小）
     //   · 卖不到 10 份的打「样本不足」标 —— 试销款别急着动
     const CAND_MAX = 5;
@@ -1489,11 +1529,25 @@ Page({
         this.setData({ importBusy: false, importErrText: TERMS.card.menuImportFail });
         return;   // 保留输入，让老板改表重试
       }
+      // 🔴🔴 R916（李老师 2026-12-14）：「对于已经导入的数据，会自动跳转，这个不用自动跳转，
+      //   因为有些数据日期倒错了，自动跳转看的数据也不是自己想要的。」
+      //   ⚠️ 先证伪再改（`review/evidence/probe_r916_importjump_stub.js` 5/6 实测）：
+      //     本页**从来没有调用过任何跳转 API**（pageScrollTo 只在 gotoQuadTable/gotoUnmatched，
+      //     都是老板点「还有 N 道」才触发）。他感受到的"跳"是**布局骤变**：
+      //       导入前 bills.length===0 ⇒ 顶部导入区（一大块）在；
+      //       导入后 bills.length>0  ⇒ `wx:if="{{!bills.length || menuImportOpen}}"` 变 false
+      //       ⇒ **整块连同「已导入 N 行」一起消失** ⇒ 屏幕内容整体上移。
+      //   所以修法不是"去掉跳转"（本来就没有），而是**导完不收起导入区**：
+      //     ① `menuImportOpen: true` —— 那块留着，屏幕不位移
+      //     ② **不清空粘贴框** —— 日期倒错时他能就地改一行再导，不用重新粘贴整张表
+      //        （这才是他那句话真正的诉求：「看到的数据不是自己想要的」⇒ 让我能改）
+      //     ③ 成功提示留在原处，并在下面补一句「可改日期后重新导入」
       this.setData({
-        importBusy: false, importPasteText: '', importPasteMatrix: null,
+        importBusy: false, importPasteMatrix: null,
         importRows: res.written, pv: null, pvErrText: '',
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
         importFileID: '',
+        menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
       });
       this._pendingRows = null; this._pendingMatrix = null;
       // 导完就地刷新：load() 会重算四象限 + 账单清单（看清有没有未匹配）
@@ -1563,9 +1617,12 @@ Page({
         this.setData({ importBusy: false, importErrText: TERMS.card.menuImportFail });
         return;
       }
+      // 🔴 R916（同粘贴通道）：导完保持导入区展开 + **不清空已选文件提示**，
+      //   让屏幕不位移、老板想重导还看得见刚才那张表。
       this.setData({
         importBusy: false, importFileID: '', pv: null, pvErrText: '',
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
+        menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
       });
       this._pendingFileID = null;
       await this.load();
@@ -1678,6 +1735,72 @@ Page({
   //   表1 四象限分析 —— 抬头 + 四个区块（每区列该象限的菜/份数/每份毛利/动作）+ 本月结论 + 会后行动清单
   //   表2 数据明细 —— 一菜一行平铺（排序检索、财务二次加工用）
   //   表3 未挂成本卡 —— 找不到成本卡的菜单列（不静默消失，告诉他去建卡）
+  // 🔴🔴 R916（李老师：「导出表格 包括四个象限 菜品的处理意义和整改方法 这个要重新依托智库做三司会诊。
+  //   我觉得现在给的建议不适合」）：
+  //   旧表 1 的「建议动作」是**格级一句话**，同格 20 道菜拿到同一句 = 等于没建议。
+  //   两家会诊一致要求改成**逐菜**，每道菜给三件：处境（诊断）· 做什么（动作）· 为什么（意义）。
+  //
+  //   ⚠️ 死规矩：这三句**全部由已有字段算出**，不许 AI 现编、不许查表编造：
+  //     只允许用：销量 / 每份毛利额 / 该组销量中位数 qtyMid / 该组每份毛利额均值 cmMid / 是否低样本。
+  //   句式模板固定（见下），所以同一批数据跑两次结论必然一样（可复现、可对账）。
+  //
+  //   🔴🔴 R916c 修量纲 bug（**钱数错 100 倍**，最严重的一类）：
+  //     `allRows` 里的 `cmFen` / `cmMid` 单位都是**分**（cmFen = grossFen/qty，grossFen 是分；
+  //     cmMid 由 grossFen 汇总除份数得来，同单位），而这里直接把它们当**元**拼进文案
+  //     ⇒ 实际 3.00 元会被印成「每份赚 300 元」。展示一律经 fenYuan() 转元，
+  //     且**只用于文案、不参与任何判断**（判断继续用分，避免浮点比较）。
+  _rowAdvice(r) {
+    const qty = Number(r.qty) || 0;
+    const cmFen = Number(r.cmFen) || 0;              // 每份毛利额（分，判断用）
+    const cmMidFen = Number(r.cmMid) || 0;           // 同类每份毛利额均值（分，判断用）
+    const qtyMid = Number(r.qtyMid) || 0;
+    const hiQty = qtyMid > 0 ? qty >= qtyMid : false;
+    const hiCm = cmFen >= cmMidFen;
+    const lowSample = !!r.lowSample;
+    // 展示值（元，保留 2 位）—— 只在这里转一次，三句共用
+    const cmYuanText = fenYuan(cmFen).toFixed(2);
+    const cmMidYuanText = fenYuan(cmMidFen).toFixed(2);
+
+    // —— 第 1 句：处境（客观描述，只有数字判断，不带观点）——
+    const qtyTxt = qtyMid > 0
+      ? (hiQty ? '卖 ' + qty + ' 份，高于同类的 ' + Math.round(qtyMid) + ' 份'
+               : '卖 ' + qty + ' 份，低于同类的 ' + Math.round(qtyMid) + ' 份')
+      : '卖 ' + qty + ' 份';
+    const cmTxt = '每份赚 ' + cmYuanText + ' 元' + (cmMidFen > 0
+      ? (hiCm ? '，高于同类平均 ' + cmMidYuanText + ' 元' : '，低于同类平均 ' + cmMidYuanText + ' 元')
+      : '');
+    const diag = qtyTxt + '；' + cmTxt + '。';
+
+    // —— 第 2 句：动作（**只用弱动作**，见会诊裁定 B）——
+    //   强动作（涨价/缩份/下架）一律不给：我方只有食材成本，没有人工房租，
+    //   也没有连带率/套餐结构 ⇒ 依据不成立（功夫：「看起来确定、实际无法验证的判决」）。
+    //
+    //   🔴 R916c 修自相矛盾：原写法是「（卖不到 10 份）先观察，暂不做调整。」**再拼上**正常动作
+    //     ⇒ 同一格里前后两句打架（先说不做、后面又让他换图改价推菜）。
+    //     低样本时**只给观察句**，不给动作 —— 卖 6 份的菜，任何动作的收益都测不出来。
+    const k = r.qKey;
+    let act;
+    let why;
+    if (lowSample) {
+      act = '（本月卖不到 ' + LOW_SAMPLE_QTY + ' 份，样本太少）先不动，再看一个月。';
+      why = '份数太少，卖好卖差都只是偶然；这时候改价格或改菜单，改对了也证明不了，改错了还添乱。';
+    } else if (k === 'star') {
+      act = '放菜单头版或点单页最显眼处，配清晰实拍图；不打折，可做加料升级款多赚一份。';
+      why = '这道菜是店里挣钱的支柱，掉了品质等于砍自己主力。';
+    } else if (k === 'traffic') {
+      act = '挪到菜单中后位、停掉推荐位，观察两周；先确认它不是引流菜或套餐里的菜再动。';
+      why = '卖得多但每份赚得少，占着菜单位置和备料精力，先减推荐再谈调整。';
+    } else if (k === 'potential') {
+      act = '换实拍图、改菜名卖点、挪到显眼位置，服务员点单时主动推；连推两周看销量是否起来。';
+      why = '每份赚得不少只是没人点，改动呈现的成本最低，起来了就是净增利润。';
+    } else {
+      act = '先挪到菜单末尾、停掉所有推荐资源；连续两周销量仍垫底，再进下架评审。';
+      why = '卖得少又赚得少，继续留着占版面；但先确认它不是凑单菜或新品，免得砍错。';
+    }
+
+    return { diag, act, why };
+  },
+
   async onExportQuadrant() {
     if (this.data.exporting) return;
     const q = this.data.quadrant || {};
@@ -1689,30 +1812,91 @@ Page({
       const month = this.data.month || ui.nowMonth();
       const shopName = (getApp().globalData && getApp().globalData.shop_name) || '本店';
 
-      // ===== 表1：四象限分析（分区 + 结论 + 行动清单）=====
-      // 用 5 列布局：区域 / 菜名 / 份数 / 每份毛利(元) / 建议动作
-      const H = ['区域', '菜名', '份数', '每份毛利(元)', '建议动作'];
+      // ===== 表1：四象限分析（分区 + 结论 + 逐菜建议）=====
+      // 🔴🔴 R916：7 列布局（豆包议题C 定稿，总宽 ~270mm 适配 A4 横向）。
+      //   旧 5 列（区域/菜名/份数/每份毛利/建议动作）的问题：把「处境·动作·原因」三件
+      //   压成一列，且同格 20 道菜共用一句格级文案 ⇒ 打印出来老板照着念还是不知道改哪道。
+      //   新 7 列对应会诊确定的四要素：是什么（角色）· 什么处境（诊断）· 怎么做（动作）· 为什么（原因）
+      //   + 两列执行（执行人 / 完成日期）**恒留空**，开会时手写。
+      const H = ['菜名', '角色', '现状诊断', '建议动作', '调整原因', '执行人', '完成日期'];
+      // 统一 7 列补齐：前 5 列是内容，后 2 列（执行人/完成日期）任何自动行都不许填。
+      const P7 = (a, b, c, d, e) => [
+        a == null ? '' : a, b == null ? '' : b, c == null ? '' : c,
+        d == null ? '' : d, e == null ? '' : e, '', '',
+      ];
       const body1 = [];
-      // 抬头三行（非标准表头，靠第一行占位保持列对齐）
-      body1.push(['菜单分析四象限', '', '', '', '']);
-      body1.push([shopName + ' · ' + month, '', '', '', '']);
-      body1.push(['口径：仅堂食单品；外卖/团购不纳入，不代表门店整体经营状况', '', '', '', '']);
-      body1.push(['', '', '', '', '']);
-      // 四个区块（按 cells 顺序：明星/走量/潜力/占位）
+      // 抬头三行（非标准表头，内容放第 1 列，其余列留空以保持列对齐）
+      body1.push(P7('菜单分析四象限'));
+      body1.push(P7(shopName + ' · ' + month));
+      body1.push(P7('口径：仅堂食单品；外卖/团购不纳入，不代表门店整体经营状况'));
+      body1.push(P7(''));
+      // 四个区块（按 cells 顺序：台柱子/忙活菜/潜力菜/鸡肋菜）
       const cellsOrder = ['star', 'traffic', 'potential', 'cut'];
       const cellTitle = {};
-      (q.cells || []).forEach((c) => { cellTitle[c.key] = c.title + '（' + c.count + ' 道）— ' + c.hint; });
+      // 🔴 R916：区块头只放「名字（N 道）— 一句人话定义」。
+      //   旧版把整段 hint（60~80 字的长建议）塞进标题行 ⇒ 打印出来一行撑满两屏宽，
+      //   而且和下面逐菜的动作内容重复。定义用新加的 quadXxxSub（「卖得多 每份赚得多」）。
+      const cellSub = {
+        star: TERMS.card.quadStarSub, traffic: TERMS.card.quadTrafficSub,
+        potential: TERMS.card.quadPotentialSub, cut: TERMS.card.quadCutSub,
+      };
+      (q.cells || []).forEach((c) => {
+        cellTitle[c.key] = c.title + '（' + c.count + ' 道）— ' + (cellSub[c.key] || '');
+      });
+      // 🔴🔴 R916（李老师：「包括四个象限 菜品的处理意义和整改方法」）：
+      //   旧表每行只给一句格级文案（同格 20 道菜同一句 = 等于没建议）。
+      //   现在每行**逐菜**给：处境 / 做什么 / 为什么 —— 三句全由已有数字算出（_rowAdvice）。
+      //   ⚠️ 逐菜只给「先看这 N 道」（两家都指出：200 道菜全给 = 一本没人看的书），
+      //      其余菜品在下面按格给一行统计，不逐菜列 —— 但**不删**，都还在表 2 明细里。
+      const FOCUS_MAX = 15;
+      const focusPool = []
+        .concat(rows.filter((r) => r.qKey === 'cut').slice(0, 10))
+        .concat(rows.filter((r) => r.qKey === 'potential').slice(0, 3))
+        .concat(rows.filter((r) => r.qKey === 'traffic').slice(0, 2))
+        .slice(0, FOCUS_MAX);
+      const focusKeys = {};
+      focusPool.forEach((r) => { focusKeys[r.name + '|' + r.qKey] = true; });
       cellsOrder.forEach((k) => {
         const list = rows.filter((r) => r.qKey === k);
         // 🔴 R883：空象限也要占一块 —— 开会时老板会问「潜力菜呢？」，
         //   直接消失会让人以为漏了；写成一行「（本象限暂无）」更清楚。
-        body1.push(['【' + (cellTitle[k] || k) + '】', '', '', '', '']);
+        // 🔴 R916：区块头改用「角色（N 道）— 一句话定义」，与页面同名同源（cellTitle 取自 terms）。
+        body1.push(P7('【' + (cellTitle[k] || k) + '】'));
         if (!list.length) {
-          body1.push(['', '（本象限暂无菜品）', '', '', '']);
+          body1.push(P7('（本象限暂无菜品）'));
         } else {
-          list.forEach((r) => body1.push(['', r.name, r.qty, r.cmText, r.action]));
+          const focus = list.filter((r) => focusKeys[r.name + '|' + r.qKey]);
+          // 🔴 R916b（自我复核发现的真缺陷）：focusPool 按豆包分层是 cut10+potential3+traffic2
+          //   ⇒ **台柱子（star）一道都不进逐菜池**。原样上线的话，老板看到
+          //   「【台柱子（8 道）】本格另有 8 道未逐条给建议」—— 四个象限里最挣钱的那格
+          //   一句处理意见都没有，反而鸡肋菜给了 10 条。这明显是反的。
+          //   豆包的规则没错（台柱子是**守**不是**改**，逐菜说 8 遍"别动"是噪音），
+          //   但整格必须给一句格级处理原则，让他知道这格该怎么办。
+          if (!focus.length) {
+            const gist = {
+              star: '这一格是店里挣钱的支柱：别动价格、别为省成本换便宜料、每周盯食材品质和出菜速度，稳住就是最大收益。',
+              traffic: '这一格卖得多但每份赚得少：先确认是不是引流菜/凑单菜/套餐菜，是就别动；不是再挪位置停推荐。',
+              potential: '这一格每份赚得不少只是没人点：优先改呈现（图/名/位置）和服务员推荐，别急着砍。',
+              cut: '这一格卖得少又赚得少：先排除凑单菜/套餐菜/新品，确实要动就先挪末尾停推荐，两周后再评。',
+            };
+            body1.push(P7('本格整体处理原则：' + (gist[k] || '')));
+            if (list.length > 0) {
+              body1.push(P7('本格 ' + list.length + ' 道未逐条给建议（明细见第 2 张表）'));
+            }
+          } else {
+            // ① 先列重点菜（逐菜一行，7 列铺开）
+            focus.forEach((r) => {
+              const ad = this._rowAdvice(r);
+              body1.push(P7(r.name, r.qLabel, ad.diag, ad.act, ad.why));
+            });
+            // ② 其余只给统计（不逐菜编建议）—— 明写"没给逐菜建议"，不许假装覆盖全部
+            const rest = list.length - focus.length;
+            if (rest > 0) {
+              body1.push(P7('本格另有 ' + rest + ' 道未逐条给建议（明细见第 2 张表）'));
+            }
+          }
         }
-        body1.push(['', '', '', '', '']);
+        body1.push(P7(''));
       });
       // 🔴 R913h（三家一致：不交代盲区的结论是有缺陷的结论）。核对后修正：
       //   ① 菜名对不上成本卡的，**导出早有第 3 张表 s3**（菜名/份数/销售额/状态）⇒ 表1 只放摘要，不重复列。
@@ -1720,50 +1904,53 @@ Page({
       const unCnt = (this.data.unmatched || []).length;
       const ncCnt = Number((q && q.noCostCount) || 0);
       if (unCnt || ncCnt) {
-        body1.push(['数据范围说明（哪些菜没算进来）', '', '', '', '']);
+        body1.push(P7('数据范围说明（哪些菜没算进来）'));
         const parts = [];
         if (unCnt) parts.push(unCnt + ' 道菜名对不上成本卡');
         if (ncCnt) parts.push(ncCnt + ' 道有成本卡但原料未填价');
-        body1.push(['', '另有 ' + parts.join('、') + '，均未纳入本次分析 —— 四象限只覆盖已算全成本的菜。', '', '', '']);
-        if (unCnt) body1.push(['', '菜名对不上成本卡的那 ' + unCnt + ' 道，明细见第 3 张表。', '', '', '']);
-        if (ncCnt) body1.push(['', '原料未填价的那 ' + ncCnt + ' 道，去成本卡把原料单价补齐后重算。', '', '', '']);
-        body1.push(['', '', '', '', '']);
+        body1.push(P7('另有 ' + parts.join('、') + '，均未纳入本次分析 —— 四象限只覆盖已算全成本的菜。'));
+        if (unCnt) body1.push(P7('菜名对不上成本卡的那 ' + unCnt + ' 道，明细见第 3 张表。'));
+        if (ncCnt) body1.push(P7('原料未填价的那 ' + ncCnt + ' 道，去成本卡把原料单价补齐后重算。'));
+        body1.push(P7(''));
       }
-      // 本月结论（自动生成三句）
-      body1.push(['本月结论', '', '', '', '']);
+      // 本月结论
+      // 🔴🔴 R916（豆包死口径）：「开头统计结论必须带前提，例：『潜力菜共 8 道，其中 3 道为
+      //   试销菜，满 1 个月后再评估』，**严禁出现无条件的主动主推或砍菜断言**」。
+      //   旧版两句都是无条件断言（「建议本周主推」「优先处理 X」），已删。
+      //   新口径：只报数 + 报前提（多少道低样本 / 多少道需自查三件事），不下判决。
+      body1.push(P7('本月结论'));
       const total = q.total || rows.length;
       const cnt = (k) => rows.filter((r) => r.qKey === k).length;
-      body1.push(['', '共 ' + total + ' 道菜参与分析；明星 ' + cnt('star') + ' 道、走量 ' + cnt('traffic')
-        + ' 道、潜力 ' + cnt('potential') + ' 道、占位 ' + cnt('cut') + ' 道。', '', '', '']);
-      const cutRows = rows.filter((r) => r.qKey === 'cut');
-      if (cutRows.length) {
-        const worst = cutRows.slice().sort((a, b) => (Number(a.cmText) - Number(b.cmText)))[0];
-        body1.push(['', '占位菜 ' + cutRows.length + ' 道长期不赚钱，优先处理「' + (worst ? worst.name : '') + '」。', '', '', '']);
+      body1.push(P7('共 ' + total + ' 道菜参与分析；'
+        + TERMS.card.quadStar + ' ' + cnt('star') + ' 道、'
+        + TERMS.card.quadTraffic + ' ' + cnt('traffic') + ' 道、'
+        + TERMS.card.quadPotential + ' ' + cnt('potential') + ' 道、'
+        + TERMS.card.quadCut + ' ' + cnt('cut') + ' 道。'));
+      // 低样本前提：卖不到 LOW_SAMPLE_QTY 份的，任何分类都不作数，必须单独标出来
+      const lowRows = rows.filter((r) => r.lowSample);
+      if (lowRows.length) {
+        body1.push(P7('其中 ' + lowRows.length + ' 道本月卖出不到 ' + LOW_SAMPLE_QTY
+          + ' 份，样本太少，分类仅供参考，不要按此做调整。'));
       }
-      const potRows = rows.filter((r) => r.qKey === 'potential').slice(0, 3);
-      if (potRows.length) {
-        body1.push(['', '潜力菜（每份赚得多但卖得少）：' + potRows.map((r) => r.name).join('、') + '，建议本周主推。', '', '', '']);
-      }
-      body1.push(['', '数据口径：每份毛利 = 销售额 ÷ 份数 − 成本卡每份成本；分界线为该组加权平均。', '', '', '']);
-      body1.push(['', '', '', '', '']);
-      // 会后行动清单
-      body1.push(['会后行动清单', '', '', '', '']);
-      body1.push(['□完成', '菜名', '动作', '执行人', '完成日期']);
-      rows.filter((r) => r.qKey === 'cut').slice(0, 10).forEach((r) => {
-        body1.push(['□', r.name, r.action, '', '']);
-      });
-      rows.filter((r) => r.qKey === 'potential').slice(0, 5).forEach((r) => {
-        body1.push(['□', r.name, r.action, '', '']);
-      });
+      // 判断不了的（引流/套餐/新品）—— 两家一致要求明说，不许假装覆盖
+      body1.push(P7(TERMS.card.quadCantKnow));
+      body1.push(P7(TERMS.card.quadBasisWeak));
+      body1.push(P7('数据口径：每份毛利 = 销售额 ÷ 份数 − 成本卡每份成本；分界线为该组销量中位数、每份毛利额加权平均。'));
+      body1.push(P7('执行人和完成日期两列，系统不填 —— 开会时当场定人定日期。'));
       const s1 = { header: H, rows: body1 };
 
-      // ===== 表2：数据明细（一菜一行，10 列平铺）=====
+      // ===== 表2：数据明细（一菜一行，全量平铺）=====
+      // 🔴 R916：第 6 列原来是 `r.action`（**格级**文案，同格 20 道菜一模一样），
+      //   与表 1 的逐菜建议自相矛盾 ⇒ 改成 `_rowAdvice(r).act`（同一函数、同一口径，两表不打架）。
+      //   表 2 的定位不变：一菜一行**全量**给，方便财务二次加工 / 排序检索（表 1 只重点 15 道）。
       const s2 = {
-        header: ['类目', '菜名', '象限', '份数', '每份毛利(元)', '一句话动作', '调整优先级', '备注', '统计月份', '说明'],
+        header: ['类目', '菜名', '角色', '份数', '每份毛利(元)', '建议动作', '调整优先级', '备注', '统计月份', '说明'],
         rows: rows.map((r) => [
-          r.cat, r.name, r.qLabel, r.qty, r.cmText, r.action,
+          r.cat, r.name, r.qLabel, r.qty, r.cmText, this._rowAdvice(r).act,
           ({ star: '低', traffic: '中', potential: '中', cut: '高' })[r.qKey] || '',
-          '', month, '仅堂食；外卖/团购不纳入',
+          // 备注列只放**已知的客观限制**，不放主观判断
+          (r.lowSample ? '本月卖不到 ' + LOW_SAMPLE_QTY + ' 份，样本不足，仅供参考' : ''),
+          month, '仅堂食；外卖/团购不纳入',
         ]),
       };
 
@@ -1848,25 +2035,49 @@ Page({
 
   markRows() {
     const th = this.data.threshold;
-    const dineIn = this.data.dineIn.map((x) => Object.assign({}, x, { below: x.marginPct < th }));
+    // 🔴🔴 R916（李老师 2026-12-14：「阈值从 30 调到 35，在出来四象限的情况下再改貌似没有反应」）
+    //   页面桩实测（`review/evidence/probe_r916_threshold_stub.js`）三个缺陷叠加：
+    //   ① **`dineIn` 的 below 是死字段**：R913c 把堂食榜从页面删了，这里还在给人无用的
+    //      `dineIn.map(...below)` 打标 —— 而 wxml 里 `dineIn` 零引用。看着像"干了活"，其实屏幕上没人看。
+    //   ② **`quadrant.cells[].items` 只含前 3 道**（见 buildQuadrant `list.slice(0, 3)`）
+    //      ⇒ 一格 20 道菜时，只有前 3 道能标红，第 4 道起**永远标不出来**。
+    //      老板改阈值盯着第 7 道看 ⇒ 没反应 ⇒ 正是他的原话。
+    //   ③ **全量速查表（`quadrant.allRows`）根本没有 below 字段** ⇒ 那张表永远不标红。
+    //   修法：把 below 打标从「只打 cells.items」扩到**三个出口都打**：
+    //      cells.items（格内前 3）+ cells.allItems（格内全部，供展开）
+    //      + allRows（速查表全部行）+ dineIn（保留，另页/导出可能用）
+    //   另外 ④ 免费档 `marginPct == null` 时 `null < th` 在 JS 里等于 `0 < th` = true
+    //      ⇒ 整页假红。老代码 dineIn 那行就是裸比较（`x.marginPct < th`）—— 这里一并堵上。
+    const belowOf = (v) => v != null && Number(v) < th;      // null/undefined 一律不标红
+    const dineIn = this.data.dineIn.map((x) => Object.assign({}, x, { below: belowOf(x.marginPct) }));
     const takeaway = this.data.takeaway
       ? this.data.takeaway.map((b) => Object.assign({}, b, {
-          ranked: b.ranked.map((x) => Object.assign({}, x, { below: x.marginPct < th })),
+          ranked: b.ranked.map((x) => Object.assign({}, x, { below: belowOf(x.marginPct) })),
         }))
       : null;
     // 🔴 R913c（李老师：毛利率标红阈值要留）：堂食榜删了，但标红能力必须留住 ——
     //   落到四象限格内每道菜上：marginPct < 老板设的阈值 ⇒ 菜名标红。
-    //   免费档不下发 marginPct（A8 红线）⇒ 该字段为 null，自然不标红。
+    //   免费档不下发 marginPct（A8 红线）⇒ 该字段为 null，自然不标红（belowOf 已兜）。
     const quad = this.data.quadrant;
-    const quadrant = quad && quad.cells
-      ? Object.assign({}, quad, {
-          cells: quad.cells.map((c) => Object.assign({}, c, {
-            items: (c.items || []).map((it) => Object.assign({}, it, {
-              below: it.marginPct != null && Number(it.marginPct) < th,
-            })),
-          })),
-        })
-      : quad;
+    let quadrant = quad;
+    if (quad && quad.cells) {
+      const marked = quad.cells.map((c) => Object.assign({}, c, {
+        items: (c.items || []).map((it) => Object.assign({}, it, { below: belowOf(it.marginPct) })),
+        // R916：格内"全部菜"也给一份（老板点「还有 N 道」就地展开时用，不再只标前 3 道）
+        allItems: (c.allItems || []).map((it) => Object.assign({}, it, { below: belowOf(it.marginPct) })),
+      }));
+      // R916 ②：速查表逐行标红 —— 这是老板"改完阈值想看哪道变了"最常盯的那张表
+      const allRows = (quad.allRows || []).map((r) => Object.assign({}, r, { below: belowOf(r.marginPct) }));
+      const redN = allRows.filter((r) => r.below).length;
+      quadrant = Object.assign({}, quad, {
+        cells: marked,
+        allRows,
+        // R916 ⑤：改完阈值必须**看得见变了几个**——否则"改完数不知道哪里有变化"（他的原话）
+        thresholdText: String(TERMS.card.reviewThresholdCount)
+          .replace('{n}', String(redN)).replace('{t}', String(th)),
+        redCount: redN,
+      });
+    }
     this.setData({ dineIn, takeaway, quadrant });
   },
 

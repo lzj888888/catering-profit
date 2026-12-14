@@ -114,7 +114,7 @@
 
       <!-- 🔴 R913aa（三司会诊定稿·豆包方案）：全局砍菜候选池 —— 放在四象限**之前**。
            为什么在这里：老板进来第一件事是「我这菜单该撤哪几道」，不是「看四个格子」。
-           为什么不用全店四象限替代：全店混比会误杀高毛利小众品（精酿/无糖甜品在品类内是潜力股、
+           为什么不用全店四象限替代：全店混比会误杀高毛利小众品（精酿/无糖甜品在品类内是潜力菜、
            全店比时因价格低卖得少被判该砍，豆包测算占非主菜 20-30%）。候选池只从"占位菜"里挑，不会误杀。
            · 排序按毛利额升序：负毛利最该先砍，其次赚得最少的
            · 卖不到 10 份打「样本不足」标：试销款别急着动 -->
@@ -148,10 +148,15 @@
         <view class="quad-loss-warn" wx:if="{{quadrant.lossWarnText}}">{{quadrant.lossWarnText}}</view>
         <view class="quad-grid">
           <view class="quad-cell" wx:for="{{quadrant.cells}}" wx:key="key" wx:for-item="qc">
+            <!-- 🔴🔴 R916（李老师：「这个『留』字改一下，这几个象限人没理解」）：
+                 标题改成两层 —— 角色名（台柱子/忙活菜/潜力菜/鸡肋菜）做主标题，好记、能口头说；
+                 下面一行纯描述（卖得多 每份赚得多）保证一眼看懂是哪一格。
+                 两家会诊一致：**两层必须同屏** —— 只给角色名看不懂，只给描述记不住。 -->
             <view class="quad-hd">
               <text class="quad-name">{{qc.title}}</text>
               <text class="quad-count">{{qc.count}}</text>
             </view>
+            <view class="quad-sub">{{qc.sub}}</view>
             <!-- 🔴 R876：方位角标（如实反映 2×2 渲染位置；纯展示，不改分档） -->
             <view class="quad-badge">{{qc.badge}}</view>
             <view class="quad-hint">{{qc.hint}}</view>
@@ -184,6 +189,18 @@
         <!-- 🔴 R913（三司会诊一致）：口径必须写在页面上 —— 每份毛利额只扣食材，
              不含人工/房租/出餐时间。不写这句，老板会把它当"净赚"，据此砍菜就砍错。 -->
         <view class="quad-cm-scope">{{t.quadCmScope}}</view>
+        <!-- 🔴🔴 R916 三司会诊（功夫+豆包两家一致，且**都否定我方原方案**）：
+             我原本照教科书给强动作（涨价/缩份/下架）。两家同时指出：
+             ① 智库写明「四象限不能直接套」（火锅/烧烤引流菜会整桌塌缩）；
+             ② 我现在只有单店单期的「销量 + 食材成本」，没有连带率/客单价/套餐结构，
+                更没有 M3.5 引擎（≥30店×≥6月账）⇒ 强动作**依据不成立**，错砍的损失老板承担。
+             功夫原话：「老板要的是『告诉我砍哪道』，但你给的是一个看起来确定、实际无法验证的判决。」
+             ⇒ 定案 B：默认只给弱动作；强动作当场标注依据不足；判断不了的类别明说判断不了。
+             这是**诚实降级**，不是能力缩水 —— 产品价值改由「候选池 + 终止条件」承载。 -->
+        <view class="quad-trust">
+          <view class="quad-trust-line">{{t.quadCantKnow}}</view>
+          <view class="quad-trust-line">{{t.quadBasisWeak}}</view>
+        </view>
         <!-- 🔴 R781：集中度 —— 回答「菜单是不是太长」 -->
         <view class="quad-conc" wx:if="{{quadrant.concText}}">
           <text class="quad-conc-main">{{quadrant.concText}}</text>
@@ -210,7 +227,7 @@
             <text class="qt-num qt-sort {{rankSort === 'margin' ? 'qt-sort-on' : ''}}" data-key="margin" bindtap="onSortTable">毛利率{{rankSort === 'margin' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
           </view>
           <view class="qt-row" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr">
-            <text class="qt-name">{{qr.name}}</text>
+            <text class="qt-name {{qr.below ? 'quad-nm-below' : ''}}">{{qr.name}}</text>
             <text class="qt-quad qt-{{qr.qKey}}">{{qr.qLabel}}</text>
             <text class="qt-num">{{qr.qty}}</text>
             <text class="qt-num">{{qr.cmText}}</text>
@@ -237,6 +254,12 @@
       <input class="val-input" type="digit" value="{{thresholdInput}}" bindinput="onThreshold" placeholder="0" adjust-position="{{true}}" cursor-spacing="20" />
     </view>
     <view class="muted">{{t.reviewThresholdHint}}</view>
+    <!-- 🔴 R916（李老师：「改完数不知道哪里有变化」）：改完必须**当场回一句变了多少**。
+         没有这句，老板改 30→35 只看到几个菜名颜色变了，而他未必盯着那几道看 ⇒ 体感就是"没反应"。
+         这一行是纯回执，零新计算（redCount 由 markRows 顺手算出）。 -->
+    <view class="th-count" wx:if="{{quadrant.ok && quadrant.thresholdText}}">{{quadrant.thresholdText}}</view>
+    <!-- R916：他问「难道是前期筛选工具？」—— 必须当面否认，否则他会以为改了阈值就只算这几道菜 -->
+    <view class="muted th-scope" wx:if="{{quadrant.ok}}">{{t.reviewThresholdScope}}</view>
 
 
     <!-- A8 免费档说明 + 升级入口（付费档不渲染）

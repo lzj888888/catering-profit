@@ -26,6 +26,18 @@
 .quad-nm-share { flex-shrink: 0; color: #8a8f99; font-size: 28rpx; }
 /* 🔴 R913c：毛利率低于老板设的阈值 ⇒ 菜名标红（堂食榜删了，标红能力迁到四象限） */
 .quad-nm-below { color: #c0392b; }
+/* 🔴 R916：副标题（纯描述「卖得多 每份赚得多」）—— 比角色名弱一档，但必须同屏
+   ⚠️ R916e：字号不得低于 28rpx（AD 可读性硬线 selftest_ad_gates G1）。
+   原先写 24rpx 想「弱一档」，但 28rpx 已是最小可读档，弱化只能靠**颜色**做，不能靠字号。 */
+.quad-sub { font-size: 28rpx; color: #776C5E; margin-top: 2rpx; }
+/* 🔴 R916 三司会诊：判断不了 / 依据不足 的两行声明 —— 不做成红字警告（那是事故样式），
+   做成灰底小字（提示样式），但必须常驻、不能折叠：这是"不撒谎"的凭据 */
+.quad-trust { margin-top: 16rpx; padding: 12rpx 16rpx; background: #F7F4EE; border-radius: 8rpx; }
+.quad-trust-line { display: block; font-size: 28rpx; color: #776C5E; line-height: 1.55; }
+.quad-trust-line + .quad-trust-line { margin-top: 6rpx; }
+/* 🔴 R916：改阈值后的回执（「共 N 道低于 T%」）—— 必须比旁注显眼，否则等于没回话 */
+.th-count { margin-top: 10rpx; font-size: 28rpx; color: #c0392b; line-height: 1.5; }
+.th-scope { margin-top: 6rpx; }
 /* 🔴 R913：四象限口径说明（毛利额不含人工/房租/出餐时间）——不写这句老板会当成净利 */
 .quad-cm-scope { display: block; margin-top: 10rpx; color: #8a8f99; font-size: 28rpx; line-height: 1.5; }
 .quad-more { display: block; font-size: 28rpx; color: #776C5E; }
