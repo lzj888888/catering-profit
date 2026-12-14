@@ -2211,7 +2211,7 @@ Page({
     if (!name || !code) return;
     if (this._pickingCard) return;          // 防连点
     this._pickingCard = true;
-    wx.showLoading({ title: TERMS.ui.saving || '保存中', mask: true });
+    wx.showLoading({ title: TERMS.ui.savingNow, mask: true });
     try {
       const r = await api.call('saveDishMapping', {
         dish_key: name, card_code: code, platform: 'pos',
