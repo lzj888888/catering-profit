@@ -1,0 +1,193 @@
+{
+  "at": "2026-12-14T06:12:30.841Z",
+  "shopId": "shop_u_mu6j87t1a283_sc_1792852528523",
+  "plan": [
+    {
+      "name": "滑肉",
+      "keep": {
+        "code": "cc_mxbg9rf9bdsz",
+        "ver": 9,
+        "created": 1796686994672,
+        "ref": true
+      },
+      "dels": [
+        {
+          "code": "cc_mxd7dfdk9xjk",
+          "ver": 2,
+          "created": 1796686988070,
+          "cost": 319,
+          "price": 58
+        }
+      ]
+    },
+    {
+      "name": "京酱肉丝",
+      "keep": {
+        "code": "cc_mxdj04ye5k01",
+        "ver": 2,
+        "created": 1796804434568,
+        "ref": false
+      },
+      "dels": [
+        {
+          "code": "cc_mxdizaus2kkk",
+          "ver": 2,
+          "created": 1796804470109,
+          "cost": 850,
+          "price": 2125
+        }
+      ]
+    },
+    {
+      "name": "红烧肉",
+      "keep": {
+        "code": "cc_mxka9dvm8tw1",
+        "ver": 1,
+        "created": 1797071984909,
+        "ref": false
+      },
+      "dels": [
+        {
+          "code": "cc_mxkaaxyi79sh",
+          "ver": 1,
+          "created": 1797072057562,
+          "cost": 1188,
+          "price": 3300
+        },
+        {
+          "code": "cc_mxkabmjpdeio",
+          "ver": 1,
+          "created": 1797072089470,
+          "cost": 1188,
+          "price": 3300
+        }
+      ]
+    },
+    {
+      "name": "宫保鸡丁",
+      "keep": {
+        "code": "cc_mxka9eu6hike",
+        "ver": 1,
+        "created": 1797071986142,
+        "ref": false
+      },
+      "dels": [
+        {
+          "code": "cc_mxkaaywjlanm",
+          "ver": 1,
+          "created": 1797072058816,
+          "cost": 972,
+          "price": 2500
+        },
+        {
+          "code": "cc_mxkabnqnjxbq",
+          "ver": 1,
+          "created": 1797072091006,
+          "cost": 972,
+          "price": 2500
+        }
+      ]
+    },
+    {
+      "name": "酸梅汤",
+      "keep": {
+        "code": "cc_mxka9fsoftpc",
+        "ver": 1,
+        "created": 1797071987394,
+        "ref": false
+      },
+      "dels": [
+        {
+          "code": "cc_mxkaazuciu0w",
+          "ver": 1,
+          "created": 1797072060043,
+          "cost": 258,
+          "price": 1000
+        },
+        {
+          "code": "cc_mxkabwdk92y0",
+          "ver": 1,
+          "created": 1797072102270,
+          "cost": 258,
+          "price": 1000
+        }
+      ]
+    },
+    {
+      "name": "土豆丝",
+      "keep": {
+        "code": "cc_mxka9goa4ee9",
+        "ver": 1,
+        "created": 1797071988530,
+        "ref": false
+      },
+      "dels": [
+        {
+          "code": "cc_mxkab1qb264i",
+          "ver": 1,
+          "created": 1797072062465,
+          "cost": 320,
+          "price": 600
+        },
+        {
+          "code": "cc_mxkabxck7ehg",
+          "ver": 1,
+          "created": 1797072103445,
+          "cost": 320,
+          "price": 600
+        }
+      ]
+    },
+    {
+      "name": "可乐",
+      "keep": {
+        "code": "cc_mxka9hc3d1qd",
+        "ver": 1,
+        "created": 1797071989357,
+        "ref": false
+      },
+      "dels": [
+        {
+          "code": "cc_mxkab2uc2212",
+          "ver": 1,
+          "created": 1797072063922,
+          "cost": 400,
+          "price": 500
+        },
+        {
+          "code": "cc_mxkac5kqd452",
+          "ver": 1,
+          "created": 1797072114114,
+          "cost": 400,
+          "price": 500
+        }
+      ]
+    },
+    {
+      "name": "鲜榨橙汁",
+      "keep": {
+        "code": "cc_mxka9i02qfs",
+        "ver": 1,
+        "created": 1797071990211,
+        "ref": false
+      },
+      "dels": [
+        {
+          "code": "cc_mxkab3pfdj8w",
+          "ver": 1,
+          "created": 1797072065031,
+          "cost": 200,
+          "price": 2000
+        },
+        {
+          "code": "cc_mxkac67u2lcu",
+          "ver": 1,
+          "created": 1797072114939,
+          "cost": 200,
+          "price": 2000
+        }
+      ]
+    }
+  ],
+  "totalDel": 14
+}

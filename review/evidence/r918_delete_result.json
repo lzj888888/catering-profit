@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-14T06:14:03.924Z",
+  "results": [
+    {
+      "name": "滑肉",
+      "code": "cc_mxd7dfdk9xjk",
+      "ok": true,
+      "versions": 2,
+      "err": "ok"
+    },
+    {
+      "name": "京酱肉丝",
+      "code": "cc_mxdizaus2kkk",
+      "ok": true,
+      "versions": 2,
+      "err": "ok"
+    },
+    {
+      "name": "红烧肉",
+      "code": "cc_mxkaaxyi79sh",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "红烧肉",
+      "code": "cc_mxkabmjpdeio",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "宫保鸡丁",
+      "code": "cc_mxkaaywjlanm",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "宫保鸡丁",
+      "code": "cc_mxkabnqnjxbq",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "酸梅汤",
+      "code": "cc_mxkaazuciu0w",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "酸梅汤",
+      "code": "cc_mxkabwdk92y0",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "土豆丝",
+      "code": "cc_mxkab1qb264i",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "土豆丝",
+      "code": "cc_mxkabxck7ehg",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "可乐",
+      "code": "cc_mxkab2uc2212",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "可乐",
+      "code": "cc_mxkac5kqd452",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "鲜榨橙汁",
+      "code": "cc_mxkab3pfdj8w",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    },
+    {
+      "name": "鲜榨橙汁",
+      "code": "cc_mxkac67u2lcu",
+      "ok": true,
+      "versions": 1,
+      "err": "ok"
+    }
+  ]
+}
