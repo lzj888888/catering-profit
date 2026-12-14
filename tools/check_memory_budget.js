@@ -39,8 +39,31 @@ const readUtf8 = (p) => fs.readFileSync(p, 'utf8');
 
 let checked = 0;
 
-// ===== 1. 主 MEMORY.md 预算（硬上限 8000）=====
-if (exists(MAIN)) {
+// 🔴 R926（李老师：「这个你做了吧」时查出来的真缺口）：**守卫默认路径指着过期工作区**。
+//   实测：默认 `2026-09-08-22-08-11/.../MEMORY.md` = 7838（被警告的那份），
+//   而**当前会话真正注入**的是 `2026-11-03-19-05-18/.../MEMORY.md` = 3078 —— 完全没人守。
+//   ⇒ 只守一个写死路径 = 换工作区后本守卫**守着一份没人用的文件**，当前记忆超限照样静默截断。
+//   修法：**扫全部工作区的 MEMORY.md**（外加显式 MEMORY_MD_PATH 覆盖），逐份验预算与外移指针。
+//   任一超限即判红 —— 不可能再出现"我守的那份不是你在用的那份"。
+function listMainCandidates() {
+  if (process.env.MEMORY_MD_PATH) return [process.env.MEMORY_MD_PATH];
+  const out = [];
+  const root = 'C:/Users/lzj/WorkBuddy';
+  try {
+    for (const d of fs.readdirSync(root)) {
+      const fp = root + '/' + d + '/.workbuddy/memory/MEMORY.md';
+      if (exists(fp)) out.push(fp);
+    }
+  } catch (e) { /* 目录读不到就走兜底 */ }
+  if (!out.includes(MAIN) && exists(MAIN)) out.push(MAIN);   // 兜底：默认那份必查
+  return out.length ? out : [MAIN];
+}
+const MAINS = listMainCandidates();
+
+// ===== 1. 主 MEMORY.md 预算（硬上限 8000）—— 逐份 =====
+for (const MAIN_ONE of MAINS) {
+  const MAIN = MAIN_ONE;
+  if (!exists(MAIN)) { fail(`主 MEMORY.md 找不到（路径可用 MEMORY_MD_PATH 覆盖）：${MAIN}`); continue; }
   checked++;
   const txt = readUtf8(MAIN);
   const n = chars(txt);
@@ -52,8 +75,11 @@ if (exists(MAIN)) {
 
   // ===== 2. 外移指针 + 外移件必须存在（防「删了内容却没搬」或「只留指针、件丢了」）=====
   const refs = txt.match(/MEMORY_外移[^\s`）)]*\.md/g) || [];
+  // 🔴 R926：指针要求**只对大文件成立**。
+  //   扫全部工作区后实测 4 份小文件（2~4K，从没做过外移）被误判红 —— 它们没有"删了却没搬"的问题。
+  //   判据收紧：超过 4000 字符（说明已经该瘦身/瘦过）却没任何外移指针 ⇒ 才判红。
   if (refs.length === 0) {
-    fail('主 MEMORY.md 未出现任何「MEMORY_外移*.md」指针 ⇒ 一旦瘦身就会变成"只删不搬"（内容永久丢失）');
+    if (n > 4000) fail(`主 MEMORY.md ${n} 字符且无任何「MEMORY_外移*.md」指针 ⇒ 一旦瘦身就是"只删不搬"（内容会永久丢失）：${MAIN}`);
   } else {
     const uniq = Array.from(new Set(refs));
     const dir = MAIN.replace(/[^/\\]+$/, '');
@@ -68,8 +94,6 @@ if (exists(MAIN)) {
       }
     }
   }
-} else {
-  fail(`主 MEMORY.md 找不到（路径可用 MEMORY_MD_PATH 覆盖）：${MAIN}`);
 }
 
 // ===== 3. 用户级 MEMORY.md 预算（硬上限 4000）=====
