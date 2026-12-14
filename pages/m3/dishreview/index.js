@@ -257,6 +257,11 @@ Page({
       reviewNoBillDesc: TERMS.card.reviewNoBillDesc,
       reviewNoBillBtn: TERMS.card.reviewNoBillBtn,
       reviewImportBtn: TERMS.card.reviewImportBtn,
+      // 🔴 R920：常驻导入入口那一行用（`22 条账单 · 再导一份（覆盖同期）`）。
+      //   ⚠️ 本页 `t` 是**手工白名单**（不是整个 TERMS 摊平）⇒ 新增文案键必须在这里登记，
+      //   否则 wxml 拿到 undefined、屏幕上直接少几个字且**不报错**（本轮首版即此病：
+      //   截图显示「22 · 再导一份」，"条账单"三个字凭空消失）。
+      reviewBillsCountUnit: TERMS.card.reviewBillsCountUnit,
       reviewBillsClearedNone: TERMS.card.reviewBillsClearedNone,
       reviewTotals: TERMS.card.reviewTotals,
       reviewTotalQty: TERMS.card.reviewTotalQty,

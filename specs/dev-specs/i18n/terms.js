@@ -3683,6 +3683,8 @@ const TERMS = {
     reviewNoBillDesc: '导入堂食 / 外卖的菜品销量表，这里才有排行可看',
     reviewNoBillBtn: '导入销量表',
     reviewImportBtn: '再导一份（覆盖同期）',
+    // R920：有账单时常驻入口那一行（`22 条账单 · 再导一份（覆盖同期）`）
+    reviewBillsCountUnit: ' 条账单',
     reviewBillsBill: '账单合计',
     reviewBillsDish: '菜品明细',
     reviewBillsUnit: '条',

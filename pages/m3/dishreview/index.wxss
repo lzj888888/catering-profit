@@ -38,6 +38,12 @@
 /* 🔴 R916：改阈值后的回执（「共 N 道低于 T%」）—— 必须比旁注显眼，否则等于没回话 */
 .th-count { margin-top: 10rpx; font-size: 28rpx; color: #c0392b; line-height: 1.5; }
 .th-scope { margin-top: 6rpx; }
+/* R920：阈值条 —— 挪到四象限格子正上方，改成一行「标签 + 输入框 + 回执」，
+   改完立刻在下面格子里看到菜名标红变化（原来在格子下面，改完看不见）。 */
+.th-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12rpx; margin: 18rpx 0 6rpx; padding: 16rpx 20rpx; background: #F1EFE8; border-radius: 8rpx; }
+.th-bar-lbl { font-size: 28rpx; color: #2C2C2A; }
+.th-bar-inp { width: 120rpx; height: 56rpx; padding: 0 12rpx; font-size: 28rpx; text-align: center; background: #FFFFFF; border: 2rpx solid #E6E3D8; border-radius: 6rpx; box-sizing: border-box; }
+.th-bar-count { flex: 1 1 100%; font-size: 28rpx; color: #c0392b; line-height: 1.5; }
 /* 🔴 R913：四象限口径说明（毛利额不含人工/房租/出餐时间）——不写这句老板会当成净利 */
 .quad-cm-scope { display: block; margin-top: 10rpx; color: #8a8f99; font-size: 28rpx; line-height: 1.5; }
 .quad-more { display: block; font-size: 28rpx; color: #776C5E; }
@@ -172,6 +178,11 @@
 .menu-hero-title { font-size: 36rpx; font-weight: 600; color: #2C2C2A; }
 .menu-hero-desc { margin-top: 10rpx; font-size: 28rpx; color: #5F5E5A; line-height: 1.6; }
 .menu-import-hint { font-size: 28rpx; color: #5F5E5A; line-height: 1.5; margin-bottom: 14rpx; }
+/* R920：有账单时的常驻导入入口（一行，点它就地展开完整导入区）。
+   为什么必须常驻：原实现有账单后顶部整块消失 ⇒ 老板找不到导入入口就去点了「清除」。 */
+.import-entry { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 20rpx; min-height: 88rpx; }
+.import-entry-t { font-size: 30rpx; color: #2C2C2A; }
+.import-entry-act { font-size: 28rpx; color: #1e3a5f; }
 .menu-paste-ta { width: 100%; min-height: 200rpx; padding: 16rpx; font-size: 28rpx; line-height: 1.5; color: #2C2C2A; background: #FAF9F5; border: 2rpx solid #E6E3D8; border-radius: 8rpx; box-sizing: border-box; }
 .menu-fallback { margin: 20rpx 0 12rpx; font-size: 28rpx; color: #776C5E; line-height: 1.5; }
 .menu-done { margin-top: 16rpx; font-size: 28rpx; color: #3B6D11; line-height: 1.5; }
