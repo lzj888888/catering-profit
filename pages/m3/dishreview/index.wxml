@@ -76,6 +76,23 @@
         <!-- 🔴 R921（三司会诊两家要求）：多张卡都能匹配时点名，不静默选一张 -->
         <view class="menu-pv-warn" wx:if="{{pv.ambText}}">{{pv.ambText}}</view>
         <view class="menu-pv-warn" wx:if="{{pv.ambComboText}}">{{pv.ambComboText}}</view>
+        <!-- 🔴 R922（豆包：「确认后保存『销量表菜名→成本卡 ID』映射，下个月默认沿用，
+             避免每月重复确认」）：把点名**做成可点的**。
+             为什么必须可点：只报"有歧义"老板改不了 —— 他要么去改菜名（重、且可能不想改），
+             要么每月重新猜系统选了哪张。点一下落映射，以后这张菜名就固定用这张卡。 -->
+        <view class="menu-pv-pick" wx:if="{{pv.ambList.length}}">
+          <view class="menu-pv-pick-hd">{{t.menuPvPickHint}}</view>
+          <view class="menu-pv-pick-item" wx:for="{{pv.ambList}}" wx:key="name" wx:for-item="amb">
+            <text class="menu-pv-pick-name">{{amb.name}}</text>
+            <view class="menu-pv-pick-opts">
+              <view class="menu-pv-pick-opt {{o.picked ? 'menu-pv-pick-on' : ''}}"
+                    wx:for="{{amb.candidates}}" wx:key="card_code" wx:for-item="o"
+                    data-name="{{amb.name}}" data-code="{{o.card_code}}" bindtap="onPickCard">
+                {{o.name}}{{o.card_type === 3 ? t.menuPvComboTag : ''}}
+              </view>
+            </view>
+          </view>
+        </view>
         <view class="menu-pv-warn" wx:if="{{pv.missingWarn}}">{{pv.missingWarn}}</view>
         <!-- 覆盖：不可逆的那件事，必须显眼 -->
         <view class="menu-pv-warn" wx:if="{{pv.isCover}}">{{pv.coverText}}</view>

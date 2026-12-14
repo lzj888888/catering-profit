@@ -205,6 +205,14 @@
 .menu-pv-line { font-size: 28rpx; color: #3A3A38; line-height: 1.6; }
 .menu-pv-names { margin-top: 6rpx; font-size: 28rpx; color: #8A5A2B; line-height: 1.5; }
 .menu-pv-warn { margin-top: 10rpx; font-size: 28rpx; color: #A2410B; line-height: 1.5; }
+/* R922：选卡落映射（歧义点名做成可点选项） */
+.menu-pv-pick { margin-top: 14rpx; padding: 14rpx 16rpx; background: #FBF6EC; border-radius: 8rpx; }
+.menu-pv-pick-hd { font-size: 28rpx; color: #5F5E5A; line-height: 1.5; margin-bottom: 10rpx; }
+.menu-pv-pick-item { margin-top: 12rpx; }
+.menu-pv-pick-name { font-size: 28rpx; color: #2C2C2A; }
+.menu-pv-pick-opts { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 8rpx; }
+.menu-pv-pick-opt { padding: 8rpx 18rpx; font-size: 28rpx; color: #1e3a5f; background: #FFFFFF; border: 2rpx solid #1e3a5f; border-radius: 24rpx; line-height: 1.4; }
+.menu-pv-pick-on { color: #FFFFFF; background: #1e3a5f; }
 .menu-pv-ok { margin-top: 10rpx; font-size: 28rpx; color: #3B6D11; line-height: 1.5; }
 /* 两个按钮竖排：手机上并排会挤成"确认导"「再看看」，点错代价不可逆 */
 .menu-pv-btns { margin-top: 18rpx; }

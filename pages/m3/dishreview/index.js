@@ -165,6 +165,14 @@ Page({
       quadCut: TERMS.card.quadCut,
       qtFilterClear: TERMS.card.qtFilterClear,
       qtFilterEmpty: TERMS.card.qtFilterEmpty,
+      // R922：导出前阈值校验文案（本页 t 是手工白名单）
+      exportThresholdBad: TERMS.card.exportThresholdBad,
+      exportThresholdRange: TERMS.card.exportThresholdRange,
+      // R922：选卡落映射的文案
+      menuPvPickHint: TERMS.card.menuPvPickHint,
+      menuPvComboTag: TERMS.card.menuPvComboTag,
+      menuPvPickOk: TERMS.card.menuPvPickOk,
+      menuPvPickFail: TERMS.card.menuPvPickFail,
       reviewThresholdScope: TERMS.card.reviewThresholdScope,
       // 🔴 R916 三司会诊：判断不了的类别 + 强动作依据不足（两家一致要求必须写在页面上）
       quadCantKnow: TERMS.card.quadCantKnow,
@@ -1427,6 +1435,10 @@ Page({
   //   为什么要两段：老板"以为自己补一道菜、实际把整天替换了"这类事故，只要落库前把
   //   「几行 / 几天 / 几行没卡 / 会覆盖多少」摆出来就能挡住，代价只是多看一眼。
   async _runPreview(callData, localChecked) {
+    // R922：记住本次预览的入参 —— 老板选完「用哪张卡」后要**原样重跑**，
+    //   否则重跑会拿到别的数据（等于给他看了一张不相干的预览）。
+    this._lastPvCall = callData;
+    this._lastPvChecked = localChecked;
     this.setData({ pvBusy: true, pvErrText: '', pv: null, importErrText: '' });
     try {
       const res = await api.call('importSalesBill', Object.assign({ confirm: false }, callData));
@@ -1496,6 +1508,19 @@ Page({
         });
       }
       const ambComboText = ambList.some((a) => a.hasCombo) ? TERMS.card.menuPvAmbiguousCombo : '';
+      // 🔴 R922（豆包要求）：把点名做成**可点的选项**，选中就落映射（`saveDishMapping`），
+      //   下个月同一菜名默认用这张卡，不再重复问。
+      //   ⚠️ 不预选任何一项（功夫要求「同名确认不预选默认项」）—— 预选等于替他做了决定。
+      const ambPick = ambList.map((a) => ({
+        name: a.name,
+        candidates: (a.candidates || []).map((c) => ({
+          card_code: c.card_code,
+          name: c.name,
+          card_type: c.card_type,
+          // R922：本页选过的回显"已选"（跨重跑保留，让老板看得见自己刚定的那张）
+          picked: !!((this._ambPicked || {})[a.name] === c.card_code),
+        })),
+      }));
 
       this.setData({
         pvBusy: false,
@@ -1519,6 +1544,7 @@ Page({
           dupText: dupText,
           ambText: ambText,
           ambComboText: ambComboText,
+          ambList: ambPick,
         },
       });
     } catch (err) {
@@ -1796,7 +1822,8 @@ Page({
     const all = q.allRows || [];
     const qk = this.data.qtFilterQuad || '';
     const lowOnly = !!this.data.qtFilterLow;
-    const th = Number(this.data.thresholdInput) || 30;
+    // R922：筛选层用**已校验**的 threshold（onThreshold 里已算好），不再自行回落 30
+    const th = isFinite(Number(this.data.threshold)) ? Number(this.data.threshold) : 30;
 
     let list = all;
     if (qk) list = list.filter((r) => r.qKey === qk);
@@ -1900,6 +1927,19 @@ Page({
     const q = this.data.quadrant || {};
     const rows = q.allRows || [];
     if (!rows.length) { wx.showToast({ title: '还没有可导出的四象限数据', icon: 'none' }); return; }
+    // 🔴 R922（功夫）：阈值非法 ⇒ **拒绝导出**，不静默回落 30。
+    //   必须放在最前（连 loading 都不该起）—— 导出件要写「阈值X%」，口径错的文件比没文件更坏。
+    const thRes = this.resolveThresholdForExport();
+    if (!thRes.ok) {
+      wx.showModal({
+        content: thRes.reason === 'range'
+          ? TERMS.card.exportThresholdRange
+          : TERMS.card.exportThresholdBad,
+        showCancel: false,
+        confirmText: TERMS.buttons.gotIt,
+      });
+      return;
+    }
     this.setData({ exporting: true });
     wx.showLoading({ title: TERMS.card.quadExporting, mask: true });
     try {
@@ -1920,7 +1960,8 @@ Page({
       //   ⇒ 折成**一列合并显示**：`25.0% ⚠低于35%` / `40.0%` / `样本不足` / `缺成本卡`。
       //     信息一点不少（数值 + 是否低于阈值 + 异常状态），只占一列宽。
       const H = ['菜名', '角色', '食材毛利率', '现状诊断', '建议动作', '调整原因', '执行人', '完成日期'];
-      const th1 = Number(this.data.thresholdInput) || 30;
+      // R922：导出路径已过 resolveThresholdForExport 校验 ⇒ 这里取同一份值，不再回落
+      const th1 = this.resolveThresholdForExport().value;
       const P8 = (a, b, c, d, e, f) => [
         a == null ? '' : a, b == null ? '' : b, c == null ? '' : c,
         d == null ? '' : d, e == null ? '' : e, f == null ? '' : f, '', '',
@@ -2058,7 +2099,8 @@ Page({
       //      短标签逐行重复 ⇒ 每行自包含，排序后任何一行单独拿出来都看得懂。
       //   ③ 判定**全部走 utils/dishReviewRules.js 单源**，不在这里另写一套（否则口径迟早漂移）。
       //   ④ 阈值列名里带实际值（豆包方案）：`低毛利关注(阈值35%)`，一眼能核对按什么标准判的。
-      const thForExport = Number(this.data.thresholdInput) || 30;
+      // R922：同上，取已校验值
+      const thForExport = this.resolveThresholdForExport().value;
       const thCol = '低毛利关注(阈值' + thForExport + '%)';
       const s2 = {
         header: ['类目', '菜名', '角色', '份数', '每份毛利(元)', '食材毛利率(%)', thCol, '建议动作', '调整优先级', '备注', '统计月份', '说明'],
@@ -2155,6 +2197,44 @@ Page({
     });
   },
 
+  /**
+   * 🔴 R922（豆包要求）：老板点了「这道菜用哪张成本卡」⇒ 落映射（`saveDishMapping`）。
+   *   为什么走云函数而不是本地记：`shop_dish_mapping` 客户端零直连（仅管理端可读写），
+   *   且 `getDishReview` 读侧**先查映射再按菜名匹配** ⇒ 落了映射，下个月自动用这张卡。
+   *   ⚠️ platform 传 'pos'：本页只吃堂食行，映射也应按渠道限定，不污染外卖。
+   *   ⚠️ 成功后**重跑预览**（不猜结果）—— 让老板当场看到歧义消失、匹配数变化。
+   */
+  async onPickCard(e) {
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const name = String(ds.name || '');
+    const code = String(ds.code || '');
+    if (!name || !code) return;
+    if (this._pickingCard) return;          // 防连点
+    this._pickingCard = true;
+    wx.showLoading({ title: TERMS.ui.saving || '保存中', mask: true });
+    try {
+      const r = await api.call('saveDishMapping', {
+        dish_key: name, card_code: code, platform: 'pos',
+      });
+      wx.hideLoading();
+      if (!r || (r.code && r.code !== 'SUCCESS')) {
+        wx.showToast({ title: TERMS.card.menuPvPickFail, icon: 'none' });
+        this._pickingCard = false;
+        return;
+      }
+      // 记住本次选择（供重跑预览时回显"已选"）
+      this._ambPicked = this._ambPicked || {};
+      this._ambPicked[name] = code;
+      wx.showToast({ title: TERMS.card.menuPvPickOk, icon: 'none' });
+      // 重跑预览：映射已生效 ⇒ 歧义应消失或减少（不本地伪造结果）
+      if (this._lastPvCall) await this._runPreview(this._lastPvCall, this._lastPvChecked);
+    } catch (err) {
+      wx.hideLoading();
+      wx.showToast({ title: TERMS.card.menuPvPickFail, icon: 'none' });
+    }
+    this._pickingCard = false;
+  },
+
   // 筛选：按象限（再点一次取消）
   onFilterQuad(e) {
     const qk = (e.currentTarget.dataset.qk) || '';
@@ -2183,6 +2263,23 @@ Page({
       threshold: isFinite(n) && n >= 0 ? n : 0,
     });
     this.markRows();
+  },
+
+  /**
+   * 🔴 R922（功夫指出）：导出前必须校验阈值，**不许静默回落 30**。
+   *   原写法 `Number(this.data.thresholdInput) || 30` 有两个坑：
+   *     ① 输入框清空 ⇒ `Number('')` = 0 ⇒ `0 || 30` = 30 ⇒ 老板以为按 30 导，其实他没填；
+   *     ② 输入 `abc` ⇒ NaN ⇒ 同样回落 30 ⇒ 文件名写「阈值30%」，而他以为填的是别的。
+   *   ⇒ 改成：非法就**明确拒绝**并说清为什么，让他改完再导（导出件是付费交付物，不能带错口径）。
+   * @returns {{ok:boolean, value:number, reason:string}}
+   */
+  resolveThresholdForExport() {
+    const raw = String(this.data.thresholdInput == null ? '' : this.data.thresholdInput).trim();
+    if (!raw) return { ok: false, value: NaN, reason: 'empty' };
+    const n = Number(raw);
+    if (!isFinite(n)) return { ok: false, value: NaN, reason: 'nan' };
+    if (n < 0 || n > 100) return { ok: false, value: n, reason: 'range' };
+    return { ok: true, value: n, reason: '' };
   },
 
   markRows() {

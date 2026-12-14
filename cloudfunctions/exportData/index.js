@@ -32,7 +32,10 @@ const { hasFeature } = common;                      // 付费判定单源（M3.2
 
 // ===================== CSV 纯函数（可单测）=====================
 function csvEscape(v) {
-  const s = String(v == null ? '' : v);
+  // 🔴 R922：CSV 防公式注入 —— Excel/WPS 打开 CSV 会把 `=...` 当公式执行。
+  //   走 csvGuardCell（单源），再加 CSV 自身的引号转义。
+  const sv = csvGuardCell(v);
+  const s = String(sv == null ? '' : sv);
   if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
   return s;
 }
@@ -66,12 +69,38 @@ function uniqueSheetName(wb, rawName) {
 //   但 SheetJS 自身也会抛（空工作簿 `Workbook is empty` / 非法表名等）。若让异常逃逸，
 //   `main` 里那句「导出服务未安装 xlsx 依赖」人话就轮不到说，前端只会拿到 undefined。
 //   ⇒ 一并兜成 `''`，交 `main` 的 `if (!content) return fail(...)` 统一转人话。
+// 🔴 R922（功夫提出「Excel 公式注入」）：**只有 CSV 需要加前缀，xlsx 不需要。**
+//
+//   ⚠️ 这条是实测出来的，不是照抄建议 —— 功夫原话是「如果导出是 CSV 或 xlsx，写入时给这类单元格加前缀」，
+//      但实测（`xlsx@0.18.5` 真写回读）SheetJS 把 `=1+1` 写成 **文本单元格 `t='s'`**，
+//      xlsx 的 OOXML 里单元格类型是显式声明的，**不会被当公式执行**
+//      ⇒ 给 xlsx 加 `'` 只会让菜名前面多一个**可见的撇号**（显示错），安全性零收益。
+//   ✅ CSV 才是真风险：CSV 是纯文本、没有类型信息，Excel/WPS 打开时会把 `=...` 当公式执行
+//      （`=HYPERLINK` 甚至能外联）。所以前缀只加在 CSV 通道。
+//
+//   ⚠️ `-` 要区别对待：`-19` 是数字（正常菜名/负毛利），加前缀会变成文本；
+//      只有 `-1+1` 这种"负号后面还带运算"才是公式。判据用"整体是不是纯数字"。
+//   ⚠️ 制表符/回车开头也是 OWASP 列的注入向量（会把内容挤到下一格）。
+function csvGuardCell(v) {
+  if (typeof v === 'number') return v;                 // 真数字原样写（不经文本通道）
+  const s = String(v == null ? '' : v);
+  if (!s) return s;
+  const c = s.charAt(0);
+  if (c === '=' || c === '+' || c === '@' || c === '\t' || c === '\r') return "'" + s;
+  // `-` 只在"不是纯数字"时才危险：`-19` 保留原样，`-1+1` 加前缀
+  if (c === '-' && !/^-\d+(\.\d+)?$/.test(s)) return "'" + s;
+  return s;
+}
+
 function xlsxSheetsBase64(sheets) {
   const XLSX = loadXlsx();
   if (!XLSX) return '';
   try {
     const wb = XLSX.utils.book_new();
     (sheets || []).forEach((s) => {
+      // 🔴 R922：xlsx 通道**不加**注入前缀 —— 实测 SheetJS 把 `=1+1` 写成文本单元格 t='s'，
+      //   OOXML 类型显式声明 ⇒ 不会被当公式执行；加了前缀反而让菜名多一个可见撇号。
+      //   守卫 r922-export-inject 会真写回读、钉住「危险文本必须是 t='s' 而非公式」。
       const aoa = [s.header].concat((s.rows || []).map((r) => r.map((v) => (typeof v === 'number' ? v : String(v == null ? '' : v)))));
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       XLSX.utils.book_append_sheet(wb, ws, uniqueSheetName(wb, s.name));
@@ -759,6 +788,9 @@ exports.main = async (event) => {
 exports.csvEscape = csvEscape;
 exports.csvFromRows = csvFromRows;
 exports.xlsxBase64 = xlsxBase64;
+// 🔴 R922：暴露给守卫直调（判"CSV 注入是否真被拦住"，不靠读代码猜）
+exports.csvGuardCell = csvGuardCell;
+exports.xlsxSheetsBase64 = xlsxSheetsBase64;
 exports.xlsxSheetsBase64 = xlsxSheetsBase64;
 exports.yuan = yuan;
 exports.buildMonthlySheets = buildMonthlySheets;
