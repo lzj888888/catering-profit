@@ -323,30 +323,28 @@ try {
   }
 } catch (e) { /* 下面判红 */ }
 
-check('6-① 页面 load() 可被真调（fail-closed：拿不到 data 即红）', !!(pageData && pageData.takeaway),
-  pageData ? 'by_platform 解析成功' : '未取得页面 data');
-if (pageData && pageData.takeaway) {
-  const tb = pageData.takeaway.find((b) => b.platform === 'taobao');
-  const jd = pageData.takeaway.find((b) => b.platform === 'jd_order');
-  check('6-② 账单级平台（jd_order）必须给出「只有账单合计」的说明',
-    jd && typeof jd.emptyReason === 'string' && jd.emptyReason.indexOf('账单合计') >= 0,
-    jd && JSON.stringify(jd.emptyReason));
-  check('6-③ 全未匹配平台（taobao）必须给出「未匹配到成本卡」的说明',
-    tb && typeof tb.emptyReason === 'string' && tb.emptyReason.indexOf('未匹配到成本卡') >= 0,
-    tb && JSON.stringify(tb.emptyReason));
-  check('6-④ 自失效护栏：两条成因**互不相同**（否则判据已退化成常量）',
-    jd && tb && jd.emptyReason !== tb.emptyReason);
-  check('6-⑤ 平台合计必须带出来（此前算好了却不渲染）',
-    tb && tb.totals && tb.totals.qty === 45 && tb.unmatchedCount === 2,
-    tb && JSON.stringify({ qty: tb.totals.qty, un: tb.unmatchedCount }));
-  check('6-⑥ 未匹配行必须标来源平台（跨平台合并后否则看不出出处）',
-    (pageData.unmatched[0] || {}).platformText === '淘宝闪购',
-    JSON.stringify((pageData.unmatched[0] || {}).platformText));
-  check('6-⑦ 0 元高份数行标「口味询问类」，非 0 元行**不得**误标（掉进 unmatched 后标记不能丢）',
-    (pageData.unmatched.find((x) => x.name === '样本菜乙') || {}).zeroAmount === true
-    && (pageData.unmatched.find((x) => x.name === '样本菜甲') || {}).zeroAmount === false);
-  check('6-⑧ 自失效护栏：样本里含 0 元行与正常行各一（判据面非退化）',
-    pageData.unmatched.length === 2);
+// 🔴🔴 R919（李老师 2026-12-14 决策）：本节从「外卖榜必须完整渲染」**翻向**为
+//   「外卖不得再进本页」。原因（李老师原话）：外卖平台自己就显示哪个菜卖了几百份，
+//   抄一份没有增量；要做成算利润必须挂成本卡，而「外卖店一般不会那么给你做成本卡」。
+//   ⇒ 本页定位回到堂食，外卖数据不装配、不参与覆盖率、不参与空态、不进未匹配清单。
+//   ⚠️ 翻向后的判据是**反向**的：样本里**故意喂**外卖数据（FIX_R251 里 taobao 有 2 道未匹配菜），
+//     页面必须**一条都不显示**。这样「有人把外卖装配加回来」会立刻被判红。
+check('6-① 页面 load() 可被真调（fail-closed：拿不到 data 即红）', !!pageData,
+  pageData ? '页面 data 取得成功' : '未取得页面 data');
+if (pageData) {
+  check('6-② 🔴 外卖未匹配不得进本页未匹配清单（R919 翻向：本页只做堂食）',
+    !(pageData.unmatched || []).some((x) => /淘宝|京东|美团|饿了么/.test(String(x.platformText || ''))),
+    '未匹配行数=' + (pageData.unmatched || []).length
+      + ' 平台标记=' + JSON.stringify((pageData.unmatched || []).map((x) => x.platformText)));
+  check('6-③ 🔴 外卖不得参与空态判断（喂了外卖数据，堂食 0 行 ⇒ 仍必须显示空态）',
+    pageData.empty === true,
+    'empty=' + pageData.empty + '（期望 true：堂食 0 行且无堂食未匹配）');
+  check('6-④ 🔴 本页不得再装配外卖榜（takeaway 恒为 null）',
+    pageData.takeaway === null || pageData.takeaway === undefined,
+    'takeaway=' + JSON.stringify(pageData.takeaway));
+  check('6-⑤ 自失效护栏：样本里**确实**含外卖未匹配菜（判据不是空跑）',
+    FIX_R251.takeaway.by_platform.taobao.unmatched.length === 2
+      && FIX_R251.takeaway.by_platform.taobao.unmatched[0].name === '样本菜甲');
 }
 // 页面算出来的东西**必须真被 wxml 渲染**（本仓反复踩过的「算了不渲染」族）
 const WXML_REL = 'pages/m3/dishreview/index.wxml';
@@ -355,6 +353,12 @@ const wxmlNoCmt = rd(WXML_REL).replace(/<!--[\s\S]*?-->/g, ' ');
 check('6-⑩ 自检：合成的「只渲染标题、不渲染合计」样本必须判红',
   judgePlatformSummary('<view class="section-title">{{t.reviewTakeaway}} · {{item.platformName}}</view>') === false);
 check('6-⑪ 自失效护栏：wxml 扫描面非空', wxmlNoCmt.length > 300, wxmlNoCmt.length + ' 字符');
+// ⚠️ detail 必须写**实际检出内容**，不能写死一句「仍在 wxml」——
+//   写死会让通过时也显示负面文字，读日志的人分不清是真红还是假红（本条首版即此病）。
+const tkRenderHit = (wxmlNoCmt.match(/\{\{\s*takeaway[^\}]*\}\}/gi) || []);
+check('6-⑫ 🔴 R919：wxml 里不得再出现外卖榜渲染（{{takeaway}} / takeawayFoldOpen）',
+  tkRenderHit.length === 0 && wxmlNoCmt.indexOf('takeawayFoldOpen') < 0,
+  tkRenderHit.length ? ('仍有 ' + tkRenderHit.length + ' 处：' + tkRenderHit.slice(0, 3).join(' ')) : '零处外卖渲染节点');
 
 // ============ ⑦ 菜名映射表接线（R253 决策 2）============
 // 缺口：菜品匹配只走 `normalizeDishName`（trim + NFKC，**保留规格后缀与括号**）⇒
@@ -642,10 +646,15 @@ function section12() {
   //      （变异 M3 实测抓到 —— "探测器坏了与命中 0 长得一样"）。
   const coverageAddKey = (pageSrc.match(/dishKeys\.add\(x\.dishKey\)/g) || []).length;
   const coverageAddName = (pageSrc.match(/dishKeys\.add\(x\.name\)/g) || []).length;
-  check('12-④ 🔴 覆盖率「道数」三侧一律按 `dishKey`（菜品身份）去重，不得用 `.name`'
+  // 🔴 R919：下界 3 → **2**。外卖榜已从本页移除（李老师 2026-12-14 决策），
+  //   覆盖率分母只剩「堂食已匹配 + 未匹配」两侧，第 3 处（外卖 ranked）已随功能删除。
+  //   ⚠️ 这里必须留**下界而不是等号**：下界仍能抓住「有人把某侧的 add 删了却忘了改分母」；
+  //   而等号会逼下一个人每删一处功能就来改这个数字（本仓「判据绑死实现细节」的老坑）。
+  //   仍然钉住：实参必须是 `x.dishKey`（不得换成 `x.name`）、且 `dishNames` 旧命名空间不得复活。
+  check('12-④ 🔴 覆盖率「道数」各侧一律按 `dishKey`（菜品身份）去重，不得用 `.name`'
     + ' —— `.name` 在已匹配行是**成本卡名**、在未匹配行是**菜名**，混算 ⇒「共 N 道 / 已算 M 道」一起错',
     /dishKey:\s*x\.dish_key/.test(fnBody(pageSrc, 'fmtRanked'))
-    && coverageAddKey >= 3
+    && coverageAddKey >= 2
     && coverageAddName === 0
     && /const coverageCount = dishKeys\.size/.test(pageSrc)
     && /new Set\(unmatched\.map\(\(x\) => x\.dishKey\)\)/.test(pageSrc)

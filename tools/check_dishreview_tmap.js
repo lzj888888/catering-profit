@@ -119,10 +119,17 @@ t('B3 本页不得复活 R615 决策台（decision 对象 / buildDishDecision �
 
 // ---- C：变异回灌（证守卫有分辨力）----
 //   往变异体里塞一句 `TT.decRestText(x)` ⇒ B1 必须转红（证明 B1 不是恒真）。
+// 🔴 R919：锚点从「`const totals = this.fmtTotals(d.totals);`」换成**结构性锚点**。
+//   原锚点绑死了一行业务代码，R919 把 totals 改成 null 之后锚点失配 ⇒ C1/C2 双双报
+//   「变异未注入」，守卫从"有分辨力"退化成"永远说不清"。
+//   这是本仓老坑（判据绑死实现细节）：变异注入应该锚**稳定的结构**，不该锚会变的业务行。
+//   现在锚 `setData(` 之前那段（load() 里必然存在），并把插入点放到 `const totals` 之前。
 {
   const BAD_LINE = "const restText = TT.decRestText(1);";
-  const mutated = srcNoComment.replace('const totals = this.fmtTotals(d.totals);',
-    'const totals = this.fmtTotals(d.totals);\n    ' + BAD_LINE);
+  const ANCHOR = 'const totals =';
+  const mutated = srcNoComment.indexOf(ANCHOR) >= 0
+    ? srcNoComment.replace(ANCHOR, BAD_LINE + '\n    ' + ANCHOR)
+    : srcNoComment;
   const stillClean = mutated === srcNoComment;
   // 变异体里重算 B1 判据
   const mutCalls = [];
@@ -131,12 +138,14 @@ t('B3 本页不得复活 R615 决策台（decision 对象 / buildDishDecision �
   while ((mm = reMut.exec(mutated)) !== null) mutCalls.push(mm[1]);
   t('C1 变异回灌：塞入 TT.decRestText( 后 B1 必须转红（守卫有分辨力）',
     !stillClean && mutCalls.indexOf('decRestText') >= 0,
-    stillClean ? '变异未注入（锚点文本已变，需同步守卫）' : '变异后 TT 调用=' + mutCalls.join(','));
+    stillClean ? '变异未注入（锚点 `const totals =` 未命中，需同步守卫）' : '变异后 TT 调用=' + mutCalls.join(','));
 }
 // C2：把 decision 对象塞回去 ⇒ B3 必须判红。
 {
-  const mutated2 = srcNoComment.replace('const totals = this.fmtTotals(d.totals);',
-    'const totals = this.fmtTotals(d.totals);\n    const decision = {};');
+  const ANCHOR2 = 'const totals =';
+  const mutated2 = srcNoComment.indexOf(ANCHOR2) >= 0
+    ? srcNoComment.replace(ANCHOR2, 'const decision = {};\n    ' + ANCHOR2)
+    : srcNoComment;
   const b3 = !/\bconst\s+decision\s*=/.test(mutated2);
   t('C2 变异回灌：把 decision 对象塞回去 ⇒ B3 必须判红', b3 === false, b3 ? '变异失败' : '变异有效');
 }

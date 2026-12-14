@@ -323,7 +323,7 @@ Page({
     // R913o：速查表排序维度（gross=总贡献毛利额 / cm=每份毛利 / margin=毛利率）
     rankSort: 'gross',
     rankDir: 'desc',
-    takeawayFoldOpen: false,
+    // 🔴 R919：`takeawayFoldOpen` 已删（外卖榜移除后无人读写，是死字段）。
     exporting: false,
     threshold: 30,           // 用户自定义阈值（默认占位值，非警戒线）
     thresholdInput: '30',
@@ -331,7 +331,7 @@ Page({
     dineIn: [],              // 堂食排行（已预处理展示字段）
     // R689（M3 优化 A）：四象限（销量 × 毛利）。null = 还没算/不该算（免费档或菜太少）
     quadrant: null,
-    takeaway: null,          // 外卖：null=空态；否则 [{ platform, platformName, ranked, totals }]
+    takeaway: null,          // 🔴 R919：恒为 null —— 本页只做堂食，外卖榜已移除（保留键是为了不破坏其它读 data.takeaway 的兼容路径）
     unmatched: [],           // 未匹配菜品
     dupNames: [],            // R913q：重名菜品（两卡归一后同名，销量会算到错的那道）
     zeroQty: [],             // R913v：qty<=0 但有销售额（口味询问/赠品），没算进四象限
@@ -945,12 +945,13 @@ Page({
     //   平台名走既有单源 `TERMS.card.reviewPlatformNames`（+ 堂食名 `reviewDineIn`），**零新增文案**。
     const PLAT_NAMES = TERMS.card.reviewPlatformNames;
     (d.unmatched || []).forEach((x) => pushUnmatched(x, TERMS.card.reviewDineIn));
-    if (d.takeaway && d.takeaway.by_platform) {
-      for (const p of Object.keys(d.takeaway.by_platform)) {
-        const pn = PLAT_NAMES[p] || p;
-        (((d.takeaway.by_platform[p] || {}).unmatched) || []).forEach((x) => pushUnmatched(x, pn));
-      }
-    }
+    // 🔴🔴 R919（李老师 2026-12-14 决策）：**外卖未匹配不再进本页清单**。
+    //   原实现把 `d.takeaway.by_platform[p].unmatched` 一并 push 进来（带平台标签）。
+    //   为什么撤：本页定位是「堂食量利四象限」，外卖平台自己就显示哪个菜卖了几百份，
+    //     再抄一份没有增量；而要把外卖做到「能算利润」必须挂成本卡 —— 外卖店普遍不做成本卡。
+    //     ⇒ 这块整体放弃（李老师原话：「除非你说是算利润…外卖店一般不会那么给你做成本卡，所以不行这块就放弃吧」）。
+    //   ⚠️ 只摘「未匹配清单」这一处显示，**不动** `d.takeaway` 数据本身与外卖页的导入通道
+    //     （外卖页仍是独立功能：单均测算 + 商品销量导入）。
     // 🔴 R255：dish_key → card_code（来自 getDishReview 出参 mapping）
     //   用途①：未匹配行显示「已关联：X」（映射写了但读侧没生效 ⇒ 卡被删了或 platform 不匹配，
     //           此时用户看到的仍是未匹配，最容易困惑）；
@@ -983,7 +984,12 @@ Page({
       //   把读者对「份数」的观感推高。此处按同一口径（amount 0 且 qty>0）在前端补回，复用既有文案。
       zeroAmount: x.amountFen === 0 && x.qty > 0,
     }));
-    const totals = this.fmtTotals(d.totals);
+    // 🔴 R919：本页不再消费 `d.totals`。
+    //   为什么：`d.totals` 是云端 `mergeTotals(dineTotals, takeawayResult.totals)` 的**全渠道合计**
+    //   （堂食 + 各外卖平台）。本页只做堂食，若保留这个值，将来有人拿它做"合计"展示
+    //   就会把外卖也算进堂食页 —— 正是 R299-Q 当年担心的"读错一次就误判堂食盈利"。
+    //   ⚠️ 保留 `totals: null` 这个 data 键（不删），因为导出/其它路径可能仍按存在性判断。
+    const totals = null;
 
     // 🔴🔴 R914：**整段「R615 M3 决策台：该动哪道菜」计算已删除** —— 它是 R913j 的漏改残留。
     //   R913j（李老师：简单）删掉了 wxml 里的决策块，提交说明也写了「清 decision/decRestOpen 死字段」，
@@ -1009,31 +1015,16 @@ Page({
       cardName: nameByCode[m.card_code] || m.card_code,
     }));
 
-    // 外卖：按平台分块（无数据 ⇒ null 空态，不默认 0）
-    // 🔴 R251：每块必须带出「合计 + 未匹配数 + 空榜成因」，否则榜为空时页面上只剩一个**光标题**
-    //   （李老师 2026-10-09 真机报障：「又有京东又有淘宝…是不是混乱了」）。
-    //   成因判据用后端已算好的 `totals.unmatchedCount`，**不用前端猜**：
-    //     unmatchedCount > 0 ⇒ 有菜品行但一张卡都没匹配上；
-    //     unmatchedCount = 0 且 ranked 空 ⇒ 该平台只进了「账单级」行（dish_key 为空，被 rankReview 跳过）。
-    const names = TERMS.card.reviewPlatformNames;
-    let takeaway = null;
-    if (d.takeaway && d.takeaway.by_platform) {
-      takeaway = Object.keys(d.takeaway.by_platform).map((p) => {
-        const b = d.takeaway.by_platform[p];
-        const ranked = (b.ranked || []).map((x) => this.fmtRanked(x));
-        const totals = this.fmtTotals(b.totals);
-        const unmatchedCount = (totals && totals.unmatchedCount) || 0;
-        return {
-          platform: p,
-          platformName: names[p] || p,
-          ranked,
-          totals,
-          unmatchedCount,
-          emptyReason: ranked.length ? ''
-            : (unmatchedCount > 0 ? TERMS.card.reviewPlatformAllUnmatched : TERMS.card.reviewPlatformBillOnly),
-        };
-      });
-    }
+    // 🔴🔴 R919（李老师 2026-12-14 决策）：**本页不再装配外卖榜**。
+    //   为什么撤（李老师原话的完整推理）：
+    //     ① 「外卖卖的多和少那个外卖平台上自动都显示」⇒ 抄一份销量排行没有增量；
+    //     ② 要做成「算利润」必须挂成本卡，「外卖店一般不会那么给你做成本卡」⇒ 做不成；
+    //     ③ M1 已能算外卖月度利润（收入 − 费用），M3 外卖页已有「这一单挣多少」的单均测算
+    //        ⇒ 本页再算一遍是第三份口径。
+    //   ⇒ 本页定位回到「**堂食**量利四象限」，外卖数据不再进本页（不装配、不参与覆盖率、不参与空态）。
+    //   ⚠️ 云端 `getDishReview` 仍返回 `takeaway` 字段（**不动**）：外卖页的导入通道与历史数据都在，
+    //     只是本页不消费。真要恢复，把下面这段装配还原即可（数据没删过）。
+    const takeaway = null;
 
     // ===== R262：「卡不够挂」显式引导 =====
     //   真机实证：3 张卡 vs 51 道外卖菜 ⇒ 每行 picker 只有这 3 张可选；界面既不显示"没卡"
@@ -1060,10 +1051,9 @@ Page({
     let rankedFen = sumFen(dineIn);
     const dishKeys = new Set();
     dineIn.forEach((x) => dishKeys.add(x.dishKey));
-    (takeaway || []).forEach((b) => {
-      rankedFen += sumFen(b.ranked);
-      (b.ranked || []).forEach((x) => dishKeys.add(x.dishKey));
-    });
+    // 🔴 R919：覆盖率分母只算堂食（本页定位）。原实现把外卖 ranked 也加进来，
+    //   导致「堂食 10 道 + 外卖 50 道」时分母被外卖稀释 —— 而本页已经不显示外卖榜了，
+    //   再把它算进分母会让覆盖率既看不懂也对不上页面。
     const unmatchedFen = unmatchedSorted.reduce((s, x) => s + (Number(x.amountFen) || 0), 0);
     unmatched.forEach((x) => dishKeys.add(x.dishKey));
     const coverageCount = dishKeys.size;
@@ -1183,7 +1173,10 @@ Page({
       cardCodes,
       mappings,
       // R804：每次重算都复位折叠态（避免上次展开让首屏又变长）
-      empty: dineIn.length === 0 && unmatched.length === 0 && !takeaway,
+      // 🔴 R919：空态只看堂食 —— 外卖数据不再影响本页"有没有数据"的判断。
+      //   原式含 `!takeaway` ⇒ 纯外卖店（堂食 0 行）会被判"有数据"而不显示空态提示，
+      //   但页面上又没有任何东西可看（外卖榜已删）⇒ 空白页。现在如实说"还没导入堂食销量表"。
+      empty: dineIn.length === 0 && unmatched.length === 0,
       // R260：批量模式开着时，刷新后重新算建议（已挂上的菜会消失，剩下的重算）
       batchCount: this.data.batchMode ? this.countBatchSel(unmatched) : 0,
     });
@@ -2063,11 +2056,7 @@ Page({
     //      ⇒ 整页假红。老代码 dineIn 那行就是裸比较（`x.marginPct < th`）—— 这里一并堵上。
     const belowOf = (v) => v != null && Number(v) < th;      // null/undefined 一律不标红
     const dineIn = this.data.dineIn.map((x) => Object.assign({}, x, { below: belowOf(x.marginPct) }));
-    const takeaway = this.data.takeaway
-      ? this.data.takeaway.map((b) => Object.assign({}, b, {
-          ranked: b.ranked.map((x) => Object.assign({}, x, { below: belowOf(x.marginPct) })),
-        }))
-      : null;
+    // 🔴 R919：外卖榜已从本页移除 ⇒ 不再给外卖行打标红（`takeaway` 恒为 null，保留 setData 兼容）。
     // 🔴 R913c（李老师：毛利率标红阈值要留）：堂食榜删了，但标红能力必须留住 ——
     //   落到四象限格内每道菜上：marginPct < 老板设的阈值 ⇒ 菜名标红。
     //   免费档不下发 marginPct（A8 红线）⇒ 该字段为 null，自然不标红（belowOf 已兜）。
@@ -2091,7 +2080,8 @@ Page({
         redCount: redN,
       });
     }
-    this.setData({ dineIn, takeaway, quadrant });
+    // 🔴 R919：只回写堂食与四象限（外卖榜已移除，不再 setData takeaway）
+    this.setData({ dineIn, quadrant });
   },
 
   // 「去映射」= 去建缺失的成本卡（未匹配菜品没有对应卡 ⇒ 建了卡即自动匹配）
