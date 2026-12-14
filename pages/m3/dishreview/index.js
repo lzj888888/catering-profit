@@ -1974,13 +1974,20 @@ Page({
       //   ⇒ **动作与原因每格只写一次**（合并成一行「处理方案 / 为什么」），逐菜行只留逐菜数据。
       //   ⇒ 列数 8 → **6 列**（菜名/角色/食材毛利率/现状诊断/执行人/完成日期）。
       //      顺带解决打印宽度：原 8 列在 A4 横向里挤成一条条折行。
-      const H = ['菜名', '角色', '食材毛利率', '现状诊断', '执行人', '完成日期'];
       // R922：导出路径已过 resolveThresholdForExport 校验 ⇒ 这里取同一份值，不再回落
       const th1 = this.resolveThresholdForExport().value;
+      // 🔴 R926（李老师 2026-12-15：「表一 执行人 完成日期 这两列可以不要」+「低于30%那列字数长有点遮挡」）：
+      //   ① **去掉执行人 / 完成日期两列** —— 6 列 → 4 列。
+      //      这两列系统本来就恒留空（开会手写），却各占 10/12 字符宽；
+      //      省下的宽度给「现状诊断」（52 → 62），长句少折一行。
+      //   ② **阈值移到列名里写一次**：原每格 `18.18% ⚠低于30%` = 15 字符宽塞进 12 宽列 ⇒ 被遮挡。
+      //      改成列名「食材毛利率（⚠=低于30%）」+ 格内只留 `18.18% ⚠` ——
+      //      阈值在**整表只出现一次**（跟"处理意见集中表述"同一个道理），格子里不再重复。
+      const H = ['菜名', '角色', '食材毛利率（⚠=低于' + th1 + '%）', '现状诊断'];
       const COLS = H.length;
-      const P6 = (a, b, c, d, e, f) => [
-        a == null ? '' : a, b == null ? '' : b, c == null ? '' : c,
-        d == null ? '' : d, e == null ? '' : e, f == null ? '' : f,
+      // R926：4 列（菜名 / 角色 / 食材毛利率 / 现状诊断）
+      const P4 = (a, b, c, d) => [
+        a == null ? '' : a, b == null ? '' : b, c == null ? '' : c, d == null ? '' : d,
       ];
       const body1 = [];
       // 合并行登记：说明/方案这类**非数据行**横跨整表（数据行绝不合并 —— 保排序筛选）
@@ -1988,7 +1995,7 @@ Page({
       // 横跨整行的一句说明（label + 内容）
       const span = (text, kind) => {
         const r = body1.length;
-        body1.push(P6(text == null ? '' : text));
+        body1.push(P4(text == null ? '' : text));
         merges1.push([r, 0, r, COLS - 1]);
         return { row: r, kind: kind || '' };
       };
@@ -1999,7 +2006,8 @@ Page({
         if (j.state === Rules.STATE.PENDING) return '成本待确认';
         if (j.state === Rules.STATE.PRICE_ABNORMAL) return '售价异常';
         if (j.state === Rules.STATE.SAMPLE_SHORT) return j.marginPct + '%（样本不足）';
-        if (j.below === true) return j.marginPct + '% ⚠低于' + th1 + '%';
+        // R926：阈值已在**列名**写一次 ⇒ 格里只留 `18.18% ⚠`（原「⚠低于30%」15 宽塞 12 宽列被遮挡）
+        if (j.below === true) return j.marginPct + '% ⚠';
         return j.marginPct + '%';
       };
 
@@ -2007,9 +2015,9 @@ Page({
       span('菜单分析四象限', 'title');
       span(shopName + ' · ' + month, 'subtitle');
       span('口径：仅堂食单品；外卖/团购不纳入，不代表门店整体经营状况', 'note');
-      body1.push(P6(''));
+      body1.push(P4(''));
       const HEADER_ROW = body1.length;
-      body1.push(P6(H[0], H[1], H[2], H[3], H[4], H[5]));
+      body1.push(P4(H[0], H[1], H[2], H[3]));
 
       // 四个区块（按 cells 顺序：台柱子/忙活菜/潜力菜/鸡肋菜）
       const cellsOrder = ['star', 'traffic', 'potential', 'cut'];
@@ -2054,7 +2062,7 @@ Page({
         span('【' + (cellTitle[k] || k) + '】', 'block');
         if (!list.length) {
           span('（本象限暂无菜品）', 'note');
-          body1.push(P6(''));
+          body1.push(P4(''));
           return;
         }
         // ① 处理方案与原因：**本格只写一次**（同格逐菜相同，重复 N 遍只是噪音）
@@ -2065,12 +2073,12 @@ Page({
         const focus = picked[k] || [];
         focus.forEach((r) => {
           const ad = this._rowAdvice(r);
-          body1.push(P6(r.name, r.qLabel, marginCell(r), ad.diag, '', ''));
+          body1.push(P4(r.name, r.qLabel, marginCell(r), ad.diag));
         });
         // ③ 其余只给统计 —— 明写"没给逐菜"，不许假装覆盖全部
         const rest = list.length - focus.length;
         if (rest > 0) span('本格另有 ' + rest + ' 道未逐条列出（明细见第 2 张表）', 'note');
-        body1.push(P6(''));
+        body1.push(P4(''));
       });
       // ===== 表1 尾：盲区与结论（每句都写前提，不下无条件断言）=====
       // 🔴 R913h（三家一致：不交代盲区的结论是有缺陷的结论）
@@ -2084,7 +2092,7 @@ Page({
         span('另有 ' + parts.join('、') + '，均未纳入本次分析 —— 四象限只覆盖已算全成本的菜。', 'note');
         if (unCnt) span('菜名对不上成本卡的那 ' + unCnt + ' 道，明细见第 3 张表。', 'note');
         if (ncCnt) span('原料未填价的那 ' + ncCnt + ' 道，去成本卡把原料单价补齐后重算。', 'note');
-        body1.push(P6(''));
+        body1.push(P4(''));
       }
       // 🔴 R916（豆包死口径）：开头统计结论必须带前提，**严禁无条件的主动主推或砍菜断言**。
       span('本月结论', 'block');
@@ -2104,7 +2112,6 @@ Page({
       span(TERMS.card.quadBasisWeak, 'note');
       span('数据口径：每份毛利 = 销售额 ÷ 份数 − 成本卡每份成本；食材毛利率 = 每份毛利 ÷ 售价，'
         + '只扣食材、不含人工房租。分界线为该组销量中位数、每份毛利额加权平均。', 'note');
-      span('执行人和完成日期两列，系统不填 —— 开会时当场定人定日期。', 'note');
 
       // 🔴 R924：把**版式信息**一并交给云端 —— 列宽、自动换行、合并行、打印设置
       //   必须在生成 xlsx 时写进文件（SheetJS 社区版写不了样式 ⇒ 已换 exceljs）。
@@ -2117,7 +2124,9 @@ Page({
         headerInRows: true,
         merges: merges1,
         headerRow: HEADER_ROW,
-        widths: [22, 8, 12, 52, 10, 12],   // 字符宽（A4 横向合计 ≈ 116 字符，留足边距）
+        // R926：4 列（去掉执行人/完成日期）⇒ 省下的 22 宽给「现状诊断」(52→62)
+        //   与「食材毛利率」(12→22，容得下 `18.18% ⚠` 与 `成本待确认`)。
+        widths: [24, 8, 22, 62],           // 合计 116 字符（A4 横向），与改动前同宽
         wrapCols: [3],                      // 只对「现状诊断」自动换行
         titleRows: [0, 1],                  // 抬头两行加粗放大
         blockRows: ['block'],
