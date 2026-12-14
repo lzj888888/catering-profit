@@ -62,10 +62,20 @@ function isBusyErr(e) {
   const m = String((e && (e.message || e.errMsg)) || e || '');
   return /EBUSY|busy|locked|占用|in use/i.test(m);
 }
-function numberedName(filename, n) {
+function withSuffix(filename, suffix) {
   const dot = filename.lastIndexOf('.');
-  if (dot <= 0) return filename + '_' + n;
-  return filename.slice(0, dot) + '_' + n + filename.slice(dot);
+  if (dot <= 0) return filename + '_' + suffix;
+  return filename.slice(0, dot) + '_' + suffix + filename.slice(dot);
+}
+// 🔴 R925b（真机实测）：**固定序号不行**。
+//   现场复现：`_2`…`_6` 全都被之前几次导出打开的文档预览锁着（openDocument 的句柄不释放）
+//   ⇒ 5 次重试全部撞锁，最后还是弹「保存文件失败」。
+//   ⇒ 改用**时间戳**（HHmmss）保证是全新文件名；极端情况（同一秒内导出两次）再加序号。
+function stampSuffix(attempt) {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  const base = p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  return attempt > 1 ? base + '-' + attempt : base;
 }
 
 function writeFileToSandbox(filename, content, encoding) {
@@ -79,8 +89,8 @@ function writeFileToSandbox(filename, content, encoding) {
   }
   const fs = wx.getFileSystemManager();
   for (let attempt = 0; attempt <= RETRY_LIMIT; attempt++) {
-    // 首次用原名；被占用才换序号名（不改变"正常情况下文件名干净"）
-    const name = attempt === 0 ? filename : numberedName(filename, attempt + 1);
+    // 首次用原名（正常情况下文件名干净、老板好认）；被占用才换**时间戳**名
+    const name = attempt === 0 ? filename : withSuffix(filename, stampSuffix(attempt));
     const filePath = `${wx.env.USER_DATA_PATH}/${name}`;
     try {
       fs.writeFileSync(filePath, data, isBin ? 'binary' : 'utf8');

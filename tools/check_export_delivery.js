@@ -121,6 +121,16 @@
   check('A2g 🔴 归一化层透传 widths/merges/headerRow（防中间层丢版式）',
     /widths:[ ]*nums[(]/.test(fnCode) && /merges,/.test(fnCode) && /headerRow:/.test(fnCode),
     'normSheet 返回体须带这三个字段');
+  // 🔴 R925（李老师：「右侧预览很清晰，但导出来的不这样」）：**行高必须按内容算**。
+  //   实测根因：合并单元格 Excel **绝不自动调高**，而说明行/区块头/处理方案全是合并行
+  //   ⇒ 一行高，字被裁掉一半。普通单元格虽会自动撑高，但 WPS/预览器不一定。
+  //   ⇒ 生成时按「文本宽度 ÷ 可用列宽」算行数写死 row.height（三端显示才一致）。
+  check('A2i 🔴 行高按内容计算并写入（row.height = 行数 × 行高）',
+    /row\.height\s*=/.test(fnCode) && /LINE_HEIGHT/.test(fnCode), '合并行尤其需要');
+  check('A2j 合并区从格必须跳过（否则同一句话按窄列各算一遍 ⇒ 标题被判 2 行）',
+    /cell\.isMerged\s*&&\s*cell\.master\s*!==\s*cell/.test(fnCode));
+  check('A2k 中文按 2 字符宽估算（Excel 列宽单位是"字符"，汉字占两位）',
+    /textWidth\(/.test(fnCode) && /0x2E80|0x4E00/.test(fnCode));
   check('A2h 表头去重开关（headerInRows 时不再插一次表头，防导出两个表头）',
     /headerInRows/.test(fnCode) && /s\.headerInRows \? \[\] : \[s\.header\]/.test(fnCode));
   check('A2f 冻结窗格按表头行（views state:frozen）', /state:[ ]*'frozen'/.test(fnCode));

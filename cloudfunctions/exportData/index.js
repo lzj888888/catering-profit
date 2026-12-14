@@ -102,6 +102,29 @@ function csvGuardCell(v) {
 //   ⚠️ 依赖缺失**响亮失败**（返回 ''，由 main 转成 SYSTEM_ERROR 人话），绝不静默回退 CSV
 //      —— 回退就等于回到「导出完成但打不开」的老坑（R298·B3-W1 同一条纪律）。
 const DEFAULT_WIDTH = 14;
+
+// 🔴 R925（李老师：「右侧预览很清晰，但导出来的不这样」）：**行高必须按内容算**。
+//   实测根因两条叠加：
+//     ① 「现状诊断」列 69 字符宽（中文按 2 宽 ≈ 35 个汉字）塞进 52 宽的列 ⇒ 需要 2 行；
+//        而全部行高都是"未设"（默认单行）。
+//     ② 普通单元格 Excel 打开会按 wrapText 自动撑高，但**合并单元格 Excel 绝不自动调高**
+//        —— 说明行/区块头/处理方案全是合并行 ⇒ 一行高，字被裁掉一半。
+//   ⇒ 生成时就按「文本宽度 ÷ 可用列宽」算出需要几行，写死 row.height。
+//      这样 Excel / WPS / 预览器三者显示一致，不靠打开方自觉。
+const LINE_HEIGHT = 15;      // 一行磅值（Excel 默认单行高）
+const LINE_PAD = 2;          // 上下留白
+
+/** 估算显示宽度：中日韩全角按 2 个字符宽，其余按 1（Excel 列宽单位是"字符"） */
+function textWidth(s) {
+  let n = 0;
+  for (const ch of String(s == null ? '' : s)) {
+    const c = ch.codePointAt(0);
+    // CJK 统一表意/兼容、全角标点、中文标点区
+    n += ((c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF)
+      || (c >= 0xFF00 && c <= 0xFFEF) || (c >= 0x3000 && c <= 0x303F)) ? 2 : 1;
+  }
+  return n;
+}
 function loadExcelJS() {
   try { return require('exceljs'); } catch (e) { return null; }
 }
@@ -161,6 +184,15 @@ async function xlsxSheetsBase64(sheets) {
       // R924：表 1 的表头**已经在 rows 里**（上面还有标题/口径行）⇒ headerInRows 时不再重复插表头。
       //   不处理就会导出两个表头（真机验收实测：第 1 行与第 6 行都是「菜名/角色/…」）。
       const aoa = (s.headerInRows ? [] : [s.header]).concat(s.rows || []);
+      // 🔴 R925（真机导出回读抓到第 38 行）：**合并行必须换行**。
+      //   合并单元格不能像普通单元格那样"溢出到右边空列"——超出部分直接被裁。
+      //   实测「数据口径：…加权平均。」= 151 字符宽，合并总宽 116 ⇒ 不换行就**裁掉约 17 个字**，
+      //   而那句正是最该看全的（口径说明）。
+      //   ⚠️ 换行标记必须在**合并之前**打上：行高计算只认 wrapText 的格。
+      const mergeMaster = {};            // "r:c" → true（合并区左上角）
+      (Array.isArray(s.merges) ? s.merges : []).forEach((m) => {
+        if (Array.isArray(m) && m.length === 4) mergeMaster[Number(m[0]) + ':' + Number(m[1])] = true;
+      });
       aoa.forEach((row, ri) => {
         const r = ws.getRow(ri + 1);
         (row || []).forEach((v, ci) => {
@@ -168,7 +200,7 @@ async function xlsxSheetsBase64(sheets) {
           cell.value = cellValue(v);
           // 抬头/表头/长文本三类要换行 —— 这是「字多看得全」的**唯一**手段
           const isHeader = (Number(s.headerRow) || 0) === ri;
-          if (isHeader || titleSet[ri] || wrapSet[ci]) {
+          if (isHeader || titleSet[ri] || wrapSet[ci] || mergeMaster[ri + ':' + ci]) {
             cell.alignment = { wrapText: true, vertical: 'top', horizontal: ci === 0 ? 'left' : 'center' };
           } else {
             cell.alignment = { vertical: 'top', horizontal: ci === 0 ? 'left' : 'center' };
@@ -194,6 +226,45 @@ async function xlsxSheetsBase64(sheets) {
         if (!(r1 >= 0 && r2 >= r1 && c1 >= 0 && c2 >= c1)) return;
         try { ws.mergeCells(r1 + 1, c1 + 1, r2 + 1, c2 + 1); } catch (e) { /* 重叠合并：跳过，不影响其它行 */ }
       });
+
+      // 🔴 R925：按内容算行高（必须在**合并之后**算 —— 合并行的可用宽度是整段合并宽度）。
+      //   合并后非左上角单元格的值会被清空 ⇒ 只需按左上角算，天然不会重复计。
+      const spanStart = {};                 // "r:c" → 合并跨度（列数）
+      (Array.isArray(s.merges) ? s.merges : []).forEach((m) => {
+        if (!Array.isArray(m) || m.length !== 4) return;
+        const [r1, c1, r2, c2] = m.map(Number);
+        if (!(r1 >= 0 && r2 >= r1 && c1 >= 0 && c2 >= c1)) return;
+        spanStart[r1 + ':' + c1] = c2 - c1 + 1;
+      });
+      const colW = (c) => (Number(widths[c]) > 0 ? Number(widths[c]) : DEFAULT_WIDTH);
+      // 🔴 R925（真机回读抓到两处）：行高必须按 **aoa（= 文件里真实的行序）** 算，不能按 s.rows。
+      //   ① 表 2/3 的表头是云端插的 ⇒ 数据行从第 2 行起；按 s.rows 下标算会把行高贴到**上一行**，
+      //      最后一行反而没人管（表2 各行说明相同，才只暴露一行）。
+      //   ② 表头本身也会被裁 —— `低毛利关注(阈值30%)` 19 字符宽塞进 17 宽的表头列。
+      //      ⇒ 连表头一起量。用 aoa 天然对齐，不会再错位。
+      for (let ri = 0; ri < aoa.length; ri++) {
+        const row = ws.getRow(ri + 1);
+        let lines = 1;
+        for (let ci = 0; ci < colCount; ci++) {
+          const cell = row.getCell(ci + 1);
+          // 🔴 R925：合并后 exceljs 让**合并区内每个从格都读回主格值**（同一句话出现 6 次），
+          //   若按各列窄宽各算一遍 ⇒ 会说"要 2 行"（标题 7 个字也被判 2 行）。
+          //   ⇒ 只算主格（左上角），跳过从格。
+          if (cell.isMerged && cell.master !== cell) continue;
+          const v = cell.value;
+          if (v == null || v === '') continue;
+          if (typeof v === 'number') continue;
+          // 不换行的列会横向溢出显示，不需要撑高
+          if (!(cell.alignment && cell.alignment.wrapText)) continue;
+          const span = spanStart[ri + ':' + ci] || 1;
+          let avail = 0;
+          for (let k = 0; k < span; k++) avail += colW(ci + k);
+          avail = Math.max(2, avail - 1);    // 留 1 字符边距，避免刚好卡在临界多算一行
+          const need = Math.ceil(textWidth(v) / avail);
+          if (need > lines) lines = need;
+        }
+        if (lines > 1) row.height = lines * LINE_HEIGHT + LINE_PAD;
+      }
 
       // 打印重复标题行（跨页每页都带表头）
       const hr = Number(s.headerRow);
