@@ -126,6 +126,15 @@
   }
 
   // common 桩（导入云函数依赖）
+  // 🔴 R917：`buildDishCardIndex` / `matchDishName` 必须接**真实单源**，不许在桩里重实现。
+  //   为什么：本轮抓到的 P0 正是「同一逻辑两份内联实现 ⇒ 静默分叉」。
+  //   桩的职责是替换**外部依赖**（db / wx-server-sdk / 鉴权），不是重写业务逻辑 ——
+  //   桩里再抄一份索引算法，就等于给这条病留了第三个温床（改了单源，守卫仍然绿）。
+  //   注：`common/dishCardIndex.js` + `common/dishKey.js` 都是纯函数层（零外部 require），
+  //   在 node 里直接 require 是安全的。
+  const REAL_DCI = require(path.join(ROOT, 'cloudfunctions', 'common', 'dishCardIndex.js'));
+  const REAL_DK = require(path.join(ROOT, 'cloudfunctions', 'common', 'dishKey.js'));
+
   function makeCommonStub(db) {
     return {
       rateLimit: { makeDbRateLimiter: () => async () => ({ limited: false }) },
@@ -158,7 +167,10 @@
         }),
       },
       utilTime: { nowUtc: () => '2026-12-04T00:00:00.000Z' },
-      dishKey: { normalizeDishName: (n) => (n == null ? '' : String(n).trim().normalize('NFKC')) },
+      dishKey: REAL_DK,                        // ← 真实归一单源，不重写
+      buildDishCardIndex: REAL_DCI.buildDishCardIndex,   // ← 真实索引单源
+      matchDishName: REAL_DCI.matchDishName,
+      parseAliases: REAL_DCI.parseAliases,
       idempotency: {
         findPriorResult: async () => null,
         shopKey: (s, c) => s + '|' + c,

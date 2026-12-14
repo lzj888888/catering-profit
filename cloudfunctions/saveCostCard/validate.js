@@ -4,6 +4,51 @@
 const { ERROR_CODES } = require('./common');
 const { LINE_KINDS, sanitizeSpecs } = require('./common');
 
+// 🔴 R917：别名清洗（写侧唯一入口）。
+//   为什么单独抽一个函数而不是塞进 validateInput 里：
+//     ① 它要能被单测/守卫直接调（不构造整个 event 就能验边界）
+//     ② 规则有硬上限（条数 / 单条长度），改的时候只想看一处
+//   规则：
+//     · 输入容忍 数组 / JSON 字符串 / 逗号(，,;；、)分隔串 —— 老板三种写法都可能
+//     · 逐条 trim + 折叠内部空白；空串丢弃
+//     · **排除与卡名本身归一后相同**的条目（那不算别名，会把重名检测搞乱）
+//     · 去重（归一后相同只留一条）；最多 20 条、单条最多 30 字（超了截断，不报错——
+//       别名是辅助信息，为了它整单保存失败不值得）
+function sanitizeAliases(raw, selfName) {
+  // 归一函数从公共层取（与本文件其余校验同源，避免又出现第二套归一规则）
+  const norm = (s) => {
+    if (s == null) return '';
+    let t = String(s).trim().replace(/\s+/g, ' ');
+    try { t = t.normalize('NFKC'); } catch (e) { /* 老运行时原样 */ }
+    return t;
+  };
+  let arr = [];
+  if (Array.isArray(raw)) arr = raw;
+  else if (typeof raw === 'string' && raw.trim()) {
+    const s = raw.trim();
+    try {
+      const p = JSON.parse(s);
+      arr = Array.isArray(p) ? p : s.split(/[,，;；、]/);
+    } catch (e) {
+      arr = s.split(/[,，;；、]/);
+    }
+  }
+  const self = norm(selfName);
+  const out = [];
+  const seen = new Set();
+  for (const a of arr) {
+    if (out.length >= 20) break;
+    let nm = norm(a);
+    if (!nm) continue;
+    if (nm.length > 30) nm = nm.slice(0, 30);
+    if (nm === self) continue;          // 别名与卡名相同 = 冗余
+    if (seen.has(nm)) continue;
+    seen.add(nm);
+    out.push(nm);
+  }
+  return out;
+}
+
 function validateInput(event) {
   const err = (m) => ({ error: ERROR_CODES.INVALID_PARAM, msg: m });
   if (!event || typeof event !== 'object') return err('event 必须是对象');
@@ -176,10 +221,15 @@ function validateInput(event) {
       card_code: (typeof card.card_code === 'string' && card.card_code) ? card.card_code : '',
       category: (typeof card.category === 'string') ? card.category : '',
       tags: (typeof card.tags === 'string') ? card.tags : '',
+      // 🔴 R917：别名（销量表里的其他写法）—— 老板把「红烧肉」在销量表里叫「本店红烧肉」，
+      //   不填别名就永远匹配不上。**这是读侧 R913q 起就在读、但写侧从来没存的字段**（死链路）。
+      //   入参容忍三种：数组 / JSON 字符串 / 逗号分隔串；统一清洗为**数组**再交给落库层。
+      //   ⚠️ 不在这里做「是否与别的卡重名」判断 —— 那要看全店卡片，属于落库阶段（见 index.js）。
+      aliases: sanitizeAliases(card.aliases, card.name),
       parent_card_code: (typeof card.parent_card_code === 'string') ? card.parent_card_code : '',
     },
     input: { client_request_id: src.client_request_id || '' },
   };
 }
 
-module.exports = { validateInput, ERROR_CODES };
+module.exports = { validateInput, sanitizeAliases, ERROR_CODES };

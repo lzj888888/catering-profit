@@ -1446,6 +1446,17 @@ Page({
         : TERMS.card.menuPvCoverNone;
       const goText = fill(TERMS.card.menuPvGo, { n: rowsN });
 
+      // 🔴 R917：别名与重名提示。为什么必须显出来：
+      //   ① 别名对上的那部分，老板会疑惑「我销量表里没这个名字，怎么算出来的」——不解释就成了黑箱；
+      //   ② 重名意味着**有一部分销量算到了别的菜上**（不报错、数还像对的），
+      //      这是本页最需要老板当场知道的一件事。原先云端算了 dupNames 但无人显示。
+      const aliasN = Number(cc.aliasCount) || 0;
+      const aliasText = aliasN > 0 ? fill(TERMS.card.menuPvAlias, { n: aliasN }) : '';
+      const dupList = Array.isArray(cc.dupNames) ? cc.dupNames : [];
+      const dupText = dupList.length
+        ? fill(TERMS.card.menuPvDupNames, { n: dupList.length, s: String((dupList[0] && dupList[0].name) || '') })
+        : '';
+
       this.setData({
         pvBusy: false,
         pv: {
@@ -1464,6 +1475,8 @@ Page({
           goText: goText,
           isCover: !!(ex && Number(ex.rows) > 0),
           missingWarn: missingN > 0 ? TERMS.card.menuPvMissingWarn : '',
+          aliasText: aliasText,
+          dupText: dupText,
         },
       });
     } catch (err) {

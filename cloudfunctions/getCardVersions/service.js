@@ -14,6 +14,12 @@ function cardToOut(doc) {
     name: doc.name || '',
     category: doc.category || '',
     tags: doc.tags || '',
+    // 🔴 R917：别名（与 getCostCard.cardToOutput **必须逐字段同口径** —— selftest doc0-3 会逐字段比对，
+    //   少一个就判红）。版本历史页也要能看到当时填的别名，否则回滚到一个旧版本后别名"看不见"。
+    aliases: (() => {
+      const { parseAliases } = require('./cx_dishCardIndex');
+      return parseAliases(doc.aliases, '');
+    })(),
     // M3.16（批次 C）：卡片类型（与 getCostCard.cardToOutput 同字段集；存量卡缺字段 ⇒ 1）
     card_type: doc.card_type === 3 ? 3 : 1,
     calc_mode: doc.calc_mode === 2 ? 'B' : 'A',

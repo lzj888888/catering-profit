@@ -301,6 +301,31 @@ exports.main = async (event) => {
     cardCode = cardCode || genId('cc_'); // 新卡：新 card_code，version=1
   }
 
+  // ===== 8.2. R917：别名冲突预检（必须在落库前、且只报不拦）=====
+  //   为什么只报不拦：别名撞车不像「mode 非法」那样会让成本算错 ——
+  //   引擎算的是这张卡自己的成本，别名只影响「销量表哪一行算到这张卡」。
+  //   拦下来会让老板保存不了卡（更糟），但不说又变成「填了没生效」（R913q 的病）。
+  //   ⇒ 策略：**照常保存**，把冲突放进返回值 `alias_conflicts`，由页面明确提示「这个别名已经属于另一道菜」。
+  //   ⚠️ 只在「该别名已被别的 card_code 占用」时记一条；同一 card_code 的历史版本不算冲突。
+  const aliasConflicts = [];
+  if ((card.aliases || []).length) {
+    try {
+      const idx = common.buildDishCardIndex
+        ? common.buildDishCardIndex(((await da.listAll('shop_cost_card', { shop_id: shopId })) || {}).data || [])
+        : null;
+      if (idx) {
+        for (const a of card.aliases) {
+          const nm = common.dishKey.normalizeDishName(a);
+          const owner = nm ? idx.nameToCode.get(nm) : '';
+          if (owner && owner !== cardCode) {
+            const oc = idx.latestByCode.get(owner) || {};
+            aliasConflicts.push({ alias: a, owner_code: owner, owner_name: oc.name || '' });
+          }
+        }
+      }
+    } catch (e) { /* 预检失败不影响主流程：别名冲突是提示级信息，不是保存前提 */ }
+  }
+
   // ===== 8.5. M3.22（批次 A1）写侧真拦截：免费配额/硬上限 =====
   // 只有**新逻辑卡**才占额度（card_code 为空 = 新卡；或该 shop_id 下该 card_code 无在库版本 = version=1）；
   // 已存在卡号的「追加新版本」（version≥2）不占额度。
@@ -377,6 +402,11 @@ exports.main = async (event) => {
     name: card.name,
     category: card.category || '',
     tags: card.tags || '',
+    // 🔴 R917：别名落库（**JSON 数组字符串**，与 getDishReview 的解析口径一致）。
+    //   之前这个字段谁都没写 ⇒ 读侧 `JSON.parse(c.aliases || '[]')` 永远拿空数组，
+    //   「填了别名永不生效」是死链路，不是配置问题。读取侧已就位，这里补齐写入。
+    //   ⚠️ 存字符串不存数组：云数据库对数组字段的查询/比较容易踩坑，且历史契约就是字符串。
+    aliases: JSON.stringify(card.aliases || []),
     // M3.16（批次 C）：卡片类型（1=单品 / 3=套餐）。存量卡缺字段时 getCostCard 按 1 兜底（fail-soft）。
     card_type: card.card_type || 1,
     calc_mode: card.mode === 'B' ? 2 : 1,
@@ -531,6 +561,9 @@ exports.main = async (event) => {
     dependent_cards: dependentCards,   // R786：只报出不改卡（前端据此提示「去同步」）
     client_request_id: clientRequestId || '',
     quota: quotaOut,        // R643：{used, limit, remain, is_paid}；编辑已有卡（不占额度）时为 null
+    // 🔴 R917：别名冲突（提示级，不影响保存成功）。空数组 = 没冲突。
+    //   页面必须显式显示（否则「填了别名却没生效」又变成静默失败）。
+    alias_conflicts: aliasConflicts.length ? aliasConflicts : [],
   };
 
   // 幂等登记：键必须走单源 shopKey()，与上面 findPriorResult 的**查重键同源** ——

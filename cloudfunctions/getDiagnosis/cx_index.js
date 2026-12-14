@@ -104,6 +104,17 @@ module.exports = {
   dishKey: require('./cx_dishKey'),
   normalizeDishName: require('./cx_dishKey').normalizeDishName,
 
+  // R917：菜品名 → 成本卡号 索引**单源**。
+  //   为什么必须单源：读侧 getDishReview 自 R913q 起读 `aliases`，而导入预览 checkCardMatch
+  //   内联了一份「只读 name」的实现 ⇒ 同一份数据两个判据（预览说没卡、分析算得出）。
+  //   本仓 dishKey.js 头注已警告过这种形态，这次是第二次。
+  //   ⚠️ 新符号务必在此聚合入口导出，否则云端 `const { buildDishCardIndex } = common` 会 TypeError。
+  //   伴侣守卫：tools/check_dish_card_index_single_source.js。
+  dishCardIndex: require('./cx_dishCardIndex'),
+  buildDishCardIndex: require('./cx_dishCardIndex').buildDishCardIndex,
+  parseAliases: require('./cx_dishCardIndex').parseAliases,
+  matchDishName: require('./cx_dishCardIndex').matchDishName,
+
   // R252：`external_sales_daily` 的 `_id` 形态解析**单源** —— 读侧 getSalesBills 与写侧 clearSalesBills
   //   必须用同一份解析，否则「列表里看得见、清除时删不掉」（静默失效）。
   //   ⚠️ 同 genId 教训：新符号务必在此聚合入口导出，否则云端 `const { parseSalesBillId } = common` 会 TypeError。

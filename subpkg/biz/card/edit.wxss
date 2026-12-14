@@ -328,3 +328,17 @@
 
 /* R790：组件类型收起成一个当前值（点它展开 5 个，选完收回） */
 .kind-cur { margin-right: 8rpx; }
+
+/* 🔴 R917：别名行（销量表里的其他叫法）。
+   为什么单独一行而不是沿用 .val-input 的 260rpx 右对齐：
+   别名是一串「本店红烧肉(大份)」这样的名字，右对齐 + 260rpx 会截断到看不清；
+   它也不是金额/数字，没有右对齐的理由。⇒ 撑满整行、左对齐、留出 ✕ 的位置。
+   字号 28rpx = AD G1 下界（弱化只能靠颜色，不靠字号）。 */
+.alias-row { display: flex; align-items: center; margin-bottom: 8rpx; }
+.alias-row .val-input { width: auto; flex: 1; text-align: left; }
+/* ✕ 删除：padding 撑到 ≥88rpx 触控高（AD G2 下界），视觉只是一枚小字 */
+.alias-del { flex-shrink: 0; font-size: 28rpx; color: #776C5E; padding: 22rpx 12rpx 22rpx 20rpx; }
+/* 冲突提示：暖橙与 .lr-key 同色（同属「你得处理一下」的语义），整块浅底避免与正文混淆 */
+.alias-warn { margin-top: 10rpx; padding: 12rpx 16rpx; background: #FDF6EC; border-left: 6rpx solid #B45309; border-radius: 8rpx; }
+.alias-warn-t { display: block; font-size: 28rpx; color: #B45309; line-height: 1.55; }
+.alias-warn-t + .alias-warn-t { margin-top: 6rpx; }

@@ -104,8 +104,12 @@ async function fetchExistingRange(shopId, platform, from, to) {
 }
 
 // ② 菜名匹配体检：本次要导入的菜，有几道能在成本卡里找到
-//   判据与读侧完全一致：先按归一菜名精确匹配（成本卡 name 归一后同名）。
-//   ⚠️ 只报「找不找得到」，不做模糊猜测 —— 模糊猜错比不猜更坏（会把宫保鸡丁盖饭算成宫保鸡丁）。
+//   🔴 R917：口径**必须与读侧完全同源** —— 原实现自己内联了一份「只读 c.name」的索引，
+//   而 getDishReview 自 R913q 起读 `aliases` ⇒ 两个界面对同一份数据说法不一致：
+//   预览卡说「3 行没卡」，导入后分析页却把这 3 道算出来了（老板会以为预览在骗他）。
+//   现在两侧都走单源 common/dishCardIndex.js（含别名 + 重名先到先得）。
+//   ⚠️ 仍只报「找不找得到」，不做模糊猜测 —— 模糊猜错比不猜更坏（会把宫保鸡丁盖饭算成宫保鸡丁）。
+//     疑似匹配（suggest）是分析页的事，预览卡不越权给建议。
 async function checkCardMatch(shopId, dishKeys) {
   const da = common.dataAdapter.makeAdapter(db);
   let cards = [];
@@ -113,22 +117,28 @@ async function checkCardMatch(shopId, dishKeys) {
     const res = await da.listAll('shop_cost_card', { shop_id: shopId });
     cards = (res && res.data) || [];
   } catch (e) { cards = []; }
-  const names = new Set();
-  for (const c of cards) {
-    const nm = common.dishKey.normalizeDishName(c && c.name);
-    if (nm) names.add(nm);
-  }
+  const idx = common.buildDishCardIndex(cards);
   const total = (dishKeys || []).length;
-  if (!total) return { total: 0, matched: 0, missing: [], noCard: names.size === 0 };
+  if (!total) {
+    return { total: 0, matched: 0, missing: [], noCard: idx.latestByCode.size === 0, aliasCount: idx.aliasCount, dupNames: idx.dupNames };
+  }
   const missing = [];
   let matched = 0;
   for (const k of dishKeys) {
-    const nk = common.dishKey.normalizeDishName(k);
-    if (!nk) continue;
-    if (names.has(nk)) matched += 1;
-    else missing.push(nk);
+    const r = common.matchDishName(idx, k);
+    if (r.matched) matched += 1;
+    else {
+      const nk = common.dishKey.normalizeDishName(k);
+      if (nk) missing.push(nk);
+    }
   }
-  return { total: total, matched: matched, missing: missing.slice(0, 20), noCard: names.size === 0 };
+  return {
+    total: total, matched: matched, missing: missing.slice(0, 20),
+    noCard: idx.latestByCode.size === 0,
+    // 让预览卡能如实说「其中 N 个是靠别名对上的」+「有 M 组重名，销量只算到其中一张」
+    aliasCount: idx.aliasCount,
+    dupNames: idx.dupNames.slice(0, 10),
+  };
 }
 
 exports.main = async (event) => {

@@ -57,7 +57,11 @@
         <view class="menu-pv-line">{{pv.scaleText}}</view>
         <view class="menu-pv-line" wx:if="{{pv.from && pv.to && pv.from !== pv.to}}">{{pv.from}} 至 {{pv.to}}</view>
         <view class="menu-pv-line">{{pv.matchText}}</view>
+        <!-- 🔴 R917：别名对上的部分要说明，否则"销量表没这名字怎么算出来的"变成黑箱 -->
+        <view class="menu-pv-line" wx:if="{{pv.aliasText}}">{{pv.aliasText}}</view>
         <view class="menu-pv-names" wx:if="{{pv.namesText}}">{{pv.namesText}}</view>
+        <!-- 🔴 R917：重名 = 销量算到了别的菜上（不报错、数还像对的）⇒ 必须比"没卡"更显眼 -->
+        <view class="menu-pv-warn" wx:if="{{pv.dupText}}">{{pv.dupText}}</view>
         <view class="menu-pv-warn" wx:if="{{pv.missingWarn}}">{{pv.missingWarn}}</view>
         <!-- 覆盖：不可逆的那件事，必须显眼 -->
         <view class="menu-pv-warn" wx:if="{{pv.isCover}}">{{pv.coverText}}</view>

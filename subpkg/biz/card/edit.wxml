@@ -393,6 +393,31 @@
     <input class="val-input" value="{{tags}}" placeholder="{{t.tagsPh}}" bindinput="onTags" adjust-position="{{true}}" cursor-spacing="20" />
     <text class="muted">{{t.tagsHint}}</text>
   </view>
+  <!-- 🔴 R917：别名 —— 解决「销量表菜名对不上成本卡」。
+       为什么放在这里而不是首屏：老板第一次建卡只有「菜名」这一个叫法，别名是**遇到对不上之后**
+       才会来补的（那时他已经看到菜单分析里的未匹配清单）。首屏塞进去只会增加首次建卡负担。
+       为什么必须有入口：读侧 R913q 起就一直在读 aliases，但写侧从来没存过
+       ⇒ 「填了别名永不生效」的死链路。没有这个框，那条代码等于不存在。 -->
+  <view class="field" wx:if="{{inputMode === 'pro' || showMore}}">
+    <text class="lbl">{{t.dishAliases}}</text>
+    <!-- 🔴 R917：wx:key 必须用**稳定 id**，不能用 index。
+         为什么：别名的核心操作是「删中间某一条」。用位置键时，删掉第 2 条后
+         原来第 3 条的 DOM 被复用成第 2 条 ⇒ 输入框里显示的值与 data 错位
+         （老板看到的是 A 的框里写着 B）。wxkey-stable 守卫当场抓到了这条。 -->
+    <block wx:for="{{aliases}}" wx:key="id">
+      <view class="alias-row">
+        <input class="val-input" value="{{item.v}}" data-idx="{{index}}" placeholder="{{t.dishAliasesPh}}" bindinput="onAliasInput" adjust-position="{{true}}" cursor-spacing="20" />
+        <text class="alias-del" data-idx="{{index}}" bindtap="onAliasDel">✕</text>
+      </view>
+    </block>
+    <text class="muted">{{t.dishAliasesHint}}</text>
+    <view class="alias-add" bindtap="onAliasAdd">{{t.dishAliasesMore}}</view>
+    <!-- 冲突提示：保存后由云端 alias_conflicts 回填。必须是**具体哪一条撞了哪道菜**，
+         只说「有冲突」等于没说（老板不知道改哪一条）。 -->
+    <view class="alias-warn" wx:if="{{aliasConflicts.length}}">
+      <text class="alias-warn-t" wx:for="{{aliasConflicts}}" wx:key="alias">{{item.text}}</text>
+    </view>
+  </view>
 
   <!-- 成本参数 -->
   <!-- 🔴 R802：第三层「制作损耗率」输入口**彻底删除**。

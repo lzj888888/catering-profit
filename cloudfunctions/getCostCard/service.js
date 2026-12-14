@@ -16,6 +16,16 @@ function cardToOutput(doc) {
     name: doc.name || '',
     category: doc.category || '',
     tags: doc.tags || '',
+    // 🔴 R917：别名出参（**数组**，与 specs 同一范式：库里存 JSON 字符串，出参一律数组）。
+    //   为什么必须在这里出来：编辑页要回显「已经填过哪些别名」；
+    //   不给的话老板改别的时候看不到原来的，一保存就覆盖成空 ⇒ 静默丢数据。
+    //   存量卡无此字段 ⇒ 空数组（fail-soft）。解析用单源，吃 JSON串/数组/逗号串三种形态。
+    aliases: (() => {
+      const { parseAliases } = require('./cx_dishCardIndex');
+      // 传空 selfName：这里只做回显，不该因为「别名==卡名」就把已有数据悄悄吞掉
+      // （清洗在写侧做，读侧照实返回，老板自己看得见才好改）
+      return parseAliases(doc.aliases, '');
+    })(),
     // M3.16（批次 C）：卡片类型（1=单品 / 3=套餐）。存量卡缺字段 ⇒ 1（fail-soft）。
     card_type: doc.card_type === 3 ? 3 : 1,
     calc_mode: doc.calc_mode === 2 ? 'B' : 'A',

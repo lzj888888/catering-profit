@@ -15,7 +15,24 @@
 //
 // 🔴 本层**必须**零外部依赖（不 require wx-server-sdk / 不碰 db），否则又变成不可测。
 //   名称归一 / 月份格式化由调用方注入（index.js 从 common 单源取），保证单源不扩散。
+//
+// 🔴 R917 例外说明：菜名→卡号索引也搬到了单源 `common/dishCardIndex.js`。
+//   原因见该文件头注（读侧读 aliases、导入预览只读 name ⇒ 两套口径）。
+//   这里**不**写 require('../common')（云端不存在该兄弟目录，必 MODULE_NOT_FOUND）；
+//   改为 require 同目录**扁平副本** './cx_dishCardIndex'（由 tools/sync_common.js 派生，
+//   与单源逐字一致，漂移由 sync --check 判红）—— 这与各云函数 `require('./common')` 同一范式。
+//   同时仍允许调用方经 deps.buildDishCardIndex 注入（便于单测替身），注入优先于副本。
 'use strict';
+
+let _buildDishCardIndex = null;
+try {
+  // eslint-disable-next-line global-require
+  _buildDishCardIndex = require('./cx_dishCardIndex').buildDishCardIndex;
+} catch (e) {
+  // 副本缺失（例如只 checkout 了单源目录）：保持 null，由 rankReview 显式抛错 ——
+  //   ❌ 不在这里写一份内联兜底：那就又变回「两份实现」，正是本文件要根治的病。
+  _buildDishCardIndex = null;
+}
 
 /**
  * 核心：把一组销量行聚合 → 匹配成本卡 → 算毛利 → 排名 → 合计（两条路共用，不复制）。
@@ -29,46 +46,25 @@ function rankReview(sales, cards, deps) {
   const normalizeDishName = deps.normalizeDishName;
   const toMonth = deps.toMonth;
 
-  // ===== 1. 取各 card_code 最新版本 =====
-  const latestByCode = new Map();
-  for (const c of (cards || [])) {
-    const cc = c.card_code;
-    if (!cc) continue;
-    const cur = latestByCode.get(cc);
-    if (!cur || (c.version || 0) > (cur.version || 0)) latestByCode.set(cc, c);
-  }
-
-  // ===== 2. 归一名称 → card_code（最新版本）=====
+  // ===== 1~2. 取各 card_code 最新版本 + 建「归一名称 → card_code」索引 =====
   // 🔴 R913q（功夫会诊点破的命门 + 李老师「菜名对不上」）：**别名此前存了却从不读 = 死字段**。
-  //   `saveMaterial` 一直有 `aliases` 字段并入库，但本函数只拿 `c.name` 建索引
-  //   ⇒ 老板给「红烧肉」填了别名「本店红烧肉」，销量表写「本店红烧肉」照样落 unmatched。
   //   现在把别名一并注册进索引（同一 card_code）。
-  //
-  // 🔴 同时加**重名检测**：两个卡（或卡与别名）归一后撞同一个名字时，
-  //   原来 `nameToCode.set` 会**后者覆盖前者** ⇒ 销量静默算到错的那道菜上（最坏的错法：不报错、数还像对的）。
-  //   现在**先到先得 + 记入 dupNames**，由页面告诉老板"这两个菜重名了，得改一个"。
-  const nameToCode = new Map();
-  const dupNames = [];          // [{name, keep:{code,name}, conflict:{code,name}}]
-  const regName = (nm, cc) => {
-    if (!nm) return;
-    if (nameToCode.has(nm)) {
-      const keep = nameToCode.get(nm);
-      if (keep !== cc) {
-        const kc = latestByCode.get(keep) || {}; const nc = latestByCode.get(cc) || {};
-        dupNames.push({ name: nm, keep_code: keep, keep_name: kc.name || nm,
-          conflict_code: cc, conflict_name: nc.name || nm });
-      }
-      return;                  // 先到先得：不许覆盖（覆盖 = 静默算错）
-    }
-    nameToCode.set(nm, cc);
-  };
-  for (const [cc, c] of latestByCode) {
-    regName(normalizeDishName(c.name), cc);
-    // 别名：库内存的是 JSON 字符串（saveMaterial 契约），容错解析
-    let al = [];
-    try { al = JSON.parse(c.aliases || '[]'); } catch (e) { al = []; }
-    if (Array.isArray(al)) for (const a of al) regName(normalizeDishName(a), cc);
+  // 🔴 R917：第 1、2 步**一起收敛到单源** `common/dishCardIndex.js` ——
+  //   原先这里自己取最新版本、自己建索引，导入预览 checkCardMatch 又内联一份（只读 name），
+  //   两处口径必然分叉（预览说「没卡」，分析页却算得出）。现在两侧共用同一函数，
+  //   连「取最新版本」也只剩那一处（两份取法迟早会分叉，比如版本号是字符串时比较规则不同）。
+  //   单源内仍是**先到先得 + 记入 dupNames**（后者覆盖前者 = 销量静默算到错的菜上）。
+  //   ⚠️ deps.normalizeDishName 由调用方注入（本层必须零外部依赖，故仍走注入）。
+  const buildIdx = (deps && deps.buildDishCardIndex) || _buildDishCardIndex;
+  if (typeof buildIdx !== 'function') {
+    // fail-closed：宁可整单报错，也不许静默退化成「只匹配主名」——
+    //   那会让老板以为「我填的别名没用」却又没有任何提示（R913q 之前的原病）。
+    throw new Error('[getDishReview] 缺少 buildDishCardIndex（应为 ./cx_dishCardIndex 扁平副本或 deps 注入）');
   }
+  const idx = buildIdx(cards, { normalizeDishName });
+  const nameToCode = idx.nameToCode;
+  const latestByCode = idx.latestByCode;
+  const dupNames = idx.dupNames;
 
   // 未匹配菜名 → 疑似成本卡（给老板「一键确认」用，而不是让他自己一条条挂）
   //   为什么需要：老板把「红烧肉」写成「本店红烧肉」「红烧肉(大份)」这类变体极常见，

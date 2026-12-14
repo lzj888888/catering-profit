@@ -256,6 +256,12 @@ Page({
       catCantDelete: TERMS.card.catCantDelete,
       tagsPh: TERMS.card.tagsPh,
       tagsHint: TERMS.card.tagsHint,
+      // 🔴 R917：别名区文案必须登记进 t —— wxml 只能从 data.t 取字符串（本仓硬规则，
+      //   tools/check_page_terms.js 会把"wxml 用了但 js 没登记"判红，这次就是它抓到的）。
+      dishAliases: TERMS.card.dishAliases,
+      dishAliasesPh: TERMS.card.dishAliasesPh,
+      dishAliasesHint: TERMS.card.dishAliasesHint,
+      dishAliasesMore: TERMS.card.dishAliasesMore,
       materialArchive: TERMS.card.materialListTitle,
       tags: TERMS.card.tags,
       qtyUnit: TERMS.card.qtyUnit,
@@ -369,6 +375,14 @@ Page({
     categoryOptions: TERMS.card.dishCats.slice(),
     catChips: [],
     tags: '',
+    // 🔴 R917：别名（销量表里的其他叫法）。
+    //   ⚠️ 结构是 `[{id, v}]` 而不是字符串数组 —— 因为 wxml 的 `wx:key` 必须用**稳定 id**，
+    //   用位置键在「删中间一条」时会让 DOM 复用错位（输入框显示的值与 data 不符）。
+    //   id 只在前端用，提交时只送 v 组成的字符串数组（云端契约不变）。
+    aliases: [{ id: 1, v: '' }],
+    aliasSeq: 1,
+    // 保存后由云端 alias_conflicts 回填：{ alias, owner_code, owner_name } → 渲染成整句
+    aliasConflicts: [],
     targetMargin: 60,
     reversePriceFen: 0,
     previewCostFen: 0,
@@ -730,6 +744,14 @@ Page({
           init.priceYuan = c.price_fen > 0 ? api.fenToYuan(c.price_fen, 2) : '';
           init.category = c.category || '';
           init.tags = c.tags || '';
+          // 🔴 R917：别名回显。必须有 —— 不给的话老板改别的时候看不到原有的，
+          //   一保存就把 aliases 提交成空 ⇒ 静默丢掉他之前填过的别名。
+          //   空数组时给一个空框，保持"可加"的入口。id 从 1 起，与 _nextAliasSeq 同一套算法。
+          const savedAliases = (Array.isArray(c.aliases) ? c.aliases : []).slice(0, 20);
+          init.aliases = savedAliases.length
+            ? savedAliases.map((v, i) => ({ id: i + 1, v: String(v == null ? '' : v) }))
+            : [{ id: 1, v: '' }];
+          init.aliasSeq = init.aliases.length;
           init.previewCostFen = c.total_cost_fen || 0;
           // 🔴 R297-⑥（审计 M3-B2）：这里只设了「显示判据」previewCostFen，却没设「值」previewCost
           //   ⇒ wxml 的 `wx:if="{{previewCostFen > 0}}"` 成立、而 `{{previewCost}}` 是空串
@@ -1298,6 +1320,43 @@ Page({
     return seen.slice(0, 14);
   },
   onTags(e) { this.setData({ tags: e.detail.value }); },
+  // 🔴 R917：别名输入。写进 aliases[i].v，不删空行 —— 删行会让键盘焦点与 data-idx 错位。
+  onAliasInput(e) {
+    const i = Number(e.currentTarget.dataset.idx);
+    const arr = (this.data.aliases || []).slice();
+    if (!(i >= 0 && i < arr.length)) return;
+    arr[i] = Object.assign({}, arr[i], { v: e.detail.value });
+    this.setData({ aliases: arr });
+  },
+  onAliasDel(e) {
+    const i = Number(e.currentTarget.dataset.idx);
+    const arr = (this.data.aliases || []).slice();
+    if (!(i >= 0 && i < arr.length)) return;
+    arr.splice(i, 1);
+    // 全删空后仍留一个空框：不留的话界面上就再没有"加别名"的入口了
+    const next = arr.length ? { aliases: arr } : { aliases: [this._mkAliasRow(arr)], aliasSeq: this._nextAliasSeq(arr) };
+    this.setData(next);
+  },
+  onAliasAdd() {
+    const arr = (this.data.aliases || []).slice();
+    // 上限 20 与写侧 sanitizeAliases 同口径（超了云端会截断 ⇒ 这里先拦，别让老板白填）
+    if (arr.length >= 20) return;
+    const seq = this._nextAliasSeq(arr);
+    arr.push({ id: seq, v: '' });
+    // ⚠️ id 与 aliasSeq 必须在**同一次 setData** 里落：
+    //   分两次会读不到刚写的值（setData 是异步的），连续加两条就撞 id。
+    this.setData({ aliases: arr, aliasSeq: seq });
+  },
+  // 取「当前最大 id + 1」：**只从数组算**，不依赖 this.data.aliasSeq，
+  //   因为 setData 异步 ⇒ 同一 tick 里连调两次会拿到同一个旧值（→ 重复 id → wx:key 失效）。
+  _nextAliasSeq(arr) {
+    let max = 0;
+    for (const it of (arr || [])) max = Math.max(max, Number(it && it.id) || 0);
+    return max + 1;
+  },
+  _mkAliasRow(arr) {
+    return { id: this._nextAliasSeq(arr), v: '' };
+  },
   onTargetMargin(e) {
     // 🔴 R896ny（李老师：把目标毛利率改成 20%，规格试算那块不跟着变）：
     //   规格的「建议价 / 毛利率」是**点「规格试算」那一刻**按当时的目标毛利率算出来的，
@@ -2305,6 +2364,10 @@ Page({
       priceYuan: Number(this.data.priceYuan) || 0,
       category: this.data.category,
       tags: this.data.tags,
+      // 🔴 R917：别名送数组（去空、去首尾空白）。**必须每行都送** ——
+      //   不送时云端 sanitizeAliases 收到 undefined ⇒ 落库成 '[]'，等于把老板原有别名清空。
+      //   （这正是 R297-⑥ 活动特价踩过的坑：字段不回填+不清空判断 ⇒ 静默清零。）
+      aliases: (this.data.aliases || []).map((it) => String((it && it.v) || '').trim()).filter((v) => !!v),
       activity_price_yuan: Number(this.data.activityPriceYuan) || 0,
       // round150：规格只送 **键 + 售价**（系数与可读名由服务端单源补齐并**快照**落库）
       specs: this.collectSpecs(),
@@ -2336,6 +2399,9 @@ Page({
     try {
       ui.setTitle(TERMS.buttons.save);
       const out = await api.call('saveCostCard', { card, client_request_id: 'cc_' + Date.now() });
+      // 🔴 R917：别名冲突是**提示级**（云端照常保存成功），但必须显出来 ——
+      //   不说的话老板以为别名生效了，实际它属于另一道菜，下次分析照样对不上（R913q 的病复发）。
+      this.applyAliasConflicts(out);
       if (wasEdit) {
         // 编辑态：**改完即走**（老板改的是一道具体的菜，不是要连录一批）。
         //   ⚠️ 这里**不能**走 afterSaved —— 那会把 card_code 清掉，老板以为还在改这道菜。
@@ -2372,6 +2438,21 @@ Page({
     }
   },
 
+  // 🔴 R917：把云端返回的 alias_conflicts 渲染成**整句**（不是只报「有冲突」）。
+  //   为什么在页面拼句子而不在云端拼：云端不知道句子结构，且文案属 i18n 单源（TERMS）。
+  //   为什么不用 modal：保存已经成功了，弹窗拦住会让人以为保存失败；用页面内浅色条最合适。
+  applyAliasConflicts(out) {
+    const raw = (out && Array.isArray(out.alias_conflicts)) ? out.alias_conflicts : [];
+    if (!raw.length) { this.setData({ aliasConflicts: [] }); return; }
+    const list = raw.map((c) => ({
+      alias: c.alias,
+      owner_code: c.owner_code,
+      owner_name: c.owner_name,
+      text: this.fillTpl(TERMS.card.dishAliasesConflict, { a: c.alias, b: c.owner_name || c.owner_code }),
+    }));
+    this.setData({ aliasConflicts: list });
+  },
+
   // round156：连续录入 —— 保存成功后**留在本页**，清掉这道菜特有的字段，接着录下一道。
   //   🔴 必须清 `card_code` + `isEdit`：否则第二道菜会被当成「编辑第一道」⇒ 后端按同一 card_code
   //      **另存新版本**，第一道菜的内容被静默顶掉。这是**数据正确性**问题，不是手感问题。
@@ -2396,6 +2477,12 @@ Page({
       lines: renumber([emptyLine()]),
       priceYuan: '',
       activityPriceYuan: '',
+      // 🔴 R917：别名**属于这道菜**，必须清 —— 不清的话第二道菜会继承上一道的别名，
+      //   等于把「本店红烧肉」挂到宫保鸡丁上（销量静默算到错的菜上，最坏的错法）。
+      //   注意与上面「刻意保留门店级默认」的区别：分类/标签是门店级，别名是菜品级。
+      aliases: [{ id: 1, v: '' }],
+      aliasSeq: 1,
+      aliasConflicts: [],
       batchOutput: '',
       reversePriceFen: 0, previewCostFen: 0, reverseResultPreview: '', previewCost: '',
       // 🔴 R297-⑥（审计 M3-B10）：团购那一组**同属「这道菜特有」**，必须跟 priceYuan 一起清。
