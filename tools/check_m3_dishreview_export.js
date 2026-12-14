@@ -210,11 +210,14 @@
     //   在「角色」后插入「食材毛利率」。**只加一列而不是两列**（两家原建议两列）：
     //   R916 把这 7 列按 A4 横向 ≈270mm 定死，再加两列会把长文本列压到 30mm 以下、打印频繁折行。
     //   ⇒ 折成一列合并显示（`25.0% ⚠低于30%` / `样本不足` / `缺成本卡`），信息不减、只占一列。
-    check('B2 表1 是四象限逐菜分析表（8 列）且有数据行',
-      !!s1 && s1.header.length === 8 && s1.rows.length > 0,
+    // 🔴 R924（李老师：「处理意见有一个地方集中表述就可以」）：8 列 → **6 列**。
+    //   动作与原因本是**象限级**文案（同格每道完全一样，实测鸡肋菜 6 道重复 5 遍），
+    //   改成每格**合并一行**「处理方案 / 为什么这样做」，逐菜行只留逐菜数据 ⇒ 去掉那两列。
+    check('B2 表1 是四象限逐菜分析表（6 列）且有数据行',
+      !!s1 && s1.header.length === 6 && s1.rows.length > 0,
       s1 ? s1.header.length + '列/' + s1.rows.length + '行' : '无');
-    check('B2a 表1 列名与会诊定稿一致（菜名/角色/食材毛利率/现状诊断/建议动作/调整原因/执行人/完成日期）',
-      !!s1 && s1.header.join('|') === '菜名|角色|食材毛利率|现状诊断|建议动作|调整原因|执行人|完成日期',
+    check('B2a 表1 列名与定稿一致（菜名/角色/食材毛利率/现状诊断/执行人/完成日期 —— 动作与原因已集中表述）',
+      !!s1 && s1.header.join('|') === '菜名|角色|食材毛利率|现状诊断|执行人|完成日期',
       s1 ? s1.header.join('|') : '无');
     // 区块标题用的是象限的正式名（R916 起为台柱子/忙活菜/潜力菜/鸡肋菜），不是旧长句 —— 判「有 4 个【】区块」
     const blockHeads = s1 ? s1.rows.filter((r) => String(r[0]).indexOf('【') >= 0) : [];
@@ -238,14 +241,21 @@
       const seg = s1.rows.slice(i + 1, j);
       // 空象限（只有一行「（本象限暂无菜品）」）不算"没意见" —— 没菜本来就没意见可给
       if (seg.length === 1 && /本象限暂无菜品/.test(String(seg[0][0] || ''))) return false;
-      // R921：建议动作列由第 3 列后移到第 4 列（插入食材毛利率后）
-      return !seg.some((r) => String(r[4] || '').length > 10 || /整体处理原则/.test(String(r[0] || '')));
+      // 🔴 R924：动作/原因改为**每格合并一行**（不再占独立列）⇒ 判据改成
+      //   「这段里必须同时出现『处理方案：』和『为什么这样做：』两行，且都有实质内容」。
+      //   （原判据看第 4 列文本长度，现在那列已不存在 —— 不改编据就等于恒假。）
+      const hasAct = seg.some((r) => /^处理方案：/.test(String(r[0] || '')) && String(r[0]).length > 8);
+      const hasWhy = seg.some((r) => /^为什么这样做：/.test(String(r[0] || '')) && String(r[0]).length > 8);
+      return !(hasAct && hasWhy);
     });
     check('B2d 每格有菜的象限都给了处理意见（不许只有数量、没有结论）',
       emptyAdvice.length === 0, emptyAdvice.length ? '没意见：' + emptyAdvice.join('、') : '四格都有');
     // 🔴 R916c：执行人 / 完成日期两列**系统恒留空**（会诊死口径：严禁预填）
-    // R921：执行人/完成日期两列由 5/6 后移到 6/7（插入食材毛利率后）
-    const prefilled = s1 ? s1.rows.filter((r) => String(r[6] || '') !== '' || String(r[7] || '') !== '').length : -1;
+    // 🔴 R924：8 列 → 6 列 ⇒ 执行人/完成日期由 6/7 移到 **4/5**
+    // ⚠️ 表头行自己第 4/5 列就是列名「执行人 / 完成日期」⇒ 必须排除，
+    //    否则判据恒红（本轮实测撞到）。
+    const prefilled = s1 ? s1.rows.filter((r) => String(r[0]) !== '菜名'
+      && (String(r[4] || '') !== '' || String(r[5] || '') !== '')).length : -1;
     check('B2e 执行人、完成日期两列全部留空（系统严禁预填）', prefilled === 0,
       '被填了 ' + prefilled + ' 行');
     check('B3 表2 是数据明细 12 列（R921 加毛利率+低毛利关注两列），行数=菜数', !!s2 && s2.header.length === 12 && s2.rows.length === novNames.length,
@@ -256,19 +266,14 @@
     check('B4 明细菜名只来自十一月（导出不串月）',
       !!s2 && s2.rows.every((r) => NOV.indexOf(r[1]) >= 0),
       s2 ? s2.rows.map((r) => r[1]).join(',') : '无');
-    // 🔴 R916：表1 改成 7 列后，菜名在**第 1 列**（旧结构在第 2 列）。
-    //   判据改为「第 1 列里长得像菜名的值都来自十一月」——
-    //   排除抬头/区块头/统计句/原则句/说明句（这些也占第 1 列）。
-    const SKIP_1 = ['菜单分析四象限', '本月结论', '数据范围说明（哪些菜没算进来）', '（本象限暂无菜品）'];
-    const s1Names = s1 ? s1.rows.map((r) => String(r[0] == null ? '' : r[0]))
-      .filter((v) => v && SKIP_1.indexOf(v) < 0 && v.indexOf('【') !== 0
-        && v.indexOf('本格') !== 0 && v.indexOf('共 ') !== 0 && v.indexOf('其中 ') !== 0
-        && v.indexOf('系统判断不了') !== 0 && v.indexOf('⚠') !== 0
-        && v.indexOf('数据口径') !== 0 && v.indexOf('执行人和完成日期') !== 0
-        && v.indexOf('口径：') !== 0 && v.indexOf('另有 ') !== 0
-        && v.indexOf('菜名对不上') !== 0 && v.indexOf('原料未填价') !== 0
-        // 抬头的「<店名> · <月份>」行也占第 1 列，按「含 · 」排除
-        && v.indexOf(' · ') < 0) : [];
+    // 🔴 R924：表1 改 6 列 + 说明行合并后，**不再靠"第 1 列像不像菜名"来猜**。
+    //   新版判据用结构判：**逐菜行 = 第 2 列（角色）非空** 的行；
+    //   抬头/区块头/处理方案/统计句这些说明行的第 2 列必然是空的。
+    //   ⇒ 比原来的"一长串 not-startswith 黑名单"更稳（新增说明行不会误判成菜名）。
+    const s1Names = s1 ? s1.rows
+      .filter((r) => String(r[1] == null ? '' : r[1]) !== '')
+      .map((r) => String(r[0] == null ? '' : r[0]))
+      .filter((v) => v && v !== '菜名') : [];
     check('B5 表1 里的菜名也全部来自十一月', s1Names.length > 0 && s1Names.every((v) => NOV.indexOf(v) >= 0),
       s1Names.join(','));
 
@@ -308,12 +313,21 @@
       wb ? wb.SheetNames.join(' / ') : '读回失败');
     if (wb) {
       const back = XLSX.utils.sheet_to_json(wb.Sheets['四象限分析'], { header: 1, blankrows: true });
-      check('C7 读回表头逐格守恒', back[0] && s1.header.every((h, i) => String(back[0][i]) === String(h)));
+      // 🔴 R924：表1 现在**自带表头行**（headerInRows）⇒ 表头在 rows 里的 headerRow 那行，
+      //   不在第 0 行。判据按 headerRow 定位，否则恒假（本轮实测撞到）。
+      const hRow = Number.isFinite(Number(s1.headerRow)) ? Number(s1.headerRow) : 0;
+      check('C7 读回表头逐格守恒', back[hRow] && s1.header.every((h, i) => String(back[hRow][i]) === String(h)),
+        '表头在第 ' + (hRow + 1) + ' 行');
       // 单元格为空的尾部会被 SheetJS 截掉 ⇒ 按「列数不超过表头列数」判
-      check('C8 读回数据行数守恒', back.length === s1.rows.length + 1,
-        '读回 ' + (back.length - 1) + ' 行 / 期望 ' + s1.rows.length);
+      // R924：表1 自带表头（headerInRows）⇒ 云端不再额外插一行，读回行数应**等于** rows.length。
+      //   原判据写死 +1（旧行为），改后必红。
+      const expectRows = s1.headerInRows ? s1.rows.length : s1.rows.length + 1;
+      check('C8 读回数据行数守恒', back.length === expectRows,
+        '读回 ' + back.length + ' 行 / 期望 ' + expectRows);
+      // 逐行比对偏移同样随 headerInRows 变
+      const off = s1.headerInRows ? 0 : 1;
       check('C9 读回菜名逐格守恒且是十一月', s1.rows.every((r, i) => {
-        const got = back[i + 1] ? back[i + 1][1] : '';
+        const got = back[i + off] ? back[i + off][1] : '';
         return String(got == null ? '' : got) === String(r[1] == null ? '' : r[1]);
       }));
     } else {

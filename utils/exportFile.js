@@ -49,9 +49,26 @@ function clearExportedFiles() {
   return { attempted: list.length, removed: removed, failed: failed };
 }
 
+// 🔴 R924（真机导出验收抓到）：**第二次导出同名文件必失败**。
+//   实测：`writeFileSync` 抛 `EBUSY: resource busy or locked` ——
+//   因为第一次导出后 `wx.openDocument` 把那个文件**打开着**，句柄没释放；
+//   再写同名文件就被锁。老板「看一眼不满意、改个阈值再导一次」是**最常见的操作**，
+//   而原写法只会弹一句「保存文件失败」，等于第二次起导不出来。
+//   修法：写失败且是**占用/锁定**类错误时，自动换 `_2`/`_3`… 序号名重试（最多 5 次）；
+//   非锁定类错误（磁盘满/权限/路径非法）照旧报错 —— 不许把真故障伪装成"已保存"。
+//   ⚠️ 换名后**必须**用新名登记（注销时按清单删，名字不一致就删不到，会留明文在沙箱）。
+const RETRY_LIMIT = 5;
+function isBusyErr(e) {
+  const m = String((e && (e.message || e.errMsg)) || e || '');
+  return /EBUSY|busy|locked|占用|in use/i.test(m);
+}
+function numberedName(filename, n) {
+  const dot = filename.lastIndexOf('.');
+  if (dot <= 0) return filename + '_' + n;
+  return filename.slice(0, dot) + '_' + n + filename.slice(dot);
+}
+
 function writeFileToSandbox(filename, content, encoding) {
-  const fs = wx.getFileSystemManager();
-  const filePath = `${wx.env.USER_DATA_PATH}/${filename}`;
   const isBin = encoding === 'base64';
   let data;
   try {
@@ -60,14 +77,23 @@ function writeFileToSandbox(filename, content, encoding) {
     wx.showToast({ title: TERMS.expFile.writeFail, icon: 'none' });
     return '';
   }
-  try {
-    fs.writeFileSync(filePath, data, isBin ? 'binary' : 'utf8');
-  } catch (e) {
-    wx.showToast({ title: TERMS.expFile.writeFail, icon: 'none' });
-    return '';
+  const fs = wx.getFileSystemManager();
+  for (let attempt = 0; attempt <= RETRY_LIMIT; attempt++) {
+    // 首次用原名；被占用才换序号名（不改变"正常情况下文件名干净"）
+    const name = attempt === 0 ? filename : numberedName(filename, attempt + 1);
+    const filePath = `${wx.env.USER_DATA_PATH}/${name}`;
+    try {
+      fs.writeFileSync(filePath, data, isBin ? 'binary' : 'utf8');
+      rememberExported(name);       // ⚠️ 登记**实际写成的那个名字**
+      return filePath;
+    } catch (e) {
+      if (isBusyErr(e) && attempt < RETRY_LIMIT) continue;   // 上一份还开着：换名再来
+      wx.showToast({ title: TERMS.expFile.writeFail, icon: 'none' });
+      return '';
+    }
   }
-  rememberExported(filename);
-  return filePath;
+  wx.showToast({ title: TERMS.expFile.writeFail, icon: 'none' });
+  return '';
 }
 
 // 打不开时的唯一出路：转发到自己/电脑（微信里点开可另存，等于「导出到电脑上」）

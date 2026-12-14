@@ -92,26 +92,124 @@ function csvGuardCell(v) {
   return s;
 }
 
-function xlsxSheetsBase64(sheets) {
-  const XLSX = loadXlsx();
-  if (!XLSX) return '';
+// 🔴 R924（李老师：「字多的都看不到完整，这种表格也没法打印」）：
+//   **换 exceljs**。原因（实测，不是听说）：
+//     · SheetJS 社区版 `xlsx@0.18.5` 写 xlsx **不带任何单元格样式** —— 换行(wrapText)、
+//       边框、字体、列宽样式、页面设置全是 Pro 功能；它只能写 `!cols` 宽度，写不了换行。
+//       没有换行 ⇒ 长文本在窄列里要么溢出要么被截，「字多看不全」就是它。
+//     · exceljs 支持 `wrapText` / 列宽 / 合并 / 冻结窗格 / 页面设置(A4 横向·缩放到一页宽) /
+//       打印重复标题行 —— 这四样正是「能打印」的最低要求。
+//   ⚠️ 依赖缺失**响亮失败**（返回 ''，由 main 转成 SYSTEM_ERROR 人话），绝不静默回退 CSV
+//      —— 回退就等于回到「导出完成但打不开」的老坑（R298·B3-W1 同一条纪律）。
+const DEFAULT_WIDTH = 14;
+function loadExcelJS() {
+  try { return require('exceljs'); } catch (e) { return null; }
+}
+
+// 单元格值：数字/布尔原样（Excel 才能排序求和），其余转文本
+function cellValue(v) {
+  if (typeof v === 'number' && isFinite(v)) return v;
+  if (typeof v === 'boolean') return v;
+  return String(v == null ? '' : v);
+}
+
+/**
+ * 生成多工作表 xlsx（base64）。
+ * @param {Array<{name:string, header:string[], rows:any[][], merges?:number[][], headerRow?:number,
+ *                widths?:number[], wrapCols?:number[], titleRows?:number[]}>} sheets
+ *   merges   —— [[r1,c1,r2,c2], …] 0 基闭区间；只用于**非数据行**（数据行合并会破坏排序筛选）
+ *   headerRow—— 表头所在行（0 基）：据此冻结窗格 + 设置打印重复标题行
+ *   widths   —— 每列字符宽（Excel 的 wch）
+ *   wrapCols —— 需要自动换行的列下标（长文本列）
+ *   titleRows—— 加粗放大的抬头行（报表标题）
+ */
+async function xlsxSheetsBase64(sheets) {
+  const ExcelJS = loadExcelJS();
+  if (!ExcelJS) return '';
+  // 🔴 R924：**空 sheets 必须返回空串**（契约见守卫 E2b）。
+  //   实测：exceljs 对 0 工作表会**正常生成一个空工作簿**（而 SheetJS 是抛异常被 try 兜成 ''）。
+  //   若不显式拦住 ⇒ 老板会拿到一个打不开的 .xlsx，而界面显示"导出成功"—— 比报错更坏。
+  if (!Array.isArray(sheets) || !sheets.length) return '';
   try {
-    const wb = XLSX.utils.book_new();
+    const wb = new ExcelJS.Workbook();
+    wb.created = new Date();
+    const used = [];
     (sheets || []).forEach((s) => {
-      // 🔴 R922：xlsx 通道**不加**注入前缀 —— 实测 SheetJS 把 `=1+1` 写成文本单元格 t='s'，
-      //   OOXML 类型显式声明 ⇒ 不会被当公式执行；加了前缀反而让菜名多一个可见撇号。
-      //   守卫 r922-export-inject 会真写回读、钉住「危险文本必须是 t='s' 而非公式」。
-      const aoa = [s.header].concat((s.rows || []).map((r) => r.map((v) => (typeof v === 'number' ? v : String(v == null ? '' : v)))));
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
-      XLSX.utils.book_append_sheet(wb, ws, uniqueSheetName(wb, s.name));
+      const name = uniqueSheetName({ SheetNames: used }, s && s.name);
+      used.push(name);
+      const ws = wb.addWorksheet(name, {
+        // 报表默认 A4 横向 + 缩放到一页宽 —— 老板导出来直接就能打
+        pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+          margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+        views: [{ state: 'frozen', ySplit: Math.max(0, Number(s.headerRow) || 0) + 1 }],
+      });
+
+      // 列宽（不传则给个能看的下限）
+      const widths = Array.isArray(s.widths) ? s.widths : [];
+      const colCount = Math.max(
+        (Array.isArray(s.header) ? s.header.length : 0),
+        ...(s.rows || []).map((r) => (Array.isArray(r) ? r.length : 0)),
+        1);
+      for (let c = 0; c < colCount; c++) {
+        ws.getColumn(c + 1).width = Number(widths[c]) > 0 ? Number(widths[c]) : DEFAULT_WIDTH;
+      }
+      const wrapSet = {};
+      (Array.isArray(s.wrapCols) ? s.wrapCols : []).forEach((c) => { wrapSet[Number(c)] = true; });
+      const titleSet = {};
+      (Array.isArray(s.titleRows) ? s.titleRows : []).forEach((r) => { titleSet[Number(r)] = true; });
+
+      // R924：表 1 的表头**已经在 rows 里**（上面还有标题/口径行）⇒ headerInRows 时不再重复插表头。
+      //   不处理就会导出两个表头（真机验收实测：第 1 行与第 6 行都是「菜名/角色/…」）。
+      const aoa = (s.headerInRows ? [] : [s.header]).concat(s.rows || []);
+      aoa.forEach((row, ri) => {
+        const r = ws.getRow(ri + 1);
+        (row || []).forEach((v, ci) => {
+          const cell = r.getCell(ci + 1);
+          cell.value = cellValue(v);
+          // 抬头/表头/长文本三类要换行 —— 这是「字多看得全」的**唯一**手段
+          const isHeader = (Number(s.headerRow) || 0) === ri;
+          if (isHeader || titleSet[ri] || wrapSet[ci]) {
+            cell.alignment = { wrapText: true, vertical: 'top', horizontal: ci === 0 ? 'left' : 'center' };
+          } else {
+            cell.alignment = { vertical: 'top', horizontal: ci === 0 ? 'left' : 'center' };
+          }
+          // 边框：数据行全画，说明行不画（报表观感）
+          cell.border = { top: { style: 'thin', color: { argb: 'FFE0E0E0' } },
+            left: { style: 'thin', color: { argb: 'FFE0E0E0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE0E0E0' } },
+            right: { style: 'thin', color: { argb: 'FFE0E0E0' } } };
+          if (isHeader) {
+            cell.font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+          } else if (titleSet[ri]) {
+            cell.font = { bold: true, size: 16 };
+          }
+        });
+      });
+
+      // 合并（只合并非数据行：说明/方案/区块标题）
+      (Array.isArray(s.merges) ? s.merges : []).forEach((m) => {
+        if (!Array.isArray(m) || m.length !== 4) return;
+        const [r1, c1, r2, c2] = m.map(Number);
+        if (!(r1 >= 0 && r2 >= r1 && c1 >= 0 && c2 >= c1)) return;
+        try { ws.mergeCells(r1 + 1, c1 + 1, r2 + 1, c2 + 1); } catch (e) { /* 重叠合并：跳过，不影响其它行 */ }
+      });
+
+      // 打印重复标题行（跨页每页都带表头）
+      const hr = Number(s.headerRow);
+      if (hr >= 0 && isFinite(hr)) {
+        try { ws.pageSetup.printTitlesRow = (hr + 1) + ':' + (hr + 1); } catch (e) { /* 旧版忽略 */ }
+      }
     });
-    return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+    if (!wb.worksheets.length) return '';   // 全部 sheet 被跳过 ⇒ 同空 sheets
+    const buf = await wb.xlsx.writeBuffer();
+    return Buffer.from(buf).toString('base64');
   } catch (e) {
     console.error('[exportData] xlsx 序列化失败：' + ((e && e.message) || e));
     return '';
   }
 }
-function xlsxBase64(header, rows, sheetName) {
+async function xlsxBase64(header, rows, sheetName) {
   return xlsxSheetsBase64([{ name: sheetName, header: header, rows: rows }]);
 }
 // 工作表名（≤31 字符，Excel 硬限）
@@ -667,7 +765,25 @@ exports.main = async (event) => {
         return String(c == null ? '' : c).slice(0, 500);
       };
       const rows = s.rows.slice(0, 2000).map((r) => (Array.isArray(r) ? r : []).slice(0, 16).map(cell));
-      return { name, header: hdr, rows };
+      // 🔴 R924（真机验收抓到）：**版式字段必须原样往下传**。
+      //   原写法只返回 {name, header, rows} ⇒ 前端算好的列宽/合并/表头行在这一层被**静默丢弃**，
+      //   生成出来列宽一律默认、合并 0 处、打印不重复表头 —— 表现就是"设了也没用、还是看不全"。
+      //   这类"字段在中间层被丢掉"的缺陷读代码很难发现，必须靠真导出回读核对。
+      const nums = (v, cap) => (Array.isArray(v) ? v.slice(0, cap).map(Number).filter((n) => isFinite(n) && n >= 0) : undefined);
+      const merges = Array.isArray(s.merges)
+        ? s.merges.slice(0, 500).filter((m) => Array.isArray(m) && m.length === 4
+          && m.every((x) => isFinite(Number(x)) && Number(x) >= 0))
+          .map((m) => m.map(Number))
+        : undefined;
+      const hr = Number(s.headerRow);
+      return {
+        name, header: hdr, rows, merges,
+        widths: nums(s.widths, 32),
+        wrapCols: nums(s.wrapCols, 32),
+        titleRows: nums(s.titleRows, 8),
+        headerRow: isFinite(hr) ? hr : undefined,
+        headerInRows: s.headerInRows === true,
+      };
     };
     const s1 = normSheet(raw[0], '四象限分析');
     const s2 = normSheet(raw[1], '数据明细');
@@ -766,9 +882,12 @@ exports.main = async (event) => {
       header: ['项目', '内容'],
       rows: buildAboutRows({ shopName: shopName, stamp: stamp }),
     };
+    // 🔴 R924：写入器已是 async（exceljs）⇒ **必须 await**。
+    //   不 await 会把 Promise 当 content 返回给前端 ⇒ 前端 base64 解码失败；
+    //   这类"看起来跑了"的异步漏接是本仓反复盯的一类。
     content = sheets
-      ? xlsxSheetsBase64(sheets.concat([aboutSheet]))
-      : xlsxSheetsBase64([
+      ? await xlsxSheetsBase64(sheets.concat([aboutSheet]))
+      : await xlsxSheetsBase64([
         { name: SHEET_NAME[scope] || 'Sheet1', header: header, rows: body },
         aboutSheet,
       ]);

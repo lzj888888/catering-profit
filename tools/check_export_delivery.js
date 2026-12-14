@@ -84,7 +84,9 @@
   });
   check('S1 六个扫描面文件存在且非空', facesOk, 'exportData/index.js · package.json · exportFile.js · month/result.js · card/index.js · sandbox/list.js');
   const anchors = [
-    ['aoa_to_sheet', fnCode.includes('aoa_to_sheet')],
+    // R924：写入器由 SheetJS 换成 exceljs ⇒ 锚点改 addWorksheet
+    //   （作用不变：证明扫的是真文件、判据真跑了，不是扫空恒绿）
+    ['addWorksheet', fnCode.includes('addWorksheet')],
     ['wx.openDocument', utilCode.includes('wx.openDocument')],
     ['deliver', utilCode.includes('function deliver')],
   ];
@@ -98,8 +100,30 @@
   const fmtLine = /const format = [^;]*'xlsx'[^;]*;/.exec(fnCode);
   check('A1 默认 format 为 xlsx（‘excel’=CSV 只作旧兼容通道）',
     !!fmtLine && /v\.format === 'excel' \? 'excel' : 'xlsx'/.test(fmtLine[0]), fmtLine ? fmtLine[0].slice(0, 80) : '未找到 format 判定行');
-  check('A2 SheetJS 生成：bookType=xlsx + base64 输出',
-    /bookType:\s*'xlsx'/.test(fnCode) && /type:\s*'base64'/.test(fnCode), 'aoa_to_sheet → write(base64)');
+  // 🔴 R924（李老师：「字多的看不到完整，这种表格也没法打印」）：写入器由 SheetJS **换成 exceljs**。
+  //   为什么必须换：SheetJS 社区版**写不了任何单元格样式**（wrapText/边框/字体/页面设置都是 Pro），
+  //   只能写列宽 ⇒ 长文本在窄列里溢出或被截，也设不了 A4 横向/缩放到一页宽。
+  //   ⇒ A2 改为钉**能力**（不再钉某个库的写法）：真 xlsx + base64 + 换行/列宽/页面设置三样在。
+  check('A2 生成真 xlsx 且 base64 输出（exceljs 单源写入器）',
+    /wb\.addWorksheet\(/.test(fnCode) && /xlsx\.writeBuffer\(\)/.test(fnCode)
+    && /toString\('base64'\)/.test(fnCode), 'addWorksheet → writeBuffer → base64');
+  // R924：这三样是「能看全 + 能打印」的最低要求，缺一样就退回"字被截/打不了"的老状态
+  check('A2b 🔴 长文本自动换行真的开了（wrapText）', /wrapText:[ ]*true/.test(fnCode));
+  check('A2c 🔴 列宽真的设了（getColumn(..).width）', /getColumn\([^)]+\)[.]width[ ]*=/.test(fnCode));
+  check('A2d 🔴 页面设置真的设了（A4 横向 + 缩放到一页宽）',
+    /orientation:[ ]*'landscape'/.test(fnCode) && /fitToWidth/.test(fnCode), '纸型/横向/缩放');
+  check('A2e 跨页重复标题行（printTitlesRow）', /printTitlesRow/.test(fnCode));
+  // 🔴 R924（真机验收抓到的真缺陷）：前端把 widths/merges/headerRow 传给云端，
+  //   而 `normSheet` 只返回 {name, header, rows} ⇒ **版式字段在中间层被静默丢弃**，
+  //   生成出来列宽默认、合并 0 处 —— 表现是"设了也没用、字还是看不全"。
+  //   ⚠️ 光判"写入器里有 getColumn().width =" 抓不到这个（我第一版就是这么漏的，
+  //      变异测试"把 widths 改成 undefined"仍全绿）。必须钉**归一化层透传**。
+  check('A2g 🔴 归一化层透传 widths/merges/headerRow（防中间层丢版式）',
+    /widths:[ ]*nums[(]/.test(fnCode) && /merges,/.test(fnCode) && /headerRow:/.test(fnCode),
+    'normSheet 返回体须带这三个字段');
+  check('A2h 表头去重开关（headerInRows 时不再插一次表头，防导出两个表头）',
+    /headerInRows/.test(fnCode) && /s\.headerInRows \? \[\] : \[s\.header\]/.test(fnCode));
+  check('A2f 冻结窗格按表头行（views state:frozen）', /state:[ ]*'frozen'/.test(fnCode));
   check('A3 返回 encoding 字段，且 xlsx 时为 base64（前端据此按二进制落盘）',
     /^\s*encoding,/m.test(fnCode) && /encoding = 'base64';/.test(fnCode));
   // ⚠️ 模板串 `${...}` 里的美元花括号不适合写进正则（转义易错）⇒ 取行后做子串判定

@@ -58,7 +58,8 @@
 //   W1 正向：xlsxSheetsBase64 已有 try/catch 异常兜底（R298·B3 修复）
 //   W2 正向：xlsxSheetsBase64 已接重名去重 uniqueSheetName（R298·B3 修复）
 //   W3 正向：buildMonthlySheets 不污染全局（sheets 已显式声明，非隐式全局）
-(function () {
+// R924：写入器改成 exceljs 后是 async ⇒ 整个守卫体改 async IIFE（await 写盘结果）
+(async function () {
   'use strict';
   const fs = require('fs');
   const path = require('path');
@@ -170,9 +171,11 @@
   check('S1 三个扫描面存在且非空',
     faces.every((f) => f.ok), faces.map((f) => f.label.split('/').pop() + (f.ok ? '(在)' : '(缺)')).join(' / '));
   const anchors = [
-    ['aoa_to_sheet', fnCode.indexOf('aoa_to_sheet') >= 0],
-    ["bookType:'xlsx'", /bookType:\s*'xlsx'/.test(fnCode)],
-    ["type:'base64'", /type:\s*'base64'/.test(fnCode)],
+    // R924：写入器由 SheetJS 换成 exceljs（社区版写不了样式/换行/页面设置）⇒ 锚点跟换，
+    //   作用不变：证明扫的是真文件、判据真跑了（不是扫空恒绿）。
+    ['addWorksheet', fnCode.indexOf('addWorksheet') >= 0],
+    ['writeBuffer', fnCode.indexOf('writeBuffer') >= 0],
+    ["base64", /toString..base64..|type:.{0,3}.base64./.test(fnCode)],
     ['deliver', utilCode.indexOf('function deliver') >= 0],
   ];
   check('S2 四个关键锚点在场（证明根路径没写错、判据真跑了）',
@@ -267,7 +270,8 @@
   let SHEETS = null, B64 = null, RB = null;
   try {
     SHEETS = E.buildMonthlySheets(SAMPLE);
-    B64 = E.xlsxSheetsBase64(SHEETS);
+    // R924：写入器已改 async（exceljs）⇒ 必须 await，否则拿到 Promise、A2/A3 全「未产出」
+    B64 = await E.xlsxSheetsBase64(SHEETS);
     RB = readBack(B64);
   } catch (e) {
     console.log('   ⚠️ 真跑异常：' + e.message);
@@ -452,7 +456,7 @@
   ];
   let m3B64 = '', m3RB = null;
   try {
-    m3B64 = E.xlsxBase64(M3_HEADER, M3_AOA.slice(1), nameMap.m3_cards || '菜品成本卡');
+    m3B64 = await E.xlsxBase64(M3_HEADER, M3_AOA.slice(1), nameMap.m3_cards || '菜品成本卡');
     m3RB = readBack(m3B64);
   } catch (e) { m3RB = null; }
   const m3ws = (m3RB && m3RB.sheets[nameMap.m3_cards]) || null;
@@ -468,7 +472,7 @@
     ['保守', 18444.44, 55], ['中性', 25000, 55], ['乐观', 32000, 55]];
   let m2RB = null, m2B64 = '';
   try {
-    m2B64 = E.xlsxBase64(M2_AOA[0], M2_AOA.slice(1), nameMap.m2_matrix || '场景矩阵');
+    m2B64 = await E.xlsxBase64(M2_AOA[0], M2_AOA.slice(1), nameMap.m2_matrix || '场景矩阵');
     m2RB = readBack(m2B64);
   } catch (e) { m2RB = null; }
   const m2ws = (m2RB && m2RB.sheets[nameMap.m2_matrix]) || null;
@@ -484,7 +488,7 @@
   // ================= E 边界行为（真读回才能抓到）=================
   console.log('\n===== E · 边界行为（SheetJS 真实行为已登记；升级即红逼复核）=====');
   let hOnly = null;
-  try { hOnly = readBack(E.xlsxBase64(['a', 'b'], [], '只有表头')); } catch (e) { hOnly = null; }
+  try { hOnly = readBack(await E.xlsxBase64(['a', 'b'], [], '只有表头')); } catch (e) { hOnly = null; }
   const hws = (hOnly && hOnly.sheets['只有表头']) || null;
   check('E1 只有表头（rows 空）⇒ 读回 1 行且不抛错（会计拿到空表也要能打开）',
     !!hws && hws.rows.length === 1, hws ? JSON.stringify(hws.rows) : '抛错/未产出');
@@ -495,7 +499,7 @@
     e2raw === 'Workbook is empty', e2raw || '未抛错（SheetJS 行为已变！）');
   // E2b 正向（R298·B3-W1 已修）：被测函数把该异常兜成空串 ⇒ main 的 if(!content) 转人话 fail
   let e2ret = 'UNSET', e2threw = '';
-  try { e2ret = E.xlsxSheetsBase64([]); } catch (e) { e2threw = e.message; }
+  try { e2ret = await E.xlsxSheetsBase64([]); } catch (e) { e2threw = e.message; }
   check('E2b W1 正向：空 sheets ⇒ xlsxSheetsBase64 返回空串（不抛；异常不外泄给调用者）',
     e2ret === '' && !e2threw, e2threw ? ('仍抛：' + e2threw) : ('返回 ' + JSON.stringify(e2ret)));
   // E3a 底层登记：**直接**测真库——SheetJS 对重名会抛（升级改行为即转红）
@@ -515,18 +519,20 @@
     ['双双缺名', [{ header: ['a'], rows: [[1]] }, { header: ['a'], rows: [[2]] }]],
   ];
   const dupBad = [];
-  dupCases.forEach(([label, sets]) => {
+  // R924：写入器 async ⇒ forEach 的 arrow 里不能用 await（forEach 也不会等）
+  //   ⇒ 改 for...of 串行（顺序执行，判据与原来完全一致）。
+  for (const [label, sets] of dupCases) {
     try {
-      const names = readBack(E.xlsxSheetsBase64(sets)).SheetNames;
+      const names = readBack(await E.xlsxSheetsBase64(sets)).SheetNames;
       if (!(names.length === 2 && new Set(names).size === 2)) dupBad.push(label + '→' + names.join('/'));
     } catch (e) { dupBad.push(label + '→ERR:' + e.message); }
-  });
+  }
   check('E3b W2 正向：三种重名制造法都去重成功（同名 / 截断后同名 / 双双缺名 ⇒ 2 表名互异）',
     dupBad.length === 0, dupBad.join(' | ') || '全通过');
   const LONG = long1 + 'A';
   let e4name = '';
   try {
-    const rb = readBack(E.xlsxSheetsBase64([{ name: LONG, header: ['a'], rows: [[1]] }]));
+    const rb = readBack(await E.xlsxSheetsBase64([{ name: LONG, header: ['a'], rows: [[1]] }]));
     e4name = (rb.SheetNames && rb.SheetNames[0]) || '';
   } catch (e) { e4name = 'ERR:' + e.message; }
   check('E4 工作表名超 31 字符被真截断（Excel 硬限；截断后长度 31）',
@@ -534,14 +540,14 @@
   const EDGE = [-12345.67, 1000000.01, 0, 0.01];
   let e5 = ['未产出'];
   try {
-    const ews = readBack(E.xlsxBase64(['金额(元)'], EDGE.map((v) => [v]), '边界')).sheets['边界'];
+    const ews = readBack(await E.xlsxBase64(['金额(元)'], EDGE.map((v) => [v]), '边界')).sheets['边界'];
     const got = ews ? ews.rows.slice(1).map((r) => r[0]) : [];
     e5 = reconcileMoney(EDGE.map((v) => fenOf(v)), got.map((v) => (typeof v === 'number' ? fenOf(v) : NaN)));
   } catch (e) { e5 = ['ERR:' + e.message]; }
   check('E5 负数（亏损月）/ 百万元级 / 0.01 边界金额往返等值', e5.length === 0, e5.slice(0, 3).join('; ') || '全等值');
   let e6v = 'NO_SHEET';
   try {
-    const nws = readBack(E.xlsxBase64(['项目', '', '毛利率%'], [['收入', 1, 37.5]], '空表头')).sheets['空表头'];
+    const nws = readBack(await E.xlsxBase64(['项目', '', '毛利率%'], [['收入', 1, 37.5]], '空表头')).sheets['空表头'];
     e6v = (nws && nws.rows[0]) ? nws.rows[0][1] : 'NO_ROW';
   } catch (e) { e6v = 'ERR:' + e.message; }
   check('E6 空串表头读回空串（不是 undefined ⇒ 列不错位）', e6v === '', JSON.stringify(e6v));

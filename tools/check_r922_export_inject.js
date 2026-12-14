@@ -77,8 +77,11 @@ try { XLSX = require('xlsx'); } catch (e) {
 check('C-① 真 xlsx 库可取（取不到则不静默跳过 —— 否则安全判据悄悄失效）',
   !!XLSX, XLSX ? '已载入' : '⚠ 取不到 xlsx，无法验证 xlsx 通道（请 npm i xlsx 到 cloudfunctions/exportData）');
 
+(async () => {
 if (XLSX && typeof ex.xlsxSheetsBase64 === 'function') {
-  const b64 = ex.xlsxSheetsBase64([{
+  // 🔴 R924：写入器已换成 exceljs 且**是 async** ⇒ 必须 await（不 await 拿到 Promise，
+  //   base64 为 undefined ⇒ C-② 恒红）。这是"守卫自己没跟上实现"的典型，不是被测代码坏。
+  const b64 = await ex.xlsxSheetsBase64([{
     name: 'T',
     header: ['菜名', '备注'],
     rows: [['=1+1', '=cmd|x'], ['@SUM(A1)', '-1+1'], ['-19', '红烧肉']],
@@ -114,6 +117,7 @@ if (XLSX && typeof ex.xlsxSheetsBase64 === 'function') {
   }
 }
 
+})().then(() => {
 // ===== D. 单源：两条通道各只有一个收口点 =====
 const src = fs.readFileSync(FN, 'utf8');
 const body = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
@@ -128,3 +132,4 @@ check('E-① 扫描面非空（防扫空恒绿）', body.length > 5000, body.len
 
 console.log('\n===== R922 导出公式注入防护守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail ? 1 : 0);
+}).catch((e) => { console.error('守卫异常：' + ((e && e.message) || e)); process.exit(1); });
