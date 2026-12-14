@@ -120,16 +120,32 @@ async function checkCardMatch(shopId, dishKeys) {
   const idx = common.buildDishCardIndex(cards);
   const total = (dishKeys || []).length;
   if (!total) {
-    return { total: 0, matched: 0, missing: [], noCard: idx.latestByCode.size === 0, aliasCount: idx.aliasCount, dupNames: idx.dupNames };
+    return { total: 0, matched: 0, missing: [], noCard: idx.latestByCode.size === 0, aliasCount: idx.aliasCount, dupNames: idx.dupNames, ambiguous: [] };
   }
   const missing = [];
   let matched = 0;
+  // 🔴 R921（三司会诊两家共同要求「点名确认」）：把「一个菜名能匹配到多张卡」的菜收集起来。
+  //   为什么必须报：老板看到毛利算错了，第一反应是"我成本卡填错了"，而不是"系统选错了卡"。
+  //   两家一致要求：套餐卡与单品卡同名、或多张卡都能匹配时，**点名让老板确认**，不静默采用。
+  //   ⚠️ 按**唯一菜名**聚合（不是按原始行）：一个菜一个月几十行，逐行报会把预览刷爆（豆包指出）。
+  const ambiguousMap = new Map();
   for (const k of dishKeys) {
     const r = common.matchDishName(idx, k);
     if (r.matched) matched += 1;
     else {
       const nk = common.dishKey.normalizeDishName(k);
       if (nk) missing.push(nk);
+    }
+    if (r.ambiguous) {
+      const nk = common.dishKey.normalizeDishName(k);
+      if (nk && !ambiguousMap.has(nk)) {
+        ambiguousMap.set(nk, {
+          name: nk,
+          candidates: r.candidates,
+          // 是否含套餐卡：套餐成本是**整套成本**，与单品同名时最危险（会静默算低毛利）
+          hasCombo: r.candidates.some((c) => c.card_type === 3),
+        });
+      }
     }
   }
   return {
@@ -138,6 +154,9 @@ async function checkCardMatch(shopId, dishKeys) {
     // 让预览卡能如实说「其中 N 个是靠别名对上的」+「有 M 组重名，销量只算到其中一张」
     aliasCount: idx.aliasCount,
     dupNames: idx.dupNames.slice(0, 10),
+    // R921：多候选（需老板确认）的菜，按唯一菜名去重，最多 10 条
+    ambiguous: Array.from(ambiguousMap.values()).slice(0, 10),
+    ambiguousCount: ambiguousMap.size,
   };
 }
 

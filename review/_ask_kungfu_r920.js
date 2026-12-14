@@ -11,15 +11,14 @@ const grant = cred.grant || {};
 const token = process.env.KUNGFU_AGENT_API_KEY || (cred.references && cred.references.KUNGFU_AGENT_API_KEY) || grant.accessToken;
 if (!token) { console.error('无可用凭据'); process.exit(2); }
 
-const reqFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/_kf_brief_short.md';
+const reqFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/_kf_plan_short.md';
 const question = fs.readFileSync(reqFile, 'utf8');
-const outFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/KUNGFU_2026-12-14_菜单分析五处缺口.md';
+const outFile = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/KUNGFU_2026-12-14_方案确认回复.md';
 
 const body = {
   model: process.env.KF_MODEL || 'claude-sonnet-5-5',
   stream: true,
   messages: [
-    { role: 'system', content: '你是餐饮 SaaS 产品总监，有 15 年餐饮门店经营与产品设计经验。请严格基于给定证据作答，不要臆测代码行为。对不确定处明确说「无证据需查」。请独立判断，不要被我方的优先级排序锚定。' },
     { role: 'user', content: question },
   ],
 };

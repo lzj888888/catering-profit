@@ -80,6 +80,18 @@ function buildDishCardIndex(cards, deps) {
   const nameToCode = new Map();
   const dupNames = [];
   let aliasCount = 0;
+  // 🔴 R921（三司会诊两家共同要求）：**多候选索引**。
+  //   原 `nameToCode` 只留先到的那一张（先到先得），冲突只记进 dupNames。
+  //   问题：老板看到「有 3 组重名」却不知道**是哪几张卡**，也无法确认该用哪张
+  //   ⇒ 只能改菜名（重、且可能不想改）。会诊两家都要「点名确认」。
+  //   ⇒ 另建 `candidatesByKey`：同一个归一菜名 → **所有**能匹配上的 card_code（含别名命中）。
+  //   ⚠️ 不动 `nameToCode` 的语义（先到先得）：读侧算毛利仍走它，改了会动存量数据结果。
+  const candidatesByKey = new Map();
+  const addCand = (nm, cc) => {
+    const arr = candidatesByKey.get(nm) || [];
+    if (arr.indexOf(cc) < 0) arr.push(cc);
+    candidatesByKey.set(nm, arr);
+  };
 
   // 第一轮：所有卡的主名先占位。
   //   🔴 顺序很重要：若先注册别名，一张卡的别名可能抢走另一张卡的**主名**，
@@ -87,6 +99,10 @@ function buildDishCardIndex(cards, deps) {
   for (const [cc, c] of latestByCode) {
     const nm = norm(c.name);
     if (!nm) continue;
+    // 🔴 R921：候选必须**在冲突判断之前**登记 —— 否则重名时第二张卡被 `continue` 跳过，
+    //   `candidatesByKey` 里永远只有先到那一张，`ambiguous` 恒为 false（本轮首版即此 bug，
+    //   真云 3 张同名卡实测只返回 1 个候选，当场抓到）。
+    addCand(nm, cc);
     if (nameToCode.has(nm)) {
       const keep = nameToCode.get(nm);
       if (keep !== cc) {
@@ -97,7 +113,7 @@ function buildDishCardIndex(cards, deps) {
           conflict_code: cc, conflict_name: c.name || nm,
         });
       }
-      continue;                        // 先到先得，不覆盖
+      continue;                        // 先到先得，不覆盖（仅影响 nameToCode，不影响 candidates）
     }
     nameToCode.set(nm, cc);
   }
@@ -108,6 +124,9 @@ function buildDishCardIndex(cards, deps) {
     if (!al.length) continue;
     aliasCount += al.length;
     for (const nm of al) {
+      // 🔴 R921：别名也要进候选表 —— 不管它是否已被别人占了主名。
+      //   否则「A 卡的别名 = B 卡的主名」这种冲突在候选表里看不出来。
+      addCand(nm, cc);
       if (nameToCode.has(nm)) {
         const keep = nameToCode.get(nm);
         if (keep !== cc) {
@@ -125,19 +144,35 @@ function buildDishCardIndex(cards, deps) {
     }
   }
 
-  return { nameToCode, latestByCode, dupNames, aliasCount };
+  return { nameToCode, candidatesByKey, latestByCode, dupNames, aliasCount };
 }
 
 /**
  * 连带确认一个菜名能否匹配到成本卡（导入预览与读侧共用同一句判据）。
- * @returns {{matched:boolean, card_code:string}}
+ *
+ * 🔴 R921（三司会诊两家共同要求「点名确认」）：除 `matched`/`card_code` 外，
+ *   再返回 `candidates`（所有能匹配上的卡，含别名命中）与 `ambiguous`（候选 > 1）。
+ *   ⚠️ `card_code` 仍是**先到先得**那一张 —— 与改动前逐字一致，不改变存量读侧结果。
+ *      `candidates` 只是**多给一份信息**，供预览卡点名让老板确认。
+ * @returns {{matched:boolean, card_code:string, candidates:Array<{card_code:string,name:string,card_type:number}>, ambiguous:boolean}}
  */
 function matchDishName(idx, dishKey, deps) {
   const norm = (deps && deps.normalizeDishName) || normalizeDishName;
   const nk = norm(dishKey);
-  if (!nk) return { matched: false, card_code: '' };
+  if (!nk) return { matched: false, card_code: '', candidates: [], ambiguous: false };
   const cc = (idx && idx.nameToCode) ? idx.nameToCode.get(nk) : '';
-  return { matched: !!cc, card_code: cc || '' };
+  const codes = (idx && idx.candidatesByKey) ? (idx.candidatesByKey.get(nk) || []) : (cc ? [cc] : []);
+  const latestByCode = (idx && idx.latestByCode) || new Map();
+  const candidates = codes.map((code) => {
+    const c = latestByCode.get(code) || {};
+    return { card_code: code, name: c.name || code, card_type: Number(c.card_type) === 3 ? 3 : 1 };
+  });
+  return {
+    matched: !!cc,
+    card_code: cc || '',
+    candidates,
+    ambiguous: candidates.length > 1,
+  };
 }
 
 module.exports = { buildDishCardIndex, parseAliases, matchDishName };

@@ -2258,6 +2258,10 @@ const TERMS = {
     quadBadgePotential: '左下',
     quadBadgeCut: '右下',
     quadTableTitle: '全量速查表',
+    // R921（三司会诊两家一致）：速查表两个筛选 + 状态区
+    qtFilterLow: '只看低于阈值',
+    qtFilterClear: '清除筛选',
+    qtFilterEmpty: '当前筛选下没有菜。换个条件，或点「清除筛选」看全部。',
     quadTableOpen: '展开全部菜名 ▾',
     quadTableClose: '收起 ▴',
     quadExportBtn: '导出四象限 Excel',
@@ -2413,6 +2417,9 @@ const TERMS = {
     // 🔴 R917：预览卡上的别名/重名提示（云端 cardCheck 新出 aliasCount / dupNames）
     menuPvAlias: '其中 {n} 个是靠你填的别名对上的',
     menuPvDupNames: '有 {n} 组菜名重名（如「{s}」），销量只算到其中一张卡，建议先改掉重复的菜名',
+    // R921（三司会诊两家要求「点名确认」）：一个菜名能匹配到多张卡时点名，不静默选一张
+    menuPvAmbiguous: '有 {n} 道菜名能对上多张成本卡（如「{name}」→ {cards}），系统会先按第一张算，确认一下是不是这张',
+    menuPvAmbiguousCombo: '其中含套餐卡：套餐成本是整套成本，若这行其实是单品销售，毛利会被算低。',
     // 🔴 菜品分类 = **自由文本**，这里只是「建议池」不是枚举（v1.0 M3 §菜品分类 明写"支持自定义"）。
     //   为什么不能枚举：分类横跨 4 个正交维度（出品形态 热菜/凉菜 · 食材属性 荤菜/素菜 ·
     //   业态专属 锅底/蘸料/涮品 · 营销栏目 大口吃肉/招牌推荐），同一道菜可同时落在多个维度上，

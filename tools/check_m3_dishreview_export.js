@@ -206,11 +206,15 @@
     // 🔴 R916：表1 改成「四象限逐菜分析表」（7 列：菜名/角色/现状诊断/建议动作/调整原因/执行人/完成日期），
     //   两家会诊定稿（豆包议题C）。旧的 5 列结构（区域/菜名/份数/每份毛利/建议动作）已作废：
     //   它把「处境·动作·原因」压成一列，且同格 20 道菜共用一句格级文案 ⇒ 打印出来没法照做。
-    check('B2 表1 是四象限逐菜分析表（7 列）且有数据行',
-      !!s1 && s1.header.length === 7 && s1.rows.length > 0,
+    // 🔴 R921（三司会诊两家都要求「表 1 也要能看到低毛利」）：7 列 → **8 列**，
+    //   在「角色」后插入「食材毛利率」。**只加一列而不是两列**（两家原建议两列）：
+    //   R916 把这 7 列按 A4 横向 ≈270mm 定死，再加两列会把长文本列压到 30mm 以下、打印频繁折行。
+    //   ⇒ 折成一列合并显示（`25.0% ⚠低于30%` / `样本不足` / `缺成本卡`），信息不减、只占一列。
+    check('B2 表1 是四象限逐菜分析表（8 列）且有数据行',
+      !!s1 && s1.header.length === 8 && s1.rows.length > 0,
       s1 ? s1.header.length + '列/' + s1.rows.length + '行' : '无');
-    check('B2a 表1 列名与会诊定稿一致（菜名/角色/现状诊断/建议动作/调整原因/执行人/完成日期）',
-      !!s1 && s1.header.join('|') === '菜名|角色|现状诊断|建议动作|调整原因|执行人|完成日期',
+    check('B2a 表1 列名与会诊定稿一致（菜名/角色/食材毛利率/现状诊断/建议动作/调整原因/执行人/完成日期）',
+      !!s1 && s1.header.join('|') === '菜名|角色|食材毛利率|现状诊断|建议动作|调整原因|执行人|完成日期',
       s1 ? s1.header.join('|') : '无');
     // 区块标题用的是象限的正式名（R916 起为台柱子/忙活菜/潜力菜/鸡肋菜），不是旧长句 —— 判「有 4 个【】区块」
     const blockHeads = s1 ? s1.rows.filter((r) => String(r[0]).indexOf('【') >= 0) : [];
@@ -234,18 +238,21 @@
       const seg = s1.rows.slice(i + 1, j);
       // 空象限（只有一行「（本象限暂无菜品）」）不算"没意见" —— 没菜本来就没意见可给
       if (seg.length === 1 && /本象限暂无菜品/.test(String(seg[0][0] || ''))) return false;
-      return !seg.some((r) => String(r[3] || '').length > 10 || /整体处理原则/.test(String(r[0] || '')));
+      // R921：建议动作列由第 3 列后移到第 4 列（插入食材毛利率后）
+      return !seg.some((r) => String(r[4] || '').length > 10 || /整体处理原则/.test(String(r[0] || '')));
     });
     check('B2d 每格有菜的象限都给了处理意见（不许只有数量、没有结论）',
       emptyAdvice.length === 0, emptyAdvice.length ? '没意见：' + emptyAdvice.join('、') : '四格都有');
     // 🔴 R916c：执行人 / 完成日期两列**系统恒留空**（会诊死口径：严禁预填）
-    const prefilled = s1 ? s1.rows.filter((r) => String(r[5] || '') !== '' || String(r[6] || '') !== '').length : -1;
+    // R921：执行人/完成日期两列由 5/6 后移到 6/7（插入食材毛利率后）
+    const prefilled = s1 ? s1.rows.filter((r) => String(r[6] || '') !== '' || String(r[7] || '') !== '').length : -1;
     check('B2e 执行人、完成日期两列全部留空（系统严禁预填）', prefilled === 0,
       '被填了 ' + prefilled + ' 行');
-    check('B3 表2 是数据明细 10 列，行数=菜数', !!s2 && s2.header.length === 10 && s2.rows.length === novNames.length,
+    check('B3 表2 是数据明细 12 列（R921 加毛利率+低毛利关注两列），行数=菜数', !!s2 && s2.header.length === 12 && s2.rows.length === novNames.length,
       s2 ? s2.header.length + '列/' + s2.rows.length + '行' : '无');
     check('B3b 明细每行都带统计月份且是十一月',
-      !!s2 && s2.rows.every((r) => r[8] === '2026-11'));
+      // R921：统计月份列由 8 后移到 10（插入两列后）
+      !!s2 && s2.rows.every((r) => r[10] === '2026-11'));
     check('B4 明细菜名只来自十一月（导出不串月）',
       !!s2 && s2.rows.every((r) => NOV.indexOf(r[1]) >= 0),
       s2 ? s2.rows.map((r) => r[1]).join(',') : '无');

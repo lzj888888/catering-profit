@@ -157,6 +157,14 @@
 .quad-table-act { font-size: 28rpx; color: #1e3a5f; }
 .quad-table { margin-top: 12rpx; border-top: 1rpx solid #F0E9DC; }
 .qt-row { display: flex; flex-wrap: wrap; padding: 12rpx 8rpx; border-bottom: 1rpx solid #F5F0E8; font-size: 28rpx; color: #4A4238; }
+/* R921：速查表筛选条（按象限 / 只看低于阈值）+ 当前条件 + 清除 */
+.qt-filter { display: flex; flex-wrap: wrap; gap: 10rpx; padding: 14rpx 8rpx 6rpx; }
+.qt-chip { padding: 8rpx 18rpx; font-size: 28rpx; color: #5F5E5A; background: #F1EFE8; border: 2rpx solid #E6E3D8; border-radius: 24rpx; line-height: 1.4; }
+.qt-chip-on { color: #FFFFFF; background: #1e3a5f; border-color: #1e3a5f; }
+.qt-filter-state { display: flex; align-items: center; justify-content: space-between; padding: 6rpx 8rpx 12rpx; }
+.qt-filter-t { font-size: 28rpx; color: #9A5B00; }
+.qt-filter-clear { font-size: 28rpx; color: #1e3a5f; padding: 6rpx 10rpx; }
+.qt-filter-empty { padding: 24rpx 8rpx; font-size: 28rpx; color: #5F5E5A; line-height: 1.5; }
 .qt-cat { color: #8A5A10; background: #FDF6E8; font-size: 28rpx; }
 .qt-head { color: #776C5E; font-weight: 600; }
 .qt-name { width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

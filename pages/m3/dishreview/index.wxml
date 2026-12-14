@@ -73,6 +73,9 @@
         <view class="menu-pv-names" wx:if="{{pv.namesText}}">{{pv.namesText}}</view>
         <!-- 🔴 R917：重名 = 销量算到了别的菜上（不报错、数还像对的）⇒ 必须比"没卡"更显眼 -->
         <view class="menu-pv-warn" wx:if="{{pv.dupText}}">{{pv.dupText}}</view>
+        <!-- 🔴 R921（三司会诊两家要求）：多张卡都能匹配时点名，不静默选一张 -->
+        <view class="menu-pv-warn" wx:if="{{pv.ambText}}">{{pv.ambText}}</view>
+        <view class="menu-pv-warn" wx:if="{{pv.ambComboText}}">{{pv.ambComboText}}</view>
         <view class="menu-pv-warn" wx:if="{{pv.missingWarn}}">{{pv.missingWarn}}</view>
         <!-- 覆盖：不可逆的那件事，必须显眼 -->
         <view class="menu-pv-warn" wx:if="{{pv.isCover}}">{{pv.coverText}}</view>
@@ -203,7 +206,9 @@
               <!-- 🔴 R913l（李老师：200 道菜的店，一格几十道怎么办）：每格只露前 3 道（按贡献毛利降序），
                    其余收在下面这行「还有 N 道」里并**可点** —— 点了滚到页面底部的全量速查表
                    （那张表是全部菜、带象限标签与每份毛利，可逐道查）。不刷屏、也不丢信息。 -->
-              <text class="quad-more" wx:if="{{qc.moreText}}" bindtap="gotoQuadTable">{{qc.moreText}} ›</text>
+              <!-- 🔴 R921：带象限预设跳转 —— 点「还有 N 道」落到速查表时**只显示本格**，
+                   不再让老板在 200 行里自己找（三司会诊两家一致要求）。 -->
+              <text class="quad-more" wx:if="{{qc.moreText}}" data-qk="{{qc.key}}" bindtap="gotoQuadTable">{{qc.moreText}} ›</text>
             </view>
             <view class="quad-names quad-none" wx:else>—</view>
             <!-- 🔴 R781：卖不到 10 份的菜先观察，别让老板按标签直接砍掉试销款 -->
@@ -236,11 +241,27 @@
         <view class="quad-unc" wx:if="{{quadrant.noCostText}}">{{quadrant.noCostText}}</view>
         <!-- 🔴 R874：全量速查表（点开才列全部菜，默认收起；按类目分段，每道带象限+销量+每份毛利+动作） -->
         <view class="quad-table-bar" id="quadtable" wx:if="{{quadrant.allRows.length}}" bindtap="toggleQuadTable">
-          <text class="quad-table-t">{{t.quadTableTitle}}（{{quadrant.allRows.length}} 道）</text>
+          <text class="quad-table-t">{{t.quadTableTitle}}（{{qtFiltered ? qtRows.length + ' / ' + qtTotal : qtTotal}} 道）</text>
           <text class="quad-table-act">{{quadTableOpen ? t.quadTableClose : t.quadTableOpen}}</text>
         </view>
         <view class="quad-table" wx:if="{{quadTableOpen && quadrant.allRows.length}}">
-          <view class="qt-row qt-cat" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr" wx:if="{{qr.catFirst}}">{{qr.cat}}</view>
+          <!-- 🔴 R921（三司会诊两家一致）：两个筛选 —— 按象限 / 只看低于阈值。
+               两家都反对毛利率区间筛选（偏财务化、需求已被标红覆盖），故不提供。 -->
+          <view class="qt-filter">
+            <view class="qt-chip {{qtFilterQuad === 'star' ? 'qt-chip-on' : ''}}" data-qk="star" bindtap="onFilterQuad">{{t.quadStar}}</view>
+            <view class="qt-chip {{qtFilterQuad === 'traffic' ? 'qt-chip-on' : ''}}" data-qk="traffic" bindtap="onFilterQuad">{{t.quadTraffic}}</view>
+            <view class="qt-chip {{qtFilterQuad === 'potential' ? 'qt-chip-on' : ''}}" data-qk="potential" bindtap="onFilterQuad">{{t.quadPotential}}</view>
+            <view class="qt-chip {{qtFilterQuad === 'cut' ? 'qt-chip-on' : ''}}" data-qk="cut" bindtap="onFilterQuad">{{t.quadCut}}</view>
+            <view class="qt-chip {{qtFilterLow ? 'qt-chip-on' : ''}}" bindtap="onFilterLow">{{t.qtFilterLow}}</view>
+          </view>
+          <!-- 两家都要求：筛选区显示当前条件 + 结果数 + 清除 -->
+          <view class="qt-filter-state" wx:if="{{qtFiltered}}">
+            <text class="qt-filter-t">{{qtFilterText}} · {{qtRows.length}} 道</text>
+            <text class="qt-filter-clear" bindtap="onClearQtFilter">{{t.qtFilterClear}}</text>
+          </view>
+          <!-- 筛完没结果：不能只留空白（老板会以为系统坏了） -->
+          <view class="qt-filter-empty" wx:if="{{!qtRows.length}}">{{t.qtFilterEmpty}}</view>
+          <view class="qt-row qt-cat" wx:for="{{qtRows}}" wx:key="idx" wx:for-item="qr" wx:if="{{qr.catFirst}}">{{qr.cat}}</view>
           <!-- 🔴 R913o（李老师：总贡献额 / 每份毛利 / 毛利率 三个排名）：三个表头**可点**，点一下按该维度降序、再点升序 -->
           <view class="qt-row qt-head">
             <text class="qt-name">菜品</text>
@@ -250,7 +271,7 @@
             <text class="qt-num qt-sort {{rankSort === 'gross' ? 'qt-sort-on' : ''}}" data-key="gross" bindtap="onSortTable">贡献{{rankSort === 'gross' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
             <text class="qt-num qt-sort {{rankSort === 'margin' ? 'qt-sort-on' : ''}}" data-key="margin" bindtap="onSortTable">毛利率{{rankSort === 'margin' ? (rankDir === 'desc' ? '↓' : '↑') : ''}}</text>
           </view>
-          <view class="qt-row" wx:for="{{quadrant.allRows}}" wx:key="idx" wx:for-item="qr">
+          <view class="qt-row" wx:for="{{qtRows}}" wx:key="idx" wx:for-item="qr">
             <text class="qt-name {{qr.below ? 'quad-nm-below' : ''}}">{{qr.name}}</text>
             <text class="qt-quad qt-{{qr.qKey}}">{{qr.qLabel}}</text>
             <text class="qt-num">{{qr.qty}}</text>
