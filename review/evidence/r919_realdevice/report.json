@@ -1,0 +1,209 @@
+{
+  "at": "2026-12-14T07:49:42.129Z",
+  "port": "9430",
+  "navA": {
+    "ok": true,
+    "route": "subpkg/biz/card/edit",
+    "waited": 5127
+  },
+  "editState": {
+    "route": "subpkg/biz/card/edit",
+    "hasAliasesField": true,
+    "aliasCount": 1,
+    "aliasSample": [
+      {
+        "id": 1,
+        "v": ""
+      }
+    ],
+    "hasAliasMethods": {
+      "onAliasInput": true,
+      "onAliasAdd": true,
+      "onAliasDel": true
+    },
+    "tKeys": [
+      "dishAliases",
+      "dishAliasesPh",
+      "dishAliasesHint",
+      "dishAliasesMore"
+    ]
+  },
+  "afterInput": {
+    "aliases": [
+      {
+        "id": 1,
+        "v": "本店红烧肉"
+      }
+    ],
+    "firstVal": "本店红烧肉",
+    "idsUnique": true
+  },
+  "afterAddDel": {
+    "beforeLen": 2,
+    "idsBefore": [
+      1,
+      2
+    ],
+    "afterLen": 1,
+    "idsAfter": [
+      2
+    ],
+    "idsStillUnique": true
+  },
+  "cloud": {
+    "ok": true,
+    "err": "",
+    "cardCount": 13,
+    "hasAliasesKey": 13,
+    "sampleAliases": [
+      {
+        "name": "测试酸菜鱼",
+        "aliases": []
+      },
+      {
+        "name": "测试套餐",
+        "aliases": []
+      },
+      {
+        "name": "滑肉",
+        "aliases": []
+      }
+    ]
+  },
+  "review": {
+    "ok": true,
+    "err": "",
+    "dupNames": [],
+    "hasTotals": true,
+    "dishCount": 13,
+    "unmatchedCount": 0
+  },
+  "navG": {
+    "ok": true,
+    "route": "pages/m3/dishreview/index",
+    "waited": 14657
+  },
+  "reviewPage": {
+    "route": "pages/m3/dishreview/index",
+    "takeaway": "null",
+    "totals": "null",
+    "unmatchedLen": 0,
+    "unmatchedPlatforms": [],
+    "empty": false,
+    "hasFoldField": false
+  },
+  "results": [
+    {
+      "name": "A1 已进入成本卡编辑页",
+      "ok": true,
+      "detail": "subpkg/biz/card/edit（等待 5127ms）"
+    },
+    {
+      "name": "A2 data.aliases 是数组（别名区数据结构就位）",
+      "ok": true,
+      "detail": "aliasCount=1"
+    },
+    {
+      "name": "A3 别名三个 handler 都在（输入/加/删）",
+      "ok": true,
+      "detail": "{\"onAliasInput\":true,\"onAliasAdd\":true,\"onAliasDel\":true}"
+    },
+    {
+      "name": "A4 data.t 里有别名文案键（wxml 只许从 t 取字符串）",
+      "ok": true,
+      "detail": "dishAliases,dishAliasesPh,dishAliasesHint,dishAliasesMore"
+    },
+    {
+      "name": "A5 新建态默认 1 个别名框（或 0，都不算错）",
+      "ok": true,
+      "detail": "aliasCount=1"
+    },
+    {
+      "name": "B1 onAliasInput 真的把值写进 data.aliases",
+      "ok": true,
+      "detail": "firstVal=\"本店红烧肉\""
+    },
+    {
+      "name": "B2 别名项是 {id,v} 结构且 id 唯一（wx:key 稳定）",
+      "ok": true,
+      "detail": "[{\"id\":1,\"v\":\"本店红烧肉\"}]"
+    },
+    {
+      "name": "C1 能加别名",
+      "ok": true,
+      "detail": "beforeLen=2"
+    },
+    {
+      "name": "C2 能删中间一条",
+      "ok": true,
+      "detail": "2 → 1"
+    },
+    {
+      "name": "C3 删完 id 仍唯一（这是 R917 抓到的真缺陷：位置键会错位）",
+      "ok": true,
+      "detail": "[2]"
+    },
+    {
+      "name": "D1 getCostCard 调用成功",
+      "ok": true,
+      "detail": "cardCount=13"
+    },
+    {
+      "name": "D2 每张卡出参都带 aliases 键（R917 A7 判据的真云版）",
+      "ok": true,
+      "detail": "13/13"
+    },
+    {
+      "name": "D3 别名是数组形态（不是 JSON 字符串，前端能直接用）",
+      "ok": true,
+      "detail": "[{\"name\":\"测试酸菜鱼\",\"aliases\":[]},{\"name\":\"测试套餐\",\"aliases\":[]},{\"name\":\"滑肉\",\"aliases\":[]}]"
+    },
+    {
+      "name": "E1 getDishReview 调用成功",
+      "ok": true,
+      "detail": "dishCount=13"
+    },
+    {
+      "name": "E2 dup_names 字段存在（重名提示的数据源）",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "E3 删卡后仍零重名（R918 复验的真云版）",
+      "ok": true,
+      "detail": "dupNames.length=0"
+    },
+    {
+      "name": "F1 编辑页截图成功",
+      "ok": true,
+      "detail": "review/evidence/r919_realdevice/01_card_edit_alias.png"
+    },
+    {
+      "name": "G1 已进入菜单分析页",
+      "ok": true,
+      "detail": "pages/m3/dishreview/index（等待 14657ms）"
+    },
+    {
+      "name": "G2 🔴 takeaway 恒为 null（R919 守卫 6-④ 的真机版）",
+      "ok": true,
+      "detail": "null"
+    },
+    {
+      "name": "G3 🔴 未匹配清单不含外卖平台标记（R919 守卫 6-② 的真机版）",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "G4 takeawayFoldOpen 死字段已删",
+      "ok": true,
+      "detail": "false"
+    },
+    {
+      "name": "G5 totals 已置 null（不再展示全渠道合计）",
+      "ok": true,
+      "detail": "null"
+    }
+  ],
+  "pass": 22,
+  "fail": 0
+}

@@ -1,0 +1,167 @@
+{
+  "at": "2026-12-14T07:52:16.457Z",
+  "port": "9430",
+  "expanded": {
+    "before": {
+      "showMore": false,
+      "mode": "novice"
+    },
+    "after": {
+      "showMore": true
+    },
+    "hasExpand": true
+  },
+  "filled": {
+    "name": "别名验收测试菜_R919",
+    "aliases": [
+      {
+        "id": 1,
+        "v": "本店别名菜"
+      }
+    ],
+    "hasSave": true,
+    "saving": false
+  },
+  "saveRes": {
+    "ok": true,
+    "err": "",
+    "r": {
+      "code": "SUCCESS",
+      "msg": "ok",
+      "data": {
+        "shop_id": "shop_u_mu6j87t1a283_sc_1792852528523",
+        "card_code": "cc_mxmzd0u7ao7m",
+        "version": 1,
+        "inputs_ref": {
+          "kind": "cost_card",
+          "card_code": "cc_mxmzd0u7ao7m",
+          "version": 1
+        },
+        "card_row_id": "c5c0af526b1fa1850116c6d168a9dd08",
+        "total_cost_fen": 500,
+        "material_total_fen": 500,
+        "gross_profit_fen": 2300,
+        "gross_margin_pct": 82.14,
+        "reverse_price_fen": 0,
+        "lines": [
+          {
+            "material_id": "",
+            "net_unit_cost": 500,
+            "line_net_cost_fen": 500
+          }
+        ],
+        "virtual_material_id": null,
+        "dependent_cards": [],
+        "client_request_id": "",
+        "quota": {
+          "used": 14,
+          "limit": 20,
+          "remain": 6,
+          "is_paid": true
+        },
+        "alias_conflicts": []
+      }
+    }
+  },
+  "cloudRead": {
+    "ok": true,
+    "cardCount": 14,
+    "testCards": [
+      {
+        "code": "cc_mxmzd0u7ao7m",
+        "ver": 1,
+        "aliases": [
+          "本店别名菜"
+        ]
+      }
+    ]
+  },
+  "echoed": {
+    "name": "别名验收测试菜_R919",
+    "aliases": [
+      {
+        "id": 1,
+        "v": "本店别名菜"
+      }
+    ],
+    "isEdit": true
+  },
+  "cleanup": {
+    "ok": true,
+    "cardCode": "cc_mxmzd0u7ao7m"
+  },
+  "results": [
+    {
+      "name": "A1 进入成本卡编辑页",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A2 有「展开专业项」入口",
+      "ok": true,
+      "detail": "{\"showMore\":false,\"mode\":\"novice\"}"
+    },
+    {
+      "name": "A3 展开后 showMore=true（别名区 wx:if 条件满足）",
+      "ok": true,
+      "detail": "showMore=true"
+    },
+    {
+      "name": "B1 菜名已填入",
+      "ok": true,
+      "detail": "别名验收测试菜_R919"
+    },
+    {
+      "name": "B2 别名已填入",
+      "ok": true,
+      "detail": "[{\"id\":1,\"v\":\"本店别名菜\"}]"
+    },
+    {
+      "name": "B3 有 onSave 方法",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B4 保存调用成功（云端返回 SUCCESS）",
+      "ok": true,
+      "detail": "card_code=cc_mxmzd0u7ao7m"
+    },
+    {
+      "name": "C1 云调用成功",
+      "ok": true,
+      "detail": "cardCount=14"
+    },
+    {
+      "name": "C2 测试卡已落库（说明保存真的成功了）",
+      "ok": true,
+      "detail": "testCards=[{\"code\":\"cc_mxmzd0u7ao7m\",\"ver\":1,\"aliases\":[\"本店别名菜\"]}]"
+    },
+    {
+      "name": "C3 🔴 别名真的落库了（R917 核心承诺）",
+      "ok": true,
+      "detail": "aliases=[\"本店别名菜\"]"
+    },
+    {
+      "name": "D1 重新进入该卡编辑页",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "D2 菜名回显正确",
+      "ok": true,
+      "detail": "别名验收测试菜_R919"
+    },
+    {
+      "name": "D3 🔴 别名回显（重进还在 = R917 的验收判据）",
+      "ok": true,
+      "detail": "[{\"id\":1,\"v\":\"本店别名菜\"}]"
+    },
+    {
+      "name": "E1 测试卡已软删（不污染老板数据）",
+      "ok": true,
+      "detail": "versions=1"
+    }
+  ],
+  "pass": 14,
+  "fail": 0
+}
