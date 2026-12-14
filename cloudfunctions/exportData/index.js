@@ -657,8 +657,16 @@ exports.main = async (event) => {
       if (!s || typeof s !== 'object' || !Array.isArray(s.header) || !Array.isArray(s.rows)) return null;
       const hdr = s.header.slice(0, 16).map((h) => String(h == null ? '' : h).slice(0, 40));
       // 🔴 R913s：300 → 2000（原值会静默截断大菜单的未挂卡清单）
-      const rows = s.rows.slice(0, 2000).map((r) => (Array.isArray(r) ? r : [])
-        .slice(0, 16).map((c) => String(c == null ? '' : c).slice(0, 500)));
+      // 🔴 R923（打印验收时抓到）：原写法对**每个单元格**都 `String()` ⇒ 份数/毛利率/每份毛利
+      //   全变成**文本**，Excel 里排不了序、求不了和 —— 而表 2 的定位正是「财务二次加工/排序检索」。
+      //   修法：**保留真数字**，只对文本走截断（500 字上限仍生效，防超大对象塞进来）。
+      //   数字不需要长度上限（它不是字符串）；截断只针对文本。
+      const cell = (c) => {
+        if (typeof c === 'number' && isFinite(c)) return c;
+        if (typeof c === 'boolean') return c;
+        return String(c == null ? '' : c).slice(0, 500);
+      };
+      const rows = s.rows.slice(0, 2000).map((r) => (Array.isArray(r) ? r : []).slice(0, 16).map(cell));
       return { name, header: hdr, rows };
     };
     const s1 = normSheet(raw[0], '四象限分析');
@@ -688,8 +696,13 @@ exports.main = async (event) => {
     const normSheet = (sc, name) => {
       if (!sc || typeof sc !== 'object' || !Array.isArray(sc.header) || !Array.isArray(sc.rows)) return null;
       const hdr = sc.header.slice(0, 16).map((h) => String(h == null ? '' : h).slice(0, 40));
-      const rows = sc.rows.slice(0, 600).map((r) => (Array.isArray(r) ? r : [])
-        .slice(0, 16).map((cell) => String(cell == null ? '' : cell).slice(0, 200)));
+      // R923：同上 —— 保留真数字（原料模板里也有数量/价格列）
+      const one = (c) => {
+        if (typeof c === 'number' && isFinite(c)) return c;
+        if (typeof c === 'boolean') return c;
+        return String(c == null ? '' : c).slice(0, 200);
+      };
+      const rows = sc.rows.slice(0, 600).map((r) => (Array.isArray(r) ? r : []).slice(0, 16).map(one));
       return { name, header: hdr, rows };
     };
     const t1 = normSheet(raw[0], '原料导入');

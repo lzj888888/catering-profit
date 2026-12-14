@@ -2107,7 +2107,10 @@ Page({
         rows: rows.map((r) => {
           const j = Rules.judgeLowMargin(r, thForExport);
           return [
-            r.cat, r.name, r.qLabel, r.qty, r.cmText,
+            // 🔴 R923（打印验收抓到）：`r.cmText` 是**格式化字符串**「38.31」⇒ 导出后 Excel 里
+            //   是文本，排不了序、求不了和。改用 fenYuan(cmFen) 的**真数字**（同一换算单源），
+            //   单元格格式由 Excel 自己决定，财务二次加工才真正可用。
+            r.cat, r.name, r.qLabel, r.qty, fenYuan(r.cmFen),
             // 毛利率：算不出就留空（不写 0 —— 写 0 会变成"极高毛利"，比空更坏）
             j.marginPct == null ? '' : j.marginPct,
             Rules.belowText(r, thForExport),
