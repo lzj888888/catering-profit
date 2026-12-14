@@ -3615,6 +3615,8 @@ const TERMS = {
     // R887c：纯口径说明折叠入口（默认收起，折层级不删；错账/合规提示不进这里）
     noteFoldTitle: '这些数字怎么算的？',
     reviewMoreOpen: '展开',
+    // R926d：结果区入口（进入先停在导入页，点了才出四象限）
+    reviewShowResults: '查看分析结果',
     reviewMoreClose: '收起',
     reviewDataTitle: '数据设置',
     // ===== R272：覆盖率 C 档（制作类 + 自助 / 剔除零售转售）=====

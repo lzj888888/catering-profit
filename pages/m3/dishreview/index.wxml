@@ -143,7 +143,19 @@
       {{dupNames.length}}{{t.reviewDupNamesLine}} ›
     </view>
 
-    <block wx:if="{{quadrant}}">
+    <!-- 🔴 R926d（李老师 2026-12-15：「只要导入过数据的，它再次进入菜单分析，就自动跳转到结果页，
+         属于自动出结果引起的」）：**结果区默认不展示**。
+         R916 / R920 两次"修"都只动布局（导入区收起 / 加常驻入口），从没改过
+         「进入即有数据 ⇒ 直接出结果」这个行为 ⇒ 所以报了三次还在。
+         现在：进页面先停在导入页（第一页），老板点「查看分析结果」才出四象限（第二页）；
+         **刚导完**则直接展开（他要看的就是刚导那份）。
+         ⚠️ 别去掉这条门 —— check_dishreview_engine 6-⑮ 钉着。 -->
+    <view class="card2 result-enter" wx:if="{{quadrant && !showResults}}" bindtap="onShowResults">
+      <text class="result-enter-t">{{t.reviewShowResults}}</text>
+      <text class="result-enter-act">›</text>
+    </view>
+
+    <block wx:if="{{quadrant && showResults}}">
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
       <view class="quad-boundary">{{t.quadBoundary}}</view>
 
@@ -176,8 +188,6 @@
       <!-- 🔴 R782：先说清这四格是「按类目比」还是「全店一起比」。
            改前无条件印「主菜跟主菜比」，而 category 在默认建卡流程里是看不见的 ⇒ 那句是假的。 -->
       <view class="quad-scope" wx:if="{{quadrant.ok}}">{{quadrant.scopeText}}</view>
-      <!-- 🔴 R783：类目缺失时给**可点的下一步**（不是只在文字里说"去成本卡"） -->
-      <view class="quad-scope-act" wx:if="{{quadrant.ok && quadrant.scope === 'whole_shop'}}" bindtap="goFillCategory">{{t.quadFillCat}}</view>
       <!-- 🔴 R920：毛利率标红阈值 —— 放在格子**正上方**（改完立刻看到下面格子里菜名变色）。
            实测反馈正常（30→3 道 / 35→4 道 / 60→5 道），原来放格子下面 ⇒ 改完看不见变化。 -->
       <view class="th-bar" wx:if="{{quadrant.ok}}">
@@ -232,6 +242,13 @@
             <view class="quad-low" wx:if="{{qc.lowSampleText}}">{{qc.lowSampleText}}</view>
           </view>
         </view>
+        <!-- 🔴 R926c（李老师真机：「菜单分析点开、前面导入过数据的话，还是会自动跳转到第二页，第一页到第二页只停留几秒」）：
+             这行原本在四象限**正上方**、蓝色胶囊 88rpx 高 ⇒ 跟 R913k「点进去闪一下就进第二页」同一个坑：
+             一进页往下滑/手指擦到就跳去成本卡页（他口中的"第二页"）。
+             而且它只在 `scope === 'whole_shop'`（有数据但没填类目）时出现 —— 正好对上"导入过数据才会跳"。
+             ⇒ 提示文字（quad-scope）仍留在上方，**可点按钮挪到四格下方**，离开误触区。
+             ⚠️ 别挪回上方；守卫 check_dishreview_engine 钉「按钮必须在网格之后」。 -->
+        <view class="quad-scope-act" wx:if="{{quadrant.ok && quadrant.scope === 'whole_shop'}}" bindtap="goFillCategory">{{t.quadFillCat}}</view>
         <!-- 🔴 R913（三司会诊一致）：口径必须写在页面上 —— 每份毛利额只扣食材，
              不含人工/房租/出餐时间。不写这句，老板会把它当"净赚"，据此砍菜就砍错。 -->
         <view class="quad-cm-scope">{{t.quadCmScope}}</view>

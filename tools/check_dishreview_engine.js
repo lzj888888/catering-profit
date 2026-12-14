@@ -360,6 +360,37 @@ check('6-⑫ 🔴 R919：wxml 里不得再出现外卖榜渲染（{{takeaway}} /
   tkRenderHit.length === 0 && wxmlNoCmt.indexOf('takeawayFoldOpen') < 0,
   tkRenderHit.length ? ('仍有 ' + tkRenderHit.length + ' 处：' + tkRenderHit.slice(0, 3).join(' ')) : '零处外卖渲染节点');
 
+// 🔴 R926c（李老师真机：「菜单分析点开、前面导入过数据的话，还是会自动跳转到第二页，
+//   第一页到第二页只停留几秒」）：**跳走按钮不许待在四象限网格之前**。
+//   这条是 R913k 同族的第二次发作：整页唯一能"跳到别页"的元素（goFillCategory → 成本卡页）
+//   被放在四象限正上方、蓝底 88rpx 高 ⇒ 一进页往下滑/手指擦到就跳走；
+//   它只在 `scope === 'whole_shop'`（有数据但没填类目）时显示 ⇒ 正好是"导入过数据才会跳"。
+//   ⇒ 判据：`quad-scope-act` 必须出现在 `quad-grid` **之后**（提示文字留在上方，按钮挪下去）。
+const judgeActBelowGrid = (w) => {
+  const ia = w.indexOf('quad-scope-act'), ig = w.indexOf('quad-grid');
+  return ia >= 0 && ig >= 0 && ia > ig;
+};
+check('6-⑬ 🔴 去填类目按钮在四象限网格之后（不许待在误触区）',
+  judgeActBelowGrid(wxmlNoCmt),
+  judgeActBelowGrid(wxmlNoCmt) ? 'act 在 grid 之后' : ('act@' + wxmlNoCmt.indexOf('quad-scope-act') + ' grid@' + wxmlNoCmt.indexOf('quad-grid')));
+check('6-⑭ 反恒真：按钮在网格之前 / 缺失 ⇒ 判据必须不通过',
+  judgeActBelowGrid('<view class="quad-scope-act" bindtap="goFillCategory"></view>\n<view class="quad-grid">') === false
+  && judgeActBelowGrid('<view class="quad-grid"></view>') === false);
+
+// 🔴 R926d（李老师真机第三次报：「只要导入过数据的，它再次进入菜单分析，就自动跳转到结果页，
+//   属于自动出结果引起的」）：**结果区必须有一道 showResults 门**。
+//   R916 / R920 两次"修"都只动布局（导入区收起 / 加常驻入口），从没改过
+//   「进入即有数据 ⇒ 直接出结果」这个行为 ⇒ 所以报了三次还在。
+//   判据：结果 block 的 wx:if 必须带 `showResults`（不许只剩 `{{quadrant}}` 直渲）。
+const resBlockRe = /<block\s+wx:if="\{\{quadrant && showResults\}\}"/;
+check('6-⑮ 🔴 结果区有 showResults 门（进入先停导入页，点开才出结果）',
+  resBlockRe.test(wxmlNoCmt) && wxmlNoCmt.indexOf('onShowResults') >= 0,
+  resBlockRe.test(wxmlNoCmt) ? '门在' : '结果区没有 showResults 门');
+check('6-⑯ 反恒真：旧写法 wx:if="{{quadrant}}" 直渲 ⇒ 判据必须不通过',
+  resBlockRe.test('<block wx:if="{{quadrant}}">') === false);
+check('6-⑰ 刚导完要直接展开结果（showResults: true 真写进导完分支）',
+  /showResults:[ ]*true/.test(rd('pages/m3/dishreview/index.js')));
+
 // ============ ⑦ 菜名映射表接线（R253 决策 2）============
 // 缺口：菜品匹配只走 `normalizeDishName`（trim + NFKC，**保留规格后缀与括号**）⇒
 //   平台写「耙牛肉(小份)」而成本卡叫「耙牛肉」时两边归一后仍不等 ⇒ **静默落 unmatched**。

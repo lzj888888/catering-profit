@@ -168,6 +168,8 @@ Page({
       // R922：导出前阈值校验文案（本页 t 是手工白名单）
       exportThresholdBad: TERMS.card.exportThresholdBad,
       exportThresholdRange: TERMS.card.exportThresholdRange,
+      // R926d：结果区入口按钮文案
+      reviewShowResults: TERMS.card.reviewShowResults,
       // R922：选卡落映射的文案
       menuPvPickHint: TERMS.card.menuPvPickHint,
       menuPvComboTag: TERMS.card.menuPvComboTag,
@@ -307,6 +309,8 @@ Page({
       reviewMonthPick: TERMS.card.reviewMonthPick,
     },
     loading: true,
+    // 🔴 R926d：结果区默认不展示（进入先停在导入页）；刚导完/点「查看分析结果」才置 true
+    showResults: false,
     locked: false,
     // 🔴 R301：本榜的**统计月份**（YYYY-MM）。为什么必须有：契约要求 `getDishReview` 按
     //   `biz_date_from/to` 取数，而在此之前实现从不过滤 ⇒ 榜是**跨月累计**却按"当前月"呈现。
@@ -1627,6 +1631,7 @@ Page({
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
         importFileID: '',
         menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
+        showResults: true,             // R926d：刚导完直接给他看结果（不用再点一次）
       });
       this._pendingRows = null; this._pendingMatrix = null;
       // 导完就地刷新：load() 会重算四象限 + 账单清单（看清有没有未匹配）
@@ -1702,6 +1707,7 @@ Page({
         importBusy: false, importFileID: '', pv: null, pvErrText: '',
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
         menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
+        showResults: true,             // R926d：刚导完直接给他看结果（不用再点一次）
       });
       this._pendingFileID = null;
       await this.load();
@@ -2380,6 +2386,9 @@ Page({
     // 🔴 R919：只回写堂食与四象限（外卖榜已移除，不再 setData takeaway）
     this.setData({ dineIn, quadrant });
   },
+
+  // 🔴 R926d：点「查看分析结果」⇒ 展开结果区（第二页）。
+  onShowResults() { this.setData({ showResults: true }); },
 
   // 「去映射」= 去建缺失的成本卡（未匹配菜品没有对应卡 ⇒ 建了卡即自动匹配）
   goMap() { wx.navigateTo({ url: '/subpkg/biz/card/index' }); },
