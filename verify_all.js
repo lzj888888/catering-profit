@@ -1043,8 +1043,6 @@ const SUITES = [
   //   原全内联在 `exports.main` 里 ⇒ **环上零判据**（C-10 就出在这个函数，靠人工审查才发现）。
   //   R232f 把算法外提为 `service.js::buildDishReview`（纯函数·零 db）⇒ 守卫直接 require 它复算 6 处口径 + C-10 回归。
   ['dishreview-engine',    'tools/check_dishreview_engine.js'],
-  // R921（三司会诊两家要求「共用同一个判定函数」）：钉住"低毛利/样本不足/待确认"只有一份实现
-  ['r921-shared-rules',    'tools/check_r921_shared_rules.js'],
   // H-1（M3.33 形态 C 解析层）：parseDishSalesC 守卫 —— 见头注 H-1 段。
   ['formc-parse',          'tools/check_formc_parse.js'],
   // R232j（形态机器值契约）：云函数 shape 返回机器值（waimai_goods），前端曾按字母 'C' 比对
@@ -2048,6 +2046,9 @@ const SUITES = [
   //   → 重名先到先得 → 别名抢主名 → 旧格式兼容（别名存数组 vs 存 JSON 串）。
   //   纯函数直调，秒级；含三处变异回灌（别名不读 / 允许覆盖 / 丢数组形态）。
   ['r917-alias-chain', 'review/evidence/probe_r917_alias_chain.js'],
+  // R921（三司会诊两家要求「共用同一个判定函数」）：钉住"低毛利/样本不足/待确认"只有一份实现。
+  // ⚠️ 必须登记在**末尾** —— 中间插入会让其后所有套件的「第 N 套件」序号声明全部移位（本轮实测撞到）。
+  ['r921-shared-rules',    'tools/check_r921_shared_rules.js'],
 ];
 
 // 🔒 R59 守卫（自校验）：头部注释「// 串联：N 个套件」必须 ≡ SUITES.length。
