@@ -377,6 +377,26 @@ check('6-⑭ 反恒真：按钮在网格之前 / 缺失 ⇒ 判据必须不通�
   judgeActBelowGrid('<view class="quad-scope-act" bindtap="goFillCategory"></view>\n<view class="quad-grid">') === false
   && judgeActBelowGrid('<view class="quad-grid"></view>') === false);
 
+// 🔴 R926e（李老师第四次报，终于抓到真根因）：**loading:false 不许早于账单读完**。
+//   实测抓到中间帧 t=8544ms：loading=false 而 bills=[] ⇒ wxml 先按"没账单"渲染整块导入区
+//   （第一页「导入并看结果」），账单到齐后 wx:if 翻转、整块消失、屏幕上移 ⇒ 露出
+//   「查看分析结果」（第二页）—— 这正是他说的"闪一下跳到第二页"。
+//   R916/R920 只改"导完"不收起，从没碰这个首帧顺序，所以报了四次。
+const SRC_PAGE = rd('pages/m3/dishreview/index.js');
+const loadStart = SRC_PAGE.indexOf('async load() {');
+const loadEnd = SRC_PAGE.indexOf('\n  },', loadStart);
+const loadBody = loadStart >= 0 && loadEnd > loadStart ? SRC_PAGE.slice(loadStart, loadEnd) : '';
+const iBills = loadBody.indexOf('await this.loadBills()');
+const iLoading = loadBody.lastIndexOf('loading: false');
+check('6-⑱ 🔴 首屏放行在账单读完**之后**（防"导入区先展开再骤收"= 假跳页）',
+  loadBody.length > 1000 && iBills > 0 && iLoading > iBills,
+  loadBody.length > 1000 ? ('loadBills@' + iBills + ' loading@' + iLoading) : 'load() 提取失败');
+check('6-⑲ 反恒真：旧顺序（loading 先放行、账单后读）⇒ 判据必须不通过',
+  !('loading: false'.length > 0 && 'await this.loadBills()'.indexOf('loading') === -1
+    && (() => { const old = 'this.setData({ loading: false });\n    await this.loadBills();';
+      const b = old.indexOf('await this.loadBills()'), l = old.lastIndexOf('loading: false');
+      return l > b; })()));
+
 // 🔴 R926d（李老师真机第三次报：「只要导入过数据的，它再次进入菜单分析，就自动跳转到结果页，
 //   属于自动出结果引起的」）：**结果区必须有一道 showResults 门**。
 //   R916 / R920 两次"修"都只动布局（导入区收起 / 加常驻入口），从没改过

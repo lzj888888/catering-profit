@@ -1161,7 +1161,14 @@ Page({
       : '';
 
     this.setData({
-      loading: false,
+      // 🔴 R926e（李老师第三次报同一症状，根因在此）：**这一行原在这里**。
+      //   实测抓到中间帧：t=8544ms 时 `loading=false` 但 `bills=[]` —— 
+      //   ⇒ wxml 的 `wx:if="{{!bills.length || menuImportOpen}}"` 先按"没账单"渲染**整块导入区**
+      //     （第一页：「本榜统计…共22天有数据」+「导入并看结果」按钮）；
+      //     `await this.loadBills()` 回来后 bills=22 ⇒ wx:if 翻 false ⇒ 导入区整块消失、
+      //     屏幕上移，露出「查看分析结果」大字（第二页）—— 他看到的"闪一下跳到第二页"。
+      //   ⇒ loading:false **必须挪到账单读完之后**（见本函数末尾），让首屏一次成型。
+      //   ⚠️ 这也是 R916/R920 两次没修到的地方：它们只改"导完"的收起，没改"进入时"的首帧。
       locked: false,
       // A8：'free' = 只给销量榜 + 覆盖率 + 未匹配；'full' = 完整毛利排行
       tier: isFree ? 'free' : 'full',
@@ -1226,6 +1233,10 @@ Page({
     await this.loadBills();
     // 🔴 R921：四象限算完 → 立刻算一遍筛选结果（否则首次进页面速查表是空的）
     this.applyQtFilter();
+    // 🔴 R926e：**最后**才放行首屏渲染 —— 此时 bills / quadrant / qtRows 全部就位，
+    //   不会再出现"先展开导入区→账单到了突然收起"的布局骤变（= 用户说的自动跳页）。
+    //   ⚠️ loadBills 内部已有 try/catch（失败也 bills=[]），不会把 loading 永久卡在 true。
+    this.setData({ loading: false });
   },
 
   // ===== R299：数据截断（可见降级）==========
