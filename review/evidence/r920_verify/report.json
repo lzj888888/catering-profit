@@ -1,0 +1,152 @@
+{
+  "at": "2026-12-14T09:17:53.510Z",
+  "port": "9430",
+  "entryState": {
+    "billsLen": 22,
+    "menuImportOpen": false,
+    "unitText": " 条账单",
+    "btnText": "再导一份（覆盖同期）"
+  },
+  "expand": {
+    "before": false,
+    "after": true
+  },
+  "domOrder": {
+    "thIdx": 5140,
+    "cellIdx": 5830,
+    "candIdx": 4064
+  },
+  "threshold": {
+    "d30": {
+      "th": "30",
+      "redCount": 3,
+      "thText": "共 3 道菜的毛利率低于 30%，已在四象限和速查表里标红",
+      "rowsRed": 3,
+      "rowsTotal": 13,
+      "cellItemsRed": 3,
+      "cellItemsTotal": 9
+    },
+    "d35": {
+      "th": "35",
+      "redCount": 4,
+      "thText": "共 4 道菜的毛利率低于 35%，已在四象限和速查表里标红",
+      "rowsRed": 4,
+      "rowsTotal": 13,
+      "cellItemsRed": 3,
+      "cellItemsTotal": 9
+    },
+    "d60": {
+      "th": "60",
+      "redCount": 5,
+      "thText": "共 5 道菜的毛利率低于 60%，已在四象限和速查表里标红",
+      "rowsRed": 5,
+      "rowsTotal": 13,
+      "cellItemsRed": 3,
+      "cellItemsTotal": 9
+    }
+  },
+  "results": [
+    {
+      "name": "0 进入菜单分析页",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A1 店里有账单（前提成立，否则后面判据空跑）",
+      "ok": true,
+      "detail": "billsLen=22"
+    },
+    {
+      "name": "A2 导入区默认收起（有账单时不该占首屏）",
+      "ok": true,
+      "detail": "menuImportOpen=false"
+    },
+    {
+      "name": "A3 入口条文案键都已登记（不是 undefined）",
+      "ok": true,
+      "detail": "{\"unit\":\" 条账单\",\"btn\":\"再导一份（覆盖同期）\"}"
+    },
+    {
+      "name": "B1 goImport() 把 menuImportOpen 置 true",
+      "ok": true,
+      "detail": "false → true"
+    },
+    {
+      "name": "B2 展开后粘贴框在（onPasteInput 绑定存在）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B3 展开后两个导入按钮都在（粘贴 / 选文件）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B4 展开后预览区还在（R915 导入前预览没被删）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B5 展开后能再收起（不是一次性）",
+      "ok": true,
+      "detail": "menuImportOpen=true"
+    },
+    {
+      "name": "C1 阈值块存在于 wxml",
+      "ok": true,
+      "detail": "pos=5140"
+    },
+    {
+      "name": "C2 🔴 阈值块在四象限格子**之前**（这才是\"改完看得见\"的前提）",
+      "ok": true,
+      "detail": "th=5140 < cell=5830"
+    },
+    {
+      "name": "C3 阈值块只有一个（没留旧的那份）",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "D1 四象限有数据（否则反馈判据空跑）",
+      "ok": true,
+      "detail": "rows=13"
+    },
+    {
+      "name": "D2 🔴 30→35 红字道数增加",
+      "ok": true,
+      "detail": "3 → 4"
+    },
+    {
+      "name": "D3 🔴 60 比 35 更多（单调性，不是偶然）",
+      "ok": true,
+      "detail": "4 → 5"
+    },
+    {
+      "name": "D4 回执文字跟着数字变（不是写死的）",
+      "ok": true,
+      "detail": "[\"共 3 道菜的毛利率低于 30%，已在四象限和速\",\"共 4 道菜的毛利率低于 35%，已在四象限和速\",\"共 5 道菜的毛利率低于 60%，已在四象限和速\"]"
+    },
+    {
+      "name": "D5 速查表逐行标红与 redCount 一致（同一个数）",
+      "ok": true,
+      "detail": "rowsRed=4 redCount=4"
+    },
+    {
+      "name": "D6 四象限格内菜名也跟着标红（不只速查表）",
+      "ok": true,
+      "detail": "cellItemsRed=3/9"
+    },
+    {
+      "name": "D7 改回 30 数字复原（无副作用残留）",
+      "ok": true,
+      "detail": "3 vs 3"
+    },
+    {
+      "name": "E1 两张截图已落盘",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "pass": 20,
+  "fail": 0
+}

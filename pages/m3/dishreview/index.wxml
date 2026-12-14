@@ -164,6 +164,7 @@
         <text class="th-bar-lbl">{{t.reviewThreshold}}</text>
         <input class="th-bar-inp" type="digit" value="{{thresholdInput}}" bindinput="onThreshold" placeholder="0" adjust-position="{{true}}" cursor-spacing="20" />
         <text class="th-bar-count" wx:if="{{quadrant.thresholdText}}">{{quadrant.thresholdText}}</text>
+        <text class="th-bar-count" wx:if="{{quadrant.thresholdMore}}">{{quadrant.thresholdMore}}</text>
       </view>
       <view class="muted th-scope" wx:if="{{quadrant.ok}}">{{t.reviewThresholdScope}}</view>
       <view class="card2" wx:if="{{quadrant.ok}}">

@@ -2076,12 +2076,19 @@ Page({
       // R916 ②：速查表逐行标红 —— 这是老板"改完阈值想看哪道变了"最常盯的那张表
       const allRows = (quad.allRows || []).map((r) => Object.assign({}, r, { below: belowOf(r.marginPct) }));
       const redN = allRows.filter((r) => r.below).length;
+      // 🔴 R920：格内标红数 vs 全量标红数 —— 四象限每格只列前 3 道，
+      //   超出 3 道的标红菜在格内**根本看不见**。实测：改 30→35 时 redCount 3→4，
+      //   但格内标红恒为 3 ⇒ 老板只看到数字变、格子颜色没变 ⇒ 以为功能坏了。
+      //   ⇒ 两者不等时补一句"其余在速查表里"。
+      const cellRedN = marked.reduce((s, c) => s + (c.items || []).filter((i) => i.below).length, 0);
+      const thMoreHint = redN > cellRedN ? TERMS.card.reviewThresholdMore : '';
       quadrant = Object.assign({}, quad, {
         cells: marked,
         allRows,
         // R916 ⑤：改完阈值必须**看得见变了几个**——否则"改完数不知道哪里有变化"（他的原话）
         thresholdText: String(TERMS.card.reviewThresholdCount)
           .replace('{n}', String(redN)).replace('{t}', String(th)),
+        thresholdMore: thMoreHint,
         redCount: redN,
       });
     }
