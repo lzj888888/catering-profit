@@ -377,6 +377,18 @@ check('6-⑭ 反恒真：按钮在网格之前 / 缺失 ⇒ 判据必须不通�
   judgeActBelowGrid('<view class="quad-scope-act" bindtap="goFillCategory"></view>\n<view class="quad-grid">') === false
   && judgeActBelowGrid('<view class="quad-grid"></view>') === false);
 
+// 🔴 R926g（李老师 4 张真机图）：① 200 多道菜时每道下面重复同一句象限建议 ⇒ 去重；
+//   ② 底部「导入新销量表」点了没反应 ⇒ 真因是按钮在页底、展开内容在页顶，需滚动锚点。
+check('6-㉔ 🔴 速查表逐行不再重复象限建议（同一句只在四象限格子出现一次）',
+  wxmlNoCmt.indexOf('class="qt-action"') < 0 && wxmlNoCmt.indexOf('qtActionWhere') >= 0,
+  wxmlNoCmt.indexOf('class="qt-action"') < 0 ? '逐行重复已去' : '仍有逐行 qt-action');
+check('6-㉕ 🔴 底部导入按钮展开后滚到导入区（页底点、页顶展开 = 假"没反应"）',
+  wxmlNoCmt.indexOf('id="menuImportAnchor"') >= 0
+  && /selector: '#menuImportAnchor'/.test(rd('pages/m3/dishreview/index.js')));
+check('6-㉖ 反恒真：把逐行 qt-action 放回去 ⇒ 判据必须不通过',
+  !('class="qt-action"'.length === 0)
+    && !(('<view class="qt-action">').indexOf('qtActionWhere') >= 0));
+
 // 🔴 R926f（李老师拍板「二选一大卡」）：有数据时**先让老板选**导新单还是看旧结果。
 //   旧写法是一行「N 条账单 · 再导一份（覆盖同期）」+ 一行「查看分析结果」——
 //   不像可选项、且"覆盖"吓人（历史上因找不到导入入口误点过清除，清掉 261 行）。

@@ -175,6 +175,7 @@ Page({
       reviewImportNewSub: TERMS.card.reviewImportNewSub,
       reviewShowResultSub: TERMS.card.reviewShowResultSub,
       reviewSwitchData: TERMS.card.reviewSwitchData,
+      qtActionWhere: TERMS.card.qtActionWhere,
       // R922：选卡落映射的文案
       menuPvPickHint: TERMS.card.menuPvPickHint,
       menuPvComboTag: TERMS.card.menuPvComboTag,
@@ -1733,7 +1734,18 @@ Page({
     }
   },
   // 二次导入（已导过时底部那颗「补导销量表」）：就地展开同一块导入区，不跳外卖页。
-  toggleMenuImport() { this.setData({ menuImportOpen: !this.data.menuImportOpen }); },
+  // 🔴 R926g（李老师真机截图：底部「已导入账单」区的「导入新销量表」点了没反应）：
+  //   这个按钮在**页面底部**，展开的导入区在**页面顶部**（wxml 第 48 行）⇒
+  //   setData 确实生效了，但视口没动，老板什么都看不见 = 体感"没反应"。
+  //   ⇒ 展开后滚到导入区（给 textarea 一个 id 做锚点），让动作有可见反馈。
+  toggleMenuImport() {
+    const open = !this.data.menuImportOpen;
+    this.setData({ menuImportOpen: open }, () => {
+      if (open) {
+        wx.pageScrollTo({ selector: '#menuImportAnchor', duration: 250, fail: () => {} });
+      }
+    });
+  },
   // ⚠️ 兼容旧深链/守卫：goImport 不再跳走，改为就地展开（R913i）
   goImport() { this.setData({ menuImportOpen: true }); },
 

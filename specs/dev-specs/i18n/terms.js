@@ -3621,6 +3621,8 @@ const TERMS = {
     reviewImportNew: '导入新销量表',
     reviewImportNewSub: '粘贴或从微信选表',
     reviewShowResultSub: '看上次分析的结果',
+    // R926g：速查表逐行建议已去重 ⇒ 只说一次话在哪看
+    qtActionWhere: '怎么处理：看上面四象限每格那句话（同一类菜共用一条）。',
     reviewSwitchData: '换一批数据重新导 ›',
     reviewMoreClose: '收起',
     reviewDataTitle: '数据设置',

@@ -114,11 +114,16 @@ ok('A-④b 不再跳外卖导入页：全仓（hub + 排行榜）都无 takeaway
  *   ⇒ 把首屏整块挪走 / 关掉，判据仍被折叠区那行满足 ⇒ 假绿。
  *   ⇒ 必须定位到**那个 card2 块本身**，并确认块内有按钮。
  */
-const emptyIdx = DRW.indexOf('<view class="card2" wx:if="{{!bills.length || menuImportOpen}}">');
-const emptyBlock = emptyIdx >= 0 ? DRW.slice(emptyIdx, emptyIdx + 600) : '';
+// 🔴 R926g：初版把整段 class 串写死，给它多挂一个 id（滚动锚点）就判红 —— 属判据太脆。
+//   改为只锚 `wx:if` 条件串（本页唯一），以后加 id/class 都不会再误红。
+// ⚠️ R926g 第二踩：R920 的**注释原文**里也引用了这个 wx:if 串 ⇒ 直接 indexOf 找到的是注释（@1875），
+//    块内当然没按钮 ⇒ 假红。判据一律先剥注释再定位（与 check_dishreview_engine 的 wxmlNoCmt 同一纪律）。
+const DRW_NOCMT = DRW.replace(/<!--[\s\S]*?-->/g, ' ');
+const emptyIdx = DRW_NOCMT.indexOf('wx:if="{{!bills.length || menuImportOpen}}"');
+const emptyBlock = emptyIdx >= 0 ? DRW_NOCMT.slice(emptyIdx, emptyIdx + 700) : '';
 ok('A-④c 未导入时首屏那块 card2 里就有就地导入（不能只藏在折叠区：老板看不到就不会点）',
   emptyIdx >= 0 && emptyBlock.indexOf('bindtap="onMenuImport"') >= 0 && emptyBlock.indexOf('menu-paste-ta') >= 0,
-  '首屏块@' + emptyIdx + ' 按钮在内=' + (emptyBlock.indexOf('bindtap="goImport"') >= 0));
+  '首屏块@' + emptyIdx + ' 按钮在内=' + (emptyBlock.indexOf('bindtap="onMenuImport"') >= 0));
 ok('A-⑤ takeaway 有 syncTitle，且 load() 与 onTab 都调用（标题随 tab 与进页参数走）',
   /syncTitle\(tab\)\s*\{/.test(TKJ) && /this\.syncTitle\(this\.data\.tab\)/.test(TKJ)
   && /this\.syncTitle\(tab\)/.test(TKJ));

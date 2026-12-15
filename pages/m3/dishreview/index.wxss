@@ -170,6 +170,8 @@
 .qt-name { width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qt-quad { width: 24%; }
 .qt-num { width: 19%; text-align: right; }
+/* 🔴 R926g：速查表建议去重 —— 只留一次"话在哪看" */
+.qt-hint-once { margin: 8rpx 0 12rpx; font-size: 28rpx; line-height: 1.5; color: #776C5E; }
 .qt-action { width: 100%; margin-top: 6rpx; color: #776C5E; line-height: 1.4; }
 .qt-star { color: #3B6D11; }
 .qt-traffic { color: #BA7517; }

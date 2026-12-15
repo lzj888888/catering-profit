@@ -56,7 +56,7 @@
         <text class="choice-sub">{{t.reviewShowResultSub}}</text>
       </view>
     </view>
-    <view class="card2" wx:if="{{!bills.length || menuImportOpen}}">
+    <view class="card2" id="menuImportAnchor" wx:if="{{!bills.length || menuImportOpen}}">
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
       <textarea class="menu-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
                 placeholder="{{t.reviewPastePh}}" maxlength="-1" auto-height />
@@ -296,6 +296,10 @@
           </view>
           <!-- 筛完没结果：不能只留空白（老板会以为系统坏了） -->
           <view class="qt-filter-empty" wx:if="{{!qtRows.length}}">{{t.qtFilterEmpty}}</view>
+          <!-- 🔴 R926g（李老师 4 张真机图：200 多道菜时每道下面重复同一句象限建议）：
+               同一句话在四象限格子里已有一份（`qc.hint`），速查表逐行再印 = 纯噪声。
+               ⇒ 逐行 `qt-action` 删除；这里只讲一次"话在哪看"。 -->
+          <view class="qt-hint-once" wx:if="{{qtRows.length}}">{{t.qtActionWhere}}</view>
           <view class="qt-row qt-cat" wx:for="{{qtRows}}" wx:key="idx" wx:for-item="qr" wx:if="{{qr.catFirst}}">{{qr.cat}}</view>
           <!-- 🔴 R913o（李老师：总贡献额 / 每份毛利 / 毛利率 三个排名）：三个表头**可点**，点一下按该维度降序、再点升序 -->
           <view class="qt-row qt-head">
@@ -313,7 +317,6 @@
             <text class="qt-num">{{qr.cmText}}</text>
             <text class="qt-num">{{qr.grossText}}</text>
             <text class="qt-num">{{qr.marginPct == null ? '—' : qr.marginPct + '%'}}</text>
-            <view class="qt-action">{{qr.action}}</view>
           </view>
         </view>
         <view class="muted quad-note">{{t.quadNote}}</view>
