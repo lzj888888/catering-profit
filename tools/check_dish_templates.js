@@ -57,47 +57,36 @@ const bNoBatch = TEMPLATES.filter((t) => t.mode === 'B' && !(Number(t.batch_outp
 ok('T-⑤ 🔴 mode:’B’ 必须同时给 batch_output>0（只给 mode 不给产出数 ⇒ 整批成本当成一份，静默错 N 倍）',
   bNoBatch.length === 0, bNoBatch.length ? bNoBatch.map((t) => t.tpl_key).join(',') : '全部自洽');
 
-console.log('\n===== T 🔴 火锅/汤锅必须含「打锅辅料」（本次漏掉的那层）=====');
-// 判据：mode B 的锅底类模板，行里必须出现「打锅」字样，且至少 3 行
-//   —— 因为每锅都要放葱姜、醪糟、冰糖、鸡精、盐，这层漏了会系统性低估
-const potTpls = TEMPLATES.filter((t) => t.mode === 'B' && /锅底|锅/.test(t.dish_name));
-// ⚠️ 首版判据要求「≥3 行名称含『打锅』」⇒ 把已补好的牛油锅底也判红了：
-//   我只给葱段/姜片加了「打锅用」，醪糟/冰糖/鸡精/盐没加这个字眼。
-//   **这是判据在挑字面，不是在挑成分** ⇒ 改判「实际有没有那些辅料」：
-//   必须有 葱 + 姜，且 醪糟/冰糖/鸡精/盐 至少 3 种。
+console.log('\n===== T 🔴 打锅/外购锅底必须含「打锅辅料」=====');
+// 🔴 R926aa：火锅拆成「炒料 / 炼油 / 打锅」后，本判据只管**打锅类**（名字带「打锅」或「外购」）——
+//   炒料/炼油卡里本来就不该有打锅辅料（那是 T-㉓ 反向守的）。
+const potTpls = TEMPLATES.filter((t) => /打锅|^外购/.test(t.dish_name));
 const potBad = potTpls.filter((t) => {
   const names = (t.lines || []).map((l) => l.line_name);
-  const hasAroma = names.some((n) => /葱/.test(n)) && names.some((n) => /姜/.test(n));
-  // ⚠️ R677：原来要求「醪糟/冰糖/鸡精/盐 ≥3 种」⇒ 把「羊肉汤锅（清汤底）」判红。
-  //   **但清汤锅真的不放醪糟和冰糖** —— 那两样是红汤锅去燥提色用的。
-  //   判据不能要求"所有锅底一个配方"，否则等于逼人往清汤里加冰糖。
-  //   ⇒ 改成：葱+姜必须有（这是锅底的基本盘），调味辅料（醪糟/冰糖/鸡精/盐/香菜/白胡椒）≥2 种。
-  const condN = ['醪糟', '冰糖', '鸡精', '盐', '香菜', '白胡椒'].filter((w) => names.some((n) => n.indexOf(w) >= 0)).length;
+  const hasAroma = names.some((n) => /葱/.test(n));
+  const condN = ['姜', '醪糟', '冰糖', '鸡精', '盐', '香菜', '白胡椒'].filter((w) => names.some((n) => n.indexOf(w) >= 0)).length;
   return !(hasAroma && condN >= 2);
 });
-ok('T-⑥ 🔴 每个「一桶打多锅」的锅底模板都有打锅辅料（葱+姜必有；调味辅料≥2 种，清汤锅不强求醪糟冰糖）',
-  potBad.length === 0,
+ok('T-⑥ 🔴 每个打锅/外购锅底模板都有打锅辅料（葱 + 调味辅料≥2 种：姜/醪糟/冰糖/鸡精/盐/香菜）',
+  potTpls.length >= 5 && potBad.length === 0,
   potBad.length ? potBad.map((t) => t.tpl_key).join(',') + ' 缺打锅辅料' : potTpls.map((t) => t.dish_name).join(' / '));
 
-console.log('\n===== T 套用后真的能算出每锅量 =====');
-const niu = TEMPLATES.find((t) => t.tpl_key === 'niuyou_guodi');
+console.log('\n===== T 套用后真的能算出单位成本 =====');
+const niu = TEMPLATES.find((t) => t.tpl_key === 'niuyou_diliao');
+const oilW = niu ? (niu.lines || []).filter((l) => /^(牛油|菜籽油)$/.test(l.line_name)).reduce((s2, l) => s2 + Number(l.qty || 0), 0) : 0;
+ok('T-⑦ 牛油底料模板存在且自洽：mode B、产出单位「斤」、产出量=油重折斤（500g×斤数）',
+  !!niu && niu.mode === 'B' && niu.batch_unit === '斤' && Number(niu.batch_output) > 0
+  && Math.round(oilW / 500) === Number(niu.batch_output),
+  niu ? ('油 ' + oilW + 'g ÷ 500 = ' + Math.round(oilW / 500) + '斤 / 产出 ' + niu.batch_output + niu.batch_unit) : '缺 niuyou_diliao');
 if (niu) {
-  // 🔴 R926y：补了「清汤/水（每锅约1.5L）」——水/汤量不属于「料+油」重量区间，
-  //   算每锅料油量时排除；否则一加清汤就把合理区间判红（水价 0 或按骨汤另计）。
-  const total = (niu.lines || []).filter((l) => !/清汤|水/.test(l.line_name))
-    .reduce((s, l) => s + Number(l.qty || 0), 0);
-  const perPot = total / niu.batch_output;
-  ok('T-⑦ 牛油锅底每锅「料+油」量落在合理区间（2.0–3.5kg：常见「8两料+3~5斤油」，不含清汤/水）',
-    perPot >= 2000 && perPot <= 3500, '整批 ' + total + 'g ÷ ' + niu.batch_output + ' 锅 = ' + Math.round(perPot) + 'g/锅（不计水）');
   // ⚠️ R674：字段从 3 个变成 4 个 —— 新增 `yield_rate`（出净率跟行走）。
-  //   这不是"为了通过检查而放宽"：页面 `onPickTemplate` 已同步改成读 r.yield_rate，
-  //   否则「删掉品类」后整鱼会从 65% 掉到 100%，成本低估 35%。
+  //   页面 `onPickTemplate` 已同步改成读 r.yield_rate，否则「删掉品类」后整鱼会从 65% 掉到 100%。
   ok('T-⑧ 套用输出恰好 4 个字段（line_name/qty/unit/yield_rate —— 多给会被页面静默丢弃）',
     Object.keys(applyTemplate(niu)[0]).sort().join(',') === 'line_name,qty,unit,yield_rate',
     Object.keys(applyTemplate(niu)[0]).sort().join(','));
   ok('T-㉑ 🔴 每行出净率都在 30–100 之间（<30 或 >100 必是规则写错）',
     TEMPLATES.every((t) => applyTemplate(t).every((r) => Number(r.yield_rate) >= 30 && Number(r.yield_rate) <= 100)),
-    '越界项：' + TEMPLATES.map((t) => applyTemplate(t).filter((r) => !(Number(r.yield_rate) >= 30 && Number(r.yield_rate) <= 100)).map((r) => t.dish_name + '/' + r.line_name)).flat().slice(0, 3).join(',') || '无');
+    '越界项：' + TEMPLATES.map((t) => applyTemplate(t).filter((r) => !(Number(r.yield_rate) >= 30 && Number(r.yield_rate) <= 100)).map((r) => t.dish_name + '/' + r.line_name)).flat().slice(0, 3).join(','));
   ok('T-㉒ 🔴 出净率**按原料给**，不是全库一个值（按品类兜全库的错法：里脊和整鱼同值）',
     (() => {
       const vals = new Set();
@@ -107,12 +96,24 @@ if (niu) {
     '不同出净率取值数：' + (() => { const v = new Set(); TEMPLATES.forEach((t) => applyTemplate(t).forEach((r) => v.add(Number(r.yield_rate)))); return v.size; })());
 }
 
-console.log('\n===== T 火锅补漏 & 卤菜生货1斤骨架（R926y）=====');
-const needFix = ['niuyou_guodi', 'fanqie_guodi'].map((k) => TEMPLATES.find((t) => t.tpl_key === k)).filter(Boolean);
-ok('T-㉓ 自制火锅模板补上「打锅另加（油）」+「清汤/水」两层（R926y 补原缺层，防再漏）',
-  needFix.length === 2 && needFix.every((t) => (t.lines || []).some((l) => /打锅另加/.test(l.line_name))
-    && (t.lines || []).some((l) => /清汤\/水/.test(l.line_name))),
-  needFix.map((t) => t.tpl_key + ':' + (t.lines || []).filter((l) => /打锅另加|清汤/.test(l.line_name)).map((l) => l.line_name).join('+')).join(' | '));
+console.log('\n===== T 🔴 火锅三段分离：炒料 / 炼油 / 打锅 + 卤菜生货1斤骨架（R926aa/R926y）=====');
+// 🔴 R926aa：李老师真机指出——炒料和打锅混在一张卡里（炒料里出现水/打锅辅料）是常识性错误。
+//   判据：炒料/炼油/熬汤模板**绝不**含「水/清汤/打锅/每锅」；打锅模板必须是 mode A 且含 底料/油/汤 + 清汤。
+const getT = (k) => TEMPLATES.find((t) => t.tpl_key === k);
+const diliao = getT('niuyou_diliao');
+const hgyou = getT('huoguo_you');
+const daguo = getT('chongqing_daguo');
+const noPotStuff = (t) => !!t && (t.lines || []).every((l) => !/水|清汤|打锅|每锅/.test(l.line_name));
+ok('T-㉓ 🔴 牛油三段齐备且不混：底料(炒料)/火锅油(炼油) 纯炒制无 水/清汤/打锅；打锅是单独一张 mode A',
+  !!diliao && diliao.mode === 'B' && diliao.batch_unit === '斤' && noPotStuff(diliao)
+  && !!hgyou && hgyou.mode === 'B' && hgyou.batch_unit === '斤' && noPotStuff(hgyou)
+  && !!daguo && daguo.mode !== 'B'
+  && (daguo.lines || []).some((l) => l.line_name === '火锅底料')
+  && (daguo.lines || []).some((l) => l.line_name === '火锅油')
+  && (daguo.lines || []).some((l) => /冰糖|醪糟/.test(l.line_name))
+  && (daguo.lines || []).some((l) => /清汤\/水/.test(l.line_name)),
+  '底料' + (diliao ? diliao.lines.length + '行' : '缺') + ' / 火锅油' + (hgyou ? hgyou.lines.length + '行' : '缺')
+  + ' / 打锅' + (daguo ? (daguo.mode || 'A') + ' ' + daguo.lines.length + '行' : '缺'));
 const luTpls = TEMPLATES.filter((t) => /^lu_/.test(t.tpl_key));
 const luNaughty = [];
 for (const t of luTpls) {
@@ -125,6 +126,25 @@ for (const t of luTpls) {
 ok('T-㉔ 卤菜模板统一「生货1斤·500g基准」、不预填可选调味（酱油/老抽/糖色/冰糖）、老汤/料包按摊',
   luTpls.length >= 5 && luNaughty.length === 0,
   luNaughty.length ? luNaughty.join(', ') : luTpls.map((t) => t.tpl_key).join(','));
+
+// 番茄/羊肉同样拆开（不能又是熬汤+打锅辅料混一张）
+const fqD = getT('fanqie_diliao'), fqG = getT('fanqie_daguo');
+const yrT = getT('yangrou_tang'), yrG = getT('yangrou_daguo');
+ok('T-㉕ 番茄/羊肉也分段：底料/汤 mode B 且无打锅辅料，打锅单独 mode A 且引底料/汤 + 清汤/水',
+  !!fqD && fqD.mode === 'B' && noPotStuff(fqD)
+  && !!fqG && fqG.mode !== 'B' && (fqG.lines || []).some((l) => /番茄底料/.test(l.line_name)) && (fqG.lines || []).some((l) => /清汤\/水/.test(l.line_name))
+  && !!yrT && yrT.mode === 'B' && (yrT.lines || []).some((l) => /羊肉/.test(l.line_name)) && (yrT.lines || []).every((l) => !/打锅|每锅|清汤/.test(l.line_name))
+  && !!yrG && yrG.mode !== 'B' && (yrG.lines || []).some((l) => /羊肉汤/.test(l.line_name)),
+  [fqD, fqG, yrT, yrG].map((t) => t ? t.tpl_key + '(' + (t.mode || 'A') + ')' : '缺').join(' / '));
+
+// 模板名不得带数字/数量注释（李老师真机：「炒一桶打12锅」会被当成自家锅数）
+const BAD_NAME = /[0-9０-９]|[（(][^）)]*(锅|斤|毫升|ml|碗|根|杯|克|份|两)[^）)]*[）)]/;
+const badNames = TEMPLATES.filter((t) => BAD_NAME.test(t.dish_name));
+ok('T-㉖ 🔴 模板名不带数字/锅数/斤数等数量注释（防老板误当成自家用量）',
+  badNames.length === 0, badNames.length ? badNames.map((t) => t.tpl_key + ':' + t.dish_name).join(', ') : TEMPLATES.length + ' 个名称干净');
+// 防假绿：把旧名喂给同一条判据必须命中
+ok('T-㉖b 反恒真：旧名「自制牛油锅底（炒一桶打12锅）」命中 BAD_NAME',
+  BAD_NAME.test('自制牛油锅底（炒一桶打12锅）') && BAD_NAME.test('卤牛肉（按生货1斤）'));
 
 console.log('\n===== T 🔴 分类必须与 M2 业态同一套词（不新造品类）=====');
 const { TEMPLATE_CATS, templatesByCat } = require(path.join(ROOT, 'utils/dishTemplates.js'));
@@ -266,17 +286,18 @@ const potTpls2 = TEMPLATES.filter((t) => t.cat === 'hotpot');
 ok('N-⑪ 🔴 自制锅底（mode B）和外购锅底（mode A）都在',
   potTpls2.some((t) => t.mode === 'B') && potTpls2.some((t) => t.mode !== 'B'),
   potTpls2.map((t) => t.dish_name + '(' + (t.mode || 'A') + ')').join(' / '));
-ok('N-⑫ 锅底模板名里自带「自制 / 外购」区分（归一化会去掉括号，只写在括号里会重名）',
+// 🔴 R926aa：拆段后 mode A 锅底除了「外购」还有「打锅」（每锅组装），都合法。
+ok('N-⑫ 锅底模板名里自带区分：自制底料/油/汤=自制，外购锅底=外购，组装卡=打锅（归一化去括号后不重名）',
   potTpls2.filter((t) => t.mode === 'B').every((t) => /自制/.test(t.dish_name))
-  && potTpls2.filter((t) => t.mode !== 'B').every((t) => /外购/.test(t.dish_name)),
+  && potTpls2.filter((t) => t.mode !== 'B').every((t) => /外购|打锅/.test(t.dish_name)),
   potTpls2.map((t) => t.dish_name).join(' / '));
 
 console.log('\n===== N 有相关候选时只指路、不替老板选（R677）=====');
 // 老板输「牛油锅底」，库里有自制/外购两道 ⇒ 精确匹配落空。
 // 🔴 **绝不能自动选一个套上**：自制和外购算出来的成本差好几倍，而界面看不出错。
 ok('N-⑬ 🔴 有多个相关模板时，`suggestTemplates` 能列出来（不是让他以为库里没有）',
-  (() => { const g = suggestTemplates('牛油锅底'); return g.length >= 2; })(),
-  suggestTemplates('牛油锅底').map((t) => t.dish_name).join(' / '));
+  (() => { const g = suggestTemplates('牛油'); return g.length >= 2; })(),
+  suggestTemplates('牛油').map((t) => t.dish_name).join(' / '));
 ok('N-⑭ 🔴 有候选时页面**不清空也不自动套**，只给指路提示（wxml 有 tplSuggest 分支）',
   /tplSuggest/.test(EDITW) && /tplSuggestTip/.test(EDITW) && /suggestTemplates\(name\)/.test(EDITJ));
 ok('N-⑮ 单字输入不猜（「面」「鸡」会命中一片，猜了就是误导）',

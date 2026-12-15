@@ -35,71 +35,109 @@ const TEMPLATES = [
   // ⚠️ 用量是**行业常见量级**（一锅约 2kg 油 / 250g 豆瓣），不是标准配方 ——
   //   各店炒料差异极大，老板必须按自家改（页面文案已写「模板只给例子」）。
   //   量级校验：按常见采购价，整批约 600–700 元 ÷ 12 锅 ≈ 50–60 元/锅，落在火锅锅底合理区间。
+  // ===== 🔴 R926aa：火锅按重庆标准拆成「炒料 / 炼油 / 打锅」 =====
+  //   李老师真机指出：炒料和打锅是两道工艺，不能混在一张卡里（炒料模板里出现水/打锅辅料最常识性错误）。
+  //   标准结构：
+  //     ① 底料（炒料）—— mode B 批量预制，产出单位「斤」→ 保存后生成虚拟原料「自制牛油底料」
+  //     ② 火锅油（炼油）—— mode B 批量预制，产出单位「斤」→ 虚拟原料「自制火锅油」
+  //     ③ 打锅（一锅一份）—— mode A：底料 + 火锅油 + 冰糖/醪糟等打锅辅料 + 清汤（0 价可填）
+  //   ⚠️ 模板名不带任何数字/锅数/斤数（好多人会把「打12锅」当成自家锅数）；
+  //      用量为公开资料整理的常见商用配比，老板按自家改。
   {
-    // 🔴 R670（李老师）：火锅锅底的真实成本是**三层**，不是一个数：
-    //     ① 炒料（一次炒一桶）② 打锅时另加的油 ③ **打锅辅料**（葱段/姜片/醪糟/冰糖/鸡精/盐）
-    //   原模板只有 ①，把 ③ 漏了 —— 而 ③ 是**每锅都要放**的，漏了会系统性低估锅底成本。
-    //   本模板按「炒一桶 → 出 12 锅」：
-    //     每锅 = 底料约 2.5kg（含油，落在常见「8两料+4斤油」的 2.4-2.9kg 区间）
-    //   ③ 按「整批量」填（= 每锅用量 × 12），这样 mode B 除下来每锅才含辅料。
-//      ⚠️ 「每锅多少」直接写进 line_name —— 因为 `applyTemplate` 只透传 line_name/qty/unit，
-//         另加 note 字段会**静默丢失**（实测确认）。想加字段得同时改 applyTemplate + 页面映射 + wxml，
-//         为了一个提示不值当。
-    //   ⚠️ 油量、料量各店差异极大（3-5 斤油/锅都正常）⇒ 老板必须按自家改，页面文案已写「模板只给例子」。
-    //   💡 锅底一般另收锅底费（重庆 28-58、外地更高）⇒ 套用后请在「售价」填锅底费，
-    //      系统就能算出「锅底赚不赚」—— 这是火锅店最容易被低估的一项。
     cat: 'hotpot',
-    tpl_key: 'niuyou_guodi',
-    dish_name: '自制牛油锅底（炒一桶打12锅）',
+    tpl_key: 'niuyou_diliao',
+    dish_name: '自制牛油底料',
     mode: 'B',
-    batch_output: 12,
+    batch_unit: '斤',
+    batch_output: 10,
     lines: [
-      // ① 炒料（整桶）
-      // 🔴 R926y：牛油拆两层——炒料用 + 打锅另加（每锅约500g），总油量不变，只把工艺层写清
-      { line_name: '牛油（炒料用）', qty: 18000, unit: '克' },
-      { line_name: '郫县豆瓣', qty: 3000, unit: '克' },
-      { line_name: '干辣椒', qty: 1500, unit: '克' },
-      { line_name: '花椒', qty: 600, unit: '克' },
-      { line_name: '姜', qty: 1000, unit: '克' },
-      { line_name: '蒜', qty: 800, unit: '克' },
-      { line_name: '香料', qty: 400, unit: '克' },
-      // ③ 打锅辅料（整批 12 锅的量 = 每锅量 × 12）
-      // 🔴 R926y：补上原模板缺的「打锅另加油」与「清汤/水」两层（之前会低估）
-      { line_name: '牛油（打锅另加·每锅约500g）', qty: 6000, unit: '克' },
-      { line_name: '葱段（打锅用·每锅约50g）', qty: 600, unit: '克' },
-      { line_name: '姜片（打锅用·每锅约50g）', qty: 600, unit: '克' },
-      { line_name: '醪糟（每锅约25g·去燥增香）', qty: 300, unit: '克' },
-      { line_name: '冰糖（每锅约12g）', qty: 150, unit: '克' },
-      { line_name: '鸡精（每锅约25g）', qty: 300, unit: '克' },
-      { line_name: '盐（每锅约12g·按汤量增减）', qty: 150, unit: '克' },
-      { line_name: '清汤/水（每锅约1.5L·水单价可填0）', qty: 18000, unit: '毫升' },
+      { line_name: '牛油', qty: 4000, unit: '克' },
+      { line_name: '菜籽油', qty: 1000, unit: '克' },
+      { line_name: '干辣椒（二荆条/新一代/石柱红）', qty: 800, unit: '克' },
+      { line_name: '郫县豆瓣', qty: 800, unit: '克' },
+      { line_name: '永川豆豉', qty: 80, unit: '克' },
+      { line_name: '干花椒', qty: 150, unit: '克' },
+      { line_name: '青花椒', qty: 50, unit: '克' },
+      { line_name: '姜', qty: 300, unit: '克' },
+      { line_name: '蒜', qty: 200, unit: '克' },
+      { line_name: '洋葱', qty: 200, unit: '克' },
+      { line_name: '大葱', qty: 200, unit: '克' },
+      { line_name: '冰糖', qty: 50, unit: '克' },
+      { line_name: '醪糟', qty: 80, unit: '克' },
+      { line_name: '高粱白酒', qty: 100, unit: '克' },
+      { line_name: '火锅香料（八角/桂皮/香叶/草果/小茴香）', qty: 200, unit: '克' },
     ],
   },
   {
-    // 🔴 R670：番茄锅底同样有**打锅辅料**这一层 —— 原模板只列了炒料，漏了葱/盐/鸡精/冰糖。
-    //   番茄锅靠"酸甜鲜"立味，冰糖和鸡精尤其不能省（否则汤寡）。
-    //   每锅约：底料 800g + 葱段 50g + 盐 10g + 鸡精 20g + 冰糖 10g。
     cat: 'hotpot',
-    tpl_key: 'fanqie_guodi',
-    dish_name: '自制番茄锅底（炒一桶打10锅）',
+    tpl_key: 'huoguo_you',
+    dish_name: '自制火锅油',
     mode: 'B',
+    batch_unit: '斤',
+    batch_output: 60,
+    lines: [
+      { line_name: '牛油', qty: 20000, unit: '克' },
+      { line_name: '菜籽油', qty: 10000, unit: '克' },
+      { line_name: '干辣椒', qty: 2500, unit: '克' },
+      { line_name: '花椒', qty: 1000, unit: '克' },
+      { line_name: '大葱', qty: 1000, unit: '克' },
+      { line_name: '洋葱', qty: 1000, unit: '克' },
+      { line_name: '香菜根', qty: 1000, unit: '克' },
+      { line_name: '姜片', qty: 1000, unit: '克' },
+      { line_name: '高粱白酒', qty: 500, unit: '克' },
+      { line_name: '火锅香料（八角/桂皮/香叶/草果/小茴香）', qty: 500, unit: '克' },
+    ],
+  },
+  {
+    cat: 'hotpot',
+    tpl_key: 'chongqing_daguo',
+    dish_name: '重庆火锅打锅',
+    lines: [
+      { line_name: '火锅底料', qty: 500, unit: '克' },
+      { line_name: '火锅油', qty: 2500, unit: '克' },
+      { line_name: '冰糖', qty: 15, unit: '克' },
+      { line_name: '醪糟', qty: 30, unit: '克' },
+      { line_name: '葱段', qty: 50, unit: '克' },
+      { line_name: '姜片', qty: 30, unit: '克' },
+      { line_name: '蒜', qty: 30, unit: '克' },
+      { line_name: '干辣椒节', qty: 30, unit: '克' },
+      { line_name: '花椒', qty: 10, unit: '克' },
+      { line_name: '盐', qty: 10, unit: '克' },
+      { line_name: '鸡精', qty: 20, unit: '克' },
+      { line_name: '清汤/水（单价可填0）', qty: 1500, unit: '毫升' },
+    ],
+  },
+  {
+    cat: 'hotpot',
+    tpl_key: 'fanqie_diliao',
+    dish_name: '自制番茄底料',
+    mode: 'B',
+    batch_unit: '斤',
     batch_output: 10,
     lines: [
-      // ① 炒料（整桶）
       { line_name: '番茄', qty: 5000, unit: '克' },
       { line_name: '番茄酱', qty: 2000, unit: '克' },
       { line_name: '洋葱', qty: 1500, unit: '克' },
       { line_name: '食用油', qty: 1500, unit: '克' },
       { line_name: '姜', qty: 300, unit: '克' },
-      // ③ 打锅辅料（整批 10 锅的量）
-      // 🔴 R926y：补打锅另加油（按番茄锅自家量，不照抄牛油锅）+ 清汤/水
-      { line_name: '食用油（打锅另加·每锅约100g）', qty: 1000, unit: '克' },
-      { line_name: '葱段（打锅用·每锅约50g）', qty: 500, unit: '克' },
-      { line_name: '盐（每锅约10g·按汤量增减）', qty: 100, unit: '克' },
-      { line_name: '鸡精（每锅约20g）', qty: 200, unit: '克' },
-      { line_name: '冰糖（每锅约10g·提鲜）', qty: 100, unit: '克' },
-      { line_name: '醪糟（每锅约10g）', qty: 100, unit: '克' },
-      { line_name: '清汤/水（每锅约1.5L·水单价可填0）', qty: 15000, unit: '毫升' },
+      { line_name: '冰糖', qty: 100, unit: '克' },
+      { line_name: '盐', qty: 100, unit: '克' },
+    ],
+  },
+  {
+    cat: 'hotpot',
+    tpl_key: 'fanqie_daguo',
+    dish_name: '番茄火锅打锅',
+    lines: [
+      { line_name: '番茄底料', qty: 500, unit: '克' },
+      { line_name: '食用油', qty: 100, unit: '克' },
+      { line_name: '葱段', qty: 50, unit: '克' },
+      { line_name: '姜片', qty: 30, unit: '克' },
+      { line_name: '冰糖', qty: 10, unit: '克' },
+      { line_name: '醪糟', qty: 10, unit: '克' },
+      { line_name: '盐', qty: 10, unit: '克' },
+      { line_name: '鸡精', qty: 20, unit: '克' },
+      { line_name: '清汤/水（单价可填0）', qty: 1500, unit: '毫升' },
     ],
   },
   // ===== 正餐 / 炒菜（R673 重写，20 道）=====
@@ -416,7 +454,7 @@ const TEMPLATES = [
   {
     cat: 'hotpot',
     tpl_key: 'niuyou_guodi_buy',
-    dish_name: '外购牛油锅底（一锅）',
+    dish_name: '外购牛油锅底',
     lines: [
       { line_name: '成品牛油底料（约8两）', qty: 400, unit: '克' },
       { line_name: '牛油（另加）', qty: 2000, unit: '克' },
@@ -426,12 +464,13 @@ const TEMPLATES = [
       { line_name: '冰糖', qty: 12, unit: '克' },
       { line_name: '鸡精', qty: 25, unit: '克' },
       { line_name: '盐', qty: 12, unit: '克' },
+      { line_name: '清汤/水（单价可填0）', qty: 1500, unit: '毫升' },
     ],
   },
   {
     cat: 'hotpot',
     tpl_key: 'qingyou_guodi_buy',
-    dish_name: '外购清油锅底（一锅）',
+    dish_name: '外购清油锅底',
     lines: [
       { line_name: '成品清油底料（约8两）', qty: 400, unit: '克' },
       { line_name: '菜籽油（另加）', qty: 2000, unit: '克' },
@@ -441,37 +480,38 @@ const TEMPLATES = [
       { line_name: '冰糖', qty: 12, unit: '克' },
       { line_name: '鸡精', qty: 25, unit: '克' },
       { line_name: '盐', qty: 12, unit: '克' },
+      { line_name: '清汤/水（单价可填0）', qty: 1500, unit: '毫升' },
     ],
   },
   {
-    // 🔴 R677：羊肉汤锅 —— 李老师点名要的「一个汤底就能开店」那类。
-    //   和牛油锅底一样是「熬一桶 → 分 N 锅」，所以用 mode B。
-    //   骨水比按 1:4（10 斤骨配 40 斤水）—— 这是清汤锅的常见比例，
-    //   汤要白要浓就减水，要清就加水，老板按自家改。
-    //   ⚠️ 一锅 4L 汤里带 200g 骨 + 50g 肉（骨肉跟着汤一起上桌），所以「每锅」含骨肉不只是汤。
+    // 🔴 R926aa：羊肉汤也拆两卡 —— 熬汤是熬汤（mode B，产出按毫升），打锅是打锅（一锅一份，再加盐/鸡精/葱/香菜）。
+    //   ⚠️ 熬汤的水保留但标「单价可填0」（水属水电费，别让它变成假成本）。
     cat: 'hotpot',
-    tpl_key: 'yangrou_tangguo',
-    dish_name: '自制羊肉汤锅底（熬一桶打10锅）',
+    tpl_key: 'yangrou_tang',
+    dish_name: '自制羊肉汤',
     mode: 'B',
-    batch_output: 10,
+    batch_unit: '毫升',
+    batch_output: 40000,
     lines: [
-      // ① 熬汤（整桶）
       { line_name: '羊棒骨', qty: 2000, unit: '克' },
       { line_name: '羊肉（带皮/腿肉）', qty: 500, unit: '克' },
       { line_name: '姜', qty: 100, unit: '克' },
       { line_name: '葱', qty: 100, unit: '克' },
       { line_name: '白芷', qty: 20, unit: '克' },
       { line_name: '花椒', qty: 10, unit: '克' },
-      // ⚠️ 水：**保留但标「可不计价」**。理由有二：
-      //   ① 水量决定出品量（骨水比 1:4），去掉老板就不知道一锅汤有多少；
-      //   ② 但自来水属**水电费（期间费用）**，和燃气同理（R675 已裁定不进单品毛利率），
-      //      单价填 0 或按吨价填都行 —— 别让它变成一项假成本。
       { line_name: '水（熬汤用·单价可填0）', qty: 40000, unit: '毫升' },
-      // ② 打锅辅料（整批 10 锅的量 = 每锅量 × 10）
-      { line_name: '盐（每锅约12g·按汤量增减）', qty: 120, unit: '克' },
-      { line_name: '鸡精（每锅约15g）', qty: 150, unit: '克' },
-      { line_name: '葱段（打锅用·每锅约30g）', qty: 300, unit: '克' },
-      { line_name: '香菜（每锅约10g）', qty: 100, unit: '克' },
+    ],
+  },
+  {
+    cat: 'hotpot',
+    tpl_key: 'yangrou_daguo',
+    dish_name: '羊肉汤锅打锅',
+    lines: [
+      { line_name: '羊肉汤', qty: 4000, unit: '毫升' },
+      { line_name: '盐', qty: 12, unit: '克' },
+      { line_name: '鸡精', qty: 15, unit: '克' },
+      { line_name: '葱段', qty: 30, unit: '克' },
+      { line_name: '香菜', qty: 10, unit: '克' },
     ],
   },
 
@@ -605,7 +645,7 @@ const TEMPLATES = [
   {
     cat: 'cafe',
     tpl_key: 'americano',
-    dish_name: '美式咖啡（中杯）',
+    dish_name: '美式咖啡',
     lines: [
       { line_name: '咖啡豆', qty: 18, unit: '克' },
       { line_name: '纯净水', qty: 200, unit: '毫升' },
@@ -614,7 +654,7 @@ const TEMPLATES = [
   {
     cat: 'cafe',
     tpl_key: 'latte',
-    dish_name: '拿铁（中杯）',
+    dish_name: '拿铁',
     lines: [
       { line_name: '咖啡豆', qty: 18, unit: '克' },
       { line_name: '牛奶', qty: 200, unit: '毫升' },
@@ -623,7 +663,7 @@ const TEMPLATES = [
   {
     cat: 'cafe',
     tpl_key: 'zhenzhu_naicha',
-    dish_name: '珍珠奶茶（中杯）',
+    dish_name: '珍珠奶茶',
     lines: [
       { line_name: '红茶（茶包/茶叶）', qty: 5, unit: '克' },
       { line_name: '奶精（植脂末）', qty: 30, unit: '克' },
@@ -635,7 +675,7 @@ const TEMPLATES = [
   {
     cat: 'cafe',
     tpl_key: 'ningmeng_cha',
-    dish_name: '柠檬茶（中杯）',
+    dish_name: '柠檬茶',
     lines: [
       { line_name: '柠檬', qty: 50, unit: '克' },
       { line_name: '红茶（茶包/茶叶）', qty: 5, unit: '克' },
@@ -646,7 +686,7 @@ const TEMPLATES = [
   {
     cat: 'cafe',
     tpl_key: 'yangzhi_ganlu',
-    dish_name: '杨枝甘露（中杯）',
+    dish_name: '杨枝甘露',
     lines: [
       { line_name: '芒果', qty: 150, unit: '克' },
       { line_name: '西米', qty: 30, unit: '克' },
@@ -661,7 +701,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'zizhi_lajiaoyou',
-    dish_name: '自制辣椒油（炸一桶出9斤）',
+    dish_name: '自制辣椒油',
     mode: 'B',
     batch_unit: '斤',
     batch_output: 9,
@@ -676,7 +716,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'fuhe_tiaoweiyou',
-    dish_name: '自制复合调味油（炒菜用·一桶约2500ml）',
+    dish_name: '自制复合调味油',
     mode: 'B',
     batch_unit: '毫升',
     batch_output: 2500,
@@ -702,7 +742,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'lu_niurou',
-    dish_name: '卤牛肉（按生货1斤）',
+    dish_name: '卤牛肉',
     lines: [
       { line_name: '牛腱子（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '老汤（按锅摊·参考）', qty: 200, unit: '毫升' },
@@ -714,7 +754,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'lu_jizhua',
-    dish_name: '卤鸡爪（按生货1斤）',
+    dish_name: '卤鸡爪',
     lines: [
       { line_name: '鸡爪（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '老汤（按锅摊·参考）', qty: 200, unit: '毫升' },
@@ -727,7 +767,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'lu_dan',
-    dish_name: '卤蛋（按生货1斤）',
+    dish_name: '卤蛋',
     lines: [
       { line_name: '鸡蛋（生货1斤·约9个·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
@@ -739,7 +779,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'lu_dougan',
-    dish_name: '卤豆干（按生货1斤）',
+    dish_name: '卤豆干',
     lines: [
       { line_name: '豆干（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
@@ -751,7 +791,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'lu_ou',
-    dish_name: '卤藕片（按生货1斤）',
+    dish_name: '卤藕片',
     lines: [
       { line_name: '莲藕（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
@@ -777,7 +817,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'doujiang',
-    dish_name: '豆浆（一碗）',
+    dish_name: '豆浆',
     lines: [
       { line_name: '黄豆（干）', qty: 50, unit: '克' },
       { line_name: '水', qty: 500, unit: '毫升' },
@@ -787,7 +827,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'youtiao',
-    dish_name: '油条（一根）',
+    dish_name: '油条',
     lines: [
       { line_name: '面粉', qty: 100, unit: '克' },
       { line_name: '酵母/膨松剂', qty: 2, unit: '克' },
@@ -799,7 +839,7 @@ const TEMPLATES = [
   {
     cat: 'other',
     tpl_key: 'baizhou',
-    dish_name: '白粥（一碗）',
+    dish_name: '白粥',
     lines: [
       { line_name: '大米', qty: 50, unit: '克' },
       { line_name: '水', qty: 500, unit: '毫升' },
@@ -915,7 +955,7 @@ function matchTemplateByName(name) {
   return null;
 }
 
-// 🔴 R677：**候选提示** —— 老板输「牛油锅底」时，库里有「自制牛油锅底」和「外购牛油锅底」两道。
+// 🔴 R677：**候选提示** —— 老板输「牛油」时，库里有「自制牛油底料」「外购牛油锅底」等。
 //   精确匹配必然落空（两个都不完全等于输入），但**直接说"库里没有"是错的** —— 明明有。
 //   所以多一层：找出「模板名里包含输入」或「输入里包含模板名」的所有模板，
 //   交给页面去说「库里有 2 个相关的，请从上面挑」，而不是让老板以为没有。
