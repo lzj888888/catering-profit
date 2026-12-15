@@ -2055,7 +2055,7 @@ const SUITES = [
   ['takeaway-r926m', 'tools/check_takeaway_r926m.js'],
   // 🔴 R926n：前端粘贴解析认紧凑8位日期（20260910），与云端 importSalesBill 同源；6 断言
   ['paste-date-compact8', 'tools/check_paste_date_compact8.js'],
-  // 🔴 R926o：前后端日期归一真差异守卫（点号/8位/区间不截日），20 断言
+  // 🔴 R926o：前后端日期归一真差异守卫（点号/8位/区间不截首日/口径/折叠），21 断言
   ['date-parity-r926o', 'tools/check_date_parity_r926o.js'],
 ];
 
