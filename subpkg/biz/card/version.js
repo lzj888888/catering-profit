@@ -82,6 +82,7 @@ Page({
         category: v.category || '',
         tags: v.tags || '',
         batch_output: v.batch_output || 0,
+        batch_unit: v.batch_unit || '份',
         // 🔴 R298Y 修复 —— R297-⑥ 的**空修复**（本仓「修了一半」同族病第 4 型）：
         //   `doRestore` 读 `v.card_type` / `v.specs`，但这两个字段**从未被本映射搬出来**（下面的键里根本没有）
         //   ⇒ 恒 `undefined` ⇒ `card_type` 恒取 1、`specs` 恒 `[]`
@@ -211,7 +212,10 @@ Page({
       specs: v.specs || [],
       card_code: this.data.card_code,   // 带 card_code → saveCostCard 生成新版本
     };
-    if (v.calc_mode_key === 'B') card.batch_output = v.batch_output || 0;
+    if (v.calc_mode_key === 'B') {
+      card.batch_output = v.batch_output || 0;
+      card.batch_unit = v.batch_unit || '份';
+    }
     this.setData({ restoring: true });
     try {
       wx.showLoading({ title: TERMS.card.restoring, mask: true });

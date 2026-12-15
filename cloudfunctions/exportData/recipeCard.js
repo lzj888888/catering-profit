@@ -169,7 +169,9 @@ function buildRecipeSheets(result, p) {
   //   会把「盐 500g」当成一份的量（与厨房同样会误读）。
   const cMode = card.calc_mode === 2 || card.calc_mode === '2' ? 'B' : 'A';
   const cOut = Number(card.batch_output) > 0 ? Number(card.batch_output) : 1;
-  rows.push(line(['用量口径', cMode === 'B' ? ('整锅投料量（一锅出 ' + cOut + ' 份）；成本与毛利按单份计') : '每份用量']));
+  // 🔴 R926z：产出单位（默认「份」；斤/两/克/毫升时按真实单位说）
+  const cUnit = (typeof card.batch_unit === 'string' && card.batch_unit) ? card.batch_unit : '份';
+  rows.push(line(['用量口径', cMode === 'B' ? ('整锅投料量（一锅出 ' + cOut + ' ' + cUnit + '）；成本与毛利按' + (cUnit === '份' ? '单份' : '每' + cUnit) + '计') : '每份用量']));
   rows.push(line(['自填售价(元)', fenToYuan(card.price_list)]));
   if (!paid) rows.push(line(['提示：当前为免费版，仅含自录投料数据；成本/毛利/标准排版需付费解锁']));
   const stale = result && result.staleDays;
@@ -271,8 +273,9 @@ function buildGramCard(p) {
   // calc_mode: 1=单份（A）/ 2=整锅（B）；存量缺字段按单份兜底（与 getCostCard 同口径）
   const mode = card.calc_mode === 2 || card.calc_mode === '2' ? 'B' : 'A';
   const out = Number(card.batch_output) > 0 ? Number(card.batch_output) : null;
+  const gramUnit = (typeof card.batch_unit === 'string' && card.batch_unit) ? card.batch_unit : '份';
   const scopeLabel = mode === 'B'
-    ? ('整锅投料量（一锅出 ' + (out || 1) + ' 份）')
+    ? ('整锅投料量（一锅出 ' + (out || 1) + ' ' + gramUnit + '）')
     : '每份用量';
 
   const grouped = { main: [], aux: [], season: [], semi: [], pack: [] };

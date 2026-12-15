@@ -178,7 +178,12 @@ function validateInput(event) {
   }
 
   const batchOutput = (typeof card.batch_output === 'number' && Number.isInteger(card.batch_output) && card.batch_output > 0) ? card.batch_output : 0;
-  if (mode === 'B' && !(batchOutput > 0)) return err('模式 B 必须提供 card.batch_output（>0 整数份数）');
+  if (mode === 'B' && !(batchOutput > 0)) return err('模式 B 必须提供 card.batch_output（>0 整数产出量）');
+  // 🔴 R926z：模式 B 产出单位（默认「份」= 旧行为；可选 斤/两/克/毫升 → 虚拟原料带真实单位）
+  const BATCH_UNITS = ['份', '斤', '两', '克', '毫升'];
+  const rawBatchUnit = (typeof card.batch_unit === 'string') ? card.batch_unit.trim() : '';
+  if (mode === 'B' && rawBatchUnit && BATCH_UNITS.indexOf(rawBatchUnit) < 0) return err('card.batch_unit 必须是 份/斤/两/克/毫升 之一');
+  const batchUnit = rawBatchUnit || '份';
 
   const priceFen = (typeof card.price_fen === 'number') ? card.price_fen
     : (typeof card.priceYuan === 'number' ? Math.round(Number((card.priceYuan * 100).toFixed(10))) : 0);
@@ -214,6 +219,7 @@ function validateInput(event) {
       auxFen,
       lossPct,
       batchOutput,
+      batchUnit: mode === 'B' ? batchUnit : '',
       priceFen,
       activityPriceFen,
       targetMarginPct,

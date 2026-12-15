@@ -155,6 +155,9 @@
   <view class="field" wx:if="{{cardType === '1' && calcMode === 'B' && (inputMode === 'pro' || showMore)}}">
     <text class="lbl">{{t.batchOutput}}</text>
     <input class="val-input" type="number" value="{{batchOutput}}" bindinput="onBatch"  adjust-position="{{true}}" cursor-spacing="20" />
+    <picker class="batch-unit-pick" mode="selector" range="{{batchUnits}}" value="{{batchUnitIdx}}" bindchange="onBatchUnit">
+      <view class="picker unit-pick">{{batchUnit}}</view>
+    </picker>
     <text class="muted">{{t.batchHint}}</text>
   </view>
 

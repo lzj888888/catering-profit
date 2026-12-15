@@ -655,6 +655,41 @@ const TEMPLATES = [
     ],
   },
 
+  // ===== 🔴 R926z：模式 B 产出单位原生示例 —— 调料油类（斤 / 毫升）=====
+  //   配合 batch_unit（份/斤/两/克/毫升）：虚拟原料直接是「斤」或「毫升」单位，
+  //   别的菜引用时按斤/两/克/毫升填用量即可（不再靠「1 份=1斤」土办法）。
+  {
+    cat: 'other',
+    tpl_key: 'zizhi_lajiaoyou',
+    dish_name: '自制辣椒油（炸一桶出9斤）',
+    mode: 'B',
+    batch_unit: '斤',
+    batch_output: 9,
+    lines: [
+      { line_name: '菜籽油', qty: 5000, unit: '克' },
+      { line_name: '干辣椒', qty: 500, unit: '克' },
+      { line_name: '花椒', qty: 50, unit: '克' },
+      { line_name: '香料（八角桂皮香叶等）', qty: 100, unit: '克' },
+      { line_name: '姜', qty: 100, unit: '克' },
+    ],
+  },
+  {
+    cat: 'other',
+    tpl_key: 'fuhe_tiaoweiyou',
+    dish_name: '自制复合调味油（炒菜用·一桶约2500ml）',
+    mode: 'B',
+    batch_unit: '毫升',
+    batch_output: 2500,
+    lines: [
+      { line_name: '食用油', qty: 2000, unit: '毫升' },
+      { line_name: '生抽', qty: 300, unit: '毫升' },
+      { line_name: '老抽', qty: 100, unit: '毫升' },
+      { line_name: '蚝油', qty: 50, unit: '克' },
+      { line_name: '冰糖', qty: 20, unit: '克' },
+      { line_name: '葱姜', qty: 50, unit: '克' },
+    ],
+  },
+
   // ===== 其他（R672 新增，6 道：卤味 / 凉菜 / 早餐）=====
   // 🔴 卤味的关键：**老汤是循环用的**，不是每次新配。所以「老汤」按"每份分摊量"填，
   //   而不是"每锅新汤量" —— 否则卤味成本会虚高几倍。

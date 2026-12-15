@@ -342,3 +342,7 @@
 .alias-warn { margin-top: 10rpx; padding: 12rpx 16rpx; background: #FDF6EC; border-left: 6rpx solid #B45309; border-radius: 8rpx; }
 .alias-warn-t { display: block; font-size: 28rpx; color: #B45309; line-height: 1.55; }
 .alias-warn-t + .alias-warn-t { margin-top: 6rpx; }
+
+/* R926z：批量产出量单位选择（份/斤/两/克/毫升）——只占单位宽度，别被 .field picker 拉满一行 */
+.form .field .batch-unit-pick { flex: 0 0 auto; margin-left: 12rpx; }
+.form .field .batch-unit-pick .picker { min-width: 96rpx; text-align: center; }

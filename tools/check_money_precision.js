@@ -235,13 +235,14 @@ const REGISTRY = {
     'PAREN|) * 100|#4': ['money', '美团销量表 amount_fen = 销售额（元）× 100（v1.7 C-3）'],
     'IDENT|lineYuan * 100|#1': ['money', 'R432 形态 D（京东外卖订单导出）：行小计（单价 × 数量，元）→ 分，落 amount_fen'],
   },
-  'cloudfunctions/saveCostCard/index.js': {
-    'IDENT|result.unit_cost_fen * 100|#1': ['scaled_int', '单份半成品成本：整数分 → 万分（1 分 = 100 万分），精确'],
-  },
+  // 🔴 R926z：原 result.unit_cost_fen×100 在 index 内联处已收起（全部移入 service::virtualMaterialFields），
+  //   下面登记新的 2 处（份口径保留旧式；重量/体积按总成本÷总克数/毫升）与 sync 同款。
   'cloudfunctions/saveCostCard/service.js': {
     'IDENT|yuan * 100|#1': ['money', '成本引擎：行净料成本（元）→ 整数分'],
     'IDENT|detailSumYuan * 100|#1': ['money', '成本引擎：明细高精度合计（元）→ 整数分'],
     'IDENT|rawTotalYuan * 100|#1': ['money', '成本引擎：原辅料合计（元）→ 整数分（落库值）'],
+    'PAREN|) * 100|#1': ['scaled_int', '虚拟原料·份口径：每份成本（分）×100 → 万分/基准单位'],
+    'IDENT|totalFen * 100|#1': ['scaled_int', '虚拟原料·斤/两/克/毫升：整批总成本（分）×100 → 万分 ÷ 总克数/毫升数'],
   },
   // 🔴 R896aa：getCostCard 为算「按当前原料价应为多少」新增了成本引擎第四份扁平派生副本
   //   （逐字复制自 saveCostCard/service.js）。这 4 处 `* 100` 与那份**同源同口径**，
@@ -264,13 +265,12 @@ const REGISTRY = {
   'cloudfunctions/savePlan/service.js': {
     'IDENT|n * 100|#1': ['ratio', 'round2()：反推派生量保留 2 位小数；⚠️ `+1e-9` 容差 >167773 失效'],
   },
-  'cloudfunctions/syncCostCard/index.js': {
-    'IDENT|result.unit_cost_fen * 100|#1': ['scaled_int', '单份半成品成本：整数分 → 万分，精确'],
-  },
   'cloudfunctions/syncCostCard/service.js': {
     'IDENT|yuan * 100|#1': ['money', '成本引擎：行净料成本（元）→ 整数分'],
     'IDENT|detailSumYuan * 100|#1': ['money', '成本引擎：明细高精度合计（元）→ 整数分'],
     'IDENT|rawTotalYuan * 100|#1': ['money', '成本引擎：原辅料合计（元）→ 整数分（落库值）'],
+    'PAREN|) * 100|#1': ['scaled_int', '虚拟原料·份口径：每份成本（分）×100 → 万分/基准单位（与 saveCostCard 同源）'],
+    'IDENT|totalFen * 100|#1': ['scaled_int', '虚拟原料·斤/两/克/毫升：整批总成本（分）×100 → 万分 ÷ 总克数/毫升数（与 saveCostCard 同源）'],
   },
   'subpkg/biz/card/edit.js': {
     // 🔴 R374：新增 marginTextOf 里的元→分（吸底条毛利率），插入位置在其它位点**之前**
@@ -697,7 +697,7 @@ ok('D-③ 括号形态：旧式判不安全 / 新式判安全（初版守卫**�
 
 const sFen = scanAll('const a = Math.round(unit_cost_fen * 100);', 'x').hits;
 ok('D-④ 反向护栏：非元语义（分→万分）不得被判 money —— 由登记 kind 决定义务',
-  sFen.length === 1 && sFen[0].safe === false && REGISTRY['cloudfunctions/saveCostCard/index.js']['IDENT|result.unit_cost_fen * 100|#1'][0] === 'scaled_int',
+  sFen.length === 1 && sFen[0].safe === false && REGISTRY['cloudfunctions/saveCostCard/service.js']['IDENT|totalFen * 100|#1'][0] === 'scaled_int',
   '命中 ' + sFen.length + ' 处，登记 kind=scaled_int ⇒ 不要求安全形态');
 
 // D-⑤ 变异：对账函数本身必须能分辨「漏登记 / 多登记 / 计数不符」

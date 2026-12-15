@@ -148,7 +148,36 @@ function syncContentEqual(latestCard, existingLines, newLines, result) {
   return true;
 }
 
-module.exports = { netUnitCostWan, rebuildSnapshotLines, calcCostCard, cardParamFromDoc, ERROR_CODES, syncContentEqual, pickDependentCards };
+
+// 🔴 R926z：模式 B 产出单位（份/斤/两/克/毫升）→ 虚拟半成品原料的档案字段。
+//   · 份（默认/旧卡）保持原口径：purchase_unit='份'、convert_factor=1、net=unitCostFen×100（万分/基准单位）
+//   · 重量/体积单位：purchase_unit 选真单位；convert_factor 取基准换算（斤500/两50/克1/毫升1）；
+//     net_unit_cost **直接按整批总成本 ÷ 总克(毫升)数**算（万分/克），不能拿按"份"四舍五入到分的
+//     unitCostFen 反推——克价常不足 1 分，会放大误差。
+const VIRTUAL_BATCH_UNITS = ['份', '斤', '两', '克', '毫升'];
+const BATCH_UNIT_FACTOR = { '斤': 500, '两': 50, '克': 1, '毫升': 1 };
+function virtualMaterialFields(batchTotalFen, unitCostFen, batchOutput, batchUnit) {
+  const u = VIRTUAL_BATCH_UNITS.indexOf(batchUnit) >= 0 ? batchUnit : '份';
+  const out = Number(batchOutput) > 0 ? Number(batchOutput) : 1;
+  if (u === '份') {
+    return { purchase_unit: '份', purchase_price: Math.round(Number(unitCostFen) || 0), convert_factor: 1,
+      base_unit: '', yield_rate: 100, net_unit_cost: Math.round((Number(unitCostFen) || 0) * 100) };
+  }
+  const factor = BATCH_UNIT_FACTOR[u];
+  const totalFen = (batchTotalFen != null && Number.isFinite(Number(batchTotalFen)))
+    ? Number(batchTotalFen) : Math.round((Number(unitCostFen) || 0) * out);
+  const totalBase = out * factor;
+  return {
+    purchase_unit: u,
+    purchase_price: Math.round(totalFen / out),   // 展示用每单位（分）；真值看 net_unit_cost
+    convert_factor: factor,
+    base_unit: u === '毫升' ? '毫升' : '克',
+    yield_rate: 100,
+    net_unit_cost: Math.round((totalFen * 100) / totalBase), // (分×100=万分) ÷ 克(毫升) = 万分/基准单位
+  };
+}
+
+module.exports = { netUnitCostWan, rebuildSnapshotLines, calcCostCard, cardParamFromDoc, ERROR_CODES, syncContentEqual, pickDependentCards, virtualMaterialFields };
 
 // ===================== R786（交叉审计）· 半成品 → 依赖它的成品卡 =====================
 // 背景：成本卡是快照隔离。改了半成品（改配方 / 同步原料价）之后，引用它的成品卡**不会跟着变**，

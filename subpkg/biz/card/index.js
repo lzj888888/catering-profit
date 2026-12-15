@@ -720,7 +720,10 @@ Page({
         card_type: src.card_type === 3 ? 3 : 1,
         specs: src.specs || [],
       };
-      if (card.mode === 'B') card.batch_output = src.batch_output || 0;
+      if (card.mode === 'B') {
+        card.batch_output = src.batch_output || 0;
+        card.batch_unit = src.batch_unit || '份';
+      }
 
       return await api.call('saveCostCard', { card, client_request_id: 'ccc_' + Date.now() });
     } finally {

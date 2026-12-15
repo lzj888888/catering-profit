@@ -12,6 +12,8 @@ const ui = require('../../../utils/ui.js');
 const units = require('../../../utils/units.js');
 const CardPaste = require('../../../utils/cardPaste.js');
 const AmountInput = require('../../../utils/amountInput.js');
+// 🔴 R926z：批量预制（模式 B）的产出单位（默认「份」；选斤/两/克/毫升 → 虚拟原料带真实单位）
+const BATCH_UNITS = ['份', '斤', '两', '克', '毫升'];
 const dh = require('../../../utils/dataHealth.js');   // R628：判列表是否被截断（数据不全就不给排名）   // R426（队列 #32）：金额栏体检（纯判定，不改数）
 const { openPaywall } = require('../../../utils/paywall.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
@@ -361,6 +363,9 @@ Page({
     name: '',
     calcMode: 'A',
     batchOutput: '',
+    batchUnit: '份',
+    batchUnitIdx: 0,
+    batchUnits: BATCH_UNITS,
     lossRate: 0,
     auxYuan: 0,
     // R896nv：辅料分摊上方的动态提示（见 refreshAuxGuide）
@@ -796,6 +801,8 @@ Page({
             // 单品：现有原料 / 手工行回填
             init.calcMode = c.calc_mode;
             init.batchOutput = c.batch_output || '';
+            init.batchUnit = BATCH_UNITS.indexOf(c.batch_unit) >= 0 ? c.batch_unit : '份';
+            init.batchUnitIdx = Math.max(0, BATCH_UNITS.indexOf(init.batchUnit));
             // ⚠️ 回填的单位口径：库里存的 quantity **恒为基准单位(克)**（round149 起前端提交前已换算），
             //   故回填一律按「克」显示 —— 这是**确定**的，不做"猜你原来填的是千克"（猜错会显示错数）。
             init.lines = renumber((c.lines || []).map((l) => {
@@ -950,6 +957,11 @@ Page({
   //   （checkAmounts 只在金额栏的 handler 里被调用，模式与出货量都不是金额栏）。
   onMode(e) { this.setData({ calcMode: e.detail.value }); this.checkAmounts(); },
   onBatch(e) { this.setData({ batchOutput: e.detail.value }); this.checkAmounts(); },
+  onBatchUnit(e) {
+    const i = Number(e.detail.value) || 0;
+    const u = BATCH_UNITS[i] || '份';
+    this.setData({ batchUnit: u, batchUnitIdx: Math.max(0, BATCH_UNITS.indexOf(u)) });
+  },
 
   // ===== M3.16（批次 C）套餐 =====
   // 切换卡片类型（单品 / 套餐）。切到套餐时，付费墙在**保存**时由后端拦（FEATURE_LOCKED → openPaywall('combo')）。
@@ -1053,6 +1065,9 @@ Page({
     if (!keepName) patch.name = tpl.dish_name;      // 自动匹配时保留老板输入的菜名
     if (tplMode === 'B') {
       patch.batchOutput = batch > 0 ? String(batch) : '';
+      const tplUnit = BATCH_UNITS.indexOf(tpl.batch_unit) >= 0 ? tpl.batch_unit : '份';
+      patch.batchUnit = tplUnit;
+      patch.batchUnitIdx = Math.max(0, BATCH_UNITS.indexOf(tplUnit));
       patch.showMore = true;
     }
     this.setData(patch);
@@ -1089,6 +1104,8 @@ Page({
         tplPicked: -1,                    // picker 回到「再选这道菜」，否则看着像没清
         calcMode: 'A',
         batchOutput: '',
+        batchUnit: '份',
+        batchUnitIdx: 0,
       });
       this.refreshSpecHints();
       this.checkAmounts();
@@ -2374,7 +2391,10 @@ Page({
     };
     // M3.16：套餐卡类型（3）上云
     if (this.data.cardType === '3') card.card_type = 3;
-    if (this.data.calcMode === 'B') card.batch_output = Number(this.data.batchOutput) || 0;
+    if (this.data.calcMode === 'B') {
+      card.batch_output = Number(this.data.batchOutput) || 0;
+      card.batch_unit = this.data.batchUnit || '份';
+    }
     if (this.data.card_code) card.card_code = this.data.card_code;
     // 分类归一化：只 trim（去首尾空格）。⚠️ 不做"折叠中间空格/同义词归并"——
     //   老板填"大口吃肉"是有意的营销栏目名，程序替他改字会造成"我明明填了却变了"。
@@ -2484,6 +2504,7 @@ Page({
       aliasSeq: 1,
       aliasConflicts: [],
       batchOutput: '',
+      batchUnit: '份', batchUnitIdx: 0,
       reversePriceFen: 0, previewCostFen: 0, reverseResultPreview: '', previewCost: '',
       // 🔴 R297-⑥（审计 M3-B10）：团购那一组**同属「这道菜特有」**，必须跟 priceYuan 一起清。
       // R626：团购那组字段已随输入块一起从本页移除（团购价属于渠道，去团购页填）。

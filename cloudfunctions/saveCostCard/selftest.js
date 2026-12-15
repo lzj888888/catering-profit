@@ -138,5 +138,48 @@ let threwMiss = false;
 try { judgeCardQuota(null, 3); } catch (e) { threwMiss = (e && e.code === 'SYSTEM_ERROR'); }
 check('缺 limits ⇒ 抛 SYSTEM_ERROR', threwMiss);
 
+// ===== ⑦ R926z：模式 B 产出单位（份/斤/两/克/毫升）=====
+console.log('');
+console.log('===== ⑦ R926z · 模式 B 产出单位 → 虚拟原料 =====');
+const svcSave = require('./service');
+const svcSync = require('../syncCostCard/service');
+const unitCases = [
+  [450000, 1500, 300, '斤'],     // 4500元/300斤 → 15元/斤（net 300 万分/g）
+  [6000, 600, 10, '两'],         // 60元/10两 → 6元/两（net 1200 万分/g）
+  [3000, 1, 5000, '克'],         // 30元/5000克 → 0.006元/g（net 60 万分/g）
+  [3000, 1, 2500, '毫升'],       // 30元/2500ml → net 120 万分/ml
+  [1000, 100, 10, '份'],         // 旧口径：purchase_unit=份, net=unitCostFen×100
+  [1000, 100, 10, undefined],    // 无 batch_unit ⇒ 默认份
+  [1000, 100, 10, '吨'],         // 非法单位 ⇒ 回落份（validate 层已拒，service 兜底同口径）
+];
+let unitDiff = 0;
+unitCases.forEach(([tf, ucf, out, bu]) => {
+  const a = svcSave.virtualMaterialFields(tf, ucf, out, bu);
+  const b = svcSync.virtualMaterialFields(tf, ucf, out, bu);
+  if (JSON.stringify(a) !== JSON.stringify(b)) unitDiff++;
+});
+check('两处虚拟原料映射同源（saveCostCard ≡ syncCostCard，7 组一致）', unitDiff === 0, 'diff=' + unitDiff);
+const uJin = svcSave.virtualMaterialFields(450000, 1500, 300, '斤');
+check('斤：purchase_unit=斤、convert=500、base=克、net=450000×100/(300×500)=300 万分/g',
+  uJin.purchase_unit === '斤' && uJin.convert_factor === 500 && uJin.base_unit === '克' && uJin.net_unit_cost === 300,
+  JSON.stringify(uJin));
+const uLiang = svcSave.virtualMaterialFields(6000, 600, 10, '两');
+check('两：换算 50，10 两=500g，net=(6000×100)/500=1200 万分/g',
+  uLiang.purchase_unit === '两' && uLiang.convert_factor === 50 && uLiang.net_unit_cost === 1200, JSON.stringify(uLiang));
+const uKe = svcSave.virtualMaterialFields(3000, 1, 5000, '克');
+check('克：不拿按份四舍五入的 unitCostFen 反推（net=60 万分/g=0.006元/g）',
+  uKe.purchase_unit === '克' && uKe.convert_factor === 1 && uKe.net_unit_cost === 60, JSON.stringify(uKe));
+const uMl = svcSave.virtualMaterialFields(3000, 1, 2500, '毫升');
+check('毫升：base_unit=毫升、net=3000×100/2500=120 万分/ml',
+  uMl.purchase_unit === '毫升' && uMl.convert_factor === 1 && uMl.base_unit === '毫升' && uMl.net_unit_cost === 120, JSON.stringify(uMl));
+const uFen = svcSave.virtualMaterialFields(1000, 100, 10, undefined);
+check('旧口径（默认份）：purchase_unit=份、net=unitCostFen×100（一字不改）',
+  uFen.purchase_unit === '份' && uFen.convert_factor === 1 && uFen.net_unit_cost === 10000 && uFen.base_unit === '', JSON.stringify(uFen));
+// validate：单位白名单
+const buCard = { ...goodCard, card: { ...goodCard.card, mode: 'B', batch_output: 300, batch_unit: '斤' } };
+check('validate 接受 batch_unit=斤 并回传 batchUnit=斤', validateInput(buCard).error === null && validateInput(buCard).card.batchUnit === '斤');
+check('validate 缺 batch_unit 默认份', validateInput({ ...goodCard, card: { ...goodCard.card, mode: 'B', batch_output: 300 } }).card.batchUnit === '份');
+check('validate 非法 batch_unit → INVALID_PARAM', validateInput({ ...goodCard, card: { ...goodCard.card, mode: 'B', batch_output: 300, batch_unit: '吨' } }).error === 'INVALID_PARAM');
+
 console.log(`\n==== saveCostCard 批次 3/A1 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

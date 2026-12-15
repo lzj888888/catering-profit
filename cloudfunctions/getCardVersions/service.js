@@ -24,6 +24,7 @@ function cardToOut(doc) {
     card_type: doc.card_type === 3 ? 3 : 1,
     calc_mode: doc.calc_mode === 2 ? 'B' : 'A',
     batch_output: doc.batch_output != null ? doc.batch_output : null,
+    batch_unit: doc.batch_unit || '份',
     loss_rate: doc.loss_rate != null ? doc.loss_rate : 0,
     aux_fen: doc.aux_cost != null ? doc.aux_cost : 0,
     price_fen: doc.price_list != null ? doc.price_list : 0,

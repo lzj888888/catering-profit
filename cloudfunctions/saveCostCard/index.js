@@ -29,7 +29,7 @@ const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
 const { buildComboLines, judgeComboRef } = common.comboDerive;   // M3.16 套餐（派生层单源）
-const { buildSnapshotLines, calcCostCard, wouldCreateCycle, judgeCardQuota, netUnitCostWan, pickDependentCards } = require('./service');
+const { buildSnapshotLines, calcCostCard, wouldCreateCycle, judgeCardQuota, netUnitCostWan, pickDependentCards, virtualMaterialFields } = require('./service');
 const { validateInput } = require('./validate');
 
 // 🔒 R213 写限流（批次 0 §2.2.5 · openid 维度 60 次/分钟）
@@ -411,6 +411,7 @@ exports.main = async (event) => {
     card_type: card.card_type || 1,
     calc_mode: card.mode === 'B' ? 2 : 1,
     batch_output: card.mode === 'B' ? card.batchOutput : null,
+    batch_unit: card.mode === 'B' ? (card.batchUnit || '份') : null,
     loss_rate: card.lossPct,
     aux_cost: card.auxFen,
     price_list: card.priceFen,
@@ -491,38 +492,26 @@ exports.main = async (event) => {
       const virtRes = await da.list('shop_material', { shop_id: shopId, is_virtual: true });
       vm = ((virtRes && virtRes.data) || []).find((x) => String(x.parent_card_id) === String(cardCode)) || null;
     }
-    const unitWan = Math.round(result.unit_cost_fen * 100); // 单份半成品成本：分→万分（1分=100万分）
+    // 🔴 R926z：按 batch_unit（份/斤/两/克/毫升）生成虚拟原料真实单位与精度字段
+    const vmFields = virtualMaterialFields(result.batch_total_fen, result.unit_cost_fen, card.batchOutput, card.batchUnit);
     if (vm) {
       // 🔴 round116 同族修复：`vm` 来自 `da.list()`（含 `_id`）⇒ 必须优先用 `_id`；
       //   原写法用业务 `id` ⇒ 真云静默 0 行。
       await db.collection('shop_material').doc(vm._id || vm.id || vm.material_id).update({
-        data: {
-          name: card.name,
-          purchase_unit: '份',
-          purchase_price: result.unit_cost_fen, // 每份成本（分整数）
-          convert_factor: 1,
-          net_unit_cost: unitWan,               // 每份成本（万分）
-          updated_at: now,
-          is_deleted: false,
-        },
+        data: Object.assign({ name: card.name }, vmFields, { updated_at: now, is_deleted: false }),
       });
       virtualMaterialId = String(vm.material_id || vm.id);
     } else {
       virtualMaterialId = genId('vm_');
-      await da.insert('shop_material', {
+      await da.insert('shop_material', Object.assign({
         material_id: virtualMaterialId,
         id: virtualMaterialId,
         shop_id: shopId,
         name: card.name,
         brand_spec: '半成品',
-        purchase_unit: '份',
-        purchase_price: result.unit_cost_fen,
-        convert_factor: 1,
-        yield_rate: 100,
-        net_unit_cost: unitWan,
         is_virtual: true,
         parent_card_id: cardCode,
-      });
+      }, vmFields));
     }
   }
 

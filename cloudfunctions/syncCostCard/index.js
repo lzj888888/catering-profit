@@ -17,7 +17,7 @@ const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
 const { buildComboLines, judgeComboRef } = common.comboDerive;   // M3.16 套餐（派生层单源）
-const { rebuildSnapshotLines, calcCostCard, cardParamFromDoc, syncContentEqual, pickDependentCards } = require('./service');
+const { rebuildSnapshotLines, calcCostCard, cardParamFromDoc, syncContentEqual, pickDependentCards, virtualMaterialFields } = require('./service');
 const { validateInput } = require('./validate');
 
 // 🔒 R213 写限流（批次 0 §2.2.5 · openid 维度 60 次/分钟）
@@ -385,6 +385,7 @@ exports.main = async (event) => {
     card_type: latestCard.card_type === 3 ? 3 : 1,
     calc_mode: latestCard.calc_mode === 2 ? 2 : 1,
     batch_output: latestCard.calc_mode === 2 ? p.batchOutput : null,
+    batch_unit: latestCard.calc_mode === 2 ? (latestCard.batch_unit || '份') : null,
     loss_rate: p.lossPct,
     aux_cost: p.auxFen,
     price_list: p.priceFen,
@@ -455,11 +456,12 @@ exports.main = async (event) => {
   if (latestCard.calc_mode === 2) {
     const virtRes = await da.list('shop_material', { shop_id: shopId, is_virtual: true });
     const vm = ((virtRes && virtRes.data) || []).find((x) => String(x.parent_card_id) === String(cardCode)) || null;
-    const unitWan = Math.round(result.unit_cost_fen * 100);
+    // 🔴 R926z：同 saveCostCard — 按 batch_unit 更新虚拟原料真实单位与精度字段（两处同源，勿漂移）
+    const vmFields = virtualMaterialFields(result.batch_total_fen, result.unit_cost_fen, p.batchOutput, latestCard.batch_unit);
     if (vm) {
       // 🔴 round116 同族修复：同 saveCostCard —— `_id` 优先（原写法真云静默 0 行）。
       await db.collection('shop_material').doc(vm._id || vm.id || vm.material_id).update({
-        data: { purchase_price: result.unit_cost_fen, net_unit_cost: unitWan, updated_at: now },
+        data: Object.assign({}, vmFields, { updated_at: now }),
       });
       virtualMaterialId = String(vm.material_id || vm.id);
     }
