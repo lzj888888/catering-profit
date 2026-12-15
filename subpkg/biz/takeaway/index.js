@@ -216,6 +216,7 @@ Page({
       listedPriceNote: TK.listedPriceNote,
       paramsFoldTitle: TK.paramsFoldTitle,
       marginNote: TK.marginNote,
+      marginNoteEstimate: TK.marginNoteEstimate,
       estimateNote: TK.estimateNote,
       accrualUnavailable: TK.accrualUnavailable,
       subsidyTitle: TK.subsidyTitle,

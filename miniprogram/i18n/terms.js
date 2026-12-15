@@ -876,7 +876,7 @@ const TERMS = {
       addPack: '+ 加包材',
       packNote: '这里填你买餐盒花的钱；顾客付的打包费在下方「费用明细」里填',
       // 平台参数
-      paramsTitle: '平台参数',
+      paramsTitle: '费用明细（选填）',
       commissionMode: '佣金方式',
       commissionModeRate: '按比例',
       commissionModeFixed: '固定金额',
@@ -912,6 +912,8 @@ const TERMS = {
       listedPriceNote: '只在没填实收时用到：外卖价常比堂食价高，填了替代成本卡堂食价做估算基数。',
       paramsFoldTitle: '费用明细（佣金/配送/补贴/推广，填了看结构，不填也能算）',
       marginNote: '本页算的是单均边际贡献，未扣推广费、房租、人工，不是净利润。',
+      // 🔴 R926o：估算模式推广费**已按你填的数扣过**（takeawayDerive.js:130），不能再说"未扣推广费"。
+      marginNoteEstimate: '单均边际贡献：推广费已按你填的数扣过，房租、人工还没扣，不是净利润。',
       estimateNote: '估算值·仅供参考：没填商家实收，按成本卡堂食价和费率推的；真实偏差可能 30–100%，未上线活动请以实际实收为准。',
       stdPayment: '标准单应付（按成本卡售价）',
       // {est} 由页面用「按参数估算的实收」替换 —— 一句话同时回答"费率扣没重复扣"和"你的参数估得准不准"

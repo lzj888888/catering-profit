@@ -147,7 +147,10 @@
     <view class="cell" wx:if="{{!view.is_actual}}"><text class="lbl">{{t.receiptRate}}</text><text class="val">{{view.receipt_rate}}%</text></view>
     <!-- 🔴 R926m M6（三司一致）：常驻口径标注 + 未填实收的估算标记（放在到手率行之后，
          不破坏 check_takeaway_actual G-⑤ 的 200 字距离判据） -->
-    <view class="base-note">{{t.marginNote}}</view>
+    <!-- 🔴 R926o（独立审计缺口2）：推广费在估算模式**已扣**（takeawayDerive.js:130），
+         原常驻 marginNote 说"未扣推广费"在估算模式是错的 ⇒ 按 is_actual 拆两种说法。 -->
+    <view class="base-note" wx:if="{{view.is_actual}}">{{t.marginNote}}</view>
+    <view class="base-note" wx:if="{{!view.is_actual}}">{{t.marginNoteEstimate}}</view>
     <view class="warn" wx:if="{{!view.is_actual}}">{{t.estimateNote}}</view>
     <view class="base-note" wx:if="{{view.is_actual}}">{{view.actualModeTip}}</view>
     <view class="warn" wx:if="{{view.rate_low}}">{{t.rateLowHint}}</view>

@@ -81,8 +81,14 @@ function detectColumnsByHeader(headerRow) {
 function normDate(cell) {
   const s = String(cell == null ? '' : cell).trim();
   if (!s) return '';
-  // 支持 YYYY-MM-DD / YYYY/MM/DD / YYYY-M-D
-  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  // 🔴 R926o（前后端对拍）：区间日期（~ 至 到 等）**原样返回**——交 validateRows 判"日期无法识别"，
+  //   绝不截成开头那一天（云端 importSalesBill/service.js::isDateRangeLike 同款防截取）。
+  //   原实现会把 `2026-06-12~2026-07-15` 静默变成 `2026-06-12` ⇒ 老板以为只导了一天。
+  if (/[~～至到—–]/.test(s)) return s;
+  // 支持 YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD / YYYY-M-D
+  //   🔴 R926o：补点号分隔（云端 service.js:884 用 `[/.\-]`）——Excel 中文环境常见 2026.09.10，
+  //   前端原不认 ⇒ 报错跳过，但云端能导 ⇒ 又一次"半截同源"。
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   // 🔴 R926n：补**紧凑 8 位** `20260910` —— 美团《商品销量》表的真实默认格式。
   //   云端 importSalesBill/service.js:855-888（R245 P8）早已支持，但前端粘贴预览不认 ⇒
   //   真实美团表贴进来 10 行全被判"日期无法识别"，老板根本走不到"确认导入"（云端本来能导）。
