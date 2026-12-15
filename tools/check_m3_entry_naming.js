@@ -132,8 +132,9 @@ const materialSub = (TERMS.hub && TERMS.hub.materialSub) || '';
 ok('A-⑥ 改价文案不再假承诺「全都跟着变」，改为如实说明快照隔离',
   materialSub.indexOf('全都跟着变') < 0 && materialSub.indexOf('改价不动旧卡') >= 0
   && materialSub.indexOf('同步') >= 0, materialSub);
-ok('A-⑦ 导入名不含「账单」（真账单导入仍暂停，顺 check_bill_import_gate A-⑫）',
-  /importTab: '销量导入'/.test(TERMS_SRC) && !/importTab: '[^']*账单/.test(TERMS_SRC));
+// 🔴 R926v：销量导入 tab 与它的 93 个文案键已整体删除（terms 双副本清干净）⇒ 判据翻向为「不得复活」。
+ok('A-⑦ 🔴 terms 不再有 importTab（销量导入文案键已随 tab 删除，防复活）',
+  !/importTab\s*:/.test(TERMS_SRC) && !/importPickHint\s*:/.test(TERMS_SRC));
 ok('A-⑧ terms 双副本 md5 一致',
   fs.readFileSync(P('miniprogram/i18n/terms.js')).equals(fs.readFileSync(P('specs/dev-specs/i18n/terms.js'))));
 ok('A-⑨ G6 未被破坏：hub.takeawayTitle === ledger.takeaway.title（真值比，不用正则猜块）',

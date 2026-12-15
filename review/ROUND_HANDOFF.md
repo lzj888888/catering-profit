@@ -97,3 +97,9 @@ M1实收提主字段+M2费用折叠+M3实收路径(零算法改动)+M4校验收�
 **已完成**：wxml 删 tab-bar+import 块（501→219 行）、JS 删全部 import 代码（1439→539 行）、hub/tab hint 文案改、退役 9 个专属守卫 + 翻向 5 个（semantics D/hint_fold/entry_naming A-⑤ B-④⑤/dsi1_error_channel B/dsi1_parse D7-⑦/ext_parity B-①）、套件数 368→359（头注/知识存储点两处 + 15 处第N套件序号重算 + 断言数声明）、行尾修复。门禁 359/359 RC=0；commit 92c5934；出码 r926u 38s 已验可扫。
 **未完成**：真机手感未验；terms 里 import* 文案键（99 个）仍留 terms.js（无页面引用，未删）。
 **下一步**：李老师真机验「外卖页只剩单均表单、无销量导入 tab」。
+
+## [2026-12-15 21:10] R926v 清掉 terms 遗留 import 文案键 · 证据：门禁359/359 + A-⑦变异转红 + 双副本md5一致
+
+**已完成**：李老师「一起清掉吧」——terms 双副本 ledger.takeaway 删 93 个已无页面引用的 import 文案键（182→89），含 tabDiff*/tk*/import*/goDishReview/goClearBills 及连带注释 218 行；tabCalcHintLine 上方旧双 tab 说明注释改短；check_m3_entry_naming A-⑦ 翻向「terms 不得再有 importTab/importPickHint」（变异加回→转红→还原md5一致）。全量门禁 359/359 RC=0。
+**未完成**：无（真机手感仍归上轮）。
+**下一步**：收口。
