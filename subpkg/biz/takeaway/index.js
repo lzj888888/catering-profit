@@ -681,7 +681,7 @@ Page({
     const d = this.data.dishes.find((x) => x.card_id === id);
     if (!d) return {};
     // 🔴 R926m M5：外卖实付价覆盖成本卡堂食价——只改 lookup 出参的 price_fen，
-    //   生产引擎 calcTakeawayOrder 一行不动（零算法改动承诺）；两处调用点（onCalc/onTargetProfit）同效。
+    //   生产引擎 calcTakeawayOrder 一行不动（零算法改动承诺）；两处调用点（onCalc/onReverse 挂牌价反算）同效。
     //   功夫裁决：实收已填时忽略售价框（buildOrder 已把 listed_price_yuan 置空）⇒ 不会两个基数并存。
     // 🔴 R926s（自我审计真缺口）：实收已填时**忽略售价框**——与 buildOrder 同源。
     //   原实现 buildOrder 清空了 order.params.listed，但 lookup 读的是 this.data.params（没清），
