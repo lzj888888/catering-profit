@@ -56,13 +56,15 @@ ok('A-③ diagnosis 带 detail（行级错误原文）+ reason 可判',
 ok('A-④ fail-closed：该分支不落库不预览（diagnosis 通道语义）',
   /return ok\(\{[\s\S]{0,200}diagnosis[\s\S]{0,200}\}\);[\s\S]{0,60}\}/.test(IDX));
 
-sec('B 前端：确实消费 dsi1_invalid.detail（前后端都改才算闭环）');
-ok('B-① takeaway 页 diagnosis 块有 dsi1_invalid 分支',
-  /dg\.reason === 'dsi1_invalid'/.test(PAGE));
-ok('B-② 分支直接用 dg.detail（不重造第二份文案）',
-  /dg\.reason === 'dsi1_invalid'[\s\S]{0,500}body = dg\.detail/.test(PAGE));
-ok('B-③ 前端 diagnosis 块仍保留其他 reason（R286/R434 不回归）',
-  /empty_table/.test(PAGE) && /mixed_goods_column/.test(PAGE) && /cols_ok_but_excluded/.test(PAGE));
+// 🔴 R926u：外卖页的「销量导入」已整体移除 → 原「前端 diagnosis 块消费 dsi1_invalid」整体翻向：
+//   现在守的是「外卖页没有导入诊断分支」（防复活），云函数侧的 diagnosis 通道仍由 A 组守。
+sec('B 前端：外卖页已无导入 UI（发出 dsi1_invalid 诊断的入口已移除）');
+ok('B-① takeaway 页不再有 dsi1_invalid 分支（导入 UI 已移除）',
+  !/dsi1_invalid/.test(PAGE));
+ok('B-② takeaway 页不再引用 importDiagBody（诊断块已删）',
+  !/importDiagBody/.test(PAGE) && !/importDiagText/.test(PAGE));
+ok('B-③ takeaway 页不再引用导入诊断 reason 常量（empty_table / mixed_goods_column / cols_ok_but_excluded）',
+  !/empty_table/.test(PAGE) && !/mixed_goods_column/.test(PAGE) && !/cols_ok_but_excluded/.test(PAGE));
 
 sec('C api.js 全局覆盖设计未被破坏（82 个 fail 的 msg 不因此泄漏）');
 ok('C-① api.js 仍以 msgOf(code) 为 UI 文案口径',

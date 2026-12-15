@@ -4,7 +4,7 @@
 //       + R727 销量样例事实守卫（tools/check_sales_sample_facts.js，四张平台表在仓 + 粒度/规格实跑解析，防「样例待提供」第三次复发）
 //       + R726 算钱口径守卫（R912b 已随对账页删除下线；R714 三件口径原由台账四票机器化：
 //         名单 ≡ 落地、E-6 真跑非有限 coverage 抑制、E-1/E-2 文案双副本与上屏、含反恒真）
-// 串联：368 个套件（🔴 R926o 新增 date-parity-r926o 25 断言 ⇒ 367→368）（🔴 R926n 新增 paste-date-compact8 6 断言 ⇒ 366→367）（🔴 R926m 新增 takeaway-r926m 12 断言 ⇒ 365→366）（🔴 R922 新增 r922-export-inject「CSV 公式注入拦截 + xlsx 文本单元格」14 断言 ⇒ 364→365）（🔴 R921 新增 r921-shared-rules「低毛利/样本不足/待确认判定单源」16 断言 ⇒ 363→364）（🔴 R917 新增 dish-card-index「菜名→卡号索引单源」21 断言 + r917-alias-chain「别名链路端到端」26 断言 ⇒ 361→363）（🔴 R915 新增 dishreview-preview「导入前预览：点导入只预览·点确认才落库」（R915b 补通道分发）27 断言 ⇒ 360→361）（🔴 R914 新增 dishreview-tmap「data.t 只许字符串 · 函数型文案直取 TERMS」⇒ 359→360）（R913aa 新增 dishreview-candidates「砍菜候选池」⇒ 358→359）（R913v 新增 dishreview-edge「四象限极端边界」⇒ 357→358）（R913e 注销卡名预填与自助餐成本录入 2 套件 ⇒ 359→357）（R912c 删营收模块 6 套件 revenue-daily/page/store/manual/manual-index-stub/missing-cols ⇒ 365→359）（R912b 再删 4 套件 r714-decisions / weighted-wiring / consume-dualwrite / r723-p0-fixes ⇒ 369→365）（R912b 删除对账页 6 个套件 m3-recon / recon-page-behavior / consume-derive / material-usage / price-variance / consume-store ⇒ 375→369）（R896nzz 新增 takeaway-net-behavior「外卖净收入页面真跑」26 断言 ⇒ 374→375）（R896nzz 再删 r507-profit-parity「net/gross 切换利润恒定」——只剩 net 单一口径，切换前提消失⇒375→374）（R896nzz 再删 takeaway-settle「到手账双公式守卫」——结算卡片已改成净额直出，双公式前提消失⇒376→375）（R896nzz 删 r85-takeaway「外卖分项171断言」+ takeaway-paste-cases「粘贴用例表」，新增 takeaway-net「外卖只填实收18断言」⇒ 377→376）（R896nzf4 新增 promo-rebuild「活动模块重构：等效折扣+压力测试」21 断言 ⇒ 376→377）（R896nzd 新增 full-chain-audit「端到端全链路审计」37 断言 ⇒ 375→376）（R896nzc 新增 unit-cross-matrix「19×19单位全矩阵」+card-mode-cross「模式/保存/导出交叉」⇒ 373→375）（R896ny 新增 spec-trial「规格试算回填/失效/提示」13 断言 ⇒ 372→373）（R896nx 新增 card-layout-order「编辑页填写顺序+分类可删」16 断言 ⇒ 371→372）（R896nw 新增 aux-season-name「提示认得出葱姜蒜辣椒」22 断言 ⇒ 370→371）（R896nv 新增 aux-money-only「辅料分摊只能金额+提示三态」21 断言 ⇒ 369→370）（R896nr 新增 recipe-card-export「标准配方卡导出+克数表」68 断言 ⇒ 368→369）（R896gl 新增 qty-unit-swap「用量单位守恒」17 断言 ⇒ 367→368）（R896gg 新增 convert-final「换算定稿8条」18 断言 ⇒ 366→367）（R896bb 新增 material-convert-display「换算行显示口径」9 断言 ⇒ 365→366）（R896v 新增 card-stale-tag「成本卡旧价标记」39 断言（单品12+套餐11+当前价9+口径用词6））（R896r 新增 material-tpl-export「原料导入模板导出」17 断言 ⇒ 363→364）（R896q 新增 material-convert-guard「缺换算原料不许进成本卡」10 断言 ⇒ 362→363）（R896j 新增 unit-display「净料成本单位词随原料计量族」16 断言 ⇒ 361→362）（R895 新增 combo-subcard-r895「新建套餐选不上子菜·切套餐补拉」15 断言 ⇒ 360→361）（R893d 第二批 groupon-r893b「堂食对比下线·页面层删除」18 断言 ⇒ 359→360）（R893d 新增 groupon-r893「团购页防算错+防串数+成本提示页面桩」35 断言 ⇒ 358→359）（R888c 下线 share-split「占比拆分参考榜」套件 ⇒ 359→358）（🔴 R887d 新增 dishreview-page-r887「四象限页面 handler 真跑」24 断言 ⇒ 358→359）（🔴 R885b 新增 paste-import-page「粘贴导入页面 handler 真跑」18 断言 ⇒ 357→358）（🔴 R885 新增 paste-import「粘贴导入全链路真跑」27 断言 ⇒ 356→357）（🔴 R883 新增 import-takeaway-roundtrip「导入→覆盖→四象限全链路真跑」32 断言 ⇒ 355→356）（🔴 R881 新增 export-all-scopes「五 scope 云端 main 真跑」34 断言 ⇒ 354→355）（🔴 R880 新增 m3-dishreview-export「页面造表→云函数真跑→真 xlsx 读回」跨月全链守卫 ⇒ 353→354）（🔴 R845 新增 changes-page-stub ⇒ 352→353）（🔴 R838 新增 privacy-authorize-flow ⇒ 351→352）（🔴 R835 新增 error-state-vs-empty ⇒ 350→351）（🔴 R833 新增 cross-shop-ownership ⇒ 349→350）（🔴 R823 新增 breakeven-closure ⇒ 348→349）（🔴 R815 新增 profit-flow-closure ⇒ 347→348）（🔴 R813 新增 verdict-display ⇒ 346→347）（🔴 R808 新增 home-entries ⇒ 345→346）（🔴 R807 新增 showcase-flow ⇒ 344→345）（🔴 R777 新增 redline-sync ⇒ 343→344）（🔴 R765 修归因：343 不是 R758 的结果 —— R758 追加 hub-icons「M3 枢纽页线性图标 + 状态徽标：
+// 串联：359 个套件（🔴 R926u 删外卖页销量导入 9 个专属守卫 shape-machine-value / picker-platform / bill-import-gate / import-diagnosis / import-scope-claims / dsi1-page-stub / import-ai-fix / import-guidance / paste-import-page ⇒ 368→359）（🔴 R926o 新增 date-parity-r926o 25 断言 ⇒ 367→368）（🔴 R926n 新增 paste-date-compact8 6 断言 ⇒ 366→367）（🔴 R926m 新增 takeaway-r926m 12 断言 ⇒ 365→366）（🔴 R922 新增 r922-export-inject「CSV 公式注入拦截 + xlsx 文本单元格」14 断言 ⇒ 364→365）（🔴 R921 新增 r921-shared-rules「低毛利/样本不足/待确认判定单源」16 断言 ⇒ 363→364）（🔴 R917 新增 dish-card-index「菜名→卡号索引单源」21 断言 + r917-alias-chain「别名链路端到端」26 断言 ⇒ 361→363）（🔴 R915 新增 dishreview-preview「导入前预览：点导入只预览·点确认才落库」（R915b 补通道分发）27 断言 ⇒ 360→361）（🔴 R914 新增 dishreview-tmap「data.t 只许字符串 · 函数型文案直取 TERMS」⇒ 359→360）（R913aa 新增 dishreview-candidates「砍菜候选池」⇒ 358→359）（R913v 新增 dishreview-edge「四象限极端边界」⇒ 357→358）（R913e 注销卡名预填与自助餐成本录入 2 套件 ⇒ 359→357）（R912c 删营收模块 6 套件 revenue-daily/page/store/manual/manual-index-stub/missing-cols ⇒ 365→359）（R912b 再删 4 套件 r714-decisions / weighted-wiring / consume-dualwrite / r723-p0-fixes ⇒ 369→365）（R912b 删除对账页 6 个套件 m3-recon / recon-page-behavior / consume-derive / material-usage / price-variance / consume-store ⇒ 375→369）（R896nzz 新增 takeaway-net-behavior「外卖净收入页面真跑」26 断言 ⇒ 374→375）（R896nzz 再删 r507-profit-parity「net/gross 切换利润恒定」——只剩 net 单一口径，切换前提消失⇒375→374）（R896nzz 再删 takeaway-settle「到手账双公式守卫」——结算卡片已改成净额直出，双公式前提消失⇒376→375）（R896nzz 删 r85-takeaway「外卖分项171断言」+ takeaway-paste-cases「粘贴用例表」，新增 takeaway-net「外卖只填实收18断言」⇒ 377→376）（R896nzf4 新增 promo-rebuild「活动模块重构：等效折扣+压力测试」21 断言 ⇒ 376→377）（R896nzd 新增 full-chain-audit「端到端全链路审计」37 断言 ⇒ 375→376）（R896nzc 新增 unit-cross-matrix「19×19单位全矩阵」+card-mode-cross「模式/保存/导出交叉」⇒ 373→375）（R896ny 新增 spec-trial「规格试算回填/失效/提示」13 断言 ⇒ 372→373）（R896nx 新增 card-layout-order「编辑页填写顺序+分类可删」16 断言 ⇒ 371→372）（R896nw 新增 aux-season-name「提示认得出葱姜蒜辣椒」22 断言 ⇒ 370→371）（R896nv 新增 aux-money-only「辅料分摊只能金额+提示三态」21 断言 ⇒ 369→370）（R896nr 新增 recipe-card-export「标准配方卡导出+克数表」68 断言 ⇒ 368→369）（R896gl 新增 qty-unit-swap「用量单位守恒」17 断言 ⇒ 367→368）（R896gg 新增 convert-final「换算定稿8条」18 断言 ⇒ 366→367）（R896bb 新增 material-convert-display「换算行显示口径」9 断言 ⇒ 365→366）（R896v 新增 card-stale-tag「成本卡旧价标记」39 断言（单品12+套餐11+当前价9+口径用词6））（R896r 新增 material-tpl-export「原料导入模板导出」17 断言 ⇒ 363→364）（R896q 新增 material-convert-guard「缺换算原料不许进成本卡」10 断言 ⇒ 362→363）（R896j 新增 unit-display「净料成本单位词随原料计量族」16 断言 ⇒ 361→362）（R895 新增 combo-subcard-r895「新建套餐选不上子菜·切套餐补拉」15 断言 ⇒ 360→361）（R893d 第二批 groupon-r893b「堂食对比下线·页面层删除」18 断言 ⇒ 359→360）（R893d 新增 groupon-r893「团购页防算错+防串数+成本提示页面桩」35 断言 ⇒ 358→359）（R888c 下线 share-split「占比拆分参考榜」套件 ⇒ 359→358）（🔴 R887d 新增 dishreview-page-r887「四象限页面 handler 真跑」24 断言 ⇒ 358→359）（🔴 R885b 新增 paste-import-page「粘贴导入页面 handler 真跑」18 断言 ⇒ 357→358）（🔴 R885 新增 paste-import「粘贴导入全链路真跑」27 断言 ⇒ 356→357）（🔴 R883 新增 import-takeaway-roundtrip「导入→覆盖→四象限全链路真跑」32 断言 ⇒ 355→356）（🔴 R881 新增 export-all-scopes「五 scope 云端 main 真跑」34 断言 ⇒ 354→355）（🔴 R880 新增 m3-dishreview-export「页面造表→云函数真跑→真 xlsx 读回」跨月全链守卫 ⇒ 353→354）（🔴 R845 新增 changes-page-stub ⇒ 352→353）（🔴 R838 新增 privacy-authorize-flow ⇒ 351→352）（🔴 R835 新增 error-state-vs-empty ⇒ 350→351）（🔴 R833 新增 cross-shop-ownership ⇒ 349→350）（🔴 R823 新增 breakeven-closure ⇒ 348→349）（🔴 R815 新增 profit-flow-closure ⇒ 347→348）（🔴 R813 新增 verdict-display ⇒ 346→347）（🔴 R808 新增 home-entries ⇒ 345→346）（🔴 R807 新增 showcase-flow ⇒ 344→345）（🔴 R777 新增 redline-sync ⇒ 343→344）（🔴 R765 修归因：343 不是 R758 的结果 —— R758 追加 hub-icons「M3 枢纽页线性图标 + 状态徽标：
 //       资源/接线/徽标三面 + 反恒真」是 340→341；R761 追加 promo-three-stage「活动测算第三段 + 代金券实付口径」是 342→343；
 //       2026-11-24 R1 追加 pay-flow-contract「订单流水跨函数字段/状态契约」；
 //       2026-11-24 R752 追加 consume-derive「耗用核查：理论 vs 实际 恒等式 + 四种算不了必须拦住」；
@@ -1047,7 +1047,6 @@ const SUITES = [
   ['formc-parse',          'tools/check_formc_parse.js'],
   // R232j（形态机器值契约）：云函数 shape 返回机器值（waimai_goods），前端曾按字母 'C' 比对
   //   ⇒ 形态 C 表格恒走账单分支（全空白 + 门禁必挂）。本守卫钉死两侧 DISH_SHAPES 逐字相等。
-  ['shape-machine-value',  'tools/check_shape_machine_value.js'],
   // R234/J1（行内提示折叠）：月录入页 16 处行内长提示（累计 708 字）此前**全部平铺**，
   //   其中最长一条 92 字 ⇒ 与 2026-09-21 李老师对 scope 的反馈同源（「文字太长、占地方」）。
   //   ⚠️ 本批不是新交互：仓内已有 fill-guide / scope-fold / 外卖折叠三处成熟实现，本批是**推行已验证模式**。
@@ -1070,7 +1069,6 @@ const SUITES = [
   //   而 picker 漏加 ⇒ 选不到且零报错。三条此前均无任何套件在守。
   //   判据 = S 扫描面（含三道下界护栏）+ A 正向（⊆ enum + 每项有术语键）
   //        + B 反向（enum \ picker ⊆ 显式排除名单）+ C 合成样本自检（4 条，防恒绿）。
-  ['picker-platform',      'tools/check_picker_platform.js'],
   // ===== R249 裸写文档必须注入 is_deleted（同族病：见头部注释同名条目）=====
   //   根因：`.doc(id).set({data:..})` / `.add({data:..})` 是**整文档替换**，不写 is_deleted
   //   则文档无该字段；而读侧（list/listAll/countActive）强制 `is_deleted:false`
@@ -1107,7 +1105,6 @@ const SUITES = [
   //   那个 tab 是统一导入器（云函数按表头判形态），形态 A 堂食《菜品销售统计》与账单
   //   渲染在**同一张卡**（账单不回 shape ⇒ importShape 为空）⇒ 按卡片整块关会连带
   //   砍掉堂食/外卖单品复盘的导入。判据=「有没有 shape」，不是「这是哪张卡」。
-  ['bill-import-gate', 'tools/check_bill_import_gate.js'],
   // R263：M3 枢纽页「三步走 + 分层 + 空状态」（真机反馈「进来一脸懵」）。
   //   这一类引导块的失效方式**全是静默的**：判据放宽成 `<= 0` 会在网络抖动时误报
   //   「你还没有卡」；引导块挪到卡片后面 ⇒ 问题原样复现；`flowSteps` 数组漏登记 ⇒ 只剩空标题。
@@ -1129,7 +1126,6 @@ const SUITES = [
   //   守三件事：预算上限 / 外移指针不断链（防只删不搬）/ 扫空判红（防换机后恒绿假绿）。
   ['memory-budget', 'tools/check_memory_budget.js'],
   // ===== 导入诊断守卫（R286 · 2026-10-13）=====
-  ['import-diagnosis', 'tools/check_import_diagnosis.js'],
   // ===== R297 建店投入「摊销年限默认值」单源守卫（2026-10-15 · 第一轮查缺补漏抓出的真漏洞）=====
   //   页面侧原硬兜 `years: Number(r.years) || 1` ⇒ 用户清空年限就按 **1 年**摊销 ⇒ 月摊销虚高 3 倍
   //   ⇒ 保本点/目标营收同步虚高，**零报错**（静默错账）；同时把云端 BUILD_DEFAULT_YEARS 单源兜底
@@ -1223,7 +1219,6 @@ const SUITES = [
   // ===== R303 ·导入「承诺面 + 平台范围 + 一级校验」守卫 =====
   //   见头部注释同名条目。防的真危害是**静默错账**：对已知不准的平台（李老师 10-17 口供：
   //   京东/美团表不准确）做确定性承诺 ⇒ 老板导进来、毛利榜照常出数并显示得很确定。
-  ['import-scope-claims', 'tools/check_import_scope_claims.js'],
   // ===== R307 ·「占比拆分参考榜」守卫 =====
   //   见头部注释同名条目。外卖销量拿不到时的轻量补位：按老板填的占比 × M1 有效订单数拆参考毛利榜。
   //   守三条铁律：估算不得冒充实测（只挂空态 + 必须声明）· 不替老板编数（>100 拒绝、无订单不算）·
@@ -1373,12 +1368,10 @@ const SUITES = [
   //   页面那份 DISH_SHAPES 副本漏改 ⇒ DISH_SHAPES.S 为 undefined ⇒ 判断恒假 ⇒
   //   DSI-1 掉进账单分支 p.totals 抛 TypeError、被 catch 吞成一句「导入失败」。
   //   门禁 V-1/V-2 当时只在 A/B/C 上成立，抓不到。
-  ['DSI-1 导入页装配桩 R585', 'tools/check_dsi1_page_stub.js'],
   // ===== R590：「让 AI 帮你转格式」逃生口（导入失败时给一段可复制的指令）
   //   守两件事：① 指令是**教 AI 产表**的规格 —— 列名必须与 dsi1.HEADERS 逐字一致、
   //   年份与渠道必须写死（R589 实测 AI 会自己编这两处，渠道错了我们根本发现不了）；
   //   ② 接线真通：按钮真调 setClipboardData、复制失败要摊开正文（只报失败 = 老板卡死）。
-  ['导入 AI 转格式逃生口 R590', 'tools/check_import_ai_fix.js'],
   // ===== R298·C1 M1 结果页三态判据守卫（#443 收口）：未建档月（getLedger 默认空账、无 account_id）
   //   必须走空态分支、不挂红带「亏损」；判据 = 账本存在性 !!d.account_id（与首页同源），
   //   WXML 用 wx:elif hasLedger 切结果/空态；含变异回灌反恒真；6 断言。
@@ -1567,7 +1560,6 @@ const SUITES = [
   //   ⑤ **隐藏 ≠ 清空**：被收起的损耗率/分类/辅料必须仍在保存载荷里
   ['card-patch-mode', 'tools/check_card_patch_mode.js'],
   ['import-batch-cache', 'tools/check_import_batch_cache.js'],
-  ['import-guidance', 'tools/check_import_guidance.js'],
   ['snapshot-zero', 'tools/check_snapshot_zero.js'],
   // R713：M3 枢纽页第一层「① ② 先做这两个」改**整行横条**（李老师 2026-11-12 真机①：
   //   「这两张卡跟下面五张长得一样，容易混」）—— 守的是**层叠顺序**：lead 组与宫格组
@@ -1960,7 +1952,6 @@ const SUITES = [
   ['paste-import', 'tools/check_paste_import.js'],
   // 🔴 R885b：纯函数守卫只证 pasteParser 对；页面接没接上是另一回事（读错事件字段/载荷没带 matrix/
   //   确认仍拦 fileID ⇒ 静态 grep 抓不到）。用 global.Page 桩原样 require 生产源码，真跑三个 handler。
-  ['paste-import-page', 'tools/check_paste_import_page.js'],
   // 🔴 R887d：四象限减负（noteOpen 折叠/toggleNote/goFillOrder/术语注册）此前只有静态守卫
   //   与云端算法守卫，**零 handler 真跑**（折叠条 bindtap 写错、toggleNote 恒等、跳转死循环、
   //   术语漏注册 ⇒ 真机静默空白，静态守卫全照过）。用 global.Page 桩原样 require 生产源码，

@@ -566,22 +566,9 @@ const PAGE_CASES = [
     keepPlain: 2,   // lumpSectionHint 16 字 + 另一处短提示 ⇒ 保持平铺（旧预期 1 被过期缓存掩盖）
     segFolds: 0,
   },
-  {
-    // R234/J4d：外卖单均测算页 —— 本页折 4 处（导入 tab 的长提示）。
-    //   ⚠️ 本页是**条件渲染**页（wx:if 切换 tab），但折叠块在 wx:if 内也算落地：
-    //      判据扫的是静态 wxml 结构，与运行时可见性无关（这正是要守的 —— 折了就是折了）。
-    //   R282 新增 2 处（tkWhereHint / tkColsHint）：老板「不知道去哪下载表」的引导 ——
-    //     🔴 新增折叠块**必须同步登记到这里**，否则 F2「不得出现期望外折叠块」判红
-    //     （守卫这个设计是对的：防止随手乱加折叠块把首屏撑爆）。
-    name: 'takeaway',
-    wxml: 'subpkg/biz/takeaway/index.wxml',
-    js: 'subpkg/biz/takeaway/index.js',
-    wxss: 'subpkg/biz/takeaway/index.wxss',
-    keys: ['tkTabDiffHint', 'tkPickHint', 'tkShapeCHint', 'tkWhereHint', 'tkColsHint', 'tkFixHint'],
-    // R889 新增 tabCalcHintLine（12 字平铺，默认落 calc 时唯一能看见的说明入口）⇒ 1→2。
-    keepPlain: 2,   // tabCalcHintLine 12 字（calc 顶部）+ importPickPlatformHint 17 字（确认按钮紧下方）⇒ 保持平铺
-    segFolds: 0,
-  },
+  // 🔴 R926u：外卖页的「销量导入」tab 已整体移除 ⇒ 本页不再有任何折叠块或平铺说明
+  //   （原 takeaway 项 keys 6 项 + keepPlain 2 随之注销；本页现在只有单均测算）。
+  //   ⇒ 从 PAGE_CASES 注销该页（守卫上不再有这一项；页面无 fold，F1~F13 均不适用）。
   // ── R234/J4e：**完整清点口径**下新发现的 5 页（此前用 `class="hint"` 精确匹配全部漏掉）──
   //   🔴 教训：清点/判据若按字面形态匹配，会漏掉 ① `class="hint xxx"` 复合 class
   //      ② body 是三元表达式的实例。**必须剥注释 + 用 `class="hint(?![-\w])` 正则可选后缀**。

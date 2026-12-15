@@ -205,7 +205,6 @@ const CASES = [
   //   补零 357≠354 / 销量文本 isFinite("43")=false）与 R-C4 自失效护栏正是「非恒真」凭据；
   //   16 条删掉一批仍 > 0 ⇒ A0-② 的「通过数为 0」下界抓不到，只有 A2「声明 ≡ 实跑」能发现（同 round73 立本守卫根因）。
   { key: 'check_formc_parse', rel: 'tools/check_formc_parse.js' }, // 27 条（S + R-C1/2/3/4 + R-C5 美团真样例别名 7 + R-C6 紧凑日期 4）
-  { key: 'check_shape_machine_value', rel: 'tools/check_shape_machine_value.js' }, // 27 条（V-1/2/3/4 契约 + E-R238 导入后下游引导 + F-R250 门禁失败原因透出 9）
   // R234/J1 扩面（R234）：行内提示折叠守卫同批纳入 —— 它的 V-1~V-4 四组负样本互证
   //   （旧平铺写法必解析出 0 折叠块 / key≠guide 可判红 / 缺 wx:if 判「折了但永远展开」 /
   //   cssBlock 对不存在类返 null）与 S1~S5 五条自失效护栏正是「非恒真」的凭据；
@@ -229,7 +228,6 @@ const CASES = [
   { key: 'check_import_paste_guard', rel: 'tools/check_import_paste_guard.js' },  // 21 条（A4 + B8 + C5 + D4）
   // R247：形态 C 平台 picker 一致性守卫 —— S 段三道下界护栏（picker ≥4 / enum ≥6 / 术语键 ≥4）
   //   + C 段 4 条合成样本自检是「非恒真」凭据；断言数不受守则「删掉 B 组两条」会静默通过。
-  { key: 'check_picker_platform', rel: 'tools/check_picker_platform.js' },  // 15 条（S 4 + A 4 + B 3 + C 4）
   // R249：裸写文档必须注入 is_deleted —— P 组 16 条拼写器钉死样本是「非恒真」凭据
   //   （C-②/C-③ 正负样本互证）；S 组 8 条含三道下界 + 两条锚点在场护栏；断言数不受守则
   //   「删掉 C 组自检」会静默通过。
@@ -251,7 +249,6 @@ const CASES = [
   // R259：账单导入开关 —— S 扫描面 4 + A 源码面 14 + B 行为面 6 + C 自失效 4。
   //   失效有**两个方向**：关多了（连形态 A/C 一起关 ⇒ 复盘没输入，页面上看不出）
   //   与关少了（开关被改回 true ⇒ 账单又能落库）。
-  { key: 'check_bill_import_gate', rel: 'tools/check_bill_import_gate.js' },  // 48 条（R271 增 F 段 20 条：跨平台重复导入防护）
   { key: 'check_hub_guide', rel: 'tools/check_hub_guide.js' },  // 25 条（R263：枢纽页引导/分层/空状态；G2 空状态严格 === 0；R704 加 G7；R706 把「三步走独立块」折叠成卡片序号徽章 —— G1 改守徽章三态、G4 改守①②③顺序与首卡归属、G7 改为「不许有第二套入口 hub-flow/hub-quick」、新增 G8 徽章必须由 stepFlags 驱动（静态 ✓ 判红））
   { key: 'check_export_delivery', rel: 'tools/check_export_delivery.js' },  // 44 条（R265 导出投递 25 + R266 报表内容 18：E11 摊销在场 / E12~E14 表上加减对得上账 / E15~E16 摊销来源台账 / E18 两个开关状态）
   { key: 'check_page_card_width', rel: 'tools/check_page_card_width.js' },

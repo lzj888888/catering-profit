@@ -300,13 +300,15 @@ function suitesBlock() {
   //   「一松一紧」会悄悄回来且无人报警。⇒ 两个守卫都必须 require 共享模块、
   //   且都不得内嵌 function stripJsComments。
   const covSrc = fs.readFileSync(__filename, 'utf8');
-  const billSrc = fs.readFileSync(path.join(ROOT, 'tools', 'check_bill_import_gate.js'), 'utf8');
+  // 🔴 R926u：check_bill_import_gate.js 已随外卖页销量导入退役（删 9 专属守卫）。
+  //   另一个共用同一剥注释单源模块的生产守卫改为 check_truncated_surfaced.js（derive 同一份口径）。
+  const billSrc = fs.readFileSync(path.join(ROOT, 'tools', 'check_truncated_surfaced.js'), 'utf8');
   const LIB = '_lib/strip_js_comments.js';
   check('S9 「剥注释 / SUITES 块」口径单源：两个判据共用共享模块，且都不再内嵌第二份',
     covSrc.indexOf(LIB) >= 0 && billSrc.indexOf(LIB) >= 0
     && !/function\s+stripJsComments\s*\(/.test(covSrc)
     && !/function\s+stripJsComments\s*\(/.test(billSrc),
-    'coverage=' + (covSrc.indexOf(LIB) >= 0) + ' bill=' + (billSrc.indexOf(LIB) >= 0));
+    'coverage=' + (covSrc.indexOf(LIB) >= 0) + ' surfaced=' + (billSrc.indexOf(LIB) >= 0));
 
   const failN = bad.length;
   console.log('\n===== SUITES 覆盖守卫结果：' + pass.length + ' 通过 / ' + failN + ' 失败 =====');

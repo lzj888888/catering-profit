@@ -110,8 +110,10 @@ function judgeExt(list) {
 
 const srcTake = fs.readFileSync(TAKEAWAY, 'utf8');
 const extTake = extListOf(srcTake);
-const jTake = judgeExt(extTake);
-ok('B-① 销量导入 picker ⊇ {xlsx, csv}（G2 直接判据）', jTake.ok, jTake.why);
+// 🔴 R926u：外卖页的「销量导入」整体移除 ⇒ 原「picker ⊇ {xlsx,csv}」翻向为「外卖页不再有导入 picker」。
+//   A 组（后端仍支持 xlsx/xls/csv）保持不动 —— 云函数 importSalesBill 仍在（菜品排行榜自己导入用它）。
+ok('B-① 🔴 外卖页不再有导入 picker（chooseMessageFile 已随销量导入移除，防复活）',
+  extTake === null, 'extTake=' + JSON.stringify(extTake));
 
 const hasXls = Array.isArray(extTake) && extTake.indexOf('xls') >= 0;
 console.log((hasXls ? '✅' : '⚠️ ') + 'B-② 是否也放行 xls（后端 OLE 可解；未硬要求，只提示）'

@@ -124,9 +124,9 @@ const emptyBlock = emptyIdx >= 0 ? DRW_NOCMT.slice(emptyIdx, emptyIdx + 700) : '
 ok('A-④c 未导入时首屏那块 card2 里就有就地导入（不能只藏在折叠区：老板看不到就不会点）',
   emptyIdx >= 0 && emptyBlock.indexOf('bindtap="onMenuImport"') >= 0 && emptyBlock.indexOf('menu-paste-ta') >= 0,
   '首屏块@' + emptyIdx + ' 按钮在内=' + (emptyBlock.indexOf('bindtap="onMenuImport"') >= 0));
-ok('A-⑤ takeaway 有 syncTitle，且 load() 与 onTab 都调用（标题随 tab 与进页参数走）',
-  /syncTitle\(tab\)\s*\{/.test(TKJ) && /this\.syncTitle\(this\.data\.tab\)/.test(TKJ)
-  && /this\.syncTitle\(tab\)/.test(TKJ));
+// 🔴 R926u：外卖页的「销量导入」tab 已整体移除 ⇒ 无 tab 可切，syncTitle/onTab 已删。
+ok('A-⑤ 🔴 takeaway 不再有 tab 切换（syncTitle / onTab 已删，页面恒为「外卖每单赚多少」）',
+  !/syncTitle\s*\(/.test(TKJ) && !/\bonTab\s*\(/.test(TKJ));
 const { TERMS } = require(P('miniprogram/i18n/terms.js'));
 const materialSub = (TERMS.hub && TERMS.hub.materialSub) || '';
 ok('A-⑥ 改价文案不再假承诺「全都跟着变」，改为如实说明快照隔离',
@@ -160,7 +160,7 @@ require(P('pages/m3/hub.js'));
 require(P('subpkg/biz/takeaway/index.js'));
 // ⚠️ R707：原来按 goImport 认 HUB —— 该方法已随导入卡删除 ⇒ 改用 goMaterial 认领
 const HUB = PAGES.find((c) => typeof c.goMaterial === 'function');
-const TK = PAGES.find((c) => typeof c.syncTitle === 'function');
+const TK = PAGES.find((c) => typeof c.onCalc === 'function');
 ok('B-① 两页 Page 配置均加载成功（fail-closed）', !!HUB && !!TK);
 
 function inst(cfg) {
@@ -187,28 +187,12 @@ ok('B-③b 真跑：goImport 已不是 hub 的方法（防止"方法还在、卡
   typeof h.goImport === 'undefined');
 
 const t = inst(TK);
-TITLES.length = 0;
-t.syncTitle('import');
-const titleImport = TITLES[TITLES.length - 1];
-t.syncTitle('calc');
-const titleCalc = TITLES[TITLES.length - 1];
-ok('B-④ 真跑 syncTitle：import⇒销量表导入 / calc⇒外卖每单赚多少',
-  titleImport === '销量表导入' && titleCalc === '外卖每单赚多少',
-  titleImport + ' | ' + titleCalc);
-ok('B-⑤ 两个标题不同，且 import 标题不含「外卖」（错觉已消除）',
-  titleImport !== titleCalc && titleImport.indexOf('外卖') < 0);
-
-TITLES.length = 0;
-t.onTab({ currentTarget: { dataset: { tab: 'import' } } });
-const tabAfter1 = t.data.tab, titleAfter1 = TITLES[TITLES.length - 1];
-t.onTab({ currentTarget: { dataset: { tab: 'calc' } } });
-const tabAfter2 = t.data.tab, titleAfter2 = TITLES[TITLES.length - 1];
-ok('B-⑥ 真跑 onTab：切 tab 时 data 与标题同步切换（来回都成立）',
-  tabAfter1 === 'import' && titleAfter1 === '销量表导入'
-  && tabAfter2 === 'calc' && titleAfter2 === '外卖每单赚多少',
-  `${tabAfter1}/${titleAfter1} → ${tabAfter2}/${titleAfter2}`);
-ok('B-⑦ wxml 的 import tab 仍渲染 t.importTab（改名没把 tab 栏弄丢）',
-  /data-tab="import"[^>]*>\{\{t\.importTab\}\}/.test(TKW));
+// 🔴 R926u：外卖页 tab 移除 ⇒ 原 B-④~B-⑦（syncTitle/onTab/importTab 渲染）整体翻向为「无 tab」。
+ok('B-④ 真跑：takeaway 无 tab 切换（syncTitle/onTab 已删）',
+  typeof t.syncTitle === 'undefined' && typeof t.onTab === 'undefined' && typeof t.data.tab === 'undefined',
+  'syncTitle=' + typeof t.syncTitle + ' onTab=' + typeof t.onTab + ' tab=' + typeof t.data.tab);
+ok('B-⑤ wxml 不再渲染 import tab / data-tab 控件',
+  TKW.indexOf('t.importTab') < 0 && !/data-tab=/.test(TKW));
 
 // ============ C 卡名 ≡ 点进去看到的标题（R633）============
 // R615 当时明说「reviewTitle/reconTitle 的命名清理留独立一轮」——这轮补上，并把它做成常驻判据。

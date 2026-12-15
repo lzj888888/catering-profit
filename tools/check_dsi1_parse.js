@@ -342,8 +342,9 @@ sec('D7 · 日期护栏：防"AI 猜错年份"这类范围检查抓不住的错�
     try { return require('fs').readFileSync(path.join(ROOT, 'subpkg/biz/takeaway/index.wxml'), 'utf8'); }
     catch (e) { return ''; }
   })();
-  check('D7-⑦ 🔴 前端有「日期太旧」判定（maxMonthsAgo > 12）且渲染位存在（算出来不显示等于没做）',
-    /maxMonthsAgo\s*>\s*12/.test(pgSrc7) && /importAgeWarnText/.test(wxmlSrc7));
+  // 🔴 R926u：外卖页销量导入已整体移除 ⇒ 原「前端渲染位存在」翻向为「外卖页不再有该渲染位（防复活）」。
+  check('D7-⑦ 🔴 外卖页已无「日期太旧」提示渲染位（导入 UI 已移除，maxMonthsAgo 判定不再在外卖页）',
+    !/maxMonthsAgo\s*>\s*12/.test(pgSrc7) && !/importAgeWarnText/.test(wxmlSrc7));
 }
 
 sec('E · 反恒真');

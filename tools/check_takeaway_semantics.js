@@ -109,41 +109,33 @@ console.log('\n== C · 例子占位（不知填 15 还是 0.15）==');
     !!TK[k] && W.indexOf('{{t.' + k + '}}') >= 0, TK[k]);
 });
 
-console.log('\n== D · 导错了怎么改（清除入口在别的页面，必须指路）==');
+console.log('\n== D · 销量导入已整体从本页移除（防复活：本页只留单均测算）==');
 
-ok('D-① `importClearFixTitle` / `Body` 存在', !!TK.importClearFixTitle && !!TK.importClearFixBody,
-  TK.importClearFixTitle);
-ok('D-② 正文点名了清除在哪个页面（否则等于让他自己找）',
-  !!TK.importClearFixBody && TK.importClearFixBody.indexOf('排行榜') >= 0);
-ok('D-③ 正文说清了「可以撤销、删掉重导」',
-  !!TK.importClearFixBody && (TK.importClearFixBody.indexOf('撤销') >= 0 || TK.importClearFixBody.indexOf('删') >= 0));
-ok('D-④ 有可点的跳转按钮，且方法真的存在',
-  W.indexOf('bindtap="goDishReview"') >= 0 && /goDishReview\s*\(\s*\)\s*\{/.test(SRC),
-  'bindtap + 方法体');
-ok('D-⑤ 跳转目标就是清除入口所在的页',
-  /goDishReview\s*\(\s*\)\s*\{\s*wx\.navigateTo\(\{\s*url:\s*'\/pages\/m3\/dishreview\/index'/.test(SRC.replace(/\s+/g, ' ')) ||
-  (SRC.indexOf('goDishReview()') >= 0 && SRC.indexOf('/pages/m3/dishreview/index') >= 0));
-ok('D-⑥ 折叠块 key `tkFixHint` 已登记进 check_hint_fold 的 takeaway.keys（否则 F2 判红）',
-  /name:\s*'takeaway'[\s\S]{0,400}?keys:\s*\[[^\]]*'tkFixHint'/.test(HINT_SRC));
-ok('D-⑦ wxml 里确实用了 tkFixHint 且 data-key 无重复',
-  (W.match(/data-key="tkFixHint"/g) || []).length === 1);
-
-// 🔴 R926r：结果条(importDone)里不得有「查看单品毛利」假出口——R919 后四象限只看堂食，
-//   会把外卖老板带去看旧测试菜（真机报障）。315 行的 goClearBills(去清除)是正当的，不在结果条内。
-{
-  const iDone = W.indexOf('wx:if="{{importDone}}"');
-  // 结果条内有多个嵌套 </view>（ok-title/muted/warn），要切到 dismissDone 之后才算整块结束，
-  // 不能只找第一个 </view>（那样会漏掉块尾的按钮 ⇒ 判据假绿，已实测）。
-  const iDismiss = W.indexOf('bindtap="dismissDone"', iDone);
-  const doneSeg = (iDone >= 0 && iDismiss >= 0) ? W.slice(iDone, iDismiss + 120) : '';
-  ok('D-⑧ 🔴 导入结果条内无「查看单品毛利」假出口（只清非结果条的清除按钮）',
-    iDone >= 0 && doneSeg.indexOf('goDishReview') < 0 && W.indexOf('bindtap="goDishReview"') >= 0,
-    '结果条内无假按钮 + 清除按钮仍在');
-}
+ok('D-① 本页 wxml 不再有导入 tab（无 data-tab="import" / tab === import）',
+  !/data-tab="import"/.test(W) && !/tab === 'import'/.test(W) && W.indexOf('t.importTab') < 0,
+  '无 import tab');
+ok('D-② 本页 wxml 不再有导入 UI（粘贴框 / 选文件 / 结果条 / 诊断卡）',
+  W.indexOf('importPasteText') < 0 && W.indexOf('onChooseFile') < 0
+  && W.indexOf('importDone') < 0 && W.indexOf('importDiagText') < 0,
+  '导入 UI 已清');
+ok('D-③ 本页 JS 不再有导入方法（不留死代码，orphan-handler 也不许报孤儿）',
+  !/async onConfirmImport\s*\(/.test(SRC) && !/onParsePaste\s*\(/.test(SRC)
+  && !/onChooseFile\s*\(/.test(SRC) && !/onCopyAiFix\s*\(/.test(SRC),
+  '导入方法已清');
+ok('D-④ 本页不再残留已删导入常量/解析器的引用（否则 ReferenceError）',
+  SRC.indexOf('DISH_SHAPES') < 0 && SRC.indexOf('IMPORT_PLATFORM_OPTIONS') < 0
+  && SRC.indexOf('parsePastedText') < 0 && SRC.indexOf('billImportOn') < 0,
+  '常量/解析器引用已清');
+ok('D-⑤ 本页不再声明导入态 data 字段（importShape / hintFold / importDone 等）',
+  !/\bimportShape\b/.test(SRC) && !/\bhintFold\b/.test(SRC) && !/\bimportDone\b/.test(SRC),
+  '导入态字段已清');
+// 反恒真：把一条 import 证据喂给 D-① 的判据，必须判"有 tab"（证明判据不是恒绿）
+ok('D-⑥ 反恒真：旧样本含 data-tab="import" ⇒ D-① 的判据会判红',
+  /data-tab="import"/.test('<view data-tab="import">{{t.importTab}}</view>') === true);
 
 console.log('\n== E · 页面 t:{} 登记齐全（漏登记 = 真机静默空白，本仓红线）==');
 ['packNote', 'dishPriceNote', 'commissionRatePh', 'commissionMinPh', 'commissionFixedPh',
-  'packFeePh', 'deliveryCustomerPh', 'importClearFixTitle', 'importClearFixBody', 'goClearBills']
+  'packFeePh', 'deliveryCustomerPh']
   .forEach((k) => {
     ok('E · t.' + k + ' 在页面 t:{} 里登记且取到非空串',
       new RegExp('\\b' + k + ':\\s*TK\\.' + k).test(SRC) && typeof TK[k] === 'string' && TK[k].length > 0);
