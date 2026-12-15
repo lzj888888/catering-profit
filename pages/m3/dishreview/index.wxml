@@ -323,12 +323,19 @@
         <!-- 🔴 R913r（豆包会诊）：不说清成本口径，老板改完配方回看历史会觉得"系统算错了" -->
         <view class="muted quad-note">{{t.menuCostBasisNote}}</view>
       </view>
-      <view class="card2" wx:else>
-        <view class="muted">{{quadrant.needText || quadrant.notText}}</view>
-      </view>
+      <!-- 🔴 R926k（独立审计 GAP-1）：ok=false 时的原因说明已提到 showResults 门**之外**（见下方常驻卡），
+           避免"重进入 showResults=false ⇒ 说明永久不可达"。 -->
       <!-- 🔴 R877：导出按钮（付费 scope m3_dishreview；两张表：全量10列+本周行动清单） -->
       <button class="btn btn-small ghost quad-export" wx:if="{{quadrant.ok}}" bindtap="onExportQuadrant" disabled="{{exporting}}">{{exporting ? t.quadExporting : t.quadExportBtn}}</button>
     </block>
+
+    <!-- 🔴 R926k（独立审计 GAP-1，真缺口）：结果区受 showResults 门控制，而再次进入 showResults 恒为 false；
+         若 quadrant.ok=false（有效菜<6 / 全亏 / 无堂食），二选一里的分析卡也因 `wx:if="{{quadrant.ok}}"` 不渲染
+         ⇒ 唯一的原因说明 needText/notText 永久不可达，老板只看到一张导入卡、以为页面坏了。
+         ⇒ 说明卡**常驻在 showResults 门之外**，只在 ok=false 时显示；不新增交互、不造文案。 -->
+    <view class="card2 quad-reason-always" wx:if="{{quadrant && !quadrant.ok}}">
+      <view class="muted">{{quadrant.needText || quadrant.notText}}</view>
+    </view>
 
     <!-- 🔴 R920：阈值块已上移到四象限格子正上方（见上文 th-bar）。
          原来这里那份是"改完看不见变化"的根源，已删除，不要加回来。 -->

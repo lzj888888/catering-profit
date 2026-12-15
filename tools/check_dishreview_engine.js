@@ -377,6 +377,24 @@ check('6-⑭ 反恒真：按钮在网格之前 / 缺失 ⇒ 判据必须不通�
   judgeActBelowGrid('<view class="quad-scope-act" bindtap="goFillCategory"></view>\n<view class="quad-grid">') === false
   && judgeActBelowGrid('<view class="quad-grid"></view>') === false);
 
+// 🔴 R926k（独立审计 GAP-1，真缺口）—— ok=false 时原因说明必须**常驻可达**：
+//   结果区受 showResults 门控制，再次进入 showResults 恒 false，若说明只写在门内 ⇒ 永久不可见。
+const iReason = wxmlNoCmt.indexOf('quad-reason-always');
+const iResBlock = wxmlNoCmt.indexOf('<block wx:if="{{quadrant && showResults}}">');
+const iResBlockEnd = wxmlNoCmt.indexOf('</block>', iResBlock);
+check('6-㉚ 🔴 ok=false 的原因说明常驻（在 showResults 门之外）',
+  iReason >= 0 && iReason > iResBlockEnd && wxmlNoCmt.indexOf('quadrant.needText') >= 0,
+  'reason@' + iReason + ' 结果块结束@' + iResBlockEnd);
+// 复刻 6-㉚ 的判据逻辑，喂"说明在结果块内"的旧样本 ⇒ 必须判不通过
+const judgeReasonOutside = (w) => {
+  const r = w.indexOf('quad-reason-always');
+  const bs = w.indexOf('<block wx:if="{{quadrant && showResults}}">');
+  const be = bs >= 0 ? w.indexOf('</block>', bs) : -1;
+  return r >= 0 && be >= 0 && r > be && w.indexOf('quadrant.needText') >= 0;
+};
+check('6-㉛ 反恒真：说明只在结果块内部 ⇒ 判据必须不通过',
+  judgeReasonOutside('<block wx:if="{{quadrant && showResults}}"><view class="card2">needText</view></block>') === false);
+
 // 🔴 R926i（李老师真机图：22 条账单每条一个清除、全部清除压在最底 ⇒ 要滚到底）：
 //   两个动作提到账单区顶部；明细默认收起（几百条也不用翻页）。
 check('6-㉗ 🔴 全部清除在账单明细之前（不用滚到底）',
