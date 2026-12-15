@@ -40,7 +40,30 @@
   </view>
   <button class="btn ghost btn-small" bindtap="addPack">{{t.addPack}}</button>
 
-  <!-- 平台参数 -->
+  <!-- 🔴 R926m M1（三司一致）：实收是老板唯一能从账单逐单准确抄到的数 ⇒ 提到主流程第一格。
+       M5：补外卖实付价（顾客下单页价格）—— 豆包纠正我方"系统从成本卡读不到外卖价"，给录入入口。
+       M6：实收优先于售价框（功夫）：填了实收就用它算，售价框只影响不填实收的估算支线。 -->
+  <view class="sec">{{t.actualTitle}}</view>
+  <view class="field">
+    <text class="lbl">{{t.actualLabel}}</text>
+    <input class="val-input" type="digit" value="{{params.actual_receipt_yuan}}" data-field="actual_receipt_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.actualPh}}" />
+  </view>
+  <view class="base-note">{{t.actualNote}}</view>
+  <view class="warn" wx:if="{{actualTooHigh}}">{{t.actualTooHighTip}}</view>
+  <view class="field" wx:if="{{!params.actual_receipt_yuan}}">
+    <text class="lbl">{{t.listedPriceLabel}}</text>
+    <input class="val-input" type="digit" value="{{params.listed_price_yuan}}" data-field="listed_price_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.listedPricePh}}" />
+    <view class="base-note">{{t.listedPriceNote}}</view>
+  </view>
+
+  <!-- 🔴 R926m M2（三司一致）：逐项费用默认折叠 —— 老板填不出（逐单费率/推广/逐券拆分），
+       不让它们挡在主流程里；"展开"后仍可填，给想看费用结构的人。 -->
+  <view class="more-caliber" wx:if="{{tab === 'calc'}}">
+    <view class="more-head" bindtap="onToggleParamsFold">
+      <text class="more-title">{{t.paramsFoldTitle}}</text>
+      <text class="more-arrow">{{paramsOpen ? '▾' : '▸'}}</text>
+    </view>
+    <view class="more-body" wx:if="{{paramsOpen}}">
   <view class="sec">{{t.paramsTitle}}</view>
   <view class="field">
     <text class="lbl">{{t.commissionMode}}</text>
@@ -99,16 +122,9 @@
     </picker>
   </view>
 
-  <!-- 🔴 R716（R715 报告建议 1）：更准一步 —— 直接填本单实收。
-       放在平台参数之后：老板正常流程是先填参数，填完看到这里才知道"还有更准的"。
-       只给一个框，不给两个（顾客实付 / 商家实收）—— 老板分不清就会填错，而填错的后果是
-       利润虚高一倍且零报错。这一格只要老板**确实知道**的那个数。 -->
-  <view class="sec">{{t.actualTitle}}</view>
-  <view class="field">
-    <text class="lbl">{{t.actualLabel}}</text>
-    <input class="val-input" type="digit" value="{{params.actual_receipt_yuan}}" data-field="actual_receipt_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.actualPh}}" />
-  </view>
-  <view class="base-note">{{t.actualNote}}</view>
+
+    </view><!-- /paramsOpen more-body -->
+  </view><!-- /params fold -->
 
   <view class="warn" wx:if="{{badAmountCount > 0}}">{{t.amountBadTip}}</view>
   <view class="warn" wx:if="{{badQtyCount > 0}}">{{t.qtyBadTip}}</view>
@@ -127,6 +143,10 @@
     <view class="cell"><text class="lbl">{{t.profit}}</text><text class="val strong">{{t.cur}}{{view.profit}}</text></view>
     <!-- 到手率在实测模式下不给（分母是标准单，加价/满减在它之外 ⇒ 会 >100% 或莫名偏低） -->
     <view class="cell" wx:if="{{!view.is_actual}}"><text class="lbl">{{t.receiptRate}}</text><text class="val">{{view.receipt_rate}}%</text></view>
+    <!-- 🔴 R926m M6（三司一致）：常驻口径标注 + 未填实收的估算标记（放在到手率行之后，
+         不破坏 check_takeaway_actual G-⑤ 的 200 字距离判据） -->
+    <view class="base-note">{{t.marginNote}}</view>
+    <view class="warn" wx:if="{{!view.is_actual}}">{{t.estimateNote}}</view>
     <view class="base-note" wx:if="{{view.is_actual}}">{{view.actualModeTip}}</view>
     <view class="warn" wx:if="{{view.rate_low}}">{{t.rateLowHint}}</view>
     <!-- 🔴 R615 M3 决策台 Q3：平台拿走了多少（瀑布）—— 到手率一个数看不出贵在哪 -->

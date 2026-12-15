@@ -154,6 +154,8 @@ function defaultParams() {
     // 🔴 R716：本单商家实收（选填）。填了就用它算利润，且**不再逐项扣费**（已扣在里面）。
     //   空串 = 未填 = 退回按上面参数估算 —— 不能把 0 当「这单实收 0 元」。
     actual_receipt_yuan: '',
+    // 🔴 R926m M5：外卖实付价（顾客下单页价格），选填。实收优先于它（功夫）——因此只在未填实收时显示。
+    listed_price_yuan: '',
     s_user: { amount_yuan: '', payer: '' },
     s_merchant: { amount_yuan: '', payer: 'merchant' },
   };
@@ -207,6 +209,14 @@ Page({
       actualPh: TK.actualPh,
       actualNote: TK.actualNote,
       actualModeTip: TK.actualModeTip,
+      // R926m 三司一致方案
+      actualTooHighTip: TK.actualTooHighTip,
+      listedPriceLabel: TK.listedPriceLabel,
+      listedPricePh: TK.listedPricePh,
+      listedPriceNote: TK.listedPriceNote,
+      paramsFoldTitle: TK.paramsFoldTitle,
+      marginNote: TK.marginNote,
+      estimateNote: TK.estimateNote,
       accrualUnavailable: TK.accrualUnavailable,
       subsidyTitle: TK.subsidyTitle,
       subsidyUser: TK.subsidyUser,
@@ -365,6 +375,9 @@ Page({
     //   mode 保留恒为 'cash'（下游 view 与守卫仍读它），不要再给用户切。
     mode: 'cash',
     moreOpen: false,       // 「更多：换个算法看」默认收起
+    // 🔴 R926m M2：逐项费用（老板填不出的费率/推广/逐券拆分）默认折叠，不挡主流程
+    paramsOpen: false,
+    actualTooHigh: false,  // M4：实收高于"菜品小计+打包费" ⇒ 只提示不硬拦（豆包）
     // R234/J4d：行内长提示折叠（本页 2 处，默认收起）。与月录入页 / M2 / assetEdit / amortize **同一实现**。
     hintFold: {},
     dishes: [],            // 候选卡/套餐（含 card_type）
@@ -505,6 +518,26 @@ Page({
 
   // ===== 录入事件 =====
   // 🔴 R780：只切折叠显示，绝不改 mode / 不动计算（两套数一次算完）
+  // 🔴 R926m M2：逐项费用折叠开关
+  onToggleParamsFold() { this.setData({ paramsOpen: !this.data.paramsOpen }); },
+
+  // 🔴 R926m M4：实收校验——只提示、不硬拦（豆包：平台补贴场景实收可高于顾客支付额）。
+  //   比较基数 = 菜品小计 + 打包费（功夫：**不含配送费**，避免老板填了不含配送费的实收被误报）。
+  checkActualTooHigh() {
+    const p = this.data.params || {};
+    const fen = (v) => Math.round(Number(((Number(v) || 0) * 100).toFixed(10)));
+    const receipts = fen(p.actual_receipt_yuan);
+    if (receipts <= 0) { if (this.data.actualTooHigh) this.setData({ actualTooHigh: false }); return; }
+    let goods = 0;
+    (this.data.items || []).forEach((it) => {
+      const d = (this.data.dishes || []).find((x) => x.card_id === it.card_id);
+      if (d) goods += (Number(d.price_fen) || 0) * (Number(it.qty) || 0);
+    });
+    const base = goods + fen(p.pack_fee_yuan);
+    const tooHigh = base > 0 && receipts > base;
+    if (tooHigh !== this.data.actualTooHigh) this.setData({ actualTooHigh: tooHigh });
+  },
+
   onToggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
   onItemPick(e) {
     const idx = Number(e.currentTarget.dataset.idx);
@@ -551,6 +584,7 @@ Page({
     params[field] = e.detail.value;
     this.setData({ params });
     this.checkAmounts(); // 🔴 R596：改费率/补贴/配送/打包即体检
+    this.checkActualTooHigh(); // 🔴 R926m M4：实收高于基数只提示不硬拦
   },
   onCommissionMode(e) {
     this.setData({ 'params.commission_mode': e.detail.value });
@@ -634,6 +668,9 @@ Page({
       delivery_customer_fen: fen(p.delivery_customer_yuan),
       // R716：实收（选填）。空串⇒0⇒calcTakeawayOrder 走估算，不把 0 当「实收 0 元」
       actual_receipt_fen: fen(p.actual_receipt_yuan),
+      // 🔴 R926m M5：外卖实付价（顾客下单页价格）——只在**未填实收**时注入，避免两个收入基数并存致结果跳变（功夫）。
+      //   calcTakeawayOrder 会把 item.price_fen 覆盖到售价基数（见下方 overrideListedPrice），零算法改动。
+      listed_price_yuan: p.actual_receipt_yuan ? '' : p.listed_price_yuan,
       s_user: { amount_fen: fen(p.s_user.amount_yuan), payer: p.s_user.payer || null },
       s_merchant: { amount_fen: fen(p.s_merchant.amount_yuan), payer: p.s_merchant.payer || null },
     };
@@ -641,7 +678,17 @@ Page({
   },
   lookup(id) {
     const d = this.data.dishes.find((x) => x.card_id === id);
-    return d ? { unit_cost_fen: d.unit_cost_fen, price_fen: d.price_fen, card_type: d.card_type, name: d.name } : {};
+    if (!d) return {};
+    // 🔴 R926m M5：外卖实付价覆盖成本卡堂食价——只改 lookup 出参的 price_fen，
+    //   生产引擎 calcTakeawayOrder 一行不动（零算法改动承诺）；两处调用点（onCalc/onTargetProfit）同效。
+    //   功夫裁决：实收已填时忽略售价框（buildOrder 已把 listed_price_yuan 置空）⇒ 不会两个基数并存。
+    const lp = Math.round(Number(((Number((this.data.params || {}).listed_price_yuan) || 0) * 100).toFixed(10)));
+    return {
+      unit_cost_fen: d.unit_cost_fen,
+      price_fen: lp > 0 ? lp : d.price_fen,
+      card_type: d.card_type,
+      name: d.name,
+    };
   },
 
   // ===== 计算（A9：算免费，逐行明细按权益分层）=====
