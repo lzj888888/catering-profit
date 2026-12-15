@@ -82,10 +82,13 @@ ok('T-⑥ 🔴 每个「一桶打多锅」的锅底模板都有打锅辅料（�
 console.log('\n===== T 套用后真的能算出每锅量 =====');
 const niu = TEMPLATES.find((t) => t.tpl_key === 'niuyou_guodi');
 if (niu) {
-  const total = (niu.lines || []).reduce((s, l) => s + Number(l.qty || 0), 0);
+  // 🔴 R926y：补了「清汤/水（每锅约1.5L）」——水/汤量不属于「料+油」重量区间，
+  //   算每锅料油量时排除；否则一加清汤就把合理区间判红（水价 0 或按骨汤另计）。
+  const total = (niu.lines || []).filter((l) => !/清汤|水/.test(l.line_name))
+    .reduce((s, l) => s + Number(l.qty || 0), 0);
   const perPot = total / niu.batch_output;
-  ok('T-⑦ 牛油锅底每锅量落在合理区间（2.0–3.5kg：常见「8两料+3~5斤油」）',
-    perPot >= 2000 && perPot <= 3500, '整批 ' + total + 'g ÷ ' + niu.batch_output + ' 锅 = ' + Math.round(perPot) + 'g/锅');
+  ok('T-⑦ 牛油锅底每锅「料+油」量落在合理区间（2.0–3.5kg：常见「8两料+3~5斤油」，不含清汤/水）',
+    perPot >= 2000 && perPot <= 3500, '整批 ' + total + 'g ÷ ' + niu.batch_output + ' 锅 = ' + Math.round(perPot) + 'g/锅（不计水）');
   // ⚠️ R674：字段从 3 个变成 4 个 —— 新增 `yield_rate`（出净率跟行走）。
   //   这不是"为了通过检查而放宽"：页面 `onPickTemplate` 已同步改成读 r.yield_rate，
   //   否则「删掉品类」后整鱼会从 65% 掉到 100%，成本低估 35%。
@@ -103,6 +106,25 @@ if (niu) {
     })(),
     '不同出净率取值数：' + (() => { const v = new Set(); TEMPLATES.forEach((t) => applyTemplate(t).forEach((r) => v.add(Number(r.yield_rate)))); return v.size; })());
 }
+
+console.log('\n===== T 火锅补漏 & 卤菜生货1斤骨架（R926y）=====');
+const needFix = ['niuyou_guodi', 'fanqie_guodi'].map((k) => TEMPLATES.find((t) => t.tpl_key === k)).filter(Boolean);
+ok('T-㉓ 自制火锅模板补上「打锅另加（油）」+「清汤/水」两层（R926y 补原缺层，防再漏）',
+  needFix.length === 2 && needFix.every((t) => (t.lines || []).some((l) => /打锅另加/.test(l.line_name))
+    && (t.lines || []).some((l) => /清汤\/水/.test(l.line_name))),
+  needFix.map((t) => t.tpl_key + ':' + (t.lines || []).filter((l) => /打锅另加|清汤/.test(l.line_name)).map((l) => l.line_name).join('+')).join(' | '));
+const luTpls = TEMPLATES.filter((t) => /^lu_/.test(t.tpl_key));
+const luNaughty = [];
+for (const t of luTpls) {
+  const names = (t.lines || []).map((l) => l.line_name);
+  const hasBase = (t.lines || []).some((l) => Number(l.qty) === 500 && l.unit === '克' && /生货1斤/.test(l.line_name));
+  const hasOpt = names.some((n) => /酱油|老抽|生抽|糖色|冰糖/.test(n));
+  const hasPot = names.some((n) => /老汤（按锅摊/.test(n)) && names.some((n) => /卤料包（按摊/.test(n));
+  if (!(hasBase && !hasOpt && hasPot)) luNaughty.push(t.tpl_key + '(base=' + hasBase + ',opt=' + hasOpt + ',pot=' + hasPot + ')');
+}
+ok('T-㉔ 卤菜模板统一「生货1斤·500g基准」、不预填可选调味（酱油/老抽/糖色/冰糖）、老汤/料包按摊',
+  luTpls.length >= 5 && luNaughty.length === 0,
+  luNaughty.length ? luNaughty.join(', ') : luTpls.map((t) => t.tpl_key).join(','));
 
 console.log('\n===== T 🔴 分类必须与 M2 业态同一套词（不新造品类）=====');
 const { TEMPLATE_CATS, templatesByCat } = require(path.join(ROOT, 'utils/dishTemplates.js'));

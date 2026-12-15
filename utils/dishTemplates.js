@@ -55,7 +55,8 @@ const TEMPLATES = [
     batch_output: 12,
     lines: [
       // ① 炒料（整桶）
-      { line_name: '牛油', qty: 24000, unit: '克' },
+      // 🔴 R926y：牛油拆两层——炒料用 + 打锅另加（每锅约500g），总油量不变，只把工艺层写清
+      { line_name: '牛油（炒料用）', qty: 18000, unit: '克' },
       { line_name: '郫县豆瓣', qty: 3000, unit: '克' },
       { line_name: '干辣椒', qty: 1500, unit: '克' },
       { line_name: '花椒', qty: 600, unit: '克' },
@@ -63,12 +64,15 @@ const TEMPLATES = [
       { line_name: '蒜', qty: 800, unit: '克' },
       { line_name: '香料', qty: 400, unit: '克' },
       // ③ 打锅辅料（整批 12 锅的量 = 每锅量 × 12）
+      // 🔴 R926y：补上原模板缺的「打锅另加油」与「清汤/水」两层（之前会低估）
+      { line_name: '牛油（打锅另加·每锅约500g）', qty: 6000, unit: '克' },
       { line_name: '葱段（打锅用·每锅约50g）', qty: 600, unit: '克' },
       { line_name: '姜片（打锅用·每锅约50g）', qty: 600, unit: '克' },
       { line_name: '醪糟（每锅约25g·去燥增香）', qty: 300, unit: '克' },
       { line_name: '冰糖（每锅约12g）', qty: 150, unit: '克' },
       { line_name: '鸡精（每锅约25g）', qty: 300, unit: '克' },
       { line_name: '盐（每锅约12g·按汤量增减）', qty: 150, unit: '克' },
+      { line_name: '清汤/水（每锅约1.5L·水单价可填0）', qty: 18000, unit: '毫升' },
     ],
   },
   {
@@ -88,11 +92,14 @@ const TEMPLATES = [
       { line_name: '食用油', qty: 1500, unit: '克' },
       { line_name: '姜', qty: 300, unit: '克' },
       // ③ 打锅辅料（整批 10 锅的量）
+      // 🔴 R926y：补打锅另加油（按番茄锅自家量，不照抄牛油锅）+ 清汤/水
+      { line_name: '食用油（打锅另加·每锅约100g）', qty: 1000, unit: '克' },
       { line_name: '葱段（打锅用·每锅约50g）', qty: 500, unit: '克' },
       { line_name: '盐（每锅约10g·按汤量增减）', qty: 100, unit: '克' },
       { line_name: '鸡精（每锅约20g）', qty: 200, unit: '克' },
       { line_name: '冰糖（每锅约10g·提鲜）', qty: 100, unit: '克' },
       { line_name: '醪糟（每锅约10g）', qty: 100, unit: '克' },
+      { line_name: '清汤/水（每锅约1.5L·水单价可填0）', qty: 15000, unit: '毫升' },
     ],
   },
   // ===== 正餐 / 炒菜（R673 重写，20 道）=====
@@ -652,30 +659,70 @@ const TEMPLATES = [
   // 🔴 卤味的关键：**老汤是循环用的**，不是每次新配。所以「老汤」按"每份分摊量"填，
   //   而不是"每锅新汤量" —— 否则卤味成本会虚高几倍。
   //   补盐量取决于老汤用过多少次、蒸发多少，**给不了固定值**，老板按自家尝味定。
+  // 🔴 R926y 最终方案（拍板）：卤菜模板按**生货 1 斤（500g）基准**列骨架：
+  //   · 盐给单一默认 10g（8~10g/斤是参考区间，写在行名里，老板按自家咸度改）
+  //   · 老汤/卤料包按锅摊（不是整锅/整包全额入卡）
+  //   · 酱油/老抽/糖色/冰糖等可选调味**不预填**（templateHint 已写按自家取用、不用不加）
+  //   · 生货→熟货缩水：行名标「熟后按出成折算」，成本卡不内置出成（按自家实测）
   {
     cat: 'other',
     tpl_key: 'lu_niurou',
-    dish_name: '卤牛肉',
+    dish_name: '卤牛肉（按生货1斤）',
     lines: [
-      { line_name: '牛腱子', qty: 200, unit: '克' },
-      { line_name: '老汤（循环使用·按份分摊）', qty: 100, unit: '毫升' },
-      { line_name: '卤料包（按份分摊）', qty: 5, unit: '克' },
-      { line_name: '酱油', qty: 15, unit: '克' },
-      { line_name: '盐（按老汤咸度补）', qty: 5, unit: '克' },
+      { line_name: '牛腱子（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
+      { line_name: '老汤（按锅摊·参考）', qty: 200, unit: '毫升' },
+      { line_name: '卤料包（按摊·参考）', qty: 10, unit: '克' },
+      { line_name: '盐（每斤约8~10g·按咸度改）', qty: 10, unit: '克' },
       { line_name: '姜', qty: 10, unit: '克' },
     ],
   },
   {
     cat: 'other',
     tpl_key: 'lu_jizhua',
-    dish_name: '卤鸡爪',
+    dish_name: '卤鸡爪（按生货1斤）',
     lines: [
-      { line_name: '鸡爪', qty: 200, unit: '克' },
-      { line_name: '老汤（循环使用·按份分摊）', qty: 80, unit: '毫升' },
-      { line_name: '卤料包（按份分摊）', qty: 4, unit: '克' },
-      { line_name: '酱油', qty: 12, unit: '克' },
-      { line_name: '冰糖', qty: 5, unit: '克' },
-      { line_name: '盐（按老汤咸度补）', qty: 4, unit: '克' },
+      { line_name: '鸡爪（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
+      { line_name: '老汤（按锅摊·参考）', qty: 200, unit: '毫升' },
+      { line_name: '卤料包（按摊·参考）', qty: 10, unit: '克' },
+      { line_name: '盐（每斤约8~10g·按咸度改）', qty: 10, unit: '克' },
+      { line_name: '姜', qty: 10, unit: '克' },
+    ],
+  },
+  // 🔴 R926y 新增：经典卤菜长尾（同「生货1斤骨架」，可选调味不预填）
+  {
+    cat: 'other',
+    tpl_key: 'lu_dan',
+    dish_name: '卤蛋（按生货1斤）',
+    lines: [
+      { line_name: '鸡蛋（生货1斤·约9个·熟后按出成折算）', qty: 500, unit: '克' },
+      { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
+      { line_name: '卤料包（按摊·参考）', qty: 8, unit: '克' },
+      { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
+      { line_name: '姜', qty: 5, unit: '克' },
+    ],
+  },
+  {
+    cat: 'other',
+    tpl_key: 'lu_dougan',
+    dish_name: '卤豆干（按生货1斤）',
+    lines: [
+      { line_name: '豆干（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
+      { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
+      { line_name: '卤料包（按摊·参考）', qty: 8, unit: '克' },
+      { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
+      { line_name: '姜', qty: 5, unit: '克' },
+    ],
+  },
+  {
+    cat: 'other',
+    tpl_key: 'lu_ou',
+    dish_name: '卤藕片（按生货1斤）',
+    lines: [
+      { line_name: '莲藕（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
+      { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
+      { line_name: '卤料包（按摊·参考）', qty: 8, unit: '克' },
+      { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
+      { line_name: '姜', qty: 5, unit: '克' },
     ],
   },
   {
