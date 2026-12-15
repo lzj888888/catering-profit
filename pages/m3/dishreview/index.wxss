@@ -188,10 +188,23 @@
 .menu-import-hint { font-size: 28rpx; color: #5F5E5A; line-height: 1.5; margin-bottom: 14rpx; }
 /* R920：有账单时的常驻导入入口（一行，点它就地展开完整导入区）。
    为什么必须常驻：原实现有账单后顶部整块消失 ⇒ 老板找不到导入入口就去点了「清除」。 */
-/* 🔴 R926d：结果区入口（进入先停在导入页，点了才出四象限） */
-.result-enter { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 20rpx; min-height: 88rpx; background: #EEF4FB; border-radius: 10rpx; }
-.result-enter-t { font-size: 30rpx; color: #1e3a5f; font-weight: 600; }
-.result-enter-act { font-size: 28rpx; color: #1e3a5f; }
+/* 🔴 R926f：首屏二选一大卡（李老师拍板） */
+.choice-row { display: flex; gap: 16rpx; margin: 8rpx 0 20rpx; }
+.choice-card {
+  flex: 1; min-height: 132rpx; padding: 20rpx; border-radius: 12rpx;
+  display: flex; flex-direction: column; justify-content: center;
+  border: 2rpx solid transparent; box-sizing: border-box;
+}
+.choice-import { background: #EEF4FB; border-color: #C9DDF3; }
+.choice-result { background: #EDF5E9; border-color: #CFE3C7; }
+.choice-t { font-size: 30rpx; font-weight: 600; color: #2C2C2A; line-height: 1.35; }
+.choice-import .choice-t { color: #1e3a5f; }
+.choice-result .choice-t { color: #3B6D11; }
+.choice-sub { font-size: 28rpx; color: #776C5E; margin-top: 8rpx; line-height: 1.4; }
+.choice-back {
+  display: inline-block; margin: 0 0 16rpx; padding: 12rpx 18rpx; min-height: 88rpx;
+  font-size: 28rpx; color: #1e3a5f; background: #F5F7FA; border-radius: 8rpx;
+}
 .import-entry { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 20rpx; min-height: 88rpx; }
 .import-entry-t { font-size: 30rpx; color: #2C2C2A; }
 .import-entry-act { font-size: 28rpx; color: #1e3a5f; }

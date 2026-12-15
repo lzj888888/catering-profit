@@ -3617,6 +3617,11 @@ const TERMS = {
     reviewMoreOpen: '展开',
     // R926d：结果区入口（进入先停在导入页，点了才出四象限）
     reviewShowResults: '查看分析结果',
+    // R926f：首屏二选一大卡（李老师拍板：有数据时先选"导新单"还是"看旧结果"）
+    reviewImportNew: '导入新销量表',
+    reviewImportNewSub: '粘贴或从微信选表',
+    reviewShowResultSub: '看上次分析的结果',
+    reviewSwitchData: '换一批数据重新导 ›',
     reviewMoreClose: '收起',
     reviewDataTitle: '数据设置',
     // ===== R272：覆盖率 C 档（制作类 + 自助 / 剔除零售转售）=====

@@ -41,9 +41,20 @@
          后果比"不方便"严重：他要换数据时找不到导入入口，就在「已导入账单」区点了**清除**
          （实测清掉 261 行，靠 30 分钟撤销窗口才救回来）。
          ⇒ 修法：有账单时**保留一行常驻入口**，不再整块消失。点它就地展开完整导入区。 -->
-    <view class="card2 import-entry" wx:if="{{bills.length && !menuImportOpen}}" bindtap="goImport">
-      <text class="import-entry-t">{{bills.length}}{{t.reviewBillsCountUnit}} · {{t.reviewImportBtn}}</text>
-      <text class="import-entry-act">{{t.reviewMoreOpen}} ›</text>
+    <!-- 🔴 R926f（李老师拍板「二选一大卡」）：有数据时**先让老板选**——
+         导新单子 or 看上次分析。原来那行「N 条账单 · 再导一份（覆盖同期）」有两个毛病：
+         ① 不像可选项、像结果页的附带小链接 ⇒ 体感是"系统默认给结果"；
+         ② "覆盖同期"吓人（他历史上因找不到导入入口误点过清除，清掉 261 行）。
+         ⇒ 改成两张等权大卡；"覆盖"只在真正提交、检测到日期冲突的确认弹窗里说（onMenuConfirm 已有）。 -->
+    <view class="choice-row" wx:if="{{bills.length && !menuImportOpen && !showResults}}">
+      <view class="choice-card choice-import" bindtap="goImport">
+        <text class="choice-t">{{t.reviewImportNew}}</text>
+        <text class="choice-sub">{{t.reviewImportNewSub}}</text>
+      </view>
+      <view class="choice-card choice-result" wx:if="{{quadrant.ok}}" bindtap="onShowResults">
+        <text class="choice-t">{{t.reviewShowResults}}</text>
+        <text class="choice-sub">{{t.reviewShowResultSub}}</text>
+      </view>
     </view>
     <view class="card2" wx:if="{{!bills.length || menuImportOpen}}">
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
@@ -143,19 +154,9 @@
       {{dupNames.length}}{{t.reviewDupNamesLine}} ›
     </view>
 
-    <!-- 🔴 R926d（李老师 2026-12-15：「只要导入过数据的，它再次进入菜单分析，就自动跳转到结果页，
-         属于自动出结果引起的」）：**结果区默认不展示**。
-         R916 / R920 两次"修"都只动布局（导入区收起 / 加常驻入口），从没改过
-         「进入即有数据 ⇒ 直接出结果」这个行为 ⇒ 所以报了三次还在。
-         现在：进页面先停在导入页（第一页），老板点「查看分析结果」才出四象限（第二页）；
-         **刚导完**则直接展开（他要看的就是刚导那份）。
-         ⚠️ 别去掉这条门 —— check_dishreview_engine 6-⑮ 钉着。 -->
-    <view class="card2 result-enter" wx:if="{{quadrant && !showResults}}" bindtap="onShowResults">
-      <text class="result-enter-t">{{t.reviewShowResults}}</text>
-      <text class="result-enter-act">›</text>
-    </view>
-
     <block wx:if="{{quadrant && showResults}}">
+      <!-- R926f：从结果回到二选一（老板可能想换一批数据再导） -->
+      <view class="choice-back" bindtap="onBackToChoice">{{t.reviewSwitchData}}</view>
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
       <view class="quad-boundary">{{t.quadBoundary}}</view>
 
@@ -388,7 +389,7 @@
       <!-- 🔴 R707：二次导入的常驻入口（首屏那块只在 `!bills.length` 出现；
            已导过的老板想补一个月的数据，就从这个折叠区进来，不必回 M3 找入口）。 -->
       <view class="field-save">
-        <button class="btn-small ghost" bindtap="toggleMenuImport">{{menuImportOpen ? t.reviewMoreClose : t.reviewImportBtn}}</button>
+        <button class="btn-small ghost" bindtap="toggleMenuImport">{{menuImportOpen ? t.reviewMoreClose : t.reviewImportNew}}</button>
       </view>
 
       <view class="muted" wx:if="{{!bills.length}}">{{t.reviewBillsEmpty}}</view>

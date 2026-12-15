@@ -377,6 +377,23 @@ check('6-⑭ 反恒真：按钮在网格之前 / 缺失 ⇒ 判据必须不通�
   judgeActBelowGrid('<view class="quad-scope-act" bindtap="goFillCategory"></view>\n<view class="quad-grid">') === false
   && judgeActBelowGrid('<view class="quad-grid"></view>') === false);
 
+// 🔴 R926f（李老师拍板「二选一大卡」）：有数据时**先让老板选**导新单还是看旧结果。
+//   旧写法是一行「N 条账单 · 再导一份（覆盖同期）」+ 一行「查看分析结果」——
+//   不像可选项、且"覆盖"吓人（历史上因找不到导入入口误点过清除，清掉 261 行）。
+const nChoiceCards = (wxmlNoCmt.match(/class="choice-card/g) || []).length;
+check('6-⑳ 🔴 首屏二选一大卡（导入新销量表 / 看上次分析，等权）',
+  wxmlNoCmt.indexOf('class="choice-row"') >= 0 && nChoiceCards === 2
+  && wxmlNoCmt.indexOf('bindtap="goImport"') >= 0
+  && wxmlNoCmt.indexOf('bindtap="onShowResults"') >= 0,
+  nChoiceCards + ' 张卡');
+check('6-㉑ 二选一入口不再写「覆盖同期」（覆盖只在提交冲突弹窗里说）',
+  wxmlNoCmt.indexOf('reviewImportBtn') < 0 && wxmlNoCmt.indexOf('reviewBillsCountUnit') < 0);
+check('6-㉒ 结果页可回到二选一（换一批数据重新导）',
+  wxmlNoCmt.indexOf('bindtap="onBackToChoice"') >= 0
+  && /onBackToChoice\(\)[ ]*\{/.test(rd('pages/m3/dishreview/index.js')));
+check('6-㉓ 反恒真：只有一张卡 / 没有返回入口 ⇒ 判据必须不通过',
+  !(nChoiceCards === 1 && wxmlNoCmt.indexOf('bindtap="onBackToChoice"') < 0));
+
 // 🔴 R926e（李老师第四次报，终于抓到真根因）：**loading:false 不许早于账单读完**。
 //   实测抓到中间帧 t=8544ms：loading=false 而 bills=[] ⇒ wxml 先按"没账单"渲染整块导入区
 //   （第一页「导入并看结果」），账单到齐后 wx:if 翻转、整块消失、屏幕上移 ⇒ 露出

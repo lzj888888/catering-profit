@@ -170,6 +170,11 @@ Page({
       exportThresholdRange: TERMS.card.exportThresholdRange,
       // R926d：结果区入口按钮文案
       reviewShowResults: TERMS.card.reviewShowResults,
+      // R926f：首屏二选一大卡
+      reviewImportNew: TERMS.card.reviewImportNew,
+      reviewImportNewSub: TERMS.card.reviewImportNewSub,
+      reviewShowResultSub: TERMS.card.reviewShowResultSub,
+      reviewSwitchData: TERMS.card.reviewSwitchData,
       // R922：选卡落映射的文案
       menuPvPickHint: TERMS.card.menuPvPickHint,
       menuPvComboTag: TERMS.card.menuPvComboTag,
@@ -2398,8 +2403,10 @@ Page({
     this.setData({ dineIn, quadrant });
   },
 
-  // 🔴 R926d：点「查看分析结果」⇒ 展开结果区（第二页）。
+  // 🔴 R926d/R926f：首屏二选一 —— 看结果 / 回二选一。
   onShowResults() { this.setData({ showResults: true }); },
+  // R926f：老板看完结果想换一批数据 ⇒ 回到二选一（不直接展开导入区，让他自己选）
+  onBackToChoice() { this.setData({ showResults: false }); },
 
   // 「去映射」= 去建缺失的成本卡（未匹配菜品没有对应卡 ⇒ 建了卡即自动匹配）
   goMap() { wx.navigateTo({ url: '/subpkg/biz/card/index' }); },
