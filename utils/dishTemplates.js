@@ -734,19 +734,35 @@ const TEMPLATES = [
   // 🔴 卤味的关键：**老汤是循环用的**，不是每次新配。所以「老汤」按"每份分摊量"填，
   //   而不是"每锅新汤量" —— 否则卤味成本会虚高几倍。
   //   补盐量取决于老汤用过多少次、蒸发多少，**给不了固定值**，老板按自家尝味定。
-  // 🔴 R926y 最终方案（拍板）：卤菜模板按**生货 1 斤（500g）基准**列骨架：
-  //   · 盐给单一默认 10g（8~10g/斤是参考区间，写在行名里，老板按自家咸度改）
-  //   · 老汤/卤料包按锅摊（不是整锅/整包全额入卡）
-  //   · 酱油/老抽/糖色/冰糖等可选调味**不预填**（templateHint 已写按自家取用、不用不加）
+  // 🔴 R926ab（三司会诊）：卤菜模板按**生货 1 斤（500g）基准**；行业口径是「摊费率」不是按 ml 用老汤：
+  //   · 卤水料摊费 = 一锅卤水料总成本（含老汤+香料包）÷ 可卤总斤数 → 每斤生货摊多少元
+  //   · 原「老汤 200ml + 卤料包 10g」两行老汤循环用、按 ml/g 没法填 ⇒ 并成 1 行「卤水料（每斤生货摊）」1份（元/份）
+  //   · 盐给单一默认 10g（8~10g/斤是参考区间，按自家咸度改）；可选调味（酱油/老抽/糖色/冰糖）不预填
   //   · 生货→熟货缩水：行名标「熟后按出成折算」，成本卡不内置出成（按自家实测）
+  //   · 想细算的店：先存下面的「五香卤水料」半成品卡 → 卤水料行从原料档案选它 1 份（可选，不强制）
+  {
+    cat: 'other',
+    tpl_key: 'wuxiang_lushuiliao',
+    dish_name: '五香卤水料',
+    mode: 'B',
+    batch_unit: '份',
+    batch_output: 600,
+    lines: [
+      { line_name: '猪棒骨（起汤）', qty: 3000, unit: '克' },
+      { line_name: '鸡架（起汤）', qty: 1500, unit: '克' },
+      { line_name: '水（起汤用·单价可填0）', qty: 30000, unit: '毫升' },
+      { line_name: '姜葱（起汤去腥）', qty: 400, unit: '克' },
+      { line_name: '起汤香料包（八角桂皮香叶等）', qty: 300, unit: '克' },
+      { line_name: '周期续料合计（盐/冰糖/生抽/老抽/香料包·整期总花费）', qty: 1, unit: '份' },
+    ],
+  },
   {
     cat: 'other',
     tpl_key: 'lu_niurou',
     dish_name: '卤牛肉',
     lines: [
       { line_name: '牛腱子（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
-      { line_name: '老汤（按锅摊·参考）', qty: 200, unit: '毫升' },
-      { line_name: '卤料包（按摊·参考）', qty: 10, unit: '克' },
+      { line_name: '卤水料（每斤生货摊·含老汤+香料包）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 10, unit: '克' },
       { line_name: '姜', qty: 10, unit: '克' },
     ],
@@ -757,8 +773,7 @@ const TEMPLATES = [
     dish_name: '卤鸡爪',
     lines: [
       { line_name: '鸡爪（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
-      { line_name: '老汤（按锅摊·参考）', qty: 200, unit: '毫升' },
-      { line_name: '卤料包（按摊·参考）', qty: 10, unit: '克' },
+      { line_name: '卤水料（每斤生货摊·含老汤+香料包）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 10, unit: '克' },
       { line_name: '姜', qty: 10, unit: '克' },
     ],
@@ -770,8 +785,7 @@ const TEMPLATES = [
     dish_name: '卤蛋',
     lines: [
       { line_name: '鸡蛋（生货1斤·约9个·熟后按出成折算）', qty: 500, unit: '克' },
-      { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
-      { line_name: '卤料包（按摊·参考）', qty: 8, unit: '克' },
+      { line_name: '卤水料（每斤生货摊·含老汤+香料包）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
       { line_name: '姜', qty: 5, unit: '克' },
     ],
@@ -782,8 +796,7 @@ const TEMPLATES = [
     dish_name: '卤豆干',
     lines: [
       { line_name: '豆干（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
-      { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
-      { line_name: '卤料包（按摊·参考）', qty: 8, unit: '克' },
+      { line_name: '卤水料（每斤生货摊·含老汤+香料包）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
       { line_name: '姜', qty: 5, unit: '克' },
     ],
@@ -794,8 +807,7 @@ const TEMPLATES = [
     dish_name: '卤藕片',
     lines: [
       { line_name: '莲藕（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
-      { line_name: '老汤（按锅摊·参考）', qty: 150, unit: '毫升' },
-      { line_name: '卤料包（按摊·参考）', qty: 8, unit: '克' },
+      { line_name: '卤水料（每斤生货摊·含老汤+香料包）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
       { line_name: '姜', qty: 5, unit: '克' },
     ],

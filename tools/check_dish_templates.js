@@ -120,10 +120,15 @@ for (const t of luTpls) {
   const names = (t.lines || []).map((l) => l.line_name);
   const hasBase = (t.lines || []).some((l) => Number(l.qty) === 500 && l.unit === '克' && /生货1斤/.test(l.line_name));
   const hasOpt = names.some((n) => /酱油|老抽|生抽|糖色|冰糖/.test(n));
-  const hasPot = names.some((n) => /老汤（按锅摊/.test(n)) && names.some((n) => /卤料包（按摊/.test(n));
-  if (!(hasBase && !hasOpt && hasPot)) luNaughty.push(t.tpl_key + '(base=' + hasBase + ',opt=' + hasOpt + ',pot=' + hasPot + ')');
+  // 🔴 R926ab：原「老汤 200ml + 卤料包 10g」并成 1 行「卤水料（每斤生货摊·含老汤+香料包）」1份
+  //   （行业口径：一锅卤水料成本÷可卤总斤数；元/份才是老板能填的价）
+  const luLine = (t.lines || []).filter((l) => /卤水料（每斤生货摊/.test(l.line_name));
+  const hasLu = luLine.length === 1 && Number(luLine[0].qty) === 1 && luLine[0].unit === '份'
+    && /含老汤\+香料包/.test(luLine[0].line_name);
+  const noOld = !names.some((n) => /老汤（按锅摊|卤料包（按摊/.test(n));
+  if (!(hasBase && !hasOpt && hasLu && noOld)) luNaughty.push(t.tpl_key + '(base=' + hasBase + ',opt=' + hasOpt + ',lu=' + hasLu + ',noOld=' + noOld + ')');
 }
-ok('T-㉔ 卤菜模板统一「生货1斤·500g基准」、不预填可选调味（酱油/老抽/糖色/冰糖）、老汤/料包按摊',
+ok('T-㉔ 卤菜模板统一「生货1斤·500g基准」、卤水料按每斤生货摊（1份·含老汤+香料包）、不预填可选调味',
   luTpls.length >= 5 && luNaughty.length === 0,
   luNaughty.length ? luNaughty.join(', ') : luTpls.map((t) => t.tpl_key).join(','));
 
@@ -145,6 +150,20 @@ ok('T-㉖ 🔴 模板名不带数字/锅数/斤数等数量注释（防老板误
 // 防假绿：把旧名喂给同一条判据必须命中
 ok('T-㉖b 反恒真：旧名「自制牛油锅底（炒一桶打12锅）」命中 BAD_NAME',
   BAD_NAME.test('自制牛油锅底（炒一桶打12锅）') && BAD_NAME.test('卤牛肉（按生货1斤）'));
+
+// 🔴 R926ab（三司会诊共识）：可选进阶 B —— 五香卤水料摊费卡（按实际整期花费摊，不预置整期细料）
+const lsl = getT('wuxiang_lushuiliao');
+const lslLines = (lsl && lsl.lines) || [];
+const lslNames = lslLines.map((l) => l.line_name);
+ok('T-㉗ 🔴 五香卤水料模板（可选）：mode B、产出单位份（1份=1斤生货摊费）、只含起汤参考 + 续料合计行（≤8行不臃肿）',
+  !!lsl && lsl.mode === 'B' && lsl.batch_unit === '份' && Number(lsl.batch_output) > 0
+  && lslLines.length >= 5 && lslLines.length <= 8
+  && lslNames.some((n) => /起汤/.test(n))
+  && lslNames.some((n) => /周期续料合计/.test(n)) && lslLines.some((l) => /周期续料合计/.test(l.line_name) && Number(l.qty) === 1),
+  lsl ? (lsl.tpl_key + ':' + lsl.batch_output + lsl.batch_unit + '/' + lslLines.length + '行') : '缺 wuxiang_lushuiliao');
+const hintNow = (require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card.templateHint) || '';
+ok('T-㉗b 模板提示写明：卤水料行填每斤生货摊费 + 可先存「五香卤水料」卡再选它1份',
+  /卤水料行填每斤生货应摊/.test(hintNow) && /五香卤水料/.test(hintNow));
 
 console.log('\n===== T 🔴 分类必须与 M2 业态同一套词（不新造品类）=====');
 const { TEMPLATE_CATS, templatesByCat } = require(path.join(ROOT, 'utils/dishTemplates.js'));
