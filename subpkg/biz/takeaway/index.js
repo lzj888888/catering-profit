@@ -886,7 +886,8 @@ Page({
         importPasteStatsText: String(this.data.t.importPasteStatsText)
           .replace('{rows}', String(checked.stats.rows))
           .replace('{days}', String(checked.stats.days))
-          .replace('{skipped}', String(checked.stats.skipped)),
+          .replace('{skipped}', String(checked.stats.skipped))
+          + (checked.stats.zeroAmount > 0 ? '；其中 ' + checked.stats.zeroAmount + ' 行销量>0但销售额为0（赠品/赠送类），按0收入计入' : ''),
         importPasteMode: true,
       importPasteMatrix: { rows },
       importing: true,

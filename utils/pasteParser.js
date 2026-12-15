@@ -120,6 +120,8 @@ function validateRows(matrix, schema) {
   const amountIdx = cfg.amountIdx != null ? cfg.amountIdx : 2;
   const dateIdx = cfg.dateIdx != null ? cfg.dateIdx : -1;
   const valid = [], errors = [];
+    // 🔴 R926p：0销售额行（赠品/口味询问类SKU）计数，给预览提示，不剔除。
+    let zeroAmount = 0;
   const dates = new Set();
   let skipped = 0;
 
@@ -151,13 +153,16 @@ function validateRows(matrix, schema) {
     }
     // 🔴 R298 十进制安全：不能直接 Math.round(amount*100)（IEEE754 会让 8.165 → 816 少 1 分），
     //    必须先 toFixed(10) 消浮点噪声，与云端 yuanToFen 同式。
-    valid.push({ date, name, qty, amountFen: Math.round(Number((amount * 100).toFixed(10))) });
+    // 🔴 R926p：0销售额行照常收下（赠品/询问类SKU确实卖了份数），只统计给预览提示。
+    const amt = Math.round(Number((amount * 100).toFixed(10)));
+    if (amt === 0 && (Number(qty) || 0) > 0) zeroAmount++;
+    valid.push({ date, name, qty, amountFen: amt });
   });
 
   return {
     valid,
     errors,
-    stats: { days: dates.size, rows: valid.length, skipped, errors: errors.length },
+    stats: { days: dates.size, rows: valid.length, skipped, errors: errors.length, zeroAmount },
   };
 }
 

@@ -47,5 +47,21 @@ const bo = PAGE.slice(PAGE.indexOf('buildOrder() {'), PAGE.indexOf('lookup(id) {
 ok('折叠区数据层生效：buildOrder 不读 paramsOpen（收起也照算）',
   bo.indexOf('paramsOpen') < 0 && bo.indexOf('actual_receipt_fen') >= 0 && bo.indexOf('commission_rate') >= 0);
 
+// 🔴 R926p（独立审计待办3）：0销售额行（真实美团表赠品SKU）不静默收下
+const PV = require(path.join(ROOT, 'utils/pasteParser.js'));
+const mx = PV.parsePastedText('日期\t商品名称\t销量\t销售额\n2026-09-10\t赠品汤\t3\t0\n2026-09-10\t红烧肉\t2\t40');
+const vr = PV.validateRows(mx, { nameIdx: 1, qtyIdx: 2, amountIdx: 3, dateIdx: 0 });
+ok('零金额行统计（赠品3份/0元）', vr.stats.zeroAmount === 1 && vr.stats.rows === 2,
+  'zeroAmount=' + vr.stats.zeroAmount + ' rows=' + vr.stats.rows);
+ok('零金额行不被剔除（确实卖了份数）', vr.valid.some((r) => r.name === '赠品汤' && r.qty === 3));
+ok('反恒真：无零金额行时统计为0',
+  PV.validateRows(PV.parsePastedText('日期\t商品名称\t销量\t销售额\n2026-09-10\t红烧肉\t2\t40'),
+    { nameIdx: 1, qtyIdx: 2, amountIdx: 3, dateIdx: 0 }).stats.zeroAmount === 0);
+
+// 🔴 R926p（独立审计待办2）：dishPriceNote 不再用"顾客支付"（结果区实收模式叫"标准单应付"）
+const TK = TERMS; // TERMS 已在上方赋值为 ledger.takeaway
+ok('措辞统一：dishPriceNote 不含会与结果区冲突的「顾客支付」',
+  !!TK.dishPriceNote && TK.dishPriceNote.indexOf('顾客支付') < 0 && TK.dishPriceNote.indexOf('成本卡') >= 0);
+
 console.log('\n===== 结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);
