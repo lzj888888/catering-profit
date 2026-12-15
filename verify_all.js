@@ -1607,8 +1607,6 @@ const SUITES = [
   //   另守边界：0 / 负数 / 读不成的字，都不许被当成「这单实收 0 元」。
   //   44 断言，页面桩真跑 onCalc + 5 条变异回灌。
   ['takeaway-actual', 'tools/check_takeaway_actual.js'],
-  // 🔴 R926m（三司一致方案）：实收主字段 + 费用折叠 + 售价补位 + 口径标注，10 断言 + 反恒真
-  ['takeaway-r926m', 'tools/check_takeaway_r926m.js'],
   // R717：M3「一眼看懂链条」守卫。李老师 2026-11-12 原话：
   //   「只要整个页面人们知道点哪儿是干什么的，然后不会产生歧义。从哪获得数据，从哪看结果，
   //     整个这一块链条是完整的…一眼就能知道这是干什么的，为什么放有这个按钮，
@@ -2053,6 +2051,8 @@ const SUITES = [
   ['r921-shared-rules',    'tools/check_r921_shared_rules.js'],
   // R922（功夫提出的公式注入风险，我方实测后**部分采纳**：CSV 拦、xlsx 天然安全不加前缀）。
   ['r922-export-inject',  'tools/check_r922_export_inject.js'],
+  // 🔴 R926m（三司一致方案）：实收主字段 + 费用折叠 + 售价补位 + 口径标注，10 断言 + 反恒真
+  ['takeaway-r926m', 'tools/check_takeaway_r926m.js'],
 ];
 
 // 🔒 R59 守卫（自校验）：头部注释「// 串联：N 个套件」必须 ≡ SUITES.length。
