@@ -683,7 +683,13 @@ Page({
     // 🔴 R926m M5：外卖实付价覆盖成本卡堂食价——只改 lookup 出参的 price_fen，
     //   生产引擎 calcTakeawayOrder 一行不动（零算法改动承诺）；两处调用点（onCalc/onTargetProfit）同效。
     //   功夫裁决：实收已填时忽略售价框（buildOrder 已把 listed_price_yuan 置空）⇒ 不会两个基数并存。
-    const lp = Math.round(Number(((Number((this.data.params || {}).listed_price_yuan) || 0) * 100).toFixed(10)));
+    // 🔴 R926s（自我审计真缺口）：实收已填时**忽略售价框**——与 buildOrder 同源。
+    //   原实现 buildOrder 清空了 order.params.listed，但 lookup 读的是 this.data.params（没清），
+    //   ⇒ 老板先填售价再填实收后，顶层利润对（实收-成本），但逐行毛利 lines 仍按旧售价虚高。
+    const prm = this.data.params || {};
+    const lp = prm.actual_receipt_yuan
+      ? 0
+      : Math.round(Number(((Number(prm.listed_price_yuan) || 0) * 100).toFixed(10)));
     return {
       unit_cost_fen: d.unit_cost_fen,
       price_fen: lp > 0 ? lp : d.price_fen,

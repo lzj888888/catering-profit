@@ -47,5 +47,15 @@ const judgeOldLayout = (w) => {
 ok('反恒真：实收在参数之后的旧布局 ⇒ 判据必须不通过',
   judgeOldLayout('<view>t.paramsFoldTitle</view><view>t.actualLabel</view>') === false);
 
+// 🔴 R926s（自我审计真缺口）：lookup 必须与 buildOrder 同源——实收已填时忽略售价框，
+//   否则逐行毛利 lines 按旧售价虚高（顶层利润对、付费档明细错）。
+const iLook = J.indexOf('lookup(id) {');
+const lookBody = iLook >= 0 ? J.slice(iLook, J.indexOf('async onCalc', iLook)) : '';
+ok('🔴 R926s lookup 实收优先（售价不覆盖成本卡价）',
+  /prm\.actual_receipt_yuan\s*\?\s*0/.test(lookBody) && /listed_price_yuan/.test(lookBody),
+  'lookup 内判实收优先');
+ok('反恒真：lookup 不含实收优先 ⇒ 判据不通过',
+  !(/prm\.actual_receipt_yuan\s*\?\s*0/.test("const lp = Math.round(listed_price_yuan);")));
+
 console.log('\n===== 结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);
