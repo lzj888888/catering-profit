@@ -128,6 +128,19 @@ ok('D-⑥ 折叠块 key `tkFixHint` 已登记进 check_hint_fold 的 takeaway.ke
 ok('D-⑦ wxml 里确实用了 tkFixHint 且 data-key 无重复',
   (W.match(/data-key="tkFixHint"/g) || []).length === 1);
 
+// 🔴 R926r：结果条(importDone)里不得有「查看单品毛利」假出口——R919 后四象限只看堂食，
+//   会把外卖老板带去看旧测试菜（真机报障）。315 行的 goClearBills(去清除)是正当的，不在结果条内。
+{
+  const iDone = W.indexOf('wx:if="{{importDone}}"');
+  // 结果条内有多个嵌套 </view>（ok-title/muted/warn），要切到 dismissDone 之后才算整块结束，
+  // 不能只找第一个 </view>（那样会漏掉块尾的按钮 ⇒ 判据假绿，已实测）。
+  const iDismiss = W.indexOf('bindtap="dismissDone"', iDone);
+  const doneSeg = (iDone >= 0 && iDismiss >= 0) ? W.slice(iDone, iDismiss + 120) : '';
+  ok('D-⑧ 🔴 导入结果条内无「查看单品毛利」假出口（只清非结果条的清除按钮）',
+    iDone >= 0 && doneSeg.indexOf('goDishReview') < 0 && W.indexOf('bindtap="goDishReview"') >= 0,
+    '结果条内无假按钮 + 清除按钮仍在');
+}
+
 console.log('\n== E · 页面 t:{} 登记齐全（漏登记 = 真机静默空白，本仓红线）==');
 ['packNote', 'dishPriceNote', 'commissionRatePh', 'commissionMinPh', 'commissionFixedPh',
   'packFeePh', 'deliveryCustomerPh', 'importClearFixTitle', 'importClearFixBody', 'goClearBills']

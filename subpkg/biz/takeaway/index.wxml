@@ -485,15 +485,17 @@
     </view>
     <view class="muted" wx:elif="{{!importDone}}">{{t.importEmpty}}</view>
     <view wx:else></view>
-    <!-- P0#8：导入成功结果条（常驻，给老板明确下一步 —— 看单品毛利 / 去对账） -->
+    <!-- 🔴 R926r：导入成功结果条——删掉「查看单品毛利」假出口。
+         根因：R919 已把外卖榜从堂食四象限移除（takeaway 恒 null、只读 dine_in），
+         这个按钮却仍把老板送去那页 → 只见旧堂食测试菜、以为导入没用（李老师 12-15 真机报障）。
+         三家会诊一致：外卖销量表算不了每单利润、无平台给不了的增量价值 ⇒ 不再给这个假结论。
+         导入结果就是"导了多少行"，要算单请在「外卖每单赚多少」手填实收。 -->
     <view class="card2 ok-bar" wx:if="{{importDone}}">
       <view class="ok-title">{{t.importSuccess}}</view>
       <view class="muted">{{importDoneText}}</view>
       <!-- 🔴 R586：后端报「有组旧记录没清干净」时必须让人看见 —— 新数据是对的，
            但残留旧行会让毛利偏高。空串 ⇒ 不渲染（不假报"一切正常"）。 -->
       <view class="warn" wx:if="{{importPruneWarnText}}">{{importPruneWarnText}}</view>
-      <!-- 🔴 R912b：原「去对账」按钮已删（对账页整页下线），见 review/DECISION_2026-12-11_不做采购耗用对照.md -->
-      <button class="btn ghost" bindtap="goDishReview">{{t.goDishReview}}</button>
       <button class="btn ghost btn-block" bindtap="dismissDone">{{t.importGoLater}}</button>
     </view>
   </block>
