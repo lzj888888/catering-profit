@@ -377,6 +377,18 @@ check('6-⑭ 反恒真：按钮在网格之前 / 缺失 ⇒ 判据必须不通�
   judgeActBelowGrid('<view class="quad-scope-act" bindtap="goFillCategory"></view>\n<view class="quad-grid">') === false
   && judgeActBelowGrid('<view class="quad-grid"></view>') === false);
 
+// 🔴 R926i（李老师真机图：22 条账单每条一个清除、全部清除压在最底 ⇒ 要滚到底）：
+//   两个动作提到账单区顶部；明细默认收起（几百条也不用翻页）。
+check('6-㉗ 🔴 全部清除在账单明细之前（不用滚到底）',
+  wxmlNoCmt.indexOf('onClearAllBills') >= 0
+  && wxmlNoCmt.indexOf('onClearAllBills') < wxmlNoCmt.indexOf('wx:for="{{bills}}"'));
+check('6-㉘ 🔴 账单明细默认收起（billsOpen 初值 false + 展开开关 + wx:if 带 billsOpen）',
+  /billsOpen:[ ]*false/.test(rd('pages/m3/dishreview/index.js'))
+  && wxmlNoCmt.indexOf('bindtap="toggleBillsList"') >= 0
+  && wxmlNoCmt.indexOf('wx:if="{{bills.length && billsOpen}}"') >= 0);
+check('6-㉙ 单条按钮写「清这条」，不与「全部清除」混淆',
+  wxmlNoCmt.indexOf('reviewBillsClearOne') >= 0);
+
 // 🔴 R926g（李老师 4 张真机图）：① 200 多道菜时每道下面重复同一句象限建议 ⇒ 去重；
 //   ② 底部「导入新销量表」点了没反应 ⇒ 真因是按钮在页底、展开内容在页顶，需滚动锚点。
 check('6-㉔ 🔴 速查表逐行不再重复象限建议（同一句只在四象限格子出现一次）',
@@ -398,8 +410,12 @@ check('6-⑳ 🔴 首屏二选一大卡（导入新销量表 / 看上次分析�
   && wxmlNoCmt.indexOf('bindtap="goImport"') >= 0
   && wxmlNoCmt.indexOf('bindtap="onShowResults"') >= 0,
   nChoiceCards + ' 张卡');
+// ⚠️ R926i：判据收紧到**二选一区块**——原来扫整份 wxml，
+//   账单区现在也用 `reviewBillsCountUnit` 显示条数（正当用途）⇒ 整份扫会误红。
+const iCho = wxmlNoCmt.indexOf('class="choice-row"');
+const choiceSeg = iCho >= 0 ? wxmlNoCmt.slice(iCho, iCho + 700) : '';
 check('6-㉑ 二选一入口不再写「覆盖同期」（覆盖只在提交冲突弹窗里说）',
-  wxmlNoCmt.indexOf('reviewImportBtn') < 0 && wxmlNoCmt.indexOf('reviewBillsCountUnit') < 0);
+  choiceSeg.indexOf('reviewImportBtn') < 0 && choiceSeg.indexOf('reviewBillsCountUnit') < 0);
 check('6-㉒ 结果页可回到二选一（换一批数据重新导）',
   wxmlNoCmt.indexOf('bindtap="onBackToChoice"') >= 0
   && /onBackToChoice\(\)[ ]*\{/.test(rd('pages/m3/dishreview/index.js')));

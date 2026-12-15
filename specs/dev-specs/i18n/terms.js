@@ -3722,6 +3722,10 @@ const TERMS = {
     reviewBillsCleared: '已清除',
     reviewBillsClear: '清除',
     reviewBillsClearAll: '全部清除',
+    // R926i：明细默认收起，顶部留条数 + 两个动作
+    reviewBillsToggle: '展开明细',
+    reviewBillsHide: '收起明细',
+    reviewBillsClearOne: '清这条',
     reviewBillsClearConfirm: '确定清除这条账单？清除后本月的菜品毛利复盘将不再统计它（数据仍保留，可追溯）。',
     reviewBillsClearAllConfirm: '确定清除**全部**已导入账单？清除后复盘将变为空，请谨慎操作。',
     reviewBillsClearedToast: '已清除',

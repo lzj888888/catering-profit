@@ -395,9 +395,18 @@
         <button class="btn-small ghost" bindtap="toggleMenuImport">{{menuImportOpen ? t.reviewMoreClose : t.reviewImportNew}}</button>
       </view>
 
+      <!-- 🔴 R926i（李老师真机图：22 条账单每条一个"清除"，"全部清除"压在最底要滚到底）：
+           两个动作提到**顶部**，条数也直说；明细默认收起，点开才逐条列。
+           几百条账单也一样：顶部始终能清、能导，不必翻页。 -->
+      <view class="bills-actions" wx:if="{{bills.length}}">
+        <text class="bills-count">{{bills.length}}{{t.reviewBillsCountUnit}}</text>
+        <button class="btn-small ghost" bindtap="toggleBillsList">{{billsOpen ? t.reviewBillsHide : t.reviewBillsToggle}}</button>
+        <button class="btn-small ghost bills-clear-all" bindtap="onClearAllBills" disabled="{{clearing}}">{{t.reviewBillsClearAll}}</button>
+      </view>
+
       <view class="muted" wx:if="{{!bills.length}}">{{t.reviewBillsEmpty}}</view>
 
-      <block wx:if="{{bills.length}}">
+      <block wx:if="{{bills.length && billsOpen}}">
         <view class="row" wx:for="{{bills}}" wx:key="bill_id">
           <view class="c-name">
             <text>{{item.platformText}}</text>
@@ -406,10 +415,7 @@
             <text class="zero" wx:if="{{item.cleared}}">{{t.reviewBillsCleared}}</text>
           </view>
           <button class="btn-small ghost" wx:if="{{!item.cleared}}"
-                  data-idx="{{index}}" bindtap="onClearBill" disabled="{{clearing}}">{{t.reviewBillsClear}}</button>
-        </view>
-        <view class="field-save">
-          <button class="btn-small ghost" bindtap="onClearAllBills" disabled="{{clearing}}">{{t.reviewBillsClearAll}}</button>
+                  data-idx="{{index}}" bindtap="onClearBill" disabled="{{clearing}}">{{t.reviewBillsClearOne}}</button>
         </view>
       </block>
     </view>

@@ -281,6 +281,9 @@ Page({
       reviewBillsCleared: TERMS.card.reviewBillsCleared,
       reviewBillsClear: TERMS.card.reviewBillsClear,
       reviewBillsClearAll: TERMS.card.reviewBillsClearAll,
+      reviewBillsToggle: TERMS.card.reviewBillsToggle,
+      reviewBillsHide: TERMS.card.reviewBillsHide,
+      reviewBillsClearOne: TERMS.card.reviewBillsClearOne,
       // 🔴 R707：销量导入入口从 M3 挪到本页（本页是本仓唯一吃「菜品级销量」的分析页）
       reviewNoBillTitle: TERMS.card.reviewNoBillTitle,
       reviewNoBillDesc: TERMS.card.reviewNoBillDesc,
@@ -352,6 +355,9 @@ Page({
     //   覆盖率 / 自助餐 / 阈值 / 已关联 / 账单 只是**折层级，不删**（守 R264/R272/R255/R252）。
     moreOpen: false,
     dataOpen: false,
+    // 🔴 R926i（李老师真机图：22 条账单每条一个"清除"、全部清除压在最底 ⇒ 要滚到底）：
+    //   明细默认收起，顶部只留 条数 + 两个动作；点"展开明细"才逐条列。
+    billsOpen: false,
     // 🔴 R887c：纯口径说明默认收起（折层级不删；错账/合规/操作提示不进这里）
     noteOpen: false,
     // 🔴 R874/R877：全量速查表默认收起、外卖榜默认收起（保留数据与导入通道，只折层级）
@@ -1748,6 +1754,9 @@ Page({
   },
   // ⚠️ 兼容旧深链/守卫：goImport 不再跳走，改为就地展开（R913i）
   goImport() { this.setData({ menuImportOpen: true }); },
+
+  // 🔴 R926i：账单明细默认收起 —— 22 条（或 200 条）不必逐条刷屏
+  toggleBillsList() { this.setData({ billsOpen: !this.data.billsOpen }); },
 
   // 全部清除（二次确认 → clearSalesBills({all,confirm_all}) ）
   onClearAllBills() {

@@ -172,6 +172,10 @@
 .qt-num { width: 19%; text-align: right; }
 /* 🔴 R926g：速查表建议去重 —— 只留一次"话在哪看" */
 .qt-hint-once { margin: 8rpx 0 12rpx; font-size: 28rpx; line-height: 1.5; color: #776C5E; }
+/* 🔴 R926i：账单区顶部动作条（清除不用滚到底） */
+.bills-actions { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; margin: 12rpx 0; }
+.bills-count { font-size: 28rpx; color: #2C2C2A; margin-right: auto; }
+.bills-clear-all { color: #8A3B2E; }
 .qt-action { width: 100%; margin-top: 6rpx; color: #776C5E; line-height: 1.4; }
 .qt-star { color: #3B6D11; }
 .qt-traffic { color: #BA7517; }
