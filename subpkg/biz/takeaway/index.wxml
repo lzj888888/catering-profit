@@ -10,7 +10,8 @@
   <!-- 🔴 R889：默认落点是本 tab，说明卡在另一个 tab 等于没写 ⇒ 本 tab 顶部一行平铺短提示
        （12 字 <18 分层线，不新增折叠键；「批量导销量，去『销量导入』」双裁采纳豆包版）。 -->
   <view class="hint">{{t.tabCalcHintLine}}</view>
-  <view class="base-note">{{t.commissionBaseNote}}</view>
+  <!-- 🔴 R926n：原首屏这行「佣金按商品总价算、不含打包费」已挪进下方「费用明细」折叠区
+       （R926m 起佣金默认不填，首屏讲它 = 噪声）。 -->
 
   <!-- 本单菜品 -->
   <view class="sec">{{t.dishTitle}}</view>
@@ -65,6 +66,7 @@
     </view>
     <view class="more-body" wx:if="{{paramsOpen}}">
   <view class="sec">{{t.paramsTitle}}</view>
+  <view class="base-note">{{t.commissionBaseNote}}</view>
   <view class="field">
     <text class="lbl">{{t.commissionMode}}</text>
     <radio-group class="mode-group" bindchange="onCommissionMode">

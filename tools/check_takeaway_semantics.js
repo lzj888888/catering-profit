@@ -79,8 +79,11 @@ ok('A-⑤ `包材` 与 `打包费` 去掉括注后不是同一个词（否则等
   TK.packTitle + ' / ' + TK.packFee);
 
 // 跨区指路：包材区与打包费隔了几屏，成本侧必须指向收入侧
-ok('A-⑥ `packNote` 明确把「打包费」指到「平台参数」区（跨区，必须指路）',
-  !!TK.packNote && TK.packNote.indexOf('打包费') >= 0 && TK.packNote.indexOf('平台参数') >= 0,
+// 🔴 R926n：原判据钉死"平台参数"字面；R926m 已改名"费用明细" ⇒ 判据跟着改认新名，
+//   语义不变（必须指向顾客付打包费的那一区），不反过来改文案迁就旧判据。
+ok('A-⑥ `packNote` 明确把「打包费」指到「费用明细」区（跨区，必须指路）',
+  !!TK.packNote && TK.packNote.indexOf('打包费') >= 0
+  && (TK.packNote.indexOf('费用明细') >= 0 || TK.packNote.indexOf('平台参数') >= 0),
   TK.packNote);
 ok('A-⑦ `packNote` 真的渲染到页面上（不是只写在 terms 里）',
   W.indexOf('{{t.packNote}}') >= 0);

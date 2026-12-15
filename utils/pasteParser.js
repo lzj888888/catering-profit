@@ -83,6 +83,11 @@ function normDate(cell) {
   if (!s) return '';
   // 支持 YYYY-MM-DD / YYYY/MM/DD / YYYY-M-D
   let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  // 🔴 R926n：补**紧凑 8 位** `20260910` —— 美团《商品销量》表的真实默认格式。
+  //   云端 importSalesBill/service.js:855-888（R245 P8）早已支持，但前端粘贴预览不认 ⇒
+  //   真实美团表贴进来 10 行全被判"日期无法识别"，老板根本走不到"确认导入"（云端本来能导）。
+  //   ⚠️ 必须与云端同源：后跟非数字或直接结束 ⇒ 7 位/9 位不认（防 202609101 被截断成 20260910）。
+  if (!m) m = s.match(/^(\d{4})(\d{2})(\d{2})(?:\D|$)/);
   if (m) {
     const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
