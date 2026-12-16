@@ -179,6 +179,8 @@
 .total-line { font-weight: 600; }
 /* R926ak：实时合计行固定占位，输入时不因该行出现/消失推动下方内容（防抖） */
 .total-slot { min-height: 40rpx; }
+/* R926ak：开店要投多少——合计置顶大字（沿用墨蓝主色，不另造色板） */
+.startup-total { font-size: 56rpx; font-weight: 800; color: #1e3a5f; line-height: 1.25; margin: 4rpx 0 6rpx; }
 /* ===== R234 · 「寻找铺面」Tab：行规自动带出条（房租率来自云端 BANDS，**不是用户填的**）=====
    设计意图：这行不是输入框，是"告知"。把百分比放大到标题级字号，让它像一句结论而非一个参数。 */
 .auto-band { display: flex; align-items: baseline; flex-wrap: wrap; padding: 14rpx 0 4rpx; }

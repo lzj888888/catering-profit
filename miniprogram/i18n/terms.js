@@ -1267,6 +1267,25 @@ const TERMS = {
     //   读起来含糊；现在**标签本身直接做折叠标题**（「你选的是通用业态 ▸」「填不准也没关系 ▸」），
     //   一行读完，不再出现"标签 / 看说明"两行。
 
+    // 🔴 R926ak：开店要投多少（含押金/预付/首批/开办/备用金）—— 口径见 ANS_...R926ak
+    startupTitle: '开店要投多少',
+    startupSub: '含押金、预付租金、备用金（一次性要准备的钱）',
+    startupBuild: '建店投入（装修/设备/加盟/转让）',
+    startupDeposit: '押金/保证金',
+    startupPrepay: '预付租金',
+    startupStock: '首批货款/物料',
+    startupOpening: '开办/不可预见',
+    startupReserve: '备用金',
+    startupAmort: '其中每月摊销',
+    startupNote: '押金/保证金可退、不摊销；回本月数按建店投入（不含押金/预付/备用金）算。',
+    startupDepositMonths: '押金月数',
+    startupPrepayMonths: '预付月数',
+    startupReserveMonths: '备用金月数',
+    startupMonthUnit: '个月',
+    startupStockPh: '没有就留空',
+    startupOpeningPh: '选填',
+    startupOpeningNote: '证照、消防、开业营销、不可预见等；只提示不自动算，填了才计入合计。',
+    startupReserveNote: '按 3 个月固定支出估（房租+人工+水电+管理费）；可改 0/3/6 个月。',
     secStore: '① 门店情况',
     secDeduct: '④ 平台抽成（外卖 / 团购）',
     secGoal: '⑥ 想赚多少',

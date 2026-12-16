@@ -38,6 +38,50 @@
     <button class="btn-small ghost draft-btn" bindtap="onClearDraft">{{t.clearDraft}}</button>
   </view>
 
+  <!-- R926ak：开店要投多少（合计置顶；含押金/预付/首批/开办/备用金） -->
+  <view class="card2">
+    <view class="sec">{{t.startupTitle}}</view>
+    <view class="startup-total">{{t.cur}}{{startup.total}}</view>
+    <view class="row-note">{{t.startupSub}}</view>
+    <view class="row-note">{{t.startupBuild}} {{t.cur}}{{startup.build}} · {{t.startupDeposit}} {{t.cur}}{{startup.deposit}} · {{t.startupPrepay}} {{t.cur}}{{startup.prepay}}</view>
+    <view class="row-note">{{t.startupStock}} {{t.cur}}{{startup.stock}} · {{t.startupOpening}} {{t.cur}}{{startup.opening}} · {{t.startupReserve}} {{t.cur}}{{startup.reserve}}</view>
+    <view class="sel-row">
+      <text class="sel-lbl">{{t.startupDepositMonths}}</text>
+      <picker class="sel-pk" range="{{depositMonthOptions}}" value="{{depositMonthIdx}}" bindchange="onDepositMonth">
+        <view class="sel-val">{{depositMonthOptions[depositMonthIdx]}}{{t.startupMonthUnit}} ▾</view>
+      </picker>
+    </view>
+    <view class="sel-row">
+      <text class="sel-lbl">{{t.startupPrepayMonths}}</text>
+      <picker class="sel-pk" range="{{prepayMonthOptions}}" value="{{prepayMonthIdx}}" bindchange="onPrepayMonth">
+        <view class="sel-val">{{prepayMonthOptions[prepayMonthIdx]}}{{t.startupMonthUnit}} ▾</view>
+      </picker>
+    </view>
+    <view class="row">
+      <text class="row-name">{{t.startupStock}}</text>
+      <view class="row-in-wrap">
+        <input class="row-in" type="digit" value="{{stockYuan}}" bindinput="onStock" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.startupStockPh}}" />
+        <text class="row-unit">{{t.yuanUnit}}</text>
+      </view>
+    </view>
+    <view class="row">
+      <text class="row-name">{{t.startupOpening}}</text>
+      <view class="row-in-wrap">
+        <input class="row-in" type="digit" value="{{openingYuan}}" bindinput="onOpening" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.startupOpeningPh}}" />
+        <text class="row-unit">{{t.yuanUnit}}</text>
+      </view>
+    </view>
+    <view class="row-note">{{t.startupOpeningNote}}</view>
+    <view class="sel-row">
+      <text class="sel-lbl">{{t.startupReserveMonths}}</text>
+      <picker class="sel-pk" range="{{reserveMonthOptions}}" value="{{reserveMonthIdx}}" bindchange="onReserveMonth">
+        <view class="sel-val">{{reserveMonthOptions[reserveMonthIdx]}}{{t.startupMonthUnit}} ▾</view>
+      </picker>
+    </view>
+    <view class="row-note">{{t.startupReserveNote}}</view>
+    <view class="row-note">{{t.startupAmort}} {{t.cur}}{{startup.amort}} · {{t.startupNote}}</view>
+  </view>
+
   <!-- ① 门店情况：我开什么店 / 多大 / 在哪 —— 这一组决定后面用的行业参考带 -->
   <view class="card2">
     <view class="sec">{{t.secStore}}</view>

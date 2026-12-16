@@ -136,6 +136,25 @@ Page({
       secBuild: M.secBuild,
       secFixed: M.secFixed,
       secMargin: M.secMargin,
+      // R926ak：开店要投多少卡（键必须在 t 里，否则 page-terms 判静默空白）
+      startupTitle: M.startupTitle,
+      startupSub: M.startupSub,
+      startupBuild: M.startupBuild,
+      startupDeposit: M.startupDeposit,
+      startupPrepay: M.startupPrepay,
+      startupStock: M.startupStock,
+      startupOpening: M.startupOpening,
+      startupReserve: M.startupReserve,
+      startupAmort: M.startupAmort,
+      startupNote: M.startupNote,
+      startupDepositMonths: M.startupDepositMonths,
+      startupPrepayMonths: M.startupPrepayMonths,
+      startupReserveMonths: M.startupReserveMonths,
+      startupMonthUnit: M.startupMonthUnit,
+      startupStockPh: M.startupStockPh,
+      startupOpeningPh: M.startupOpeningPh,
+      startupOpeningNote: M.startupOpeningNote,
+      startupReserveNote: M.startupReserveNote,
       // 🔴 R522：输入区六段重排新增的三个卡标题（漏映射 ⇒ t.xxx=undefined ⇒ 卡标题整行空白）
       secStore: M.secStore,
       secDeduct: M.secDeduct,
@@ -461,6 +480,11 @@ Page({
     ],
     // 🔴 R296b：`varRows`（④「跟营业额挂钩的费用」明细）**整块删除** —— 挂钩费率改由
     //   「渠道佣金」卡（各渠道占比 × 抽点）自动算，见 `recomputeChannel` + `buildPresetParam`。
+    // R926ak：开店要投多少（押金/预付/首批/开办/备用金）；押一付三默认、月数可改。
+    startup: { total: '0', build: '0', deposit: '0', prepay: '0', stock: '0', opening: '0', reserve: '0', amort: '0', hasAny: false },
+    depositMonthOptions: [1, 2, 3], prepayMonthOptions: [1, 3, 6], reserveMonthOptions: [0, 3, 6],
+    depositMonthIdx: 0, prepayMonthIdx: 1, reserveMonthIdx: 1,
+    stockYuan: '', openingYuan: '',
     marginPct: 65,
     // 🔴 R549 毛利率口径：'dish'=只算菜品（④ 照常扣，默认零回归）/ 'net'=已扣平台抽成
     //   （④ 收起且**不再进 var_items**）。引擎=固定成本÷(毛利率−渠道费率−杂支)，毛利率必须不含抽成；
@@ -787,6 +811,12 @@ Page({
         otherPctNum: this.data.otherPctNum,
         avgPriceYuan: this.data.avgPriceYuan,
         initialInvestYuan: this.data.initialInvestYuan,
+        // R926ak：开店要投多少相关输入（押金/预付/备用金月数、首批货款、开办/不可预见）
+        depositMonthIdx: this.data.depositMonthIdx,
+        prepayMonthIdx: this.data.prepayMonthIdx,
+        reserveMonthIdx: this.data.reserveMonthIdx,
+        stockYuan: this.data.stockYuan,
+        openingYuan: this.data.openingYuan,
         areaNum: this.data.areaNum,
         // 🔴 R546：渠道参数进草稿 —— 原来 `channel` **整块不存**，老板填了抽成/折扣、
         //   退出重进全丢、静默回默认值（与 R443 修过的「半份草稿」同族病）。
@@ -852,6 +882,12 @@ Page({
       'fieldTouched.otherPct': d.otherPctNum !== undefined ? true : this.data.fieldTouched.otherPct,
       avgPriceYuan: d.avgPriceYuan !== undefined ? d.avgPriceYuan : this.data.avgPriceYuan,
       initialInvestYuan: d.initialInvestYuan !== undefined ? d.initialInvestYuan : this.data.initialInvestYuan,
+      // R926ak：开店要投多少字段（老草稿没有 → 用当前默认）
+      depositMonthIdx: d.depositMonthIdx !== undefined ? d.depositMonthIdx : this.data.depositMonthIdx,
+      prepayMonthIdx: d.prepayMonthIdx !== undefined ? d.prepayMonthIdx : this.data.prepayMonthIdx,
+      reserveMonthIdx: d.reserveMonthIdx !== undefined ? d.reserveMonthIdx : this.data.reserveMonthIdx,
+      stockYuan: d.stockYuan !== undefined ? d.stockYuan : this.data.stockYuan,
+      openingYuan: d.openingYuan !== undefined ? d.openingYuan : this.data.openingYuan,
       areaNum: d.areaNum !== undefined ? d.areaNum : this.data.areaNum,
       // 🔴 R549：老草稿没这字段 ⇒ 默认 'dish'（既有行为，老数据不受影响）
       marginScope: d.marginScope === 'net' ? 'net' : 'dish',
@@ -937,6 +973,13 @@ Page({
     this.setData({ buildRows: rows });
     this.scheduleCalc();
   },
+
+  // ===== R926ak · 开店要投多少（押金/预付/首批/开办/备用金） =====
+  onDepositMonth(e) { this.setData({ depositMonthIdx: Number(e.detail.value) || 0 }); this.scheduleCalc(); },
+  onPrepayMonth(e) { this.setData({ prepayMonthIdx: Number(e.detail.value) || 0 }); this.scheduleCalc(); },
+  onReserveMonth(e) { this.setData({ reserveMonthIdx: Number(e.detail.value) || 0 }); this.scheduleCalc(); },
+  onStock(e) { this.setData({ stockYuan: e.detail.value }); this.scheduleCalc(); },
+  onOpening(e) { this.setData({ openingYuan: e.detail.value }); this.scheduleCalc(); },
 
   // ===== 每月固定 =====
   // 🔴 R296 拍1：`onFixedYuan` / `onAddFixed` / `onDelFixed` 三 handler **随明细表一并删除**
@@ -1207,6 +1250,8 @@ Page({
     this.refreshFeeAmt();
     // R443：输入区同步「每月固定支出合计」—— 老板边填边自查，不用滚到结果区
     this.refreshFixedPreview();
+    // R926ak：同步「开店要投多少」合计（不依赖固定支出是否填全，单独调一次）
+    this.refreshStartupSummary();
     // R443：顶部「还差哪几格」—— 只提示三项影响最大的，全填完自动消失
     this.refreshMissing();
     // R414（队列 #25）：先体检金额框，再走防抖计算（体检本身零成本，不触发云端）
@@ -1223,7 +1268,9 @@ Page({
    */
   checkAmountInputs() {
     const KEYS = ['rentYuan', 'laborTotalYuan', 'waterYuan', 'electricYuan', 'energyYuan', 'gasYuan',
-      'manageYuan', 'targetYuan', 'expectYuan', 'avgPriceYuan', 'initialInvestYuan'];
+      'manageYuan', 'targetYuan', 'expectYuan', 'avgPriceYuan', 'initialInvestYuan',
+      // R926ak：开店要投多少的两个手填金额也纳入体检
+      'stockYuan', 'openingYuan'];
     const fields = {};
     for (let i = 0; i < KEYS.length; i++) fields[KEYS[i]] = this.data[KEYS[i]];
     const bad = AmountInput.findUnreadable(fields);
@@ -1241,6 +1288,7 @@ Page({
    */
   async onCalc(isFirst) {
     if (this._timer) { clearTimeout(this._timer); this._timer = null; }
+    this.refreshStartupSummary();
     // 🔴 R296：**统一走 `buildPresetParam` 装配器**（预设态与"未选预设"共用同一套 L1/L2/L3 输入）。
     //   为什么删掉原「未选预设」的 legacy 分支（它直接读被删的 `fixedRows`）：两条路装配口径不一；
     //   `buildPresetParam` 对空 presetKey 内部回落 'other' 通用预设 ⇒ 两条路合一，
@@ -1971,6 +2019,48 @@ Page({
     }
     const txt = sum > 0 ? ('≈ ' + MoneyFmt.groupDigits(sum) + ' ' + (this.data.t.feeAmtUnit || '')) : '';
     if (txt !== this.data.fixedPreviewText) this.setData({ fixedPreviewText: txt });
+    this.refreshStartupSummary();
+  },
+
+  // R926ak：开店要投多少 —— 只做展示（不改引擎口径）：
+  //   合计 = 建店投入(可摊) + 押金 + 预付租金 + 首批货款 + 开办/不可预见 + 备用金。
+  //   押金/预付由月租金×月数（押一付三默认，可改）；备用金=月固定支出×月数（默认3，可改0/6）。
+  //   回本月数仍由引擎按建店投入（不含押金/预付/备用金）算，不改动。
+  refreshStartupSummary() {
+    const d = this.data;
+    const num = (v) => {
+      const n = Number(String(v == null ? '' : v).replace(/,/g, '').trim());
+      return isFinite(n) && n > 0 ? n : 0;
+    };
+    let build = 0; let amort = 0;
+    (d.buildRows || []).forEach((r) => {
+      const v = num(r.yuan);
+      build += v;
+      const y = Number(r.years) || 0;
+      if (y > 0) amort += v / (y * 12);
+    });
+    const rent = num(d.rentYuan);
+    const depM = Number((d.depositMonthOptions || [1])[d.depositMonthIdx]) || 0;
+    const preM = Number((d.prepayMonthOptions || [3])[d.prepayMonthIdx]) || 0;
+    const resM = Number((d.reserveMonthOptions || [3])[d.reserveMonthIdx]) || 0;
+    const deposit = rent * depM;
+    const prepay = rent * preM;
+    const stock = num(d.stockYuan);
+    const opening = num(d.openingYuan);
+    const labor = num(d.laborTotalYuan);
+    const energy = d.energyMerged ? num(d.energyYuan) : (num(d.waterYuan) + num(d.electricYuan));
+    const gas = num(d.gasYuan);
+    const manage = num(d.manageYuan);
+    const fixed = rent + labor + energy + gas + manage;
+    const reserve = fixed * resM;
+    const total = build + deposit + prepay + stock + opening + reserve;
+    const fmt = (v) => MoneyFmt.groupDigits(Math.round(v));
+    const next = {
+      total: fmt(total), build: fmt(build), deposit: fmt(deposit), prepay: fmt(prepay),
+      stock: fmt(stock), opening: fmt(opening), reserve: fmt(reserve), amort: fmt(amort),
+      hasAny: total > 0,
+    };
+    if (JSON.stringify(next) !== JSON.stringify(d.startup || {})) this.setData({ startup: next });
   },
 
   // 🔴 R443：顶部一行「还差哪几格」——只报对保本影响最大的三项（房租 / 人工 / 水电气），
