@@ -1,0 +1,212 @@
+{
+  "anchor": {
+    "build_total_fen": 26200000,
+    "build_amort_monthly_fen": 610000,
+    "fixed_ex_amort_fen": 3300000,
+    "fixed_total_fen": 3910000,
+    "food_cost_pct": 40,
+    "platform_pct": 5,
+    "composite_var_rate_pct": 45,
+    "margin_rate_ratio": 0.55,
+    "red_alert": false,
+    "break_even_monthly_fen": 7109091,
+    "break_even_daily_fen": 236970,
+    "target_monthly_fen": 8927273,
+    "target_daily_fen": 297576,
+    "valid_days": 30,
+    "payback_months": 26.2,
+    "indicators_at_breakeven": [
+      {
+        "key": "grossMargin",
+        "pct": 60,
+        "lo": 60,
+        "hi": 66,
+        "level": "ok",
+        "redline": 55,
+        "redlineHit": false
+      },
+      {
+        "key": "rent",
+        "pct": 14.1,
+        "lo": 8,
+        "hi": 15,
+        "level": "ok",
+        "redline": 15,
+        "redlineHit": false
+      },
+      {
+        "key": "labor",
+        "pct": 28.1,
+        "lo": 16,
+        "hi": 20,
+        "level": "bad",
+        "redline": 20,
+        "redlineHit": true
+      },
+      {
+        "key": "energy",
+        "pct": 4.2,
+        "lo": 2,
+        "hi": 4,
+        "level": "warn",
+        "redline": null,
+        "redlineHit": false
+      },
+      {
+        "key": "manage",
+        "pct": null,
+        "lo": 4,
+        "hi": 8,
+        "level": "na",
+        "redline": null,
+        "redlineHit": false
+      },
+      {
+        "key": "mkt",
+        "pct": 5,
+        "lo": 3,
+        "hi": 8,
+        "level": "ok",
+        "redline": null,
+        "redlineHit": false
+      }
+    ],
+    "indicators_at_target": [
+      {
+        "key": "grossMargin",
+        "pct": 60,
+        "lo": 60,
+        "hi": 66,
+        "level": "ok",
+        "redline": 55,
+        "redlineHit": false
+      },
+      {
+        "key": "rent",
+        "pct": 11.2,
+        "lo": 8,
+        "hi": 15,
+        "level": "ok",
+        "redline": 15,
+        "redlineHit": false
+      },
+      {
+        "key": "labor",
+        "pct": 22.4,
+        "lo": 16,
+        "hi": 20,
+        "level": "warn",
+        "redline": 20,
+        "redlineHit": true
+      },
+      {
+        "key": "energy",
+        "pct": 3.4,
+        "lo": 2,
+        "hi": 4,
+        "level": "ok",
+        "redline": null,
+        "redlineHit": false
+      },
+      {
+        "key": "manage",
+        "pct": null,
+        "lo": 4,
+        "hi": 8,
+        "level": "na",
+        "redline": null,
+        "redlineHit": false
+      },
+      {
+        "key": "mkt",
+        "pct": 5,
+        "lo": 3,
+        "hi": 8,
+        "level": "ok",
+        "redline": null,
+        "redlineHit": false
+      }
+    ],
+    "bands_preview": [
+      {
+        "key": "grossMargin",
+        "dir": "gain",
+        "lo": 60,
+        "hi": 66,
+        "redline": 55
+      },
+      {
+        "key": "rent",
+        "dir": "cost",
+        "lo": 8,
+        "hi": 15,
+        "redline": 15
+      },
+      {
+        "key": "labor",
+        "dir": "cost",
+        "lo": 16,
+        "hi": 20,
+        "redline": 20
+      },
+      {
+        "key": "energy",
+        "dir": "cost",
+        "lo": 2,
+        "hi": 4,
+        "redline": null
+      },
+      {
+        "key": "manage",
+        "dir": "cost",
+        "lo": 4,
+        "hi": 8,
+        "redline": null
+      },
+      {
+        "key": "mkt",
+        "dir": "cost",
+        "lo": 3,
+        "hi": 8,
+        "redline": null
+      }
+    ],
+    "amount_preview": []
+  },
+  "cashMismatch": {
+    "fixedExAmortYuan": 33000,
+    "amortYuan": 6100,
+    "engine_break_even_yuan": 71090.91,
+    "cash_break_even_yuan": 60000,
+    "break_even_overstate_pct": 18.5,
+    "engine_target_monthly_yuan": 89272.73,
+    "cash_target_monthly_yuan": 78181.82,
+    "target_overstate_pct": 14.2,
+    "payback_months": 26.2,
+    "cash_payback_months": 16.3
+  },
+  "redAlert": {
+    "red_alert": true,
+    "break_even": null,
+    "payback": null
+  },
+  "targetZero": {
+    "payback": null,
+    "target_monthly": 7109091
+  },
+  "transferNoAmort": {
+    "validate_ok": true,
+    "amort": 0,
+    "build_total": 5000000,
+    "payback": 5
+  },
+  "savePlanYears0": {
+    "error": "INVALID_PARAM",
+    "msg": "param_json.build_items[0].years 必须是 1~20 的整数"
+  },
+  "precision": {
+    "cases": 3000,
+    "mismatches": 0,
+    "first": null
+  }
+}
