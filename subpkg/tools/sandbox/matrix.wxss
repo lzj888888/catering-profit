@@ -6,8 +6,8 @@
 /* 🔴🔴 R296c：本页原用全局 `.card`（`app.wxss` 给首页九宫格的 `width:48%`）⇒ 卡片只剩 48% 宽，
    卡片内 label 被右侧 min-width 200rpx 的输入挤到 ~1 字宽 ⇒ 一字一行（竖版）。
    ⇒ 改唯一类名 `.mcard`（wxml 同步改），断开与全局 `.card` 的耦合。 */
-.mcard { width: auto; margin: 0 0 20rpx 0; background: #FFFDF8; border-radius: 16rpx; padding: 24rpx; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.04); }
-.card-title { font-size: 28rpx; font-weight: 600; color: #3A332B; margin-bottom: 16rpx; }
+.mcard { width: auto; margin: 0 0 14rpx 0; background: #FFFDF8; border-radius: 16rpx; padding: 20rpx; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.04); }
+.card-title { font-size: 30rpx; font-weight: 600; color: #3A332B; margin-bottom: 12rpx; }
 /* 🔴🔴 R362：`.field/.label/.inp` 与全局同名 ⇒ 被 `app.wxss:33` 的 min-width 抬到 185px、
    `app.wxss:51` 的 `.inp`（卡片容器）撑高 ⇒ label 挤成 28px 宽 = 一字一行（竖排）。
    ⇒ 本页改用专属类名 `.mfield/.mlabel/.minp` 与全局断开。⚠️ 新增类名先 grep app.wxss 有无同名。 */
@@ -15,8 +15,8 @@
    ⚠️ 只收 padding：字号 28rpx（AD-G1 下限）、.minp 的 min-height/line-height（R615 裁字修复）
    与 .td 的 200rpx 列宽（R378 表头竖排修复）一律不动，回退任一都会重新踩真机坑。 */
 .mfield { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8rpx 0; }
-.mlabel { flex: 0 0 auto; white-space: nowrap; margin-right: 12rpx; font-size: 28rpx; color: #444; }
-.picker { background: #f2f3f7; padding: 14rpx 24rpx; border-radius: 10rpx; font-size: 28rpx; color: #2B2620; min-width: 200rpx; text-align: center; }
+.mlabel { flex: 0 0 auto; white-space: nowrap; margin-right: 10rpx; font-size: 30rpx; color: #3A332B; }
+.picker { background: #f2f3f7; padding: 12rpx 20rpx; border-radius: 10rpx; font-size: 30rpx; color: #2B2620; min-width: 200rpx; text-align: center; }
 /* 🔴 R615（2026-11-06 李老师真机反馈）：「点开场景矩阵测算，输入框小了一点，
      输入数字时数字上半部分丢失」。
    根因：`.minp` 原先只给了 padding/font-size，**没给 height / line-height / min-height**。
@@ -28,16 +28,16 @@
    同页 `.cash-inp`（height:64rpx / font-size:30rpx）是既有对照，那里没出现裁切。
    字号 28rpx 守 AD-G1；触控高度 ≥64rpx 靠 min-height 保证。 */
 .minp { background: #f2f3f7; padding: 10rpx 18rpx; border-radius: 10rpx;
-  font-size: 28rpx; line-height: 40rpx; min-height: 64rpx;
-  width: 220rpx; text-align: right; box-sizing: border-box; }
+  font-size: 30rpx; line-height: 40rpx; min-height: 64rpx;
+  width: 240rpx; text-align: right; box-sizing: border-box; }
 .dim-block { border-top: 1rpx solid #eee; padding-top: 16rpx; margin-top: 8rpx; }
-.dim-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
+.dim-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8rpx; }
 .dim-head text { font-size: 28rpx; font-weight: 600; color: #3A332B; }
 /* 🔴 R548：**必须显式给底色** —— `app.wxss:29` 有全局 `.add{background:#1e3a5f;color:#fff}`；
    本页原只改字色 ⇒ 墨蓝底+亮蓝字（"蓝底蓝色字不好看"）。浅蓝底 = 弱按钮（一屏 4 个不抢主按钮）。 */
 .add { font-size: 28rpx; color: #1e3a5f; background: #eef4ff; padding: 8rpx 20rpx; border-radius: 999rpx; }
-.dim-row { display: flex; align-items: center; margin-bottom: 12rpx; }
-.dim-inp { flex: 1; text-align: left; width: auto; }
+.dim-row { display: flex; align-items: center; margin-bottom: 8rpx; }
+.dim-inp { flex: 1; text-align: left; width: auto; font-size: 28rpx; }
 .del { font-size: 28rpx; color: #c0392b; margin-left: 16rpx; padding: 6rpx 12rpx; }
 .btn-primary { background: #1e3a5f; color: #fff; font-size: 32rpx; border-radius: 12rpx; margin: 12rpx 0 24rpx; }
 .btn-export { background: #1e8e5a; color: #fff; font-size: 30rpx; border-radius: 12rpx; margin-top: 20rpx; }
@@ -142,8 +142,8 @@
 .fb-val { font-size: 30rpx; font-weight: 600; color: #1a1a1a; }
 
 /* 🔴 R336：开店投入 4 项 —— 金额 + 年限同行，字号 ≥28rpx（AD-G1） */
-.bd-inp { width: 200rpx; }
-.yr-inp { width: 80rpx; margin-left: 12rpx; text-align: center; }
+.bd-inp { width: 232rpx; }
+.yr-inp { width: 84rpx; margin-left: 12rpx; text-align: center; }
 .yr-lb { font-size: 28rpx; color: #776C5E; margin-left: 8rpx; }
 .amort-row { justify-content: flex-start; padding: 4rpx 0 0; }
 .amort-chk { display: flex; align-items: center; }

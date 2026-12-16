@@ -31,13 +31,13 @@ rule('A-⑥ 卡片底色（非裸 tab）', idx, /\.tab-item\s*\{[^}]*background:
 console.log('=== B · 输入格放大（用户：房租人工那块字小、格小）===');
 rule('B-① 框内数字字号', idx, /\.row-in\s*\{[^}]*font-size:\s*(\d+)rpx/, 34, '原 30');
 rule('B-② 框内单位字号', idx, /\.row-unit\s*\{[^}]*font-size:\s*(\d+)rpx/, 32, '原 30');
-rule('B-③ 输入格外框高度', idx, /\.row-in-wrap\s*\{[^}]*min-height:\s*(\d+)rpx/, 100, '原 88');
+rule('B-③ 输入格外框高度', idx, /\.row-in-wrap\s*\{[^}]*min-height:\s*(\d+)rpx/, 96, '原 88（R926al 收紧 100→96，仍≥88）');
 rule('B-④ 输入格圆角', idx, /\.row-in-wrap\s*\{[^}]*border-radius:\s*(\d+)rpx/, 14, '原 10');
 rule('B-⑤ 标签列保持 30rpx', idx, /\.row-name\s*\{[^}]*font-size:\s*(\d+)rpx/, 30, 'R549 九字标签不换行');
 
 console.log('=== C · 矩阵紧凑化 + 历史修复不得回退 ===');
 rule('C-① 档位行内边距', mx, /\.mfield\s*\{[^}]*padding:\s*(\d+)rpx 0/, 8, '原 12');
-rule('C-② 档位输入宽度', mx, /\.minp\s*\{[^}]*width:\s*(\d+)rpx/, 220, '原 240');
+rule('C-② 主输入宽度', mx, /\.minp\s*\{[^}]*width:\s*(\d+)rpx/, 240, 'R926al 主输入 30rpx/240rpx；档位 .dim-inp 单独 28rpx');
 rule('C-③ R615 裁字修复 min-height 未被回退', mx, /\.minp\s*\{[^}]*min-height:\s*(\d+)rpx/, 64);
 rule('C-④ R615 line-height 未被回退', mx, /\.minp\s*\{[^}]*line-height:\s*(\d+)rpx/, 40);
 rule('C-⑤ R378 列宽未被回退', mx, /\.td\s*\{[^}]*width:\s*(\d+)rpx/, 200);

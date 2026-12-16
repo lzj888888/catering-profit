@@ -3,6 +3,9 @@
    ⚠️ 无障碍硬约束（selftest_ad_gates.js 真判据，非建议）：
      G1 字号一律 ≥28rpx · G2 min-height ≥88rpx 或恰为 20/40rpx 占位（本文件 88rpx + 40rpx） */
 
+/* R926al：整体收紧（李老师「松垮垮」）——只收卡片/行距，不缩字号；覆盖全局 .card2 的 24/16 */
+.container .card2 { padding: 20rpx; margin-bottom: 12rpx; }
+
 /* v1 遗留（结论行样式；v2 结果区改为表格化展示，保留以防其他引用） */
 .val-input { text-align: right; font-size: 32rpx; width: 280rpx; }
 .concl { font-size: 32rpx; font-weight: 700; color: #3A332B; margin-bottom: 20rpx; line-height: 1.6; }
@@ -30,7 +33,7 @@
 .tab-item.on .tab-sub { color: #dce8f5; }
 
 /* ===== 0 · 前提选择器（城市层级 / 经营类型）===== */
-.sel-row { display: flex; align-items: center; justify-content: space-between; min-height: 96rpx; border-bottom: 1rpx solid #F0E9DC; }
+.sel-row { display: flex; align-items: center; justify-content: space-between; min-height: 88rpx; border-bottom: 1rpx solid #F0E9DC; }
 .sel-lbl { font-size: 32rpx; color: #3A332B; }
 .sel-pk { flex: 0 0 auto; }
 .sel-val { font-size: 32rpx; color: #1e3a5f; font-weight: 600; padding: 10rpx 18rpx; background: #F3ECDF; border-radius: 10rpx; }
@@ -39,7 +42,7 @@
 .sel-val.readonly { color: #776C5E; background: #f7f9fc; font-weight: 400; }
 
 /* ===== 板块一级标题 ===== */
-.sec { position: relative; font-size: 40rpx; font-weight: 800; color: #1e3a5f; padding-left: 20rpx; margin: 8rpx 0 18rpx; line-height: 1.3; }
+.sec { position: relative; font-size: 40rpx; font-weight: 800; color: #1e3a5f; padding-left: 20rpx; margin: 4rpx 0 12rpx; line-height: 1.3; }
 .sec::before {
   content: '';
   position: absolute;
@@ -53,14 +56,14 @@
    放大到 32rpx 会换行挤压金额框——用户说的是「输入框里的字小」，只放大框内数字。 */
 .row-name { flex: 0 0 220rpx; font-size: 30rpx; color: #3A332B; }
 /* 🔴 R341：输入项的语义补答（≤18 字），对齐输入框左边界；字号 28rpx 满足 AD-G1 */
-.row-hint { font-size: 30rpx; color: #6B6157; padding: 0 0 10rpx 220rpx; line-height: 1.4; }
+.row-hint { font-size: 30rpx; color: #6B6157; padding: 0 0 6rpx 220rpx; line-height: 1.4; }
 /* 🔴 R926ai（李老师 2026-12-16 真机反馈「房租人工那些输入框字太小、格也太小」）：
    输入格 min-height 88→100rpx、圆角 10→14rpx、内边距 6/12→12/18rpx；
    框内数字 30→34rpx、单位 30→32rpx。全部 ≥AD-G1，触控 ≥88rpx，不撞门禁。 */
 .row-in-wrap {
   flex: 1 1 auto; display: flex; align-items: center; box-sizing: border-box;
-  border: 1rpx solid #dfe5ec; border-radius: 14rpx; padding: 12rpx 18rpx; background: #FFFDF8;
-  margin-right: 12rpx; min-height: 100rpx;
+  border: 1rpx solid #dfe5ec; border-radius: 14rpx; padding: 10rpx 16rpx; background: #FFFDF8;
+  margin-right: 12rpx; min-height: 96rpx;
 }
 /* 🔴 R543（李老师 2026-10-27）：「输个 5 万只出来 5000」——
    年限框原固定 168rpx（只放「5 年」两个字），把金额框挤到 200rpx 出头；金额又是右对齐 ⇒
@@ -174,7 +177,7 @@
 .rw .row-in { min-width: 150rpx; }
 .rw .row-in-wrap.yr .row-in { min-width: 0; }
 .rw .row-del { font-size: 28rpx; padding-left: 4rpx; }
-.row-note { font-size: 30rpx; color: #6B6157; line-height: 1.4; padding: 0 0 12rpx; }
+.row-note { font-size: 30rpx; color: #6B6157; line-height: 1.4; padding: 0 0 8rpx; }
 /* R443：输入区「每月固定支出合计」——只加粗，不另造配色（避免与页面既有色板打架） */
 .total-line { font-weight: 600; }
 /* R926ak：实时合计行固定占位，输入时不因该行出现/消失推动下方内容（防抖） */

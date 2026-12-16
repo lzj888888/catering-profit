@@ -150,6 +150,8 @@ Page({
       rentPctNote: M.rentPctNote,
       payback: M.payback,
       matrixPaybackHint: M.matrixPaybackHint,
+      paybackNeedBuild: M.paybackNeedBuild,
+      paybackNeedTarget: M.paybackNeedTarget,
       unfeasible: M.unfeasible,
       colBreakMonthly: M.colBreakMonthly,
       colBreakDaily: M.colBreakDaily,

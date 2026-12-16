@@ -275,7 +275,7 @@
             <text class="td">{{item.targetMonthly!=null?item.targetMonthly:'—'}}</text>
             <text class="td" wx:if="{{colsOpen || mode === 'forward'}}">{{item.cushionPct!=null?item.cushionPct+t.pct:t.cushionBreakEven}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.targetYuan}}{{t.yuan}}</text>
-            <text class="td" wx:if="{{colsOpen || mode !== 'forward'}}">{{item.payback!=null?item.payback:'—'}}</text>
+            <text class="td" wx:if="{{colsOpen || mode !== 'forward'}}">{{item.payback!=null?item.payback:(item.targetYuan>0?t.paybackNeedBuild:t.paybackNeedTarget)}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.beCashMonthly!=null?item.beCashMonthly:'—'}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.breakDaily!=null?item.breakDaily:'—'}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.targetDaily!=null?item.targetDaily:'—'}}</text>

@@ -4420,7 +4420,9 @@ const TERMS = {
     // 🔴 R443：进来看不出这表在算什么的人不少 —— 两句短话（<18 字，保持平铺、不触发折叠判据）
     matrixEmptyTip: '选几档，一次算出各自保本点',
     matrixReadGrid: '每格 = 该档每月要卖多少',
-    matrixPaybackHint: '回本月数要先填建店投入（装修/设备等）；没填时显示「—」，填了才会算。',
+    matrixPaybackHint: '回本月数要先填建店投入（装修/设备等）；没填显示「填投入」，目标利润为 0 只算保本。',
+    paybackNeedBuild: '填投入',
+    paybackNeedTarget: '仅保本',
     dimRent: '月租金档位（元）',
     dimLabor: '人工人数档位',
     dimMargin: '毛利率档位（%）',
