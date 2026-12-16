@@ -292,6 +292,22 @@ function loadPage(captured) {
     halfPreset && halfPreset.coef.season === 1 && halfPreset.coef.pack === 1 && halfPreset.coef.main === 0.5,
     halfPreset ? JSON.stringify(halfPreset.coef) : '无 half 预置');
 
+  // 🔴 R926ag（李老师真机：半成品卡的虚拟原料删不掉）：
+  //   删半成品卡必须**级联软删**其虚拟原料（is_virtual 只读不能单独删；卡删了不清它就成永久孤儿）。
+  //   判据查 saveCostCard/index.js 的 `_delete` 分支是否含：list 虚拟原料 + parent_card_id 匹配 + softDelete。
+  const iDel = SRC_SAVE_IDX.indexOf('if (v.card._delete) {');
+  const mDel = iDel >= 0 ? SRC_SAVE_IDX.slice(iDel, iDel + 2000) : '';
+  const delOK = mDel.indexOf("da.list('shop_material'") >= 0
+    && mDel.indexOf('is_virtual: true') >= 0
+    && mDel.indexOf('parent_card_id') >= 0
+    && mDel.indexOf("da.softDelete('shop_material'") >= 0;
+  ok('S-⑤ 删卡分支级联软删虚拟原料（list is_virtual + parent_card_id 匹配 + softDelete shop_material）',
+    delOK, 'branchLen=' + mDel.length);
+  // 反恒真：旧代码（删卡分支只有 shop_cost_card 软删、无 shop_material 软删）喂同一条判据必须不通过
+  const OLD_BRANCH = "if (v.card._delete) { for (const c of versions) await da.softDelete('shop_cost_card', c._id || c.id, userId); }";
+  const oldFail = !(OLD_BRANCH.indexOf("da.softDelete('shop_material'") >= 0 && OLD_BRANCH.indexOf('parent_card_id') >= 0);
+  ok('S-⑤b 反恒真：旧版删卡分支（无虚拟原料级联）不满足该判据', oldFail);
+
   console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN === 0 ? 0 : 1);
 })();

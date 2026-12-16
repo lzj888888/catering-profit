@@ -303,8 +303,11 @@ function M(o) {
   p = fresh(cfg);
   const VM = { id: 'v1', name: '半成品·红油', is_virtual: true, pinned: false };
   p.onMore({ currentTarget: { dataset: { m: VM } } });
-  check('D-① 🔴 虚拟原料的菜单**只有一项**（置顶）—— 编辑/删除本就不可做',
-    !!seen.sheet && seen.sheet.itemList.length === 1,
+  // 🔴 R926ag（李老师真机：虚拟原料删不掉）：不再前端一刀切拦死——菜单给「置顶 + 删除」，
+  //   删除交后端判定：来源卡还在 → 后端提示去删半成品卡；来源卡已删（历史孤儿）→ 允许删。
+  check('D-① 🔴 虚拟原料菜单两项：置顶 + 删除（不暴露编辑；删除交后端判）',
+    !!seen.sheet && seen.sheet.itemList.length === 2
+    && seen.sheet.itemList[0] === '置顶' && seen.sheet.itemList[1] === '删除',
     seen.sheet ? JSON.stringify(seen.sheet.itemList) : '无菜单');
 
   reset();
@@ -324,9 +327,21 @@ function M(o) {
   reset();
   p = fresh(cfg);
   p.onDelete({ currentTarget: { dataset: { m: VM } } });
-  check('D-④ 🔴 虚拟原料不能删除：只提示、不弹确认、不发请求',
-    !!seen.toast && !seen.modal && (seen.calls || []).length === 0,
+  check('D-④ 虚拟原料点删除 ⇒ 走二次确认（不前端直拦；卡在否由后端判）',
+    !!seen.modal && (seen.calls || []).length === 0,
     'modal=' + !!seen.modal + ' calls=' + (seen.calls || []).length);
+
+  reset();
+  seen.autoConfirm = true;
+  p = fresh(cfg);
+  await p.load();
+  p.onDelete({ currentTarget: { dataset: { m: VM } } });
+  await new Promise((r) => setTimeout(r, 10));
+  const vdel = (seen.calls || []).filter((c) => c.name === 'saveMaterial')[0];
+  check('D-④b 虚拟原料确认后发 saveMaterial(_delete) 交后端判（不丢请求）',
+    !!vdel && vdel.params.material.id === 'v1' && vdel.params.material._delete === true,
+    vdel ? JSON.stringify(vdel.params) : '未调用');
+  seen.autoConfirm = false;
 
   reset();
   p = fresh(cfg);

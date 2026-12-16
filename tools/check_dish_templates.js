@@ -162,8 +162,13 @@ ok('T-㉗ 🔴 五香卤水料模板（可选）：mode B、产出单位份（1�
   && lslNames.some((n) => /周期续料合计/.test(n)) && lslLines.some((l) => /周期续料合计/.test(l.line_name) && Number(l.qty) === 1),
   lsl ? (lsl.tpl_key + ':' + lsl.batch_output + lsl.batch_unit + '/' + lslLines.length + '行') : '缺 wuxiang_lushuiliao');
 const hintNow = (require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card.templateHint) || '';
-ok('T-㉗b 模板提示写明：卤水料行填每斤生货摊费 + 可先存「五香卤水料」卡再选它1份',
-  /卤水料行填每斤生货应摊/.test(hintNow) && /五香卤水料/.test(hintNow));
+// 🔴 R926ag（李老师真机）：txt模板区那句 hint 原来一长串（卤菜/火锅/五香卤水料都塞进去，
+//   用不到那些菜的店看半天）⇒ 精简成一句。细节靠行名自解释 + 五香卤水料模板本身在库（按需搜得到）。
+ok('T-㉗b 模板提示精简为一句（≤60字，只有「仅供参考、按自家实际调整」），细节靠行名自解释+五香卤水料在库',
+  hintNow.length <= 60 && /仅供参考/.test(hintNow) && /按自家实际调整/.test(hintNow)
+  && luTpls.some((t) => (t.lines || []).some((l) => /卤水料（每斤生货摊/.test(l.line_name)))
+  && !!lsl,
+  'hint=' + hintNow.length + '字');
 
 console.log('\n===== T 🔴 分类必须与 M2 业态同一套词（不新造品类）=====');
 const { TEMPLATE_CATS, templatesByCat } = require(path.join(ROOT, 'utils/dishTemplates.js'));

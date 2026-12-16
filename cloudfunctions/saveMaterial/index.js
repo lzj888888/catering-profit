@@ -56,11 +56,18 @@ exports.main = async (event) => {
   const m = v.material;
   const da = makeAdapter(db);
 
-  // ===== 4.5. M3.2（批次 P0）软删分支：虚拟原料不可删；普通原料软删（is_deleted=true）=====
+  // ===== 4.5. M3.2（批次 P0）软删分支：虚拟原料默认不可手动删（随半成品卡走）；普通原料软删 =====
   if (m._delete) {
     const exist = owned(await da.get('shop_material', m.id), shopId);
     if (!exist) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `原料 ${m.id} 不存在或已软删`);
-    if (exist.is_virtual) return fail(ERROR_CODES.INVALID_PARAM, '虚拟原料不可手动删除');
+    if (exist.is_virtual) {
+      // 🔴 R926ag（李老师真机：虚拟原料删不掉）：默认只读——删半成品卡会级联软删它。
+      //   但若它的来源卡已经不在了（历史孤儿：卡早删了、虚拟原料残留），允许手动删掉，否则永远删不掉。
+      const cc = String(exist.parent_card_id || '');
+      const cards = cc ? await da.list('shop_cost_card', { shop_id: shopId, card_code: cc }) : { data: [] };
+      const alive = ((cards && cards.data) || []).length > 0;
+      if (alive) return fail(ERROR_CODES.INVALID_PARAM, '这块是半成品卡自动生成的——请到成本卡里删除它对应的那张半成品卡');
+    }
     await da.softDelete('shop_material', exist._id || m.id, userId);
     return ok({ shop_id: shopId, id: m.id, deleted: true, client_request_id: clientRequestId || '' });
   }

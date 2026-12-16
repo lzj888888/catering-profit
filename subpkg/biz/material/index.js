@@ -1,7 +1,7 @@
 // subpkg/biz/material/index.js —— 批次 P0（M3 v1.2）· 原料档案列表页
 //
 // 读：api.call('getMaterial', {}) 列表；写（删）：api.call('saveMaterial', { material:{ id, _delete:true } })。
-// ⚠️ 虚拟原料（is_virtual=true）只读：不可手动编辑、不可手动删除（仅由半成品卡级联产生/删除）。
+// ⚠️ 虚拟原料（is_virtual=true）：不可手动编辑；删除交后端判定（来源卡还在→提示去删半成品卡；来源卡已删的孤儿→允许删）。删半成品卡会级联软删它。
 // ⚠️ 搜索 = 名称 or 别名（aliases 为 JSON 数组字符串，仅检索，绝不替换原料名）；分类按 category 过滤。
 // ⚠️ 删除 = 软删除；被成本卡引用时提示但允许删（快照不受影响）。
 const api = require('../../../utils/api.js');
@@ -211,9 +211,14 @@ Page({
     const ev = { currentTarget: { dataset: { id: m.id, m } } };
     const pinLabel = m.pinned ? T.pinOff : T.pinOn;
     if (m.is_virtual) {
+      // 🔴 R926ag（李老师真机：虚拟原料删不掉）：给一个「删除」入口 —— 后端判定：
+      //   来源卡还在 → 提示「请到成本卡删对应的半成品卡」；来源卡已删（历史孤儿）→ 允许删掉。
       wx.showActionSheet({
-        itemList: [pinLabel],
-        success: () => this.onPin(ev),
+        itemList: [pinLabel, T.matDelete],
+        success: (r) => {
+          if (r.tapIndex === 0) this.onPin(ev);
+          else if (r.tapIndex === 1) this.onDelete(ev);
+        },
         fail: () => { /* 取消 */ },
       });
       return;
@@ -242,10 +247,9 @@ Page({
     wx.navigateTo({ url: '/subpkg/biz/material/edit?id=' + (m.id || '') });
   },
 
-  // 删除 = 软删除（二次确认；虚拟原料不给删）
+  // 删除 = 软删除（二次确认）。虚拟原料也能点：后端判定（卡在→提示去删卡；孤儿→删掉）
   onDelete(e) {
     const m = e.currentTarget.dataset.m;
-    if (m.is_virtual) { wx.showToast({ title: TERMS.card.matVirtual, icon: 'none' }); return; }
     wx.showModal({
       title: TERMS.card.matDelete,
       content: TERMS.card.matDeleteConfirm,

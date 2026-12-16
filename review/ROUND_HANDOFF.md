@@ -170,3 +170,21 @@ M1实收提主字段+M2费用折叠+M3实收路径(零算法改动)+M4校验收�
 **关键事实**：三个开关保持 PAYWALL_ENABLED=false / FREE_ACCESS_MODE=true / ENABLE_REAL_PAYMENT=false；xpayNotify 41/41 未部署；全仓 requestVirtualPayment 0 命中；虚拟支付开通/OfferID/4道具/简称未办（#114/#115/#38）。
 **分歧**：豆包提“灰度前50单人工转账”→ 终裁不做（合规红线）；豆包提首发只留月/年 → 折中：4 道具都建，首发只露月/年；功夫强调“隐藏≠不存在”→ 终裁加提审前静态扫包审计（必要时构建期剔除，现在不动）。
 **交付**：review/ANS_2026-12-16_R926ac_三司终裁与规划.md（阶段0/1/2/3+验收+不做清单）。
+
+## [2026-12-16 14:05] R926ag 接微信支付 G1 修复 + 虚拟原料可删 + 两处文案精简 · 门禁359/359
+
+**已完成**：
+① G1（审计遗留）：重新部署 getCostCard——上次 timeout 失败，本次 OK 22s（success=true, 27文件）。
+② 虚拟原料删不掉（李老师真机）：根因=删半成品卡只软删 shop_cost_card，**没级联**其自动生成的虚拟原料（is_virtual 只读、saveMaterial 又硬拒删）→ 孤儿永远删不掉。
+   · saveCostCard/index.js `_delete` 分支：级联软删 parent_card_id=该 card_code 的虚拟原料；
+   · saveMaterial/index.js `_delete`：虚拟原料不再一刀切拒——来源卡还在→提示「请到成本卡里删除它对应的那张半成品卡」；来源卡已删（孤儿）→允许删；
+   · 前端 material/index.js：虚拟原料菜单从[置顶]改为[置顶+删除]，删除交后端判定（不再前端直拦）。
+   · 守卫：check_card_unit_roundtrip 加 S-⑤/S-⑤b（删卡级联，含反恒真）；check_material_index_stub D-①/D-④ 翻向（D-④b=确认后发 saveMaterial）；38/38。
+   · 部署：saveCostCard OK 27s、saveMaterial OK 24s。
+③ 模板区 hint 太长（李老师：用不到的菜也塞一堆）：
+   · templateHint → 一句：`数据为公开资料整理的行业常见配比，仅供参考；各店用料差异大，请按自家实际调整。`（双副本）
+   · 细节靠卤菜行名（每斤生货摊·含老汤+香料包）自解释；T-㉗b 改判「hint≤60字 + 行名自解释 + 五香卤水料在库」；check_dish_templates 43/43。
+④ 批量预制示例改火锅例子：batchHint → `例：炒一锅火锅底料出 40 斤，填 40，单位选「斤」；按份出（如一锅出 12 份）填 12，单位选「份」`（双副本）。
+
+**验证**：check_dish_templates 43/43、check_card_unit_roundtrip 28/28、check_material_index_stub 38/38、check_page_terms 33/33、terms_forbidden 14/14、line_endings 绿、saveCostCard selftest 44/44、saveMaterial selftest 8/8；全量门禁 359/359 EXIT=0；双副本 md5 一致。
+**未做**：出码未出（可选）；真机未验。

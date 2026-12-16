@@ -124,7 +124,15 @@ exports.main = async (event) => {
     for (const c of versions) {
       await da.softDelete('shop_cost_card', c._id || c.id, userId);
     }
-    return ok({ shop_id: shopId, card_code: v.card.card_code, deleted: true, versions: versions.length, client_request_id: clientRequestId || '' });
+    // 🔴 R926ag：删半成品卡时**级联软删**它自动生成的虚拟原料（is_virtual=true, parent_card_id=card_code）。
+    //   为什么：虚拟原料设计上只读、不能单独删（防卡与原料脱节）；删卡不清它 ⇒ 永远删不掉的孤儿
+    //   （李老师 2026-12-16 真机：旧「自制牛油锅底」卡生成的虚拟原料在原料库删不掉）。卡没了，影子原料跟着走。
+    const virtRes = await da.list('shop_material', { shop_id: shopId, is_virtual: true });
+    const vms = ((virtRes && virtRes.data) || []).filter((x) => String(x.parent_card_id) === String(v.card.card_code));
+    for (const vm of vms) {
+      await da.softDelete('shop_material', vm._id || vm.material_id || vm.id, userId);
+    }
+    return ok({ shop_id: shopId, card_code: v.card.card_code, deleted: true, versions: versions.length, virtual_deleted: vms.length, client_request_id: clientRequestId || '' });
   }
 
   // ===== 4. M3.16 套餐（card_type=3）：读子卡 + 校验引用 =====
