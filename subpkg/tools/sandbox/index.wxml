@@ -475,11 +475,11 @@
        原保本卡排在四张结果卡之后（要往下翻到第 5 屏）⇒ 提到结果区**第一张卡**：大字 + 独立底色。
        ⚠️ 同一个数只出现一次：原 result 卡里那三行保本数已删（见下方注释）。 -->
   <view class="card2 be-hero" wx:if="{{mode === 'forward' && result && !result.red_alert}}">
-    <view class="be-cap">{{t.beHeroCap}}</view>
-    <view class="be-num">{{t.cur}}{{result.break_even_monthly}}</view>
+    <view class="be-cap">{{t.beCashLabel2}}</view>
+    <view class="be-num">{{t.cur}}{{result.break_even_cash}}</view>
     <view class="be-hint">{{t.beHeroHint}}</view>
     <view class="be-sub">{{t.resBreakDaily}}：{{t.cur}}{{result.break_even_daily}}</view>
-    <view class="be-sub" wx:if="{{result.break_even_cash}}">{{t.beCashLabel2}}：{{t.cur}}{{result.break_even_cash}}（{{t.beCashNote2}}）</view>
+    <view class="be-sub" wx:if="{{result.break_even_accounting}}">{{t.beBookLabel2}} {{t.cur}}{{result.break_even_accounting}}（{{t.beBookNote2}}）</view>
   </view>
 
   <!-- 🔴 #100（R576）：缺口卡 —— 用**你自己的固定成本**算出的保本额，对上**你自己**做到的营业额。
@@ -589,6 +589,9 @@
         <view class="cell" wx:if="{{result.payback_months}}">
           <text class="lbl">{{t.resPayback}}</text><text class="val">{{result.payback_months}}{{t.paybackUnit}}</text>
         </view>
+        <view class="cell" wx:if="{{result.accounting_profit_at_target}}">
+          <text class="lbl">{{t.accountingProfitLabel}}</text><text class="val">{{result.accounting_profit_at_target}}</text>
+        </view>
       </block>
       <view class="cell" wx:else>
         <text class="lbl">{{t.targetEmptyHint}}</text>
@@ -677,9 +680,9 @@
       <text class="lbl">{{t.paybackInvest}}</text>
       <text class="val {{payback.investDefault ? 'keynum' : ''}}">{{payback.hasData ? ((payback.invest != null ? payback.invest : '—') + t.months) : '—'}}</text>
     </view>
-    <view class="cell">
+    <view class="cell" wx:if="{{payback.cash != null}}">
       <text class="lbl">{{t.paybackCash}}</text>
-      <text class="val {{!payback.investDefault ? 'keynum' : ''}}">{{payback.hasData ? ((payback.cash != null ? payback.cash : '—') + t.months) : '—'}}</text>
+      <text class="val {{!payback.investDefault ? 'keynum' : ''}}">{{payback.cash + t.months}}</text>
     </view>
     <!-- 🔴 round279e · A：初始总投入（非必填）。填后按「总投入 ÷ (目标利润+建店月摊)」派生回本月数，覆盖转让费/加盟费等真实总投入 -->
     <view class="row">

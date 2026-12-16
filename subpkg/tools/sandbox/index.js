@@ -155,6 +155,10 @@ Page({
       startupOpeningPh: M.startupOpeningPh,
       startupOpeningNote: M.startupOpeningNote,
       startupReserveNote: M.startupReserveNote,
+      // R926an：双口径展示（现金主 / 账面副）
+      beBookLabel2: M.beBookLabel2,
+      beBookNote2: M.beBookNote2,
+      accountingProfitLabel: M.accountingProfitLabel,
       // 🔴 R522：输入区六段重排新增的三个卡标题（漏映射 ⇒ t.xxx=undefined ⇒ 卡标题整行空白）
       secStore: M.secStore,
       secDeduct: M.secDeduct,
@@ -1109,7 +1113,8 @@ Page({
         return api.call('calcSandbox', this.buildForwardPayload(m)).then((res) => ({
           delta: d,
           margin: m,
-          breakMonthly: res.break_even_monthly_fen != null ? api.fenToYuan(res.break_even_monthly_fen, 0) : null,
+          // R926an：保本主口径切现金（不扣摊销）；旧响应无 cash_* 时回落旧字段
+          breakMonthly: (res.cash_break_even_monthly_fen != null ? res.cash_break_even_monthly_fen : res.break_even_monthly_fen) != null ? api.fenToYuan((res.cash_break_even_monthly_fen != null ? res.cash_break_even_monthly_fen : res.break_even_monthly_fen), 0) : null,
         }));
       });
       const res = await Promise.all(calls);
@@ -1424,7 +1429,11 @@ Page({
   buildParam() {
     // 🔴 R296：**统一走 `buildPresetParam`**（预设态与"未选预设"共用同一装配器；未选 ⇒ 回落 'other'）。
     //   此前是双路（预设走装配、未选走手写 fixedRows）⇒ 同一方案"页面显示"与"保存重算"对不上。
-    return this.buildPresetParam(this.data.mode);
+    // 🔴 R926an：剥离 `_preset` / `_targetFen` 等内部字段（它们只供本页装配/展示，
+    //   不属于 param_json 契约；此前被原样存库 ⇒ 整份预设膨胀 + 脏字段）。
+    const p = this.buildPresetParam(this.data.mode);
+    Object.keys(p).forEach((k) => { if (k && k[0] === '_') delete p[k]; });
+    return p;
   },
 
   async onSavePlan() {
@@ -2056,7 +2065,8 @@ Page({
     const total = build + deposit + prepay + stock + opening + reserve;
     const fmt = (v) => MoneyFmt.groupDigits(Math.round(v));
     const next = {
-      total: fmt(total), build: fmt(build), deposit: fmt(deposit), prepay: fmt(prepay),
+      total: fmt(total), totalNum: total,
+      build: fmt(build), deposit: fmt(deposit), prepay: fmt(prepay),
       stock: fmt(stock), opening: fmt(opening), reserve: fmt(reserve), amort: fmt(amort),
       hasAny: total > 0,
     };
@@ -2339,15 +2349,19 @@ Page({
       const rentFen = (p.fixed_items || []).reduce((s, x) => s + (x.key === 'rent' ? Number(x.fen) || 0 : 0), 0);
       const laborFen = (p.fixed_items || []).reduce((s, x) => s + (x.key === 'labor' ? Number(x.fen) || 0 : 0), 0);
       const hasFixed = rentFen > 0 && laborFen > 0;
-      // 回本卡（invest 直读引擎 payback_months；cash 唯一派生在 bizPreset）
-      const invest = d.payback_months;
-      const cash = paybackCash(d.build_total_fen, p._targetFen, d.build_amort_monthly_fen);
+      // 回本卡（R926an 现金口径：建店投入 ÷ 目标月净现金流；引擎 cash_payback_months 优先）
+      const invest = d.cash_payback_months != null ? d.cash_payback_months : d.payback_months;
+      // 「开店要投多少」总投入（含押金/预付/首批/开办/备用金）回收：只读展示，唯一除法仍走 paybackCash
+      const startupTotalYuan = Number(this.data.startup && this.data.startup.totalNum) || 0;
+      const startupTotalFen = startupTotalYuan > 0 ? api.yuanToFen(startupTotalYuan) : 0;
+      const cash = (startupTotalFen > 0 && startupTotalFen !== (Number(d.build_total_fen) || 0))
+        ? paybackCash(startupTotalFen, p._targetFen, d.build_amort_monthly_fen)
+        : null;
       // 🔴 round279e · A：初始总投入回本（纯前端派生，复用 paybackCash 唯一合法除法，引擎零改）。
-      //   覆盖「转让费/加盟费等建店投入之外的真实总投入」——引擎 payback_months 只算 buildItems。
       const investFen = api.yuanToFen(this.data.initialInvestYuan);
       const userPayback = investFen > 0 ? paybackCash(investFen, p._targetFen, d.build_amort_monthly_fen) : null;
       const payback = {
-        invest: invest != null ? api.fenToYuan(api.yuanToFen(invest), 0) : null,
+        invest: invest != null ? String(invest) : null,
         cash: cash != null ? String(cash) : null,
         investDefault: p._preset.paybackView === 'invest',
         hasData: invest != null || cash != null,
@@ -2359,8 +2373,14 @@ Page({
       // 🔴 round273：同主链路 —— result 先落局部变量，A 区客流/翻台在**新结果**上派生。
       // 🔴 R338：安全垫 —— 与 M1 同一条算式（(营收 − 保本) ÷ 营收 × 100，一位小数）。
       //   为什么不直接用 target/break 的字符串：`fen()` 返回的是展示串，拿来算会带入格式化误差。
-      const _beFen = Number(d.break_even_monthly_fen) || 0;
-      const _tgFen = Number(d.target_monthly_fen) || 0;
+      // 🔴 R926an：主口径切现金（目标月利润=月净现金流，不扣摊销）；旧字段降为账面副口径；
+      //   旧快照/旧响应没有 cash_* 时自动回落旧字段（按版本读，不静默重算）。
+      const _cashBeFen = d.cash_break_even_monthly_fen != null ? d.cash_break_even_monthly_fen : d.break_even_monthly_fen;
+      const _cashBeDailyFen = d.cash_break_even_daily_fen != null ? d.cash_break_even_daily_fen : d.break_even_daily_fen;
+      const _cashTgFen = d.cash_target_monthly_fen != null ? d.cash_target_monthly_fen : d.target_monthly_fen;
+      const _cashTgDailyFen = d.cash_target_daily_fen != null ? d.cash_target_daily_fen : d.target_daily_fen;
+      const _beFen = Number(_cashBeFen) || 0;
+      const _tgFen = Number(_cashTgFen) || 0;
       const _cushion = (_beFen > 0 && _tgFen > 0)
         ? Math.round(((_tgFen - _beFen) * 1000) / _tgFen) / 10
         : null;
@@ -2383,9 +2403,16 @@ Page({
       const _beCash = cashBreakeven(
         Number(d.break_even_monthly_fen) / 100, d.fixed_ex_amort_fen, d.fixed_total_fen);
 
+      // 账面保本（含摊销，仅看账）——仅当与现金保本不同才显示副行
+      const _bookBeFen = d.break_even_monthly_fen != null ? d.break_even_monthly_fen : null;
+      const _bookDiffers = _bookBeFen != null && _cashBeFen != null && _bookBeFen !== _cashBeFen;
       const presetResultObj = !hasFixed ? null : {
         has_target: _hasTarget,
-        break_even_cash: _beCash == null ? null : String(_beCash),
+        // R926an：break_even_cash = 主口径现金保本（旧 wxml/守卫沿用此键）
+        break_even_cash: _cashBeFen != null ? fen(_cashBeFen) : (_beCash == null ? null : String(_beCash)),
+        break_even_accounting: _bookDiffers ? fen(_bookBeFen) : null,
+        accounting_profit_at_target: d.accounting_profit_at_target_fen != null ? fen(d.accounting_profit_at_target_fen) : null,
+        calc_version: d.calc_version || '',
         cushion_pct: _cushion,
         cushion_text: _cushionText,
         red_alert: !!d.red_alert,
@@ -2394,11 +2421,11 @@ Page({
         fixed_total: fen(d.fixed_total_fen),
         platform_pct: d.platform_pct,
         margin_rate: d.margin_rate_ratio != null ? (d.margin_rate_ratio * 100).toFixed(1) : '—',
-        break_even_monthly: fen(d.break_even_monthly_fen),
-        break_even_daily: fen(d.break_even_daily_fen),
-        target_monthly: fen(d.target_monthly_fen),
-        target_daily: fen(d.target_daily_fen),
-        payback_months: d.payback_months,
+        break_even_monthly: fen(_cashBeFen),
+        break_even_daily: fen(_cashBeDailyFen),
+        target_monthly: fen(_cashTgFen),
+        target_daily: fen(_cashTgDailyFen),
+        payback_months: d.cash_payback_months != null ? d.cash_payback_months : d.payback_months,
         valid_days: d.valid_days,
         _ind: { break: d.indicators_at_breakeven || [], target: d.indicators_at_target || [] },
       };
@@ -2424,10 +2451,10 @@ Page({
         verdict: !hasFixed ? null : this.verdictOf(indTarget),
         // 🔴 #100（R576）：缺口卡 —— 必须用 `d.break_even_monthly_fen` 原始分，
         //   `presetResultObj.break_even_monthly` 是格式化串，反解会带误差。
-        m1Gap: hasFixed ? this.m1GapOf(Number(d.break_even_monthly_fen) || 0) : null,
+        m1Gap: hasFixed ? this.m1GapOf(Number(_cashBeFen) || 0) : null,
         result: presetResultObj,
         // 🔴 R395：分享卡片取数 —— 只留原始分（展示串 `break_even_monthly` 已 toFixed，反解会带误差）
-        shareFacts: { ready: !!presetResultObj, breakEvenFen: Number(d.break_even_monthly_fen) || 0 },        // 🔴 R327：正推表 —— 与 result 同批写入，直接用局部变量算（不读 this.data，避免时序依赖）
+        shareFacts: { ready: !!presetResultObj, breakEvenFen: Number(_cashBeFen) || 0 },        // 🔴 R327：正推表 —— 与 result 同批写入，直接用局部变量算（不读 this.data，避免时序依赖）
         profitLadder: this.profitLadderOf(presetResultObj),
         // 🔴 R367：目标反推（想月赚 X 要怎么做）
         targetReverse: this.targetReverseOf(presetResultObj, p),

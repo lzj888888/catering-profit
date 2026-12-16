@@ -71,10 +71,8 @@ const DEFAULT_DIMS = {
   labor: [2, 3],
   margin: [45, 55, 60, 65],
   target: [0, 10000, 15000], // 0=保本
-  // 🔴 R557（李老师拍板）：「其他杂费」和毛利率一样**可以选几档**（默认 2%，可调成 3% 或加更多档）。
-  //   它一直是"暗扣"（默认 2% 直接进 var_items，老板只看到毛利率变小）⇒ 现在摆成显式维度，
-  //   想让老板知道"这 2% 是可调的、也是能对比的"，而不是被系统默默扣掉。
-  other: [2],
+  // 🔴 R926an：删除「其他杂费档位」维度（R926ak 已撤 UI）——杂支% 只保留沙盘页单输入框口径，
+  //   矩阵读同一份 otherPct（seed/其它入口带入），不再在矩阵里隐藏地多扫一档。
 };
 
 Page({
@@ -266,7 +264,6 @@ Page({
       labor: DEFAULT_DIMS.labor.slice(),
       margin: DEFAULT_DIMS.margin.slice(),
       target: DEFAULT_DIMS.target.slice(),
-      other: DEFAULT_DIMS.other.slice(),
     },
     // 🔴 R336：开店投入拆 4 项、各自年限（原来「一个总额 + 一个年限」把 5 年摊的设备压成 3 年
     //   ⇒ 月摊销虚高 11~20% ⇒ 保本线连锁虚高）。转让费默认**不摊**（买位置，不是可摊资产）。
@@ -521,8 +518,9 @@ Page({
         src: er.src === 'bill' ? M.energySrcBill : (er.src === 'band' ? M.energySrcBand : M.energySrcFallback),
       });
       // 🔴 R557：首页填的「其他杂费」要成为**默认档位的初值**，否则老板填 3%、矩阵还是按 2% 算（双口径）。
+      // R926an：「其他杂支%」不再做矩阵档位；单页带来的值只作为全局费率进入每一行（同源）
       if (seed.other !== undefined && seed.other !== null && isFinite(Number(seed.other)) && Number(seed.other) >= 0) {
-        set['dims.other'] = [Number(seed.other)];
+        set.otherPct = Number(seed.other);
       }
       set['fieldTouched.margin'] = false;
       set['fieldTouched.labor'] = false;
@@ -639,7 +637,7 @@ Page({
     };
     // 维度档位是数组：rent/target 是「元」，margin/other 是「%」，labor 是人数 ——
     //   一律按「能否读成数字」判（千分位/全角对哪个都对不了，正常值都是纯数字，不会误伤）。
-    const dims = ['rent', 'target', 'margin', 'other', 'labor'];
+    const dims = ['rent', 'target', 'margin', 'labor'];
     for (let i = 0; i < dims.length; i++) {
       const arr = d[dims[i]] || [];
       for (let j = 0; j < arr.length; j++) {
@@ -673,9 +671,9 @@ Page({
       cashStockYuan: t.cashStockLabel,
       pivotFixRent: t.pivotFixRent,
     };
-    const m = /^(rent|target|margin|other|labor)(\d+)$/.exec(String(key));
+    const m = /^(rent|target|margin|labor)(\d+)$/.exec(String(key));
     if (m) {
-      const dimMap = { rent: t.dimRent, target: t.dimTarget, margin: t.dimMargin, other: t.dimOther, labor: t.dimLabor };
+      const dimMap = { rent: t.dimRent, target: t.dimTarget, margin: t.dimMargin, labor: t.dimLabor };
       return fmt(M.amountDimAt, { name: dimMap[m[1]] || m[1], n: Number(m[2]) + 1 });
     }
     return map[key] || key;
@@ -1208,13 +1206,14 @@ Page({
     }
     const { rent, labor, margin, target } = this.data.dims;
     // 🔴 R548：四维一律全量参与（原收起态只取第 1 档）。行数由上限 1000 守，不用靠折叠压。
+    // 🔴 R926an：杂支%不再作为矩阵档位（只按单页传入的全局 otherPct 算，不静默多扫一档）。
     const laborUse = labor || [];
     const marginUse = margin || [];
-    // 🔴 R557：「其他杂费」也参与扫描（老板可只留一档 = 不扫；加档就对比）。
-    const otherUse = (this.data.dims.other && this.data.dims.other.length) ? this.data.dims.other : [null];
+    const otherGlobal = (this.data.otherPct === null || this.data.otherPct === undefined || this.data.otherPct === '')
+      ? null : Number(this.data.otherPct);
     const cleanArr = [];
     const meta = []; // 与 cleanArr 对齐的维度标注
-    for (const r of rent) for (const l of laborUse) for (const m of marginUse) for (const tg of target) for (const ov of otherUse) {
+    for (const r of rent) for (const l of laborUse) for (const m of marginUse) for (const tg of target) {
       // 🔴 R615 审计 P5：空档 = 「没填」，必须与 badDimOf 同语义直接跳过。
       //   旧码 Number('') === 0 ⇒ 生成 rent=0 / labor=0 的假行（人工归零使保本腰斩），
       //   零报错且方向乐观。实测空 1 档 ⇒ 8 行里 6 行含 0。
@@ -1222,8 +1221,7 @@ Page({
       if ([r, l, m, tg].some((x) => x === '' || x === null || x === undefined)) continue;
       const rv = Number(r), lv = Number(l), mv = Number(m), tgv = Number(tg);
       if (![rv, lv, mv, tgv].every((x) => isFinite(x))) continue;
-      const oraw = (ov === null || ov === undefined || ov === '') ? null : Number(ov);
-      if (oraw !== null && (!isFinite(oraw) || oraw < 0)) continue;
+      const oraw = (otherGlobal !== null && isFinite(otherGlobal) && otherGlobal >= 0) ? otherGlobal : null;
       cleanArr.push(this.buildClean(preset, coef, rv, lv, mv, tgv, cityTier, oraw === null ? undefined : oraw));
       meta.push({ rent: rv, labor: lv, marginPct: mv, targetYuan: tgv, otherPct: oraw });
     }
@@ -1330,7 +1328,8 @@ Page({
       };
     }
     const rentFen = Math.round(Number((meta.rent * 100).toFixed(10)));   // R298-B2：原式**连取整都没有** ⇒ 分不是整数，违约铁律
-    const targetMonthlyFen = res.target_monthly_fen;
+    // R926an：目标营收主口径切现金（不扣摊销）；旧快照无 cash_* 回落旧字段
+    const targetMonthlyFen = res.cash_target_monthly_fen != null ? res.cash_target_monthly_fen : res.target_monthly_fen;
     // 房租占比：两个引擎返回数值的简单比值（展示用，非测算公式）
     // 🔴 R554 收尾（口径一致性）：行业参考带（BANDS.rent 5~10%）的分母是**实际营业额**。
     //   原来两种情况都用「目标营收」当分母 —— 已有店铺明明有真实营收（R553 已接 realMonthYuan）却不用，
@@ -1346,16 +1345,18 @@ Page({
       ? Math.round((rentFen / rentDenomFen) * 1000) / 10
       : null;
     const breakMonthly = res.break_even_monthly_fen != null ? res.break_even_monthly_fen / 100 : null;
-    // 🔴 R336：现金保本（不含摊销）—— 纯比例派生，不需要前端知道边际贡献率：
-    //   账面 = (固定含摊) ÷ rate；现金 = (固定不含摊) ÷ rate
-    //   ⇒ 现金 = 账面 × 不含摊销 / 含摊销（同一个 rate 约掉）
-    //   引擎三个数都返回了（fixed_total_fen / fixed_ex_amort_fen / break_even_monthly_fen）。
-    // 🔴 R343：改调 utils/bizPreset.js::cashBreakeven —— 与 index 页共用**同一个函数**。
-    //   原先这里自己写了一份算式，index 页再写一份就是两套口径 ⇒ 必然漂移。
-    const beCashMonthly = cashBreakeven(breakMonthly, res.fixed_ex_amort_fen, res.fixed_total_fen);
-    const breakDaily = res.break_even_daily_fen != null ? res.break_even_daily_fen / 100 : null;
+    // 🔴 R336/R343：账面临界值（含摊销）；cashBreakeven 为旧快照（无 cash_*）兜底，两页同源
+    const beCashOld = cashBreakeven(breakMonthly, res.fixed_ex_amort_fen, res.fixed_total_fen);
+    // 🔴 R926an：主口径 = 现金保本（不扣摊销，引擎 cash_break_even_monthly_fen 优先）；账面降为副列
+    const breakMonthlyMain = res.cash_break_even_monthly_fen != null
+      ? res.cash_break_even_monthly_fen / 100
+      : (beCashOld != null ? beCashOld : breakMonthly);
+    const beCashMonthly = res.cash_break_even_monthly_fen != null ? breakMonthly : null;
+    const _bdRaw = res.cash_break_even_daily_fen != null ? res.cash_break_even_daily_fen : res.break_even_daily_fen;
+    const breakDaily = _bdRaw != null ? _bdRaw / 100 : null;
     const targetMonthly = targetMonthlyFen != null ? targetMonthlyFen / 100 : null;
-    const targetDaily = res.target_daily_fen != null ? res.target_daily_fen / 100 : null;
+    const _tdRaw = res.cash_target_daily_fen != null ? res.cash_target_daily_fen : res.target_daily_fen;
+    const targetDaily = _tdRaw != null ? _tdRaw / 100 : null;
     // 🔴 R331：引擎的「不含摊销固定费用」——用于和前端同源装配对账（对不上就不显示构成）
     const fixedExAmort = res.fixed_ex_amort_fen != null ? api.fenToYuan(res.fixed_ex_amort_fen, 0) : null;
     // 🔴 R615 审计 P4：房租杠杆**不在这里算**。
@@ -1367,8 +1368,8 @@ Page({
     //   ② 淡季安全垫：目标营收相对保本线的缓冲百分比（营收可跌这么多才到保本；
     //      目标利润=0 即保本线本身 ⇒ 缓冲为 0，前端标「保本线」而非 0%）
     let cushionPct = null;
-    if (meta.targetYuan > 0 && targetMonthly != null && breakMonthly != null && targetMonthly > 0) {
-      cushionPct = Math.round((targetMonthly - breakMonthly) / targetMonthly * 100);
+    if (meta.targetYuan > 0 && targetMonthly != null && breakMonthlyMain != null && targetMonthly > 0) {
+      cushionPct = Math.round((targetMonthly - breakMonthlyMain) / targetMonthly * 100);
     }
     return {
       rent: meta.rent,
@@ -1383,14 +1384,14 @@ Page({
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
       //   面积是已有输入 ⇒ 一个除法，零新增填写负担。
-      energyYuan: (breakMonthly != null && isFinite(Number(this.data.energyRate)))
-        ? Math.round(breakMonthly * Number(this.data.energyRate) / 100) : null,
+      energyYuan: (breakMonthlyMain != null && isFinite(Number(this.data.energyRate)))
+        ? Math.round(breakMonthlyMain * Number(this.data.energyRate) / 100) : null,
       rentPerM2: (Number(this.data.global.area) > 0)
         ? Math.round(meta.rent / Number(this.data.global.area) * 10) / 10 : null,
       // 房租占目标营收的三色档（≤10 健康 / 10~15 预警 / ≥15 高压 —— 房租越高越差）
       rentCls: (rentPct == null ? '' : (rentPct <= 10 ? 'ok' : (rentPct < 15 ? 'warn' : 'bad'))),
       targetYuan: meta.targetYuan,
-      breakMonthly,
+      breakMonthly: breakMonthlyMain,
       beCashMonthly,
       breakDaily,
       targetMonthly,
@@ -1398,7 +1399,7 @@ Page({
       rentPct,
       leverYuan,
       cushionPct,
-      payback: res.payback_months != null ? res.payback_months : null,
+      payback: (res.cash_payback_months != null ? res.cash_payback_months : res.payback_months) != null ? (res.cash_payback_months != null ? res.cash_payback_months : res.payback_months) : null,
       red: !!res.red_alert,
       fixedExAmort,
       // 🔴 R332：人工/月（走 assembleItems 同源，与业态的人工形态一致）

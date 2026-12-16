@@ -106,17 +106,21 @@ Page({
       //   ⚠️ 仅止血：只把「目标月营收」对齐到 reverse 块；两页是否合一属产品决策，另议。
       const revTargetFen = (s.reverse && s.reverse.target_monthly_fen != null)
         ? s.reverse.target_monthly_fen : null;
+      // 🔴 R926an：主口径切现金（cash_*）；旧快照没有这些字段时回落旧口径（按保存版本读，不静默重算）
+      const cashBeFen = s.cash_break_even_monthly_fen != null ? s.cash_break_even_monthly_fen : s.break_even_monthly_fen;
+      const cashTgFen = s.cash_target_monthly_fen != null ? s.cash_target_monthly_fen : s.target_monthly_fen;
+      const cashPb = s.cash_payback_months != null ? s.cash_payback_months : s.payback_months;
       return {
         // 🔴 R297 第四轮（审计 B5）：给行一个**唯一键** —— 方案名可重名，`wx:key="name"` 会撞键。
         id: p.sandbox_id,
         name: p.name,
         // 🔴 round273：对比表里也要看出场景（否则两行数字摆一起，读者不知道口径不同）
         sceneName: p.sceneName,
-        breakMonthly: s.break_even_monthly_fen != null ? Math.round(s.break_even_monthly_fen / 100) : null,
+        breakMonthly: cashBeFen != null ? Math.round(cashBeFen / 100) : null,
         targetMonthly: revTargetFen != null
           ? Math.round(revTargetFen / 100)
-          : (s.target_monthly_fen != null ? Math.round(s.target_monthly_fen / 100) : null),
-        payback: s.payback_months != null ? s.payback_months : null,
+          : (cashTgFen != null ? Math.round(cashTgFen / 100) : null),
+        payback: cashPb != null ? cashPb : null,
         varRate: s.composite_var_rate_pct != null ? s.composite_var_rate_pct : null,
         red: !!s.red_alert,
       };

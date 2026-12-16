@@ -89,11 +89,14 @@ Page({
   decorate(it) {
     const snap = it.result_snapshot_json || {};
     const isRev = (snap.reverse && snap.reverse.target_monthly_fen != null);
-    const targetFen = isRev ? snap.reverse.target_monthly_fen : snap.target_monthly_fen;
+    // 🔴 R926an：主口径现金（cash_* 优先，旧快照回落旧字段）
+    const cashTargetFen = snap.cash_target_monthly_fen != null ? snap.cash_target_monthly_fen : snap.target_monthly_fen;
+    const targetFen = isRev ? snap.reverse.target_monthly_fen : cashTargetFen;
+    const cashBeFen = snap.cash_break_even_monthly_fen != null ? snap.cash_break_even_monthly_fen : snap.break_even_monthly_fen;
     return Object.assign({}, it, {
       typeName: it.sandbox_type === 'biz_sim' ? P.typeBiz : P.typeSite,
       targetYuan: targetFen != null ? api.fenToYuan(targetFen, 0) : '—',
-      breakEvenYuan: snap.break_even_monthly_fen != null ? api.fenToYuan(snap.break_even_monthly_fen, 0) : '—',
+      breakEvenYuan: cashBeFen != null ? api.fenToYuan(cashBeFen, 0) : '—',
       updatedText: this.fmtTime(it.updated_at),
       checked: false,
     });
@@ -127,7 +130,8 @@ Page({
     this.setData({ selIds: sel, list });
   },
 
-  // 并排对比：每个选中方案用 param_json 调 calcSandbox 实时重算
+  // 并排对比：🔴 R926an 统一双链路 —— 与 compare.js 同源，统一读保存时的 result_snapshot_json
+  //   （v2 快照读 cash_* 主口径；v1 旧快照回落旧字段，按版本读、不静默重算）。
   async onCompare() {
     const sel = this.data.selIds.slice();
     if (sel.length < 2 || sel.length > MAX_SEL) {
@@ -136,32 +140,25 @@ Page({
     }
     const chosen = this.data.list.filter((r) => sel.indexOf(r.sandbox_id) >= 0);
     this.setData({ comparing: true });
-    const cols = [];
-    try {
-      for (const it of chosen) {
-        const d = await api.call('calcSandbox', Object.assign({}, it.param_json, {
-          client_request_id: 'cmp_' + Date.now() + '_' + it.sandbox_id.slice(-4),
-        }));
-        cols.push({
-          // 🔴 R297 第四轮（审计 B5）：给列配一个**唯一键** —— 方案名允许重名，
-          //   wxml 里 `wx:key="name"` 撞键会导致对比表列渲染异常（少列/错列）。
-          id: it.sandbox_id,
-          name: it.name,
-          typeName: it.typeName,
-          breakEvenYuan: d.break_even_monthly_fen != null ? api.fenToYuan(d.break_even_monthly_fen, 0) : '—',
-          targetYuan: (d.reverse && d.reverse.target_monthly_fen != null)
-            ? api.fenToYuan(d.reverse.target_monthly_fen, 0)
-            : (d.target_monthly_fen != null ? api.fenToYuan(d.target_monthly_fen, 0) : '—'),
-          paybackMonths: d.payback_months != null ? d.payback_months : '—',
-          marginPct: (it.param_json && it.param_json.gross_margin_pct != null) ? it.param_json.gross_margin_pct : '—',
-          rentPct: this.rentPct(d, it.param_json),
-        });
-      }
-    } catch (e) {
-      this.setData({ comparing: false });
-      api.toastError(e);
-      return;
-    }
+    const cols = chosen.map((it) => {
+      const snap = it.result_snapshot_json || {};
+      const isRev = (snap.reverse && snap.reverse.target_monthly_fen != null);
+      const beFen = snap.cash_break_even_monthly_fen != null ? snap.cash_break_even_monthly_fen : snap.break_even_monthly_fen;
+      const tgFen = snap.cash_target_monthly_fen != null ? snap.cash_target_monthly_fen : snap.target_monthly_fen;
+      const pb = snap.cash_payback_months != null ? snap.cash_payback_months : snap.payback_months;
+      const targetFen = isRev ? snap.reverse.target_monthly_fen : tgFen;
+      return {
+        // 🔴 R297 第四轮（审计 B5）：给列配一个**唯一键** —— 方案名允许重名，wx:key="name" 撞键会少列/错列。
+        id: it.sandbox_id,
+        name: it.name,
+        typeName: it.typeName,
+        breakEvenYuan: beFen != null ? api.fenToYuan(beFen, 0) : '—',
+        targetYuan: targetFen != null ? api.fenToYuan(targetFen, 0) : '—',
+        paybackMonths: pb != null ? pb : '—',
+        marginPct: (it.param_json && it.param_json.gross_margin_pct != null) ? it.param_json.gross_margin_pct : '—',
+        rentPct: this.rentPct(snap, it.param_json),
+      };
+    });
     // 行 = 关键指标
     const compareRows = [
       { key: 'breakEven', name: P.rowBreakEven, unit: P.unitYuan },

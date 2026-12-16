@@ -109,6 +109,35 @@ function calcSandbox(clean) {
     paybackMonths = round1(buildTotalFen / targetProfitFen);
   }
 
+  // ---- 5.5 🔴 R926an · 现金口径（主口径，R926am 三司终裁）----
+  //   目标月利润 = 稳定经营后的月净现金流（不扣装修/设备/摊销），
+  //   一次性投入只在回本分子里，摊销不进现金分母（避免双扣）。
+  //   现金保本 = F_cash ÷ m；账面保本 = (F_cash + A) ÷ m；目标营收 = (F_cash + C) ÷ m。
+  //   ⚠️ 旧字段（fixed_total/break_even_monthly/target_monthly/payback_months）**冻结不动**，
+  //      兼容历史断言与旧快照；新页面主显示读 cash_*（旧快照无此字段则按旧口径读）。
+  const CASH_VER = 'cash_v2';
+  const cashFixedTotalFen = fixedExAmortFen;
+  let cashBreakEvenMonthlyFen = null;
+  let cashBreakEvenDailyFen = null;
+  let cashTargetMonthlyFen = null;
+  let cashTargetDailyFen = null;
+  let cashPaybackMonths = null;
+  let accountingBreakEvenMonthlyFen = null;
+  let accountingBreakEvenDailyFen = null;
+  let accountingProfitAtTargetFen = null;
+  if (!redAlert) {
+    cashBreakEvenMonthlyFen = Math.round(cashFixedTotalFen / marginRatePct);
+    cashBreakEvenDailyFen = Math.round(cashBreakEvenMonthlyFen / validDays);
+    cashTargetMonthlyFen = Math.round((cashFixedTotalFen + targetProfitFen) / marginRatePct);
+    cashTargetDailyFen = Math.round(cashTargetMonthlyFen / validDays);
+    accountingBreakEvenMonthlyFen = breakEvenMonthlyFen;
+    accountingBreakEvenDailyFen = breakEvenDailyFen;
+    accountingProfitAtTargetFen = Math.round(targetProfitFen - buildAmortMonthlyFen);
+  }
+  if (targetProfitFen > 0 && buildTotalFen > 0 && !redAlert) {
+    cashPaybackMonths = round1(buildTotalFen / targetProfitFen);
+  }
+
   // ---- 6) 餐饮指标对照（两套分母）----
   // 🔴 R558：把「能耗费率」单独取出来传给指标对照 —— 它已含在 platformPct 里（影响保本），
   //   但对照表需要单独知道能耗那一段，否则改成费率后「能耗占比」会算成 0%。
@@ -142,6 +171,17 @@ function calcSandbox(clean) {
     target_daily_fen: targetDailyFen,
     valid_days: validDays,
     payback_months: paybackMonths,
+    // 🔴 R926an · 现金口径主字段（旧字段上面冻结保留；主显示切这里）
+    calc_version: CASH_VER,
+    cash_fixed_total_fen: cashFixedTotalFen,
+    cash_break_even_monthly_fen: cashBreakEvenMonthlyFen,
+    cash_break_even_daily_fen: cashBreakEvenDailyFen,
+    cash_target_monthly_fen: cashTargetMonthlyFen,
+    cash_target_daily_fen: cashTargetDailyFen,
+    cash_payback_months: cashPaybackMonths,
+    accounting_break_even_monthly_fen: accountingBreakEvenMonthlyFen,
+    accounting_break_even_daily_fen: accountingBreakEvenDailyFen,
+    accounting_profit_at_target_fen: accountingProfitAtTargetFen,
     // 指标对照（无红警时才有意义）
     indicators_at_breakeven: indAtBreakEven,
     indicators_at_target: indAtTarget,

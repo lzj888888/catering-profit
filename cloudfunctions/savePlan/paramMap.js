@@ -26,6 +26,12 @@ const PARAM_TO_CLEAN = [
   ['pixel_eff_fen', 'pixel_eff_fen'],
 ];
 
+// 🔴 R926an：可选字段（有则映射、无则不要求）—— `valid_days` 不是规范 §2.2 必填 14 字段，
+//   但 param_json 里存了它；此前映射表漏掉 ⇒ savePlan 快照丢 valid_days、日均按 30 天算（审计 §5.3）。
+const OPTIONAL_PARAM_TO_CLEAN = [
+  ['valid_days', 'validDays'],
+];
+
 // 规范 §2.2 的 14 个字段（snake），供 validate 必填校验复用。
 const PARAM_KEYS = PARAM_TO_CLEAN.map((x) => x[0]);
 
@@ -49,6 +55,11 @@ function paramToClean(p, drop) {
     if (drop && drop.indexOf(snake) >= 0) continue;
     c[clean] = p ? p[snake] : undefined;
   }
+  // 可选字段：原值透传（存在才带，不改引擎 normalizeClean 的缺省逻辑）
+  for (const [snake, clean] of OPTIONAL_PARAM_TO_CLEAN) {
+    if (drop && drop.indexOf(snake) >= 0) continue;
+    if (p && Object.prototype.hasOwnProperty.call(p, snake)) c[clean] = p[snake];
+  }
   return c;
 }
 
@@ -66,4 +77,4 @@ function hasCamelKey(p) {
   return { ok: true };
 }
 
-module.exports = { PARAM_TO_CLEAN, PARAM_KEYS, FORBIDDEN_CAMEL_KEYS, paramToClean, hasCamelKey };
+module.exports = { PARAM_TO_CLEAN, OPTIONAL_PARAM_TO_CLEAN, PARAM_KEYS, FORBIDDEN_CAMEL_KEYS, paramToClean, hasCamelKey };

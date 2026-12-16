@@ -49,8 +49,11 @@ function checkParamRanges(p, isReverse) {
     if (!isIntNum(it.fen) || it.fen < 0) return mkErr(`param_json.build_items[${i}].fen 必须是非负整数分`);
     // 年限：缺省取该类型的默认年限（单源 indicatorRef，与 calcSandbox normalizeClean 同口径）
     const y = (it.years === undefined || it.years === null) ? indicatorRef.BUILD_DEFAULT_YEARS[it.key] : it.years;
-    if (!isIntNum(y) || y < 1 || y > MAX_BUILD_YEARS) {
-      return mkErr(`param_json.build_items[${i}].years 必须是 1~${MAX_BUILD_YEARS} 的整数`);
+    // 🔴 R926an：与 calcSandbox/validate.js::checkClean 对齐（R556 契约）——
+    //   `years:0` 只有显式 `no_amort:true`（转让费刻意不摊）才合法；清空年限仍拒。
+    const noAmort = it.no_amort === true;
+    if (!isIntNum(y) || y > MAX_BUILD_YEARS || (y < 1 && !(noAmort && y === 0))) {
+      return mkErr(`param_json.build_items[${i}].years 必须是 1~${MAX_BUILD_YEARS} 的整数（不摊销须标 no_amort 且 years=0）`);
     }
     it.years = y;
   }
@@ -195,6 +198,9 @@ function validateInput(event) {
     fixed_items: (p.fixed_items || []).slice(),
     var_items: (p.var_items || []).slice(),
   });
+  // 🔴 R926an：剥离内部临时字段（`_preset` 整份业态预设 / `_targetFen` 等下划线键），
+  //   它们只用于前端装配，不属于 param_json 契约（防存储膨胀 + 脏数据落库）。
+  Object.keys(paramJson).forEach((k) => { if (k && k[0] === '_') delete paramJson[k]; });
 
   return {
     error: null,

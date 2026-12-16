@@ -163,11 +163,12 @@ sec('E · cash 回本算式全仓只出现一次且在 utils/ 内');
   check('E-① bizPreset 含 paybackCash 定义', /function\s+paybackCash\s*\(/.test(bpJs) || /paybackCash\s*=\s*function/.test(bpJs), 'paybackCash 在');
   // 🔴 判**行为**不判字面（R230 回灌 M7 实测：旧版靠 `[\s\S]{0,80}` 窗口匹配，会被 `round1` 里的
   //    `+ 1e-9` 与函数签名 `(…, buildAmortMonthlyFen)` 跨结构"假命中" ⇒ 「+ 改 -」静默漏网）
-  //    实跑锚点：26.2万 分 ÷ (1.6万 分 + 0.61万 分) = 26200000 / 2210000 = 11.855 ⇒ 11.9
-  //    （把 `+` 改成 `-` ⇒ 26200000 / 990000 = 26.5 ≠ 11.9 ⇒ 判红）
+  //    🔴 R926an（R926am 三司终裁）：目标月利润 = 月净现金流（不扣摊销）⇒
+  //    实跑锚点：26.2万 分 ÷ 1.6万 分 = 26200000 / 1600000 = 16.375 ⇒ 16.4；
+  //    若仍把摊销加回分母（旧式 11.9）就是双扣，判红。
   const cashProbe = typeof paybackCash === 'function' ? paybackCash(26200000, 1600000, 610000) : null;
-  check('E-② paybackCash 语义 = 投资 ÷ (月净利 + 月摊销)（实跑锚点 11.9）',
-    cashProbe === 11.9, 'paybackCash(26.2万, 1.6万, 0.61万) = ' + cashProbe + ' 月（应为 11.9）');
+  check('E-② paybackCash 语义 = 投资 ÷ 目标月净现金流（现金口径，不再加回摊销；锚点 16.4）',
+    cashProbe === 16.4, 'paybackCash(26.2万, 1.6万, 0.61万) = ' + cashProbe + ' 月（应为 16.4）');
   // pages/** 不得复算：禁出现「buildTotal ÷ (target + amort)」或对该三个引擎字段做算术
   const PAGES = path.join(ROOT, 'pages');
   const cashViolation = [];

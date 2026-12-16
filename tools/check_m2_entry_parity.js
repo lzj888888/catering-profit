@@ -81,7 +81,9 @@ function cleanOf(s) {
     mode: s.revMode ? 'reverse' : 'forward',
     cityTier: 'tier23',
     bizType: s.bizType || 'fastfood',
-    buildItems: [{ key: 'other', fen: y2f(60000), years: s.buildYears }],
+    buildItems: [Object.assign(
+      { key: 'other', fen: y2f(60000), years: s.buildYears },
+      s.noAmort ? { no_amort: true } : {})],
     fixedItems: [{ key: s.fixKey || 'rent', fen: s.rentFen === undefined ? y2f(8000) : s.rentFen }].concat(
       s.dupKey ? [{ key: s.dupKey, fen: y2f(100) }] : []
     ),
@@ -98,7 +100,7 @@ function cleanOf(s) {
 }
 function paramOf(s) {
   const c = cleanOf(s);
-  return {
+  const out = {
     mode: c.mode,
     city_tier: c.cityTier,
     biz_type: c.bizType,
@@ -114,6 +116,8 @@ function paramOf(s) {
     target_rent_rate: c.target_rent_rate,
     pixel_eff_fen: c.pixel_eff_fen,
   };
+  if (s.validDays !== undefined) out.valid_days = s.validDays;
+  return out;
 }
 const verdictCalc = (s) => {
   try { return !!SV.validateClean(cleanOf(s)).error; } catch (e) { return 'THROW'; }
@@ -144,6 +148,7 @@ const CASES = [
   ['A-⑭ 反推模式（合法，固定支出不含 rent）', { revMode: true, marginPct: 60, fixKey: 'labor' }],
   ['A-⑯ 反推模式却填了 rent（重复计租）⇒ 两入口都应拒', { revMode: true, marginPct: 60 }],
   ['A-⑰ 年限缺失（两入口都应归一后放行）', { buildYears: undefined }],
+  ['A-⑱ 年限 0 + no_amort（转让费不摊销，两入口都应放行）', { buildYears: 0, noAmort: true }],
 ];
 let same = 0;
 for (const [name, spec] of CASES) {
@@ -224,6 +229,123 @@ check('D-④ 清单上限常量在 savePlan 内只定义一处（MAX_ITEMS）',
 check('D-⑤ 扫描面非空（用例表 + 必拒表都达下界）',
   CASES.length >= 12 && MUST_REJECT.length >= 8, `用例 ${CASES.length} / 必拒 ${MUST_REJECT.length}`);
 check('D-⑥ 本守卫断言数 ≥ 25（非恒真证明力下界）', pass >= 25, `当前累计 ${pass} 条`);
+
+// ============ E 同源补齐（R926an）：no_amort / valid_days / 内部字段剥离 ============
+sec('E 同源补齐：savePlan 与 calcSandbox 口径一致（no_amort / valid_days / 剥离内部字段）');
+{
+  // E-① 转让费不摊（years=0,no_amort）能落库，且快照摊销为 0
+  const pjNoAmort = paramOf({ buildYears: 0, noAmort: true });
+  const v1 = SS.validateInput({ shop_id: 's', plan: { sandbox_type: 'biz_sim', name: 'n', param_json: pjNoAmort } });
+  check('E-① years=0 + no_amort ⇒ savePlan 放行（与 calcSandbox 一致）', !!(v1 && !v1.error),
+    v1 && v1.error ? v1.msg : '放行');
+  if (v1 && !v1.error) {
+    const snap1 = SP.calcSandbox(PM.paramToClean(v1.plan.param_json));
+    check('E-② 转让费不摊 ⇒ 快照 build_amort_monthly_fen=0 且投入仍计入总额',
+      snap1.build_amort_monthly_fen === 0 && snap1.build_total_fen === y2f(60000),
+      `amort=${snap1.build_amort_monthly_fen} total=${snap1.build_total_fen}`);
+  } else { check('E-② 转让费不摊 ⇒ 快照 build_amort_monthly_fen=0 且投入仍计入总额', false, '前置未过'); }
+
+  // E-③ paramMap 映射 valid_days（此前漏映射 ⇒ 快照日均按 30 天）
+  const pjV = paramOf({ validDays: 26 });
+  const clV = PM.paramToClean(pjV);
+  check('E-③ paramMap 把 param_json.valid_days 映射为 clean.validDays', clV.validDays === 26,
+    `validDays=${clV.validDays}`);
+  const snap26 = SP.calcSandbox(PM.paramToClean(pjV));
+  const snap30 = SP.calcSandbox(PM.paramToClean(paramOf({ validDays: 30 })));
+  check('E-④ 26 天快照日均 ≠ 30 天（不再被静默按 30 天算），且 = 月值÷26',
+    snap26.cash_break_even_daily_fen !== snap30.cash_break_even_daily_fen
+    && snap26.cash_break_even_daily_fen === Math.round(snap26.cash_break_even_monthly_fen / 26),
+    `26天=${snap26.cash_break_even_daily_fen} / 30天=${snap30.cash_break_even_daily_fen}`);
+
+  // E-⑤ 剥离 _preset/_targetFen 等内部字段，不落库
+  const pjDirty = Object.assign(paramOf({}), { _preset: { big: 'x'.repeat(20) }, _targetFen: 123 });
+  const v2 = SS.validateInput({ shop_id: 's', plan: { sandbox_type: 'biz_sim', name: 'n', param_json: pjDirty } });
+  const stored = v2 && v2.plan && v2.plan.param_json || {};
+  check('E-⑤ savePlan 剥离下划线内部字段（_preset/_targetFen 不落库）',
+    !!(v2 && !v2.error) && !Object.keys(stored).some((k) => k[0] === '_'),
+    Object.keys(stored).filter((k) => k[0] === '_').join(',') || '已剥离');
+  check('E-⑥ 必填 14 字段仍完整保留（剥离不误删契约字段）',
+    PM.PARAM_KEYS.every((k) => k in stored) && PM.PARAM_KEYS.length === 14,
+    `PARAM_KEYS=${PM.PARAM_KEYS.length}`);
+}
+
+// ============ F 现金口径 v2 黄金用例（R926an · R926am 终裁） ============
+sec('F 现金口径 v2 黄金用例（新 cash_* 主口径 + 旧字段冻结）');
+{
+  const base = {
+    cityTier: 'tier23', bizType: 'fastfood',
+    buildItems: [{ key: 'decor', fen: 15600000, years: 3 }, { key: 'equip', fen: 10600000, years: 5 }],
+    fixedItems: [{ key: 'rent', fen: 1000000 }, { key: 'labor', fen: 2000000 }, { key: 'utility', fen: 300000 }],
+    varItems: [{ key: 'takeawayComm', pct: 5 }],
+    grossMarginPct: 60, targetProfitFen: 1000000, expectedRevenueFen: 0, validDays: 30,
+  };
+  const r = SP.calcSandbox(base);
+  check('F-① 锚点：现金保本 60,000 元（6,000,000 分）≠ 旧账面保本 71,090.91（旧字段冻结）',
+    r.cash_break_even_monthly_fen === 6000000 && r.break_even_monthly_fen === 7109091,
+    `cash=${r.cash_break_even_monthly_fen} / old=${r.break_even_monthly_fen}`);
+  check('F-② 现金目标营收 (F_cash + C) ÷ m = 78,181.82 元，旧目标营收冻结 = 89,272.73',
+    r.cash_target_monthly_fen === 7818182 && r.target_monthly_fen === 8927273,
+    `cash=${r.cash_target_monthly_fen} / old=${r.target_monthly_fen}`);
+  check('F-③ 现金固定成本 = 不含摊销（3,300,000 分）；含摊销 3,910,000 分，差 = 月摊销 610,000',
+    r.cash_fixed_total_fen === 3300000 && r.fixed_total_fen === 3910000
+    && r.cash_fixed_total_fen === r.fixed_ex_amort_fen
+    && r.fixed_total_fen - r.cash_fixed_total_fen === r.build_amort_monthly_fen,
+    `cashFixed=${r.cash_fixed_total_fen} total=${r.fixed_total_fen} amort=${r.build_amort_monthly_fen}`);
+  check('F-④ 账面副口径 = 扣摊销后的账面月利润（目标 10,000 − 摊销 6,100 = 3,900 元）；账面保本 = 旧保本',
+    r.accounting_profit_at_target_fen === 390000
+    && r.accounting_break_even_monthly_fen === r.break_even_monthly_fen,
+    `acctProfit=${r.accounting_profit_at_target_fen}`);
+  check('F-⑤ 现金回本 = 建店投入 ÷ 目标月净现金流 = 26.2 月（与 cash_payback_months 一致）',
+    r.cash_payback_months === 26.2 && r.cash_payback_months === r.payback_months,
+    `cashPayback=${r.cash_payback_months}`);
+  check('F-⑥ calc_version = cash_v2（快照可按版本识别新旧口径）', r.calc_version === 'cash_v2', String(r.calc_version));
+
+  // 无摊销 ⇒ 两口径相等
+  const noAmort = SP.calcSandbox(Object.assign({}, base, {
+    buildItems: [{ key: 'decor', fen: 15600000, years: 0, no_amort: true }],
+  }));
+  check('F-⑦ 摊销=0 ⇒ 现金保本 ≡ 账面保本（两口径不再分叉）',
+    noAmort.build_amort_monthly_fen === 0
+    && noAmort.cash_break_even_monthly_fen === noAmort.break_even_monthly_fen,
+    `cash=${noAmort.cash_break_even_monthly_fen} book=${noAmort.break_even_monthly_fen}`);
+
+  // 目标 0 ⇒ 目标营收 = 保本营收，回本 null
+  const zeroT = SP.calcSandbox(Object.assign({}, base, { targetProfitFen: 0 }));
+  check('F-⑧ 目标月净现金流=0 ⇒ 现金目标营收 = 现金保本、现金回本 null（不编造）',
+    zeroT.cash_target_monthly_fen === zeroT.cash_break_even_monthly_fen && zeroT.cash_payback_months === null,
+    `target=${zeroT.cash_target_monthly_fen} be=${zeroT.cash_break_even_monthly_fen} pb=${zeroT.cash_payback_months}`);
+
+  // 红警 ⇒ 现金字段全部 null
+  const red = SP.calcSandbox(Object.assign({}, base, { grossMarginPct: 10, varItems: [{ key: 'takeawayComm', pct: 90 }] }));
+  check('F-⑨ 红警 ⇒ 全部 cash_* / accounting_* 为 null（不编造）',
+    red.red_alert === true && red.cash_break_even_monthly_fen === null && red.cash_target_monthly_fen === null
+    && red.cash_payback_months === null && red.accounting_profit_at_target_fen === null,
+    `red=${red.red_alert}`);
+
+  // 转让费不摊：计入总额、不进摊销（现金口径口径一致）
+  const withTransfer = SP.calcSandbox(Object.assign({}, base, {
+    buildItems: base.buildItems.concat([{ key: 'transfer', fen: 10000000, years: 0, no_amort: true }]),
+  }));
+  check('F-⑩ 转让费 years=0 不摊：总额 +10 万、月摊销不变、现金保本不变',
+    withTransfer.build_total_fen === r.build_total_fen + 10000000
+    && withTransfer.build_amort_monthly_fen === r.build_amort_monthly_fen
+    && withTransfer.cash_break_even_monthly_fen === r.cash_break_even_monthly_fen,
+    `total=${withTransfer.build_total_fen} amort=${withTransfer.build_amort_monthly_fen}`);
+
+  // 页面主显示同源：单页 / 矩阵 / 对比 / 列表都读 cash_*
+  const idxSrc = stripComments(readRel('subpkg/tools/sandbox/index.js'));
+  const mtxSrc = stripComments(readRel('subpkg/tools/sandbox/matrix.js'));
+  const cmpSrc = stripComments(readRel('subpkg/tools/sandbox/compare.js'));
+  const lstSrc = stripComments(readRel('subpkg/tools/sandbox/list.js'));
+  check('F-⑪ 单页/矩阵/对比/列表 全部读 cash_* 主口径（同源，不各写一套）',
+    /cash_break_even_monthly_fen/.test(idxSrc) && /cash_break_even_monthly_fen/.test(mtxSrc)
+    && /cash_break_even_monthly_fen/.test(cmpSrc) && /cash_break_even_monthly_fen/.test(lstSrc)
+    && /cash_target_monthly_fen/.test(mtxSrc) && /cash_payback_months/.test(mtxSrc),
+    '四页均含 cash_* 读取');
+  check('F-⑫ 两引擎副本逐字节一致（calcSandbox ≡ savePlan）',
+    fs.readFileSync(CF('calcSandbox/service.js')).equals(fs.readFileSync(CF('savePlan/service.js'))),
+    'service.js 两副本一致');
+}
 
 console.log(`\n===== M2 入口判据等价守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN === 0 ? 0 : 1);

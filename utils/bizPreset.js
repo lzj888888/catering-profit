@@ -557,15 +557,17 @@ function round1(n) { return Math.round(n * 10 + 1e-9) / 10; }
 
 /**
  * 🔴 `cash` 回本口径 —— 本仓**唯一**允许的展示派生（一次除法，不回写、不参与引擎）。
- *   算式：buildTotalFen ÷ (targetProfitFen + buildAmortMonthlyFen)。
+ *   🔴 R926an（R926am 终裁）：目标月利润 = 稳定经营后的月净现金流（**不扣摊销**），
+ *   一次性投入只在分子里 ⇒ 算式 = buildTotalFen ÷ targetProfitFen，
+ *   摊销**不再加回**（旧算式 +buildAmortMonthlyFen 会双扣，已随口径拍板废止）。
  *   `targetProfitFen ≤ 0` ⇒ 返回 null（**不编造**，与引擎 payback_months 同规）。
+ *   第三参保留只为兼容旧调用点，不再参与算式。
  * @returns {number|null} 月数（1 位小数）
  */
 function paybackCash(buildTotalFen, targetProfitFen, buildAmortMonthlyFen) {
   if (!(Number(targetProfitFen) > 0)) return null;
-  const denom = Number(targetProfitFen) + (Number(buildAmortMonthlyFen) || 0);
-  if (!(denom > 0)) return null;
-  const months = Number(buildTotalFen) / denom;
+  const months = Number(buildTotalFen) / Number(targetProfitFen);
+  if (!isFinite(months)) return null;
   return round1(months);
 }
 

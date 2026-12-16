@@ -11,7 +11,7 @@
 //       `selected.indexOf(...)` 恒不亮 → 老板点了没反应，R297-⑥）；
 //       反推方案目标月营收必须读 snapshot.reverse 块；最多 3 个、至少 2 个；
 //       跨场景（已有铺面 / 寻找铺面）必须给硬提示但不阻止。
-//   · list.js：对比时**实时重算**（param_json 原样透传 calcSandbox），不读快照缓存；
+//   · list.js：对比与 compare.js 同源（🔴 R926an 统一双链路：都读 result_snapshot_json，v2 读 cash_* / v1 回落旧字段）；
 //       onReady 预热画布（R297-B1：否则首次点「导出图片」必然只弹提示、不出图）；
 //       Excel 导出免费（不主动弹付费墙），FEATURE_LOCKED 仅作旧后端兜底。
 //
@@ -53,7 +53,8 @@ let cfg = null;
 const PLANS = [
   { sandbox_id: 's1', name: '观音桥店', param_json: { mode: 'forward', gross_margin_pct: 62 },
     result_snapshot_json: { break_even_monthly_fen: 1200000, target_monthly_fen: 2000000,
-      payback_months: 8, composite_var_rate_pct: 41, red_alert: false }, updated_at: 1762000000000 },
+      payback_months: 8, composite_var_rate_pct: 41, red_alert: false,
+      indicators_at_breakeven: [{ key: 'rent', pct: 18.2 }] }, updated_at: 1762000000000 },
   { sandbox_id: 's2', name: '解放碑店', param_json: { mode: 'reverse', gross_margin_pct: 58 },
     result_snapshot_json: { break_even_monthly_fen: 900000, target_monthly_fen: 9999999,
       reverse: { target_monthly_fen: 1500000, rent_rate_pct: 12.5 },
@@ -327,7 +328,7 @@ const lstCfg = () => loadCfg(PAGE_LST);
   // =====================================================
   // E · list.onCompare（实时重算）
   // =====================================================
-  sec('E · list.onCompare（param_json 原样透传，不读快照）');
+  sec('E · list.onCompare（R926an 统一双链路：与 compare 同源读快照，不重算）');
 
   reset(); planResp = { list: PLANS };
   l = fresh(lstCfg());
@@ -336,12 +337,12 @@ const lstCfg = () => loadCfg(PAGE_LST);
   l.onToggle({ currentTarget: { dataset: { id: 's2' } } });
   await l.onCompare();
   const calcCalls = (seen.calls || []).filter((c) => c.name === 'calcSandbox');
-  check('E-① 每个选中方案各调一次 calcSandbox（实时重算）', calcCalls.length === 2,
-    'calcSandbox=' + calcCalls.length);
-  check('E-② 🔴 param_json 原样透传（含 mode / gross_margin_pct），且带幂等键',
-    calcCalls[0].params.mode === 'forward' && calcCalls[1].params.mode === 'reverse'
-    && /^cmp_/.test(calcCalls[0].params.client_request_id),
-    JSON.stringify(calcCalls.map((c) => Object.keys(c.params))));
+  check('E-① 🔴 统一双链路：对比不调 calcSandbox（与 compare 同读快照，避免新旧引擎漂移）',
+    calcCalls.length === 0, 'calcSandbox=' + calcCalls.length);
+  check('E-② 列数据直接来自快照（现金字段优先、旧快照回落旧字段）',
+    l.data.compareCols[0].breakEvenYuan === '12000' && l.data.compareCols[0].targetYuan === '20000'
+    && l.data.compareCols[1].paybackMonths === 5,
+    JSON.stringify(l.data.compareCols.map((c) => [c.breakEvenYuan, c.targetYuan, c.paybackMonths])));
   check('E-③ 5 行指标（保本/目标/回本/毛利/房租占比）', l.data.compareRows.length === 5,
     'rows=' + l.data.compareRows.length);
   check('E-④ 列配唯一键 id = sandbox_id（重名不撞列）',
@@ -362,14 +363,16 @@ const lstCfg = () => loadCfg(PAGE_LST);
   check('E-⑧ 未选满 2 个 ⇒ 拒绝重算（不耗云函数）',
     (seen.calls || []).filter((c) => c.name === 'calcSandbox').length === 0 && seen.toastError === 1);
 
-  reset(); calcThrows = true; planResp = { list: PLANS };
+  reset(); planResp = { list: PLANS };
   l = fresh(lstCfg());
   await l.load();
   l.onToggle({ currentTarget: { dataset: { id: 's1' } } });
-  l.onToggle({ currentTarget: { dataset: { id: 's2' } } });
+  l.onToggle({ currentTarget: { dataset: { id: 's4' } } });
   await l.onCompare();
-  check('E-⑨ 重算失败 ⇒ comparing 复位 + 提示，不半截渲染',
-    l.data.comparing === false && l.data.mode === 'list' && seen.toastError === 1);
+  check('E-⑨ 快照缺字段 ⇒ 该列显示破折号不崩、comparing 复位、不报错',
+    l.data.comparing === false && l.data.mode === 'compare'
+    && l.data.compareCols[1].breakEvenYuan === '—' && !seen.toastError,
+    JSON.stringify([l.data.mode, l.data.compareCols[1].breakEvenYuan, seen.toastError || 0]));
 
   // =====================================================
   // F · 跨页一致性（本文件的存在理由）
@@ -522,7 +525,7 @@ const lstCfg = () => loadCfg(PAGE_LST);
 
   // M-4 list.decorate 改读顶层 ⇒ 与 compare 跨页不一致
   await mut(PAGE_LST, 'M-4 list 卡片改读顶层 target_monthly_fen',
-    '    const targetFen = isRev ? snap.reverse.target_monthly_fen : snap.target_monthly_fen;',
+    '    const targetFen = isRev ? snap.reverse.target_monthly_fen : cashTargetFen;',
     '    const targetFen = snap.target_monthly_fen;',
     () => { reset(); planResp = { list: PLANS }; },
     async (mc) => {
