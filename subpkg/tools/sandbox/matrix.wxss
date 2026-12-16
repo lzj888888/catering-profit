@@ -1,7 +1,8 @@
 .page { padding: 24rpx 24rpx 60rpx; background: #f6f7fb; min-height: 100vh; box-sizing: border-box; }
 .head { margin: 8rpx 0 20rpx; }
 .title { font-size: 40rpx; font-weight: 700; color: #1a1a1a; }
-.subtitle { font-size: 28rpx; color: #6B6157; margin-top: 8rpx; line-height: 1.5; }
+/* R926ai：说明文字 28→30rpx（李老师「寻找店铺后面有些字比较小」）——放大不撞 AD-G1 下限 */
+.subtitle { font-size: 30rpx; color: #6B6157; margin-top: 8rpx; line-height: 1.5; }
 /* 🔴🔴 R296c：本页原用全局 `.card`（`app.wxss` 给首页九宫格的 `width:48%`）⇒ 卡片只剩 48% 宽，
    卡片内 label 被右侧 min-width 200rpx 的输入挤到 ~1 字宽 ⇒ 一字一行（竖版）。
    ⇒ 改唯一类名 `.mcard`（wxml 同步改），断开与全局 `.card` 的耦合。 */
@@ -10,7 +11,10 @@
 /* 🔴🔴 R362：`.field/.label/.inp` 与全局同名 ⇒ 被 `app.wxss:33` 的 min-width 抬到 185px、
    `app.wxss:51` 的 `.inp`（卡片容器）撑高 ⇒ label 挤成 28px 宽 = 一字一行（竖排）。
    ⇒ 本页改用专属类名 `.mfield/.mlabel/.minp` 与全局断开。⚠️ 新增类名先 grep app.wxss 有无同名。 */
-.mfield { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12rpx 0; }
+/* 🔴 R926ai（李老师 2026-12-16）：矩阵档位输入「大了不好操作」⇒ 收紧竖向内边距 12→8rpx。
+   ⚠️ 只收 padding：字号 28rpx（AD-G1 下限）、.minp 的 min-height/line-height（R615 裁字修复）
+   与 .td 的 200rpx 列宽（R378 表头竖排修复）一律不动，回退任一都会重新踩真机坑。 */
+.mfield { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8rpx 0; }
 .mlabel { flex: 0 0 auto; white-space: nowrap; margin-right: 12rpx; font-size: 28rpx; color: #444; }
 .picker { background: #f2f3f7; padding: 14rpx 24rpx; border-radius: 10rpx; font-size: 28rpx; color: #2B2620; min-width: 200rpx; text-align: center; }
 /* 🔴 R615（2026-11-06 李老师真机反馈）：「点开场景矩阵测算，输入框小了一点，
@@ -23,9 +27,9 @@
      用 min-height 让盒子只增不减、line-height 与字号成比例，不同机型都不会切字。
    同页 `.cash-inp`（height:64rpx / font-size:30rpx）是既有对照，那里没出现裁切。
    字号 28rpx 守 AD-G1；触控高度 ≥64rpx 靠 min-height 保证。 */
-.minp { background: #f2f3f7; padding: 12rpx 20rpx; border-radius: 10rpx;
+.minp { background: #f2f3f7; padding: 10rpx 18rpx; border-radius: 10rpx;
   font-size: 28rpx; line-height: 40rpx; min-height: 64rpx;
-  width: 240rpx; text-align: right; box-sizing: border-box; }
+  width: 220rpx; text-align: right; box-sizing: border-box; }
 .dim-block { border-top: 1rpx solid #eee; padding-top: 16rpx; margin-top: 8rpx; }
 .dim-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
 .dim-head text { font-size: 28rpx; font-weight: 600; color: #3A332B; }
@@ -64,7 +68,8 @@
 .td.rent-ok { color: #1a7d55; }
 .td.rent-warn { color: #9A5B00; }
 .td.rent-bad { color: #c0392b; font-weight: 600; }
-.td { flex: none; width: 200rpx; padding: 16rpx 12rpx; font-size: 28rpx; color: #3A332B; box-sizing: border-box; white-space: normal; }
+/* R926ai：单元格内边距 16/12→12/10rpx，一屏多露一列；列宽 200rpx 不动（R378） */
+.td { flex: none; width: 200rpx; padding: 12rpx 10rpx; font-size: 28rpx; color: #3A332B; box-sizing: border-box; white-space: normal; }
 .tr.th .td { font-weight: 600; color: #2B2620; }
 /* 🔴 R378：冻结首列。14 列 ≈1400px vs 手机 ~350px ⇒ 只看到 2 列半；首列跟着滚走老板就
    不知道这行是哪档。做法：sticky left + 右侧投影。⚠️ 别缩列宽（200rpx 是按"表头 6 字一行"定的）。 */

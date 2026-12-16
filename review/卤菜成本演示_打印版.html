@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>卤菜成本卡全流程演示</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Microsoft YaHei", "SimSun", sans-serif; font-size: 10.5pt; line-height: 1.65; color: #222; }
+  h1 { font-size: 16pt; margin: 0 0 8px; }
+  h2 { font-size: 12.5pt; margin: 16px 0 6px; border-bottom: 1px solid #bbb; padding-bottom: 3px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.8pt; }
+  th, td { border: 1px solid #999; padding: 5px 7px; vertical-align: top; }
+  th { background: #f0f0f0; text-align: left; }
+  ul, ol { margin: 5px 0 5px 18px; padding: 0; }
+  li { margin: 3px 0; }
+  .note { background: #fff8e1; border-left: 3px solid #d89b00; padding: 6px 9px; margin: 7px 0; }
+  .flow { text-align: center; font-size: 11pt; margin: 10px 0; font-weight: bold; }
+  .small { font-size: 9pt; color: #555; }
+</style>
+</head>
+<body>
+<h1>卤菜成本卡全流程演示（含确定值 / 预估标注）</h1>
+
+<p>先回答核心问题：<strong>「这锅卤水能出多少斤」——这个 150 斤（或 50 斤）是老板自己估的，系统不会自己算。</strong>系统只做一道除法：卤水累计总成本 ÷ 你填的预计可卤生货斤数。所以你觉得「这里大概、没法特别精确」是对的，行业里也是这么估的。</p>
+
+<p class="flow">起汤建卡 → 首锅出菜 → 续料再卤</p>
+
+<h2>一、先分清：哪些是确定值，哪些是预估/决策值</h2>
+<table>
+<tr><th>确定值（来自单据或称重）</th><th>预估/决策值（老板自己定，后续可校准）</th></tr>
+<tr>
+<td>原料进价、实际投料重量、实际下锅生货斤数、实际出锅熟货斤数、实际补料金额</td>
+<td><strong>这锅汤预计总共能卤多少斤生货（150 斤）</strong>、出成率（鸡爪 85% / 猪蹄 75%）、每份卖多少克（200g）、续料频率和金额、老汤能用几锅、售价</td>
+</tr>
+</table>
+<p><strong>150 斤就是预估</strong>：你根据经验估「这锅老汤前前后后能卤 150 斤生货」。估法比如：一锅卤 50 斤、这汤循环 3 锅就该换 → 150 斤。估不准就先填保守值，后面用实际数据改。</p>
+
+<h2>二、阶段 0：先把原料档案建好（底座）</h2>
+<p>先建原料：生鸡爪、生猪蹄、猪棒骨、鸡架、香料包、盐、姜。每条填<strong>真实进价</strong>和单位换算（1 斤＝500g）。这些是确定值，后面所有计算都挂在这上面。</p>
+
+<h2>三、阶段 1：起汤，建「五香卤水料」卡</h2>
+<ol>
+<li>新建成本卡 → 选模板「五香卤水料」→ 模式自动是 <strong>B（批量预制）</strong>。</li>
+<li>明细行示例（金额是演示）：猪棒骨 3000g、鸡架 1500g、水 30000ml（单价填 0）、姜葱 400g、起汤香料包 300g、周期续料合计先填 0 → <strong>起汤总成本 450 元</strong>（确定值）。</li>
+<li><strong>产出填 150，单位选「份」</strong>——这里的 1 份＝1 斤生货摊费，150＝你预估的总可卤斤数（预估）。</li>
+<li>保存 → 系统自动生成虚拟原料「五香卤水料」＝<strong>3 元/份（＝3 元/斤生货）</strong>。这一步的单价是<strong>预估摊费</strong>，不是最终真值。</li>
+</ol>
+
+<h2>四、阶段 2：第一次出肉出菜（30 斤鸡爪 + 18 斤猪蹄）</h2>
+<p>建两张批量预制卡（模板库没有卤猪蹄，复制「卤鸡爪」骨架改主料行）：</p>
+<ul>
+<li><strong>卤鸡爪批卡</strong>：明细＝生鸡爪 15000g ＋ 五香卤水料 <strong>30 份</strong> ＋ 盐 300g ＋ 姜 300g；产出填<strong>熟货 25.5 斤</strong>（出成 85%，预估/出锅后改真实值），单位选「斤」。保存生成虚拟原料「卤鸡爪」。</li>
+<li><strong>卤猪蹄批卡</strong>：明细＝生猪蹄 9000g ＋ 五香卤水料 <strong>18 份</strong> ＋ 盐 180g ＋ 姜 180g；产出填<strong>熟货 13.5 斤</strong>。</li>
+<li>再建两张<strong>售卖卡</strong>：「卤鸡爪·200g」「卤猪蹄·200g」，引用上面生成的虚拟原料 200g，售价填在售卖卡上。</li>
+</ul>
+<p>此时鸡爪摊卤水 30×3＝90 元，猪蹄 18×3＝54 元，合计 144 元。卤水卡估的 150 斤还剩 102 斤额度——<strong>系统没有单独的「老汤余额」字段，这个余额隐含在「分母 150」里</strong>。</p>
+
+<h2>五、阶段 3：第二次续料 100 元，再卤</h2>
+<p>这是最关心的部分，操作有<strong>两步不能漏</strong>：</p>
+<ol>
+<li><strong>改卤水卡</strong>：把「周期续料合计」改成累计值（450＋100＝550 元）；<strong>同时把产出从 150 改成新的预估总斤数</strong>，比如补料后总共能卤 200 斤，就填 200。新摊费＝550÷200＝<strong>2.75 元/斤</strong>。
+  <div class="note">⚠️ 只加钱不改分母，摊费会虚高；分母要跟你的新预估一起改。<br>如果这锅用完就倒、不预留老汤，就把分母改成<strong>当锅实际斤数（如 48 斤）</strong>，100 元全摊完。</div>
+</li>
+<li><strong>两级同步</strong>：保存卤水卡后，系统列出依赖卡。先同步「卤鸡爪/卤猪蹄批卡」（它们引用卤水料），再同步两张<strong>售卖卡</strong>（它们引用批卡的虚拟原料）。<strong>两层不同步，新成本就不生效</strong>——这是快照机制，不是 bug。</li>
+</ol>
+<p>同步后再出菜，鸡爪摊 30×2.75＝82.5 元，猪蹄 18×2.75＝49.5 元，新成本就进去了。</p>
+
+<h2>六、最后两点</h2>
+<ol>
+<li><strong>把预估变成确定的办法</strong>：每次出锅称一下熟货实际斤数，和批卡里填的产出对不上就直接改那个数再同步；出成率几次之后就准了。卤水摊费同理——下个月回头看实际卤了多少斤、补了多少料，改卤水卡的累计成本和分母。</li>
+<li><strong>行业做法跟我们一致</strong>：一锅卤水总成本 ÷ 可卤生货总斤数，续料记进卤制成本再按产出分摊；区别只是他们手工按锅/按天算，我们用一张卡按整期平均价自动引用。没有人去追「这 100 元香料具体被猪蹄还是鸡爪吸收了」——分不清，也不必分。</li>
+</ol>
+<p class="small">打印口径：默认打印机 HP LaserJet Pro MFP M125-M126 PCLmS；如需换打印机请在打印对话框中选择。</p>
+</body>
+</html>

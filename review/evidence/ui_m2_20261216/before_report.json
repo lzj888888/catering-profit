@@ -1,0 +1,10 @@
+{
+  "m2_index": {
+    "route": "subpkg/tools/sandbox/index",
+    "shot": "OK"
+  },
+  "m2_matrix": {
+    "route": "subpkg/tools/sandbox/matrix",
+    "shot": "OK"
+  }
+}
