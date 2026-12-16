@@ -127,16 +127,8 @@
         <view class="del" wx:if="{{dims.margin.length>1}}" bindtap="delDim" data-dim="margin" data-idx="{{idx}}">{{t.delDim}}</view>
       </view>
     </view>
-    <!-- 🔴 R557：「其他杂费」也做成可扫档位（默认 2%，可加删档）——它原来是**暗扣**，
-         老板只看到毛利率变小、不知道能调。摆在档位区就和毛利率一样显式。 -->
-    <view class="dim-block">
-      <view class="dim-head"><text>{{t.dimOther}}</text><view class="add" bindtap="addDim" data-dim="other">{{t.addDim}}</view></view>
-      <view class="dim-row" wx:for="{{dims.other}}" wx:key="index" wx:for-index="idx">
-        <input class="minp dim-inp" type="digit" value="{{item}}" data-dim="other" data-idx="{{idx}}" bindinput="onDimInput" adjust-position="{{true}}" cursor-spacing="20" />
-        <view class="del" wx:if="{{dims.other.length>1}}" bindtap="delDim" data-dim="other" data-idx="{{idx}}">{{t.delDim}}</view>
-      </view>
-      <view class="hint">{{t.otherDimHint}}</view>
-    </view>
+    <!-- R926ak：其他杂费从矩阵维度移除（三司一致：非一级敏感变量、徒增组合与表格噪音；
+         改为在「经营盈亏沙盘」单页固定支出区调，矩阵从沙盘种子读取单一值） -->
     <view class="dim-block">
       <view class="dim-head"><text>{{t.dimTarget}}</text><view class="add" bindtap="addDim" data-dim="target">{{t.addDim}}</view></view>
       <view class="dim-row" wx:for="{{dims.target}}" wx:key="index" wx:for-index="idx">
@@ -241,6 +233,7 @@
       <!-- 🔴 R378：14 列 × 200rpx ≈ 1400px，手机只能看到 2 列半 ⇒ 窄屏明说"可以横滑"。
            首列（指标名）已冻结（见 matrix.wxss `.td:first-child`），横滑时行名不会跟着滚走。 -->
       <view class="hint">{{t.matrixReadGrid}}</view>
+      <view class="hint">{{t.matrixPaybackHint}}</view>
       <view class="swipe-hint" wx:if="{{narrow && result}}">{{t.matrixSwipeHint}}</view>
       <!-- 🔴 R548 默认列（各 6 列）：已有店铺 = 毛利率/人工人数/月人工费/保本月营收/目标月营收/
            淡季安全垫；寻找铺面首列换月租金。毛利率必进默认列（否则分不清差异来自成本端还是毛利端）。

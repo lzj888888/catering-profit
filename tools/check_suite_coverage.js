@@ -60,6 +60,10 @@ const FACE_B_NAME = /(^|\/)(check_|verify_|selftest_|test_)[^/]*\.(js|py)$/;
 
 // 豁免白名单（面 B）—— 取证脚本，非生产判据；改动须带 by/date/reason，且双向防腐
 const EXEMPT = {
+  // R926ai：M2 排版参数静态验收（纯本次改动的视觉参数证据，非生产判据；
+  //   生产判据是 tools/selftest_ad_gates.js 的 G1/G2 字号/触控下限）。
+  'review/evidence/ui_m2_20261216/verify_ui_params.js':
+    { by: 'R926ai', date: '2026-12-16', reason: 'M2 UI 参数静态核验（样式值断言），非生产判据；生产判据是 AD 门禁 G1/G2' },
   // R896nzi/R896nzj：活动页模拟器实拍取证脚本（走 miniprogram-automator 连 IDE），
   //   依赖开发者工具在跑，不适合进常驻门禁；生产判据是 tools/check_promo_rebuild.js。
   'review/evidence/r896nzi_promo_lean/verify_ui.js':

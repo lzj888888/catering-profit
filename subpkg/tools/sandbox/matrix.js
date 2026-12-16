@@ -149,6 +149,7 @@ Page({
       rentPct: M.rentPct,
       rentPctNote: M.rentPctNote,
       payback: M.payback,
+      matrixPaybackHint: M.matrixPaybackHint,
       unfeasible: M.unfeasible,
       colBreakMonthly: M.colBreakMonthly,
       colBreakDaily: M.colBreakDaily,

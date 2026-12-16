@@ -58,7 +58,7 @@
    输入格 min-height 88→100rpx、圆角 10→14rpx、内边距 6/12→12/18rpx；
    框内数字 30→34rpx、单位 30→32rpx。全部 ≥AD-G1，触控 ≥88rpx，不撞门禁。 */
 .row-in-wrap {
-  flex: 1 1 auto; display: flex; align-items: center;
+  flex: 1 1 auto; display: flex; align-items: center; box-sizing: border-box;
   border: 1rpx solid #dfe5ec; border-radius: 14rpx; padding: 12rpx 18rpx; background: #FFFDF8;
   margin-right: 12rpx; min-height: 100rpx;
 }
@@ -177,6 +177,8 @@
 .row-note { font-size: 30rpx; color: #6B6157; line-height: 1.4; padding: 0 0 12rpx; }
 /* R443：输入区「每月固定支出合计」——只加粗，不另造配色（避免与页面既有色板打架） */
 .total-line { font-weight: 600; }
+/* R926ak：实时合计行固定占位，输入时不因该行出现/消失推动下方内容（防抖） */
+.total-slot { min-height: 40rpx; }
 /* ===== R234 · 「寻找铺面」Tab：行规自动带出条（房租率来自云端 BANDS，**不是用户填的**）=====
    设计意图：这行不是输入框，是"告知"。把百分比放大到标题级字号，让它像一句结论而非一个参数。 */
 .auto-band { display: flex; align-items: baseline; flex-wrap: wrap; padding: 14rpx 0 4rpx; }

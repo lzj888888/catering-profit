@@ -1199,7 +1199,9 @@ Page({
   },
 
   // ===== 自动重算（防抖；AD-6/AD-7 折中）=====
-  scheduleCalc() {    this.setData({ dirty: true });
+  scheduleCalc() {
+    // R926ak：dirty 已是 true 就不再重复 setData（每次按键都整页重渲染会放大输入抖动）
+    if (!this.data.dirty) this.setData({ dirty: true });
     // 🔴 R452（D 项）：`refreshFeeAmt()` **放回** —— R447 删它是因为消费端（wxml 的 `fee-amt` 行）
     //   已被 R441 一起删掉 ⇒ 纯写不读。本轮 wxml 已重新渲染费率行 ⇒ 消费端回来了，调用同步恢复。
     this.refreshFeeAmt();
