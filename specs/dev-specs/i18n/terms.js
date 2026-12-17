@@ -1493,7 +1493,7 @@ const TERMS = {
     fixedBreakTitle2: '固定费用怎么构成',
     // 🔴 R343：双保本（与矩阵页共用 utils/bizPreset.js::cashBreakeven，不各写一套）
     // 🔴 R926an：主口径=现金（不扣摊销），账面保本降为副行（旧滑动文案口径反转）
-    beCashLabel2: '每月保本线',
+    beCashLabel2: '每月保本线（不含摊销）',
     beBookLabel2: '含装修设备摊销的保本线',
     beBookNote2: '看长期账用',
     accountingProfitLabel: '扣摊销后的账面利润',
@@ -1747,7 +1747,7 @@ const TERMS = {
     paybackCash: '含押金总投入回收',
     paybackNull: '填了目标月利润才能算回本',
     paybackLongHint: '回本超 24 个月，房租或投入偏高',
-    paybackDisclaimer: '按你填的建店投入与目标月利润算',
+    paybackDisclaimer: '按你填的建店投入与目标月利润算（稳定期静态）',
     // 🔴 #8（P1，round272）：全局测算边界免责声明 —— 与 paybackDisclaimer 互补，
     //    点明「结果仅供参考、不构成决策依据」（<18 字，不触发 check_hint_fold）。
     m2Disclaimer: '结果仅供参考，未计税费，不构成决策依据',
@@ -3023,11 +3023,11 @@ const TERMS = {
     costDriftDown: '成本↓{p}%',
     // 🔴 R311：体检结论卡（保本区间 / 健康营收 / 归因 / 结构性诊断）。每条 ≤17 字。
     beTitle: '本月经营体检',
-    beBreakeven: '保本营收（估算）',
+    beBreakeven: '保本营收（估算·含摊销）',
     // R482：老板录完确定的数，结论层就该给**确定的盈亏平衡点**（不是区间）
-    bePoint: '盈亏平衡点',
+    bePoint: '盈亏平衡点（含摊销）',
     // 区间是**我方**加的 ±10% 敏感性容错带，必须标明来源，否则看起来像"算不准"
-    bePointNote: '按你填的数算出来的确定值；若变动成本估偏 ±10%，这条线在 {a} 到 {b} 之间',
+    bePointNote: '按你填的数算出来的确定值（含当月摊销）；若变动成本估偏 ±10%，这条线在 {a} 到 {b} 之间',
     beMargin: '安全垫',
     beHealthy: '达标营业额',
     beStructural: '不是费用问题，是毛利结构',
@@ -3051,8 +3051,8 @@ const TERMS = {
     beMoreShow: '展开看依据',
     beMoreHide: '收起，只看结论',
     // 🔴 R315：回本两条路（亏损月份替代「营收要涨 X% 才回本」那一行）
-    bePathText: '回本两条路：营收到{a}，或变动成本率压到{b}%',
-    bePathRevOnly: '回本只能靠营收：要到{a}，固定成本已超过营收',
+    bePathText: '保本两条路：营收到{a}，或变动成本率压到{b}%',
+    bePathRevOnly: '保本只能靠营收：要到{a}，固定成本已超过营收',
     beMomMore: '，比上月多赚{a}',
     beMomLess: '，比上月少赚{a}',
     beYuanUnit: '元',
