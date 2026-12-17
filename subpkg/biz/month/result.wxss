@@ -144,3 +144,7 @@
 }
 .cell.settle-sub .lbl { color: #6B6157; }
 .cell.settle-sub .val { color: #4A433B; font-weight: 500; }
+
+/* 🔴 R927g：真实利润未付费内联锁定卡（不渲染真值；字号≥28rpx） */
+.lock-tip { font-size: 30rpx; color: #6B6157; line-height: 1.55; margin-top: 8rpx; }
+.lock-cta { display: inline-block; margin-top: 14rpx; padding: 10rpx 24rpx; min-height: 64rpx; line-height: 64rpx; border-radius: 12rpx; background: #F0E9DC; color: #1E3A5F; font-size: 30rpx; font-weight: 600; }

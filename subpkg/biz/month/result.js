@@ -150,6 +150,9 @@ Page({
       trueProfit: TERMS.resultPage.trueProfit,
       // R485：不盘点月份给提示（WXML 引用 t.noStockTakeTip ⇒ 必须在这里注册，否则 page-terms 判红）
       noStockTakeTip: TERMS.resultPage.noStockTakeTip,
+      realLockedTitle: TERMS.resultPage.realLockedTitle,
+      realLockedBody: TERMS.resultPage.realLockedBody,
+      realLockedCta: TERMS.resultPage.realLockedCta,
       profitDiff: TERMS.resultPage.profitDiff,
       profitDiffWhy: TERMS.resultPage.profitDiffWhy,
       // C：钱去哪了 故事线（专业术语保留 + 白话流向）
@@ -470,6 +473,8 @@ Page({
           effectiveLumpSum: fen(d.effective_lump_sum_fen),
           showLump: (Number(d.effective_lump_sum_fen) || 0) > 0,
           refProfit: fen(res.operation_ref_profit_fen),
+          // 🔴 R927g：未付费时服务端不下发真实利润（置 null）⇒ realLocked=true 展示内联锁定卡（不渲染真值）
+          realLocked: !!(d && d.feature_unlocked && d.feature_unlocked.real_profit === false),
           trueProfit: fen(res.total_factor_real_profit_fen),
           // 🔴 R488：标题按"盘没盘点 + 摊销开没开"选，副标题说清算的是哪种账；
           //   没有真盘点时才给提示（有盘点还给提示 = 噪音）。判断全在 utils/profitLabel.js。
@@ -1222,4 +1227,6 @@ Page({
       profitFen: f.profitFen,
     });
   },
+  // 🔴 R927g：内联锁定卡 → 收费说明页（不下单，先让人看明白规则）
+  goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
 });
