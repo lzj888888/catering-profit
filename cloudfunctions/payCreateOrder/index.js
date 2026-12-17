@@ -50,6 +50,39 @@ exports.main = async (event) => {
     channel: v.channel,
   });
 
+  // 🔴 R927i（会诊终裁）：真支付参数 —— AppKey/OfferID 走云函数环境变量（缺则保持关闭）；
+  //   session_key 优先 cloud.openapi.auth.code2Session({jsCode})（需开 openapi 权限），失败/缺 login_code ⇒ pay_params 仍为 null。
+  let payParams = null;
+  let enableReal = false;
+  try {
+    const cfg = common.xpaySign.readConfig();
+    const loginCode = (event && (event.login_code || (event.input && event.input.login_code))) || '';
+    if (cfg && loginCode) {
+      const cs = await cloud.openapi.auth.code2Session({ jsCode: loginCode });
+      const sessionKey = cs && cs.sessionKey;
+      // 会诊风险 2：code2Session 返回 openid 必须与云调用上下文一致
+      const sameOpenid = !cs || !cs.openid || !ctx.OPENID || cs.openid === ctx.OPENID;
+      if (sessionKey && sameOpenid) {
+        const signData = common.xpaySign.buildSignData({
+          offerId: cfg.offerId,
+          productId: plan.product_id || plan.plan_id,
+          goodsPrice: order.amount_fen,
+          outTradeNo: order.order_no,
+          env: cfg.env,
+        });
+        payParams = {
+          mode: 'short_series_gp',
+          signData,
+          paySig: common.xpaySign.paySig(cfg.appKey, signData),
+          signature: common.xpaySign.signature(sessionKey, signData),
+        };
+        enableReal = true;
+      }
+    }
+  } catch (e) { payParams = null; enableReal = false; }
+  order.enable_real_payment = enableReal;
+  order.pay_params = payParams;
+
   // ===== 5. 写 shop_payment_flow（status=pending；主体=user_id，shop_id 为下单来源）=====
   const da = makeAdapter(db);
   await da.insert('shop_payment_flow', {

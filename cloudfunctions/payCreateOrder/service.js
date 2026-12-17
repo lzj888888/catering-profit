@@ -32,8 +32,9 @@ function createOrder(p) {
     plan_id: (p && p.planId) || '',
     plan_name: (p && p.planName) || '',
     channel,
-    enable_real_payment: ENABLE_REAL_PAYMENT,
-    pay_params: null, // 未接真实支付：无可拉起参数
+    // 🔴 R927i：真支付参数由 Controller 在拿到 session_key 后注入（缺配置/缺 login_code 时仍为 false/null）
+    enable_real_payment: (p && p.enableRealPayment !== undefined) ? !!p.enableRealPayment : ENABLE_REAL_PAYMENT,
+    pay_params: (p && p.payParams) || null,
     status: 'pending',
   };
 }
