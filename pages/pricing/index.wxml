@@ -1,0 +1,55 @@
+<!-- pages/pricing/index.wxml —— R927g：收费说明（静态说明页，带返回）
+     规则提前摆明面：免费能用的 / 会员才有的 / 套餐 / 退款规则 / 到期与数据。
+     本页不下单（价格以购买页为准），避免未开虚拟支付时出现诱导交易文案。 -->
+<view class="price-page">
+  <view class="price-hero">
+    <view class="price-title">{{t.title}}</view>
+    <view class="price-lead">{{t.lead}}</view>
+  </view>
+
+  <view class="price-card">
+    <view class="price-sec">{{t.freeTitle}}</view>
+    <view class="price-item" wx:for="{{freeItems}}" wx:key="*this">
+      <view class="price-dot"></view>
+      <view class="price-txt">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="price-card">
+    <view class="price-sec">{{t.paidTitle}}</view>
+    <view class="price-item" wx:for="{{paidItems}}" wx:key="*this">
+      <view class="price-dot price-dot-paid"></view>
+      <view class="price-txt">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="price-card">
+    <view class="price-sec">{{t.planTitle}}</view>
+    <view class="price-plan" wx:for="{{plans}}" wx:key="name">
+      <view class="price-plan-l">
+        <view class="price-plan-name">{{item.name}}</view>
+        <view class="price-plan-note">{{item.note}}</view>
+      </view>
+      <view class="price-plan-price">{{item.price}}</view>
+    </view>
+    <view class="price-note">{{t.planNote}}</view>
+  </view>
+
+  <view class="price-card">
+    <view class="price-sec">{{t.refundTitle}}</view>
+    <view class="price-item" wx:for="{{refundItems}}" wx:key="*this">
+      <view class="price-dot"></view>
+      <view class="price-txt">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="price-card">
+    <view class="price-sec">{{t.footTitle}}</view>
+    <view class="price-item" wx:for="{{footItems}}" wx:key="*this">
+      <view class="price-dot"></view>
+      <view class="price-txt">{{item}}</view>
+    </view>
+  </view>
+
+  <button class="price-back" bindtap="onBack" hover-class="none">{{t.cta}}</button>
+</view>

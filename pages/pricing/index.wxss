@@ -1,0 +1,19 @@
+/* pages/pricing/index.wxss —— R927g 收费说明页（米色底 + 墨蓝字，与全站同色板）
+   ⚠️ AD-G1：字号 ≥28rpx；触控按钮 min-height ≥88rpx */
+.price-page { padding: 24rpx 24rpx 48rpx; background: #F7F2E6; min-height: 100vh; box-sizing: border-box; }
+.price-hero { padding: 8rpx 8rpx 20rpx; }
+.price-title { font-size: 44rpx; font-weight: 800; color: #1E3A5F; }
+.price-lead { font-size: 30rpx; color: #6B6157; line-height: 1.5; margin-top: 10rpx; }
+.price-card { background: #FFFDF8; border-radius: 16rpx; padding: 24rpx 22rpx; margin-bottom: 18rpx; }
+.price-sec { font-size: 34rpx; font-weight: 700; color: #1E3A5F; margin-bottom: 14rpx; }
+.price-item { display: flex; align-items: flex-start; margin-bottom: 12rpx; }
+.price-dot { width: 12rpx; height: 12rpx; border-radius: 6rpx; background: #2F6B4F; margin: 16rpx 14rpx 0 0; flex: none; }
+.price-dot-paid { background: #B8792B; }
+.price-txt { flex: 1; font-size: 30rpx; color: #3A332B; line-height: 1.55; }
+.price-plan { display: flex; align-items: center; justify-content: space-between; padding: 16rpx 0; border-bottom: 1rpx solid #F0E9DC; }
+.price-plan-l { flex: 1; padding-right: 16rpx; }
+.price-plan-name { font-size: 32rpx; font-weight: 600; color: #2B2620; }
+.price-plan-note { font-size: 28rpx; color: #6B6157; margin-top: 6rpx; line-height: 1.4; }
+.price-plan-price { font-size: 32rpx; font-weight: 700; color: #1E3A5F; flex: none; }
+.price-note { font-size: 28rpx; color: #6B6157; line-height: 1.5; margin-top: 14rpx; }
+.price-back { margin-top: 24rpx; min-height: 88rpx; line-height: 88rpx; background: #1E3A5F; color: #FFFDF8; font-size: 32rpx; border-radius: 14rpx; }

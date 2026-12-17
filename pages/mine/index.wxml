@@ -36,6 +36,10 @@
       <text class="lbl">{{t.ordersEntry}}</text>
       <text class="val muted">›</text>
     </view>
+    <view class="cell" bindtap="goPricing">
+      <text class="lbl">{{t.goPricingEntry}}</text>
+      <text class="val muted">›</text>
+    </view>
     <view class="cell" bindtap="onGuide">
       <text class="lbl">{{t.guideEntry}}</text>
       <text class="val muted">›</text>
