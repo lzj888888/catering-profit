@@ -3161,6 +3161,9 @@ const TERMS = {
       refundShort: '7 天内未使用可全额退款；查看真实利润、完整报告、导出报表视为已使用。',
       loading: '正在加载套餐…',
       loadFail: '套餐没加载出来，下拉重试',
+      payPaying: '支付处理中，稍等几秒…',
+      payDone: '已开通，正在刷新…',
+      payWait: '支付还没到账，稍后可在「我的订单」里再看',
     },
     pricingPage: {
       head: {

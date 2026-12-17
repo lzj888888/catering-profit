@@ -32,6 +32,9 @@ Page({
       refundShort: P.refundShort,
       loading: P.loading,
       loadFail: P.loadFail,
+      payPaying: P.payPaying,
+      payDone: P.payDone,
+      payWait: P.payWait,
     },
   },
 
@@ -79,8 +82,11 @@ Page({
       return;
     }
     try {
-      const r = await api.call('payCreateOrder', { plan_id: planId });
-      // 真签名参数（pay_params）由 payCreateOrder 返回；本批次尚未接 wx.requestVirtualPayment（真支付批次）
+      // 🔴 R927i：先 wx.login 取 code（云函数用 code2Session 换 session_key 算 signature）
+      const code = await new Promise((resolve) => {
+        wx.login({ success: (res) => resolve((res && res.code) || ''), fail: () => resolve('') });
+      });
+      const r = await api.call('payCreateOrder', { plan_id: planId, login_code: code });
       if (!r || !r.pay_params) {
         wx.showModal({
           title: TERMS.pay.notOpenTitle, content: TERMS.pay.notOpenBody, showCancel: false,
@@ -88,7 +94,29 @@ Page({
         });
         return;
       }
-      wx.showToast({ title: TERMS.pay.notOpenTitle, icon: 'none' });
+      // 调起虚拟支付（success 只代表前端流程成功，不等于发货；到账以回调/服务端查单为准）
+      const pp = r.pay_params;
+      const payOk = await new Promise((resolve) => {
+        wx.requestVirtualPayment({
+          signData: pp.signData, paySig: pp.paySig, signature: pp.signature, mode: pp.mode || 'short_series_gp',
+          success: () => resolve(true), fail: () => resolve(false),
+        });
+      });
+      if (!payOk) return;
+      wx.showToast({ title: P.payPaying, icon: 'none' });
+      // 轮询本店权益：每 1.5 秒一次，最多 10 次（约 15 秒）
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r2) => setTimeout(r2, 1500));
+        try {
+          const d = await api.call('payQueryEntitlement', {});
+          if (d && d.is_active) {
+            wx.showToast({ title: P.payDone, icon: 'none' });
+            this.load();
+            return;
+          }
+        } catch (e2) { /* 单次轮询失败不打断，继续下一次 */ }
+      }
+      wx.showToast({ title: P.payWait, icon: 'none', duration: 2500 });
     } catch (err) {
       api.toastError(err);
     }
