@@ -306,6 +306,12 @@ exports.main = async (event) => {
     } catch (e) { changes = []; }   // 查不到不算错：变更记录是附加信息，不能拖垮主请求
   }
 
+  // 🔴 R927g（R927f 终裁 · 方案 A）：真实利润归会员 —— **服务端字段白名单**（不能只靠前端藏 UI）。
+  //   · 免费期（FREE_ACCESS=true）或本店已付费 ⇒ hasFeature 返回 true ⇒ 原样下发（当前行为不变）。
+  //   · 未付费 ⇒ 真实利润 / 真实消耗 / 摊销金额 / 摊完后利润一律置 null（不下发真值），
+  //     前端按 `feature_unlocked.real_profit=false` 展示结果页内联锁定卡（不渲染真值、不打码假数）。
+  const realProfitUnlocked = await common.hasFeature(db, shopId, 'real_profit');
+
   return ok({
     shop_id: shopId, month: v.month,
     changes: changes,
@@ -340,7 +346,7 @@ exports.main = async (event) => {
     opening_auto: openingAuto,
     opening_source_month: openingAuto ? prevMonth : '',
     opening_prev_fen: prevClosingFen,
-    amortize_fen: amortizeFen,
+    amortize_fen: realProfitUnlocked ? amortizeFen : null,
     // R744：本月「资产处置损失」（提前报废未摊余额）。归档月取落库快照，可为 0。
     disposal_loss_fen: disposalLossFen,
     // A11：摊销三件套。after_profit_fen 的口径是**总因素真实利润 + 本月摊销**，依据
@@ -349,12 +355,13 @@ exports.main = async (event) => {
     //     本月到底扣了多少由 this_fen 表达；「无资产在摊」由 remaining_periods=0 表达，两条判据分开。
     //     R736 时这里还跟着月份闸门走（闸门开 ⇒ true），R740 拆掉闸门后直接就是 true，
     //     行为与原先 11 月及以后完全一致，只是不再有"哪个月不一样"这回事。
+    // R927g 白名单：剩余期数/摊完月免费给（摊销进度属基础信息）；本月摊销额与摊完后利润归会员。
     amort_extra: {
       switch_on: true,
-      this_fen: result.effectiveAmortizeFen,
+      this_fen: realProfitUnlocked ? result.effectiveAmortizeFen : null,
       remaining_periods: remainPeriods,
       end_month: endMonthMax,
-      after_profit_fen: result.totalFactorRealProfitFen + result.effectiveAmortizeFen,
+      after_profit_fen: realProfitUnlocked ? (result.totalFactorRealProfitFen + result.effectiveAmortizeFen) : null,
       profit_basis: 'total_factor',
     },
     // A13/A19：经营客流三字段 + 两个派生比例。
@@ -391,10 +398,11 @@ exports.main = async (event) => {
       gross_profit_fen: result.grossProfitFen,
       gross_margin_pct: result.grossMarginRatePctDisplay,
       operation_ref_profit_fen: result.operationRefProfitFen,
-      total_factor_real_profit_fen: result.totalFactorRealProfitFen,
-      profit_diff_fen: result.profitDiffFen,
-      real_consume_fen: result.realConsumeFen,
-      effective_amortize_fen: result.effectiveAmortizeFen,
+      // R927g 字段白名单：未付费不下发真实利润 / 差异 / 真实消耗 / 摊销额（全置 null，不是打码假数）
+      total_factor_real_profit_fen: realProfitUnlocked ? result.totalFactorRealProfitFen : null,
+      profit_diff_fen: realProfitUnlocked ? result.profitDiffFen : null,
+      real_consume_fen: realProfitUnlocked ? result.realConsumeFen : null,
+      effective_amortize_fen: realProfitUnlocked ? result.effectiveAmortizeFen : null,
       // R477：参考口径**取了哪个数**、**为什么**（前端解释「两口径差异」的取数单源，
       //   不许前端自己猜 —— 猜错就会拿新解释配旧数字，那叫说谎）。
       //   ref_material_source = 'reverse' ⇒ 库存模式下没填直接消耗，用了倒轧值；
@@ -403,6 +411,8 @@ exports.main = async (event) => {
       ref_material_source: result.refMaterialSource,
       profit_caliber_version: result.profitCaliberVersion,
     },
+    // R927g：本店真实利润是否解锁（前端内联锁定卡的唯一判据；不让前端自己按 isPaid 猜）
+    feature_unlocked: { real_profit: realProfitUnlocked },
     // round115：M1 行业指标对照（5 项：毛利率 / 房租 / 人工 / 能耗 / 推广费；**不含 manage**）
     //   每项含 { key, pct, lo, hi, level, redline, redlineHit }；**pct=null 表示该项没数据（不评级）**
     //   —— 前端遇到 null 必须显示「—」，不得显示 0%

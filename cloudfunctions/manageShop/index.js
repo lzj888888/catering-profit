@@ -87,15 +87,15 @@ async function onCreate(da, userId, v, crid, now) {
     const fpRes = await db.collection('feature_permissions').where({ plan_id: PLAN_ID }).limit(1).get();
     const fp = fpRes && fpRes.data && fpRes.data[0];
     const cnt = await da.countActive('shop', { user_id: userId });   // 软删不占额度（countActive 恒带 is_deleted=false）
-    // 🔴 R215b：付费判定走单源 common/entitlement.js（只读 expire_at，不看 plan_id）
-    const paid = common.isPaid(await common.entitlement.loadExpireAt(db, userId));
-    d = S.decideCreate({ used: (cnt && cnt.total) || 0, limits: fp && fp.limits, isPaid: paid });
+    // 🔴 R927g：多店不再收费 —— 每店都能建、每店各自买会员（权益按 shop_id）。
+    //   账号级上限 = limits.shop（10 家活跃店，防刷），对所有账号一致，**不再看付费**；
+    //   超限用 HARD_CAP_EXCEEDED（不是 FREE_LIMIT_EXCEEDED）⇒ 前端不弹付费墙，只提示联系客服。
+    d = S.decideCreate({ used: (cnt && cnt.total) || 0, limits: fp && fp.limits, isPaid: false });
   } catch (e) {
     return fail(ERROR_CODES.SYSTEM_ERROR, (e && e.message) || '额度判定失败');
   }
-  if (d.hit_hard_limit) return fail(ERROR_CODES.HARD_CAP_EXCEEDED, '店铺数已达硬上限（' + d.hard_limit + ' 家）');
-  // 付费墙在**前端**由 getShopList.hit_free_limit 先弹；这里只是服务端兜底（写入真拦截，R120 口径）
-  if (d.hit_free_limit) return fail(ERROR_CODES.FREE_LIMIT_EXCEEDED, '免费档最多 ' + d.free_limit + ' 家店铺');
+  if (d.hit_hard_limit) return fail(ERROR_CODES.HARD_CAP_EXCEEDED, '店铺数已达上限（' + d.hard_limit + ' 家）');
+  if (d.hit_free_limit) return fail(ERROR_CODES.HARD_CAP_EXCEEDED, '账号最多可建 ' + d.free_limit + ' 家店铺，如需更多请联系客服');
 
   // 4. 落库（`_id` 确定性派生 ⇒ 幂等由构造保证）
   const newId = S.buildCreateShopId(userId, crid) || genId(S.CREATE_ID_PREFIX);

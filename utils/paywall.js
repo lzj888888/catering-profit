@@ -26,7 +26,7 @@ const { PAYWALL_ENABLED } = require('./featureFlags.js');
  * 用常量数组，而不是 `type !== 'a' && type !== 'b'` —— 后者每加一个能力就多一截 `&&`，
  * 漏加的表现是"点了没反应"（静默），正是 R159 要根治的形态。
  */
-const PAYWALL_TYPES = ['saveLimit', 'export', 'combo', 'takeaway', 'dishreview', 'groupon'];
+const PAYWALL_TYPES = ['saveLimit', 'export', 'combo', 'takeaway', 'dishreview', 'groupon', 'real_profit', 'full_diagnosis'];
 
 /**
  * 打开付费弹窗。

@@ -112,8 +112,9 @@ if (bBad.length === 0) {
 // ===== C：Controller 必须真的把付费态注入进去 =====
 // 形态：`common.isPaid(await common.entitlement.loadExpireAt(...))`
 const INJECT_RE = /[A-Za-z_.]*isPaid\s*\(\s*await\s+[A-Za-z_.]*loadExpireAt\s*\(/;
+// 🔴 R927g：多店不再收费 —— 建店不再按付费放行（每店都能建、每店各自买会员，权益按 shop_id），
+//   ⇒ manageShop 从「必须注入付费态」清单移出，并改由 C-①b 反向断言「它确实不再按付费放行」。
 const INJECT_NEED = {
-  'cloudfunctions/manageShop/index.js': 'decideCreate',
   'cloudfunctions/getShopList/index.js': 'hitFreeLimit',
   'cloudfunctions/checkQuota/index.js': 'checkQuota',
   'cloudfunctions/saveCostCard/index.js': 'judgeCardQuota',
@@ -126,9 +127,15 @@ for (const rel of Object.keys(INJECT_NEED)) {
   if (injected && wired) cHit++; else cBad.push(rel + (injected ? ' 未接线' : ' 未读 expire_at'));
 }
 if (cBad.length === 0) {
-  ok('C-① 四个 Controller 均读 expire_at 并接线到配额判定', '(' + cHit + '/4)');
+  ok('C-① 三个 Controller 均读 expire_at 并接线到配额判定', '(' + cHit + '/3)');
 } else {
   no('C-① Controller 未注入付费态', cBad.join(' ; '));
+}
+{
+  const ms = stripComments(read('cloudfunctions/manageShop/index.js'));
+  const noPaidGate = ms.indexOf('isPaid: false') >= 0 && ms.indexOf('FREE_LIMIT_EXCEEDED') < 0;
+  if (noPaidGate) ok('C-①b 🔴 R927g：manageShop 建店不再按付费放行（isPaid:false 且不再抛 FREE_LIMIT_EXCEEDED）');
+  else no('C-①b manageShop 仍按付费拦建店（与「每店都能建」冲突）', '缺 isPaid:false 或仍抛 FREE_LIMIT_EXCEEDED');
 }
 
 // 防复制第二套判定：不得手写 `expire_at > Date.now()` / `expire_at > nowUtc()` 之类

@@ -93,7 +93,8 @@ check('🔴 开关取服务端权威值（读 shop_switch 表，不信前端/落
 check('🔴 回读即重算（调 calcMonthlyProfit），不直接回吐库存值', /calcMonthlyProfit\(/.test(body));
 check('无记录返回空账而非报错（RESOURCE_NOT_FOUND 不得出现）', !/RESOURCE_NOT_FOUND/.test(body));
 check('读账走 DataAdapter（软删过滤）', /da\.list\('shop_monthly_account'/.test(body));
-check('出参金额字段名与 service 一致（snake_case 契约）', body.includes('operation_ref_profit_fen: result.operationRefProfitFen') && body.includes('total_factor_real_profit_fen: result.totalFactorRealProfitFen'));
+// 🔴 R927g：真实利润/差异/真实消耗/摊销额 已过「会员字段白名单」（未付费置 null）⇒ 判据同步为白名单形态
+check('出参金额字段名与 service 一致（snake_case 契约）', body.includes('operation_ref_profit_fen: result.operationRefProfitFen') && body.includes('total_factor_real_profit_fen: realProfitUnlocked ? result.totalFactorRealProfitFen : null'));
 
 console.log('===== 5. round115 · M1 行业指标对照（细项归属 + 缺项不评级）=====');
 const ir = require('./cx_indicatorRef');

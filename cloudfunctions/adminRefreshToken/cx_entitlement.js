@@ -28,7 +28,10 @@ function isPaid(expireAt, now) {
 }
 
 /** 付费域能力清单。S1 套餐 / S2 外卖 / S3 单品毛利复盘在此登记；**未登记的能力一律免费**（开放默认，不因漏登记而锁死用户）。 */
-const PAID_FEATURES = ['export', 'm3_combo', 'm3_takeaway', 'm3_dishreview'];
+// 🔴 R927f/R927g：补 real_profit（M1 真实利润/含摊销明细，结果页内联锁定卡）与 full_diagnosis（完整 11 项诊断报告）。
+//   ⚠️ full_diagnosis 的**真正闸门**是旁路 canRunDiagnosis（订阅期内不限次 / 单次 19.9 额度 / 24h 去重 / 限流），
+//      不是这里的 expire_at 二值判定 —— 登记在此是为了「付费能力清单」完整（快照白名单/前端标签共用同一张表）。
+const PAID_FEATURES = ['export', 'm3_combo', 'm3_takeaway', 'm3_dishreview', 'real_profit', 'full_diagnosis'];
 
 /**
  * 读取权益到期时间（无档 = 0 = 免费）。

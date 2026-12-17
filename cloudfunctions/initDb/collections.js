@@ -277,7 +277,9 @@ const SEED_FEATURES = SUBSCRIPTION_PLANS.map((p) => ({ plan_id: p.plan_id, featu
     plan_id: 'plan_free',
     feature_key: 'free_quota',
     enabled: true,
-    limits: { shop: 1, cost_card: 20, hard_shop: 200, hard_card: 2000 },
+    // 🔴 R927g：多店不再收费 —— 每店都能建、每店各自买会员；账号级上限 = 10 家活跃店（防刷，非付费门槛）。
+    //   `shop` 在此已从「免费付费墙额度」转为「账号最多可建店铺数」；`hard_shop` 保留作系统级兜底。
+    limits: { shop: 10, cost_card: 20, hard_shop: 200, hard_card: 2000 },
   }]);
 
 // ===== A3（批次 8）：收入/费用分类配置种子（shop_income_item / shop_expense_item）=====

@@ -154,6 +154,10 @@ const WALL_ANCHORS = [
   { key: 'm3_takeaway', at: null,
     why: '外卖为纯前端试算（utils/takeawayDerive.js 纯计算、不落库、无服务端接口）⇒ 云侧无校验点可挂；'
        + '属已知设计边界（core/13 与 NOTE_round212 已留档），非遗漏。' },
+  { key: 'real_profit', at: 'cloudfunctions/getLedger/index.js',
+    why: 'R927f/R927g：M1 真实利润（含摊销）归会员 —— getLedger 用 hasFeature(db, shopId, \'real_profit\') 做字段白名单（未付费不下发真实利润/摊销金额等）。' },
+  { key: 'full_diagnosis', at: null,
+    why: 'R927f/R927g：完整诊断的闸门是旁路 canRunDiagnosis（订阅期内不限次 / 单次 19.9 额度 / 24h 去重 / 限流），不是 hasFeature 二值判定；此处登记为设计边界。' },
 ];
 const dirs = (() => { try { return fs.readdirSync(path.join(ROOT, CF_DIR), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch (_) { return []; } })();
 const nonExport = PAID.filter((k) => deriveKey(k) !== 'export');

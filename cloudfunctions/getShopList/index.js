@@ -34,7 +34,7 @@ exports.main = async (event) => {
     remark: s.remark || '',
   }));
 
-  // M3.22（批次 A1）：免费额度唯一真相源 = feature_permissions.plan_free.limits.shop（不再硬编码 1）
+  // M3.22（批次 A1）：额度唯一真相源 = feature_permissions.plan_free.limits.shop
   const fpRes = await db.collection('feature_permissions').where({ plan_id: 'plan_free' }).limit(1).get();
   const fp = fpRes && fpRes.data && fpRes.data[0];
   const limits = fp && fp.limits;
@@ -42,9 +42,12 @@ exports.main = async (event) => {
   if (freeShopLimit === undefined || freeShopLimit === null) {
     return fail(ERROR_CODES.SYSTEM_ERROR, '配额配置缺失（plan_id=plan_free）');
   }
-  // 🔴 R215b：付费档账套不限 ⇒ 前端「新增店铺」不再误显示已达上限、不再弹付费墙
-  const paid = common.isPaid(await common.entitlement.loadExpireAt(db, userId));
-  const hitFreeLimit = !paid && shops.length >= freeShopLimit;
+  // 🔴 R927g：多店不再收费 —— 每店都能建、每店各自买会员（权益按 shop_id）。
+  //   `hit_free_limit` 字段保留（对外契约 + 守卫 A5-②），语义改为「账号店铺数已到上限（10 家）」
+  //   ⇒ 前端只提示上限/联系客服，**不再弹付费墙**；`is_paid` 按当前店权益返回（仅供展示）。
+  const curShopId = (event && event.shop_id) || '';
+  const paid = curShopId ? common.isPaid(await common.entitlement.loadExpireAt(db, curShopId)) : false;
+  const hitFreeLimit = shops.length >= freeShopLimit;
 
   return ok({
     shop_id: (event && event.shop_id) || '',

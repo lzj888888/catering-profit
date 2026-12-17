@@ -294,16 +294,16 @@ Page({
     this.setData({ busy: false });
   },
 
-  // 新增店铺（保存动作才可能触发付费墙；本页切换列表不弹）
+  // 新增店铺：🔴 R927g 多店不再收费 —— 每店都能建、每店各自买会员；
+  //   账号级上限（10 家）到了只提示上限，**不再弹付费墙**（hitFreeLimit 语义已改为「店铺数已达上限」）。
   onAdd() {
-    // 若已达免费上限（1 家），新增即保存超限 → 触发付费墙；否则就地展开新建输入
     if (this.data.hitFreeLimit) {
-      // R603：配额类走「当前版本上限」说明（showFreeLimit），不走「功能完善中」。
-      //   scope/limit 供 utils/paywall.js 出准确文案；limit 取后端出参，前端不写死数字。
-      openPaywall('saveLimit', {
-        shopId: this.data.currentShopId || '',
-        scope: 'shop',
-        limit: this.data.freeLimit,
+      wx.showModal({
+        title: '店铺数已达上限',
+        content: '一个账号最多建 ' + (this.data.freeLimit || 10) + ' 家店铺。如需更多，请联系客服。',
+        showCancel: false,
+        confirmText: '知道了',
+        confirmColor: '#1e3a5f',
       });
       return;
     }
