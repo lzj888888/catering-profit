@@ -11,6 +11,8 @@
 
 <view class="page" wx:elif="{{errText}}">
   <view class="warn-line">{{errText}}</view>
+  <!-- 🔴 R927g：完整报告需开通（FEATURE_LOCKED）⇒ 给收费说明入口（不弹付费墙、不下单） -->
+  <button class="btn" wx:if="{{locked}}" bindtap="goPricing">{{t.errLockedCta}} ›</button>
   <button class="btn" bindtap="onRetry">{{t.retry}}</button>
 </view>
 

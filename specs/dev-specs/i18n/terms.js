@@ -4204,6 +4204,8 @@ const TERMS = {
     title: '深度诊断',
     loading: '正在按你的历史账算…',
     errLoad: '这次没算出来，稍后再试一次',
+    // 🔴 R927g：未付费/无额度时 getDiagnosis 返回 FEATURE_LOCKED ⇒ 页面给「看收费说明」入口（不硬拦、不下单）
+    errLockedCta: '看收费说明',
     retry: '重新算',
 
     lvGood: '健康',

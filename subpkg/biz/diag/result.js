@@ -51,10 +51,12 @@ Page({
   data: {
     loading: true,
     errText: '',
+    locked: false,   // 🔴 R927g：完整报告需开通（FEATURE_LOCKED）时为 true，展示收费说明入口
     t: {
       title: T.title,
       loading: T.loading,
       errLoad: T.errLoad,
+      errLockedCta: T.errLockedCta,
       retry: T.retry,
       signalTitle: T.signalTitle,
       signalNone: T.signalNone,
@@ -150,6 +152,9 @@ Page({
   // 下拉也能重算 —— 双保险，不让老板以为必须退出去重进
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
 
+  // 🔴 R927g：锁定态 → 收费说明页（先看明白规则再决定）
+  goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
+
   goInput() {
     wx.navigateTo({ url: '/subpkg/biz/diag/input' });
   },
@@ -161,7 +166,7 @@ Page({
   },
 
   async load() {
-    this.setData({ loading: true, errText: '' });
+    this.setData({ loading: true, errText: '', locked: false });
     try {
       const shopId = (getApp().globalData && getApp().globalData.shop_id) || '';
       if (!shopId) await api.ensureShop();
@@ -178,7 +183,9 @@ Page({
       this.setData({ loading: false, devNote });
     } catch (e) {
       // 失败必须说出来，不许停在转圈（老板会以为卡死）
-      this.setData({ loading: false, errText: (e && e.msg) || T.errLoad });
+      // 🔴 R927g：完整诊断需开通（未付费/额度用完）⇒ locked=true，给「看收费说明」入口（不弹付费墙、不下单）
+      const isLocked = !!(e && e.code === 'FEATURE_LOCKED');
+      this.setData({ loading: false, locked: isLocked, errText: (e && e.msg) || T.errLoad });
     }
   },
 
