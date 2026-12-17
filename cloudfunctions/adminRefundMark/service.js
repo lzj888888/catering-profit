@@ -75,8 +75,12 @@ async function refundMark(deps, input) {
 
   const userId = order.user_id || '';
   // 🔴 R927g 按店收费：回退的权益 = 订单所属店（order.shop_id）；旧订单无 shop_id 回落 userId
-  const ent = await deps.readEntitlement(order.shop_id || userId);
+  const entKey = order.shop_id || userId;
+  const ent = await deps.readEntitlement(entKey);
   const currentExpireAt = ent ? (ent.expire_at || 0) : 0;
+  // 🔴 R928d：单次诊断额度订单 —— 读该档配置一次（判 grants='diag_credit'），下面回退分支复用同一份
+  let planDoc = null;
+  try { planDoc = deps.readPlan ? await deps.readPlan(order.plan_id) : null; } catch (e) { planDoc = null; }
 
   // 🔴 R927j：优先「按订单级重算」——读该店未退款有效订单，排除本单后重算 expire_at。
   //   没注入 readPaidOrders（旧调用/旧测试）时回落原「审计快照 / 扣天数」逻辑，保持兼容。
@@ -100,9 +104,32 @@ async function refundMark(deps, input) {
     // 用发放时的精确前值（允许前值=0，表示该订单发放前无权益 → 退回到无权益）
     refundedExpireAt = currentExpireAt >= Number(snapBefore) ? Number(snapBefore) : Math.max(0, currentExpireAt);
   } else {
-    const plan = await deps.readPlan(order.plan_id);
-    const days = plan ? (plan.days || 30) : 30;
+    const days = planDoc ? (planDoc.days || 30) : 30;
     refundedExpireAt = Math.max(0, currentExpireAt - days * DAY_MS);
+  }
+
+  // 🔴 R928d：单次诊断额度退款回收（R927h 豆包复核第 1 条：区分「未用额度」与「已生成报告」）
+  //   口径（按店 shop_diagnosis_credit，主键 shop_id）：
+  //     · 未用额度（credits_left ≥ 1）⇒ 原子条件扣回 1 次（并发抢扣失败按已用处理，如实记账）；
+  //     · 已用（credits_left = 0，即已生成报告/额度已扣）⇒ 没有可扣的未用额度，不扣、记录 used；
+  //     · 非单次额度订单（订阅档）⇒ 完全不动额度。
+  //   ⚠️ 已知边界（如实登记）：报告台账当前未记 order_no，无法逐单定位「哪一份报告由这单生成」，
+  //     故以额度余额区分未用/已用；报告访问权收回随报告查看功能一并落地。
+  let creditReclaimed = 0;
+  let creditUsed = false;
+  let creditsAfter = null;
+  const isCreditOrder = !!((planDoc && planDoc.grants === 'diag_credit') || order.grant_kind === 'credit');
+  if (isCreditOrder && typeof deps.readCredits === 'function' && typeof deps.deductCredit === 'function') {
+    const c = await deps.readCredits(entKey);
+    const left = c ? Math.max(0, Number(c.credits_left || 0)) : 0;
+    if (left >= 1) {
+      const okD = await deps.deductCredit(entKey);
+      if (okD) { creditReclaimed = 1; creditsAfter = left - 1; }
+      else { creditUsed = true; creditsAfter = 0; }   // 并发被消费/抢扣失败 ⇒ 按已用如实记
+    } else {
+      creditUsed = true;
+      creditsAfter = 0;
+    }
   }
 
   // 标记订单已退款 + 回收权益（数据保留，不做删除）
@@ -129,12 +156,19 @@ async function refundMark(deps, input) {
     operator_id: input.operatorId,
     shop_id: order.shop_id || '',
     before_data: { order_no: input.orderId, expire_at: currentExpireAt, status: order.status },
-    after_data: { order_no: input.orderId, expire_at: refundedExpireAt, status: 'refunded', refund_at: now },
+    after_data: {
+      order_no: input.orderId, expire_at: refundedExpireAt, status: 'refunded', refund_at: now,
+      // 🔴 R928d：单次额度回收留痕（未用 ⇒ credit_reclaimed=1；已用 ⇒ credit_used=true）
+      credit_reclaimed: creditReclaimed, credit_used: creditUsed, credits_left_after: creditsAfter,
+    },
     remark: (input.reason || '').trim(),
     idempotency_key: key,
   });
 
-  return { ok: true, order_id: input.orderId, expire_at_after_refund: refundedExpireAt };
+  return {
+    ok: true, order_id: input.orderId, expire_at_after_refund: refundedExpireAt,
+    credit_reclaimed: creditReclaimed, credit_used: creditUsed, credits_left_after: creditsAfter,
+  };
 }
 
 module.exports = { refundMark, recomputeExpireAt, DAY_MS };

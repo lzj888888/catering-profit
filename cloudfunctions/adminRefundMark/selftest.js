@@ -72,6 +72,81 @@ const DAY = 24 * 3600 * 1000;
   } catch (e) { notFound = e.code === 'ORDER_NOT_FOUND'; }
   check('订单不存在 → ORDER_NOT_FOUND', notFound);
 
+  // ===== 🔴 R928d：单次诊断额度订单退款回收（区分未用额度 / 已生成报告）=====
+  function mkCreditDeps(o) {
+    const st = {
+      order: { _id: 'ord_c', order_no: o.orderNo, user_id: 'u1', shop_id: 's1', amount: 1990,
+        plan_id: 'plan_diag_single', plan_name: '单次经营体检报告', status: 'paid', channel: 'manual', paid_at: NOW },
+      ent: { _id: 'ent_c', shop_id: 's1', expire_at: o.expireAt || 0, source: 'manual' },
+      credits: { _id: 'cr_1', shop_id: 's1', credits_left: o.left },
+      audits: [], calls: { deduct: 0, readCredits: 0 },
+    };
+    const d = {
+      nowMs: NOW,
+      clientRequestId: 'req_' + o.orderNo,
+      readOrder: async () => st.order,
+      readAuditSnapshot: async () => null,
+      readPlan: async (id) => (id === 'plan_diag_single' ? { plan_id: id, days: 0, grants: 'diag_credit', diag_credits: 1 } : null),
+      readEntitlement: async () => st.ent,
+      readPaidOrders: async () => [st.order],
+      readCredits: async (key) => { st.calls.readCredits++; return key === 's1' ? st.credits : null; },
+      deductCredit: async (key) => {
+        st.calls.deduct++;
+        if (key === 's1' && st.credits.credits_left >= 1) { st.credits.credits_left -= 1; return true; }
+        return false;
+      },
+      markOrderRefunded: async () => { st.order.status = 'refunded'; },
+      updateEntitlement: async () => {},
+      insertRefund: async () => {},
+      checkIdempotent: async () => false,
+      writeAudit: async (p) => { st.audits.push(p); },
+    };
+    return { d, st };
+  }
+
+  // ① 未用额度（credits_left=1）⇒ 按店扣回 1 次，留痕 reclaimed=1
+  const A = mkCreditDeps({ orderNo: 'DIAG_UNUSED', left: 1 });
+  const rA = await refundMark(A.d, { orderId: 'DIAG_UNUSED', reason: '未使用申请退款', operatorId: 'adm_op' });
+  check('R928d-① 单次额度订单·未用（credits_left=1）⇒ 扣回 1 次、余额归 0、reclaimed=1/used=false',
+    rA.credit_reclaimed === 1 && rA.credit_used === false && rA.credits_left_after === 0
+    && A.st.credits.credits_left === 0 && A.st.calls.deduct === 1,
+    JSON.stringify({ reclaimed: rA.credit_reclaimed, used: rA.credit_used, left: A.st.credits.credits_left }));
+  check('R928d-② 回收留痕进 ADMIN_REFUND 审计 after_data（reclaimed/used/left）',
+    A.st.audits.length === 1 && A.st.audits[0].after_data.credit_reclaimed === 1
+    && A.st.audits[0].after_data.credit_used === false && A.st.audits[0].after_data.credits_left_after === 0);
+
+  // ② 已生成报告（额度已扣 ⇒ credits_left=0）⇒ 无未用额度可扣，不扣、记 used=true
+  const B = mkCreditDeps({ orderNo: 'DIAG_USED', left: 0 });
+  const rB = await refundMark(B.d, { orderId: 'DIAG_USED', reason: '已生成报告后退款', operatorId: 'adm_op' });
+  check('R928d-③ 单次额度订单·已用（credits_left=0，已生成报告）⇒ 不扣额度、reclaimed=0/used=true',
+    rB.credit_reclaimed === 0 && rB.credit_used === true && rB.credits_left_after === 0
+    && B.st.calls.deduct === 0 && B.st.credits.credits_left === 0,
+    JSON.stringify({ reclaimed: rB.credit_reclaimed, used: rB.credit_used, deductCalls: B.st.calls.deduct }));
+
+  // ③ 并发抢扣失败（读时还有 1，扣时已被消费）⇒ 如实按已用记，不虚报扣回
+  const C = mkCreditDeps({ orderNo: 'DIAG_RACE', left: 1 });
+  C.d.deductCredit = async () => { C.st.calls.deduct++; return false; };
+  const rC = await refundMark(C.d, { orderId: 'DIAG_RACE', reason: '并发边界', operatorId: 'adm_op' });
+  check('R928d-④ 并发抢扣失败（条件更新 0 行）⇒ 不虚报：reclaimed=0/used=true',
+    rC.credit_reclaimed === 0 && rC.credit_used === true && rC.credits_left_after === 0);
+
+  // ④ 订阅档订单退款不碰额度（回归）
+  const subCalls = { readCredits: 0, deduct: 0 };
+  const rSub = await refundMark(Object.assign({}, deps, {
+    clientRequestId: 'req_sub_credit_probe',
+    readOrder: async () => ({ _id: 'ord_s', order_no: 'MO_SUB', user_id: 'u1', shop_id: 's1', amount: 2590,
+      plan_id: 'plan_basic_month', status: 'paid', paid_at: NOW }),
+    readAuditSnapshot: async () => ({ after_data: { before_expire_at: 0 } }),
+    readEntitlement: async () => ({ _id: 'ent_s', shop_id: 's1', expire_at: NOW + 31 * DAY, source: 'manual' }),
+    readCredits: async () => { subCalls.readCredits++; return null; },
+    deductCredit: async () => { subCalls.deduct++; return true; },
+    markOrderRefunded: async () => {}, updateEntitlement: async () => {}, insertRefund: async () => {},
+    checkIdempotent: async () => false, writeAudit: async () => {},
+  }), { orderId: 'MO_SUB', reason: '订阅退款', operatorId: 'adm_op' });
+  check('R928d-⑤ 订阅档订单退款完全不碰单次额度（readCredits/deductCredit 均 0 次，reclaimed=0）',
+    subCalls.readCredits === 0 && subCalls.deduct === 0 && rSub.credit_reclaimed === 0,
+    JSON.stringify(subCalls));
+
   console.log(`\n==== adminRefundMark 批次 6 自测结果：${pass} 通过 / ${failN} 失败 ====`);
   process.exit(failN === 0 ? 0 : 1);
 })();

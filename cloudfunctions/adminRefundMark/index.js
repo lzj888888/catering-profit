@@ -54,6 +54,27 @@ exports.main = async (event) => {
         const legacy = await db.collection('shop_entitlement').where({ user_id: key }).limit(1).get();
         return (legacy && legacy.data && legacy.data[0]) || null;
       },
+      // 🔴 R928d：单次诊断额度（按店 shop_diagnosis_credit；旧行回落 user_id=key，与读侧同口径）
+      readCredits: async (key) => {
+        const r = await db.collection('shop_diagnosis_credit').where({ shop_id: key }).limit(1).get();
+        const hit = r && r.data && r.data[0];
+        if (hit) return hit;
+        const legacy = await db.collection('shop_diagnosis_credit').where({ user_id: key }).limit(1).get();
+        return (legacy && legacy.data && legacy.data[0]) || null;
+      },
+      deductCredit: async (key) => {
+        // 条件更新（credits_left ≥ 1 才 -1）：并发被抢 ⇒ updated=0 ⇒ 上层按已用如实记
+        const r = await db.collection('shop_diagnosis_credit')
+          .where({ shop_id: key, credits_left: db.command.gte(1) })
+          .update({ data: { credits_left: db.command.inc(-1), updated_at: now } });
+        let updated = (r && (r.stats ? r.stats.updated : r.updated)) || 0;
+        if (updated > 0) return true;
+        const legacy = await db.collection('shop_diagnosis_credit')
+          .where({ user_id: key, credits_left: db.command.gte(1) })
+          .update({ data: { credits_left: db.command.inc(-1), updated_at: now } });
+        updated = (legacy && (legacy.stats ? legacy.stats.updated : legacy.updated)) || 0;
+        return updated > 0;
+      },
       markOrderRefunded: async (docId) => {
         await db.collection('shop_payment_flow').doc(docId).update({ data: { status: 'refunded', updated_at: now } });
       },

@@ -98,23 +98,26 @@ async function grantExpireAtomic(shopId, days, now, userId) {
 }
 
 /**
- * 原子加诊断额度：where(credits_left >= 1 存在的行 → inc；不存在 → add)。
- * 复用 cx_diagnosisEntitlement.js:220 的先例写法；独立集合，绝不碰 expire_at。
+ * 原子加诊断额度（🔴 R928d 按店收费：主键 shop_id，user_id 仅作审计留痕）。
+ * 与 `cx_diagnosisEntitlement.js::readCredits/consumeOneCredit` 同口径（shop_id 主键、旧行回落 user_id=shopId）；
+ * 独立集合，绝不碰 expire_at。
  */
-async function grantCreditAtomic(userId, credits) {
-  const res = await db.collection('shop_diagnosis_credit').where({ user_id: userId })
+async function grantCreditAtomic(shopId, credits, userId) {
+  const key = shopId || userId || '';
+  if (!key) return { ok: false };
+  const res = await db.collection('shop_diagnosis_credit').where({ shop_id: key })
     .update({ data: { credits_left: _.inc(credits), updated_at: nowUtc() } });
   const updated = (res && (res.stats ? res.stats.updated : res.updated)) || 0;
   if (updated > 0) return { ok: true };
   try {
     await db.collection('shop_diagnosis_credit').add({
-      data: { user_id: userId, credits_left: credits, created_at: nowUtc(), updated_at: nowUtc() },
+      data: { shop_id: key, user_id: userId || '', credits_left: credits, created_at: nowUtc(), updated_at: nowUtc() },
     });
     return { ok: true };
   } catch (e) {
     if (e && /duplicate|E11000/i.test(String(e.message || e))) {
       // 并发已建，再 update 一次
-      const r2 = await db.collection('shop_diagnosis_credit').where({ user_id: userId })
+      const r2 = await db.collection('shop_diagnosis_credit').where({ shop_id: key })
         .update({ data: { credits_left: _.inc(credits), updated_at: nowUtc() } });
       return { ok: ((r2 && (r2.stats ? r2.stats.updated : r2.updated)) || 0) > 0 };
     }
@@ -162,7 +165,8 @@ exports.main = async (event) => {
         .update({ data: { status: toDbStatus(ORDER_STATUS.DELIVERED), delivered_at: nowUtc() } });
     },
     grantExpire: grantExpireAtomic,
-    grantCredit: async (uid, n) => grantCreditAtomic(uid, n),
+    // 🔴 R928d：grantTo 是订单 shop_id（缺省回落 user_id）——额度按店记；userId 仅审计
+    grantCredit: async (shopKey, n, uid) => grantCreditAtomic(shopKey, n, uid),
     writeFlow: async (flow) => {
       // 对账字段补写到下单时已存在的那一单（order_no 是 unique 索引，不能 add 第二行）。
       //   零 schema 改动、不新建集合（新建会牵动 schema_sync 镜像 + 三份文档计数）。
