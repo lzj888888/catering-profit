@@ -62,17 +62,30 @@ exports.main = async (event) => {
       const code = (e && e.code === 'HARD_CAP_EXCEEDED') ? ERROR_CODES.HARD_CAP_EXCEEDED : ERROR_CODES.SYSTEM_ERROR;
       return fail(code, (e && e.message) || '店铺列表读取失败');
     }
-    const entRes = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
-    const ent = entRes && entRes.data && entRes.data[0];
-    const expireAt = ent ? (ent.expire_at || 0) : 0;
+    // 🔴 R927g 按店收费：权益按 shop_id 逐店读（每店一行 expire_at）；账号级 expire_at 取各店最大值（仅概览）
+    const shopList = shops.map((s) => ({ shop_id: s.id || s.shop_id, name: s.name || '' }));
+    let expireAt = 0;
+    let source = '';
+    for (const s of shopList) {
+      const entRes = await db.collection('shop_entitlement').where({ shop_id: s.shop_id }).limit(1).get();
+      let ent = entRes && entRes.data && entRes.data[0];
+      if (!ent) {
+        const legacy = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
+        ent = legacy && legacy.data && legacy.data[0];
+      }
+      const ea = ent ? (ent.expire_at || 0) : 0;
+      s.expire_at = ea;
+      s.tier = isPaid(ea) ? 'paid' : 'free';         // 档位判定：只读 expire_at（解耦铁律）·判定走单源
+      if (ea > expireAt) { expireAt = ea; source = ent ? (ent.source || '') : ''; }
+    }
     list.push({
       user_id: userId,
       openid_mask: maskOpenid(u.openid || ''),
       nickname: u.nickname || '',
-      shops: shops.map((s) => ({ shop_id: s.id || s.shop_id, name: s.name || '' })),
+      shops: shopList,
       expire_at: expireAt,
-      tier: isPaid(expireAt) ? 'paid' : 'free',        // 档位判定：只读 expire_at（解耦铁律）·判定走单源
-      source: ent ? (ent.source || '') : '',
+      tier: isPaid(expireAt) ? 'paid' : 'free',
+      source: source,
     });
   }
 

@@ -171,16 +171,16 @@ async function canRunDiagnosis(db, opts) {
     return Object.assign(base, { reason: 'store_error' });
   }
 
-  // ---- 读：权益与额度 ----
-  const expireAt = await loadExpireAt(db, o.userId);
+  // ---- 读：权益与额度（🔴 R927g 按店收费：权益与单次额度都按 shop_id；旧行回落 user_id）----
+  const expireAt = await loadExpireAt(db, o.shopId);
   const paid = isPaid(expireAt, now);
-  const creditsLeft = await readCredits(db, o.userId);
+  const creditsLeft = await readCredits(db, o.shopId);
 
   const verdict = judgeDiagnosis({ argsOk: true, cache, hourCount, dayCount, paid, creditsLeft });
 
   // ---- 写：单次额度消费（只有 ⑤ 分支会走到）----
   if (verdict.allowed && verdict.consumeCredit) {
-    const okConsume = await consumeOneCredit(db, o.userId, now);
+    const okConsume = await consumeOneCredit(db, o.shopId, now);
     if (!okConsume) {
       // 并发被抢（两个请求同时读到 creditsLeft=1）：如实拒绝，不假设成功
       return Object.assign(base, { reason: 'need_pay', creditsLeft: 0 });
@@ -198,11 +198,15 @@ async function canRunDiagnosis(db, opts) {
   });
 }
 
-/** 读剩余额度（账号级）。无记录 = 0。读失败 ⇒ 0（宁可让用户看到"需购买"，也不放行未付费诊断）。 */
-async function readCredits(db, userId) {
+/** 读剩余额度（🔴 R927g 按店：shop_id 主键；旧行回落 user_id）。无记录 = 0。读失败 ⇒ 0（宁可让用户看到"需购买"，也不放行未付费诊断）。 */
+async function readCredits(db, shopId) {
   try {
-    const r = await db.collection(DIAG_CREDIT_COLL).where({ user_id: userId }).limit(1).get();
-    const d = r && r.data && r.data[0];
+    const r = await db.collection(DIAG_CREDIT_COLL).where({ shop_id: shopId }).limit(1).get();
+    let d = r && r.data && r.data[0];
+    if (!d) {
+      const legacy = await db.collection(DIAG_CREDIT_COLL).where({ user_id: shopId }).limit(1).get();
+      d = legacy && legacy.data && legacy.data[0];
+    }
     return d ? Math.max(0, Number(d.credits_left || 0)) : 0;
   } catch (e) {
     return 0;
@@ -215,11 +219,16 @@ async function readCredits(db, userId) {
  *    两个并发请求都读到 1、都减 1 ⇒ 只买了一次却跑了两份诊断。
  *    这里返回 false 让上层如实拒绝，而不是假设成功。
  */
-async function consumeOneCredit(db, userId, now) {
+async function consumeOneCredit(db, shopId, now) {
   try {
-    const r = await db.collection(DIAG_CREDIT_COLL).where({ user_id: userId, credits_left: db.command.gte(1) })
+    const r = await db.collection(DIAG_CREDIT_COLL).where({ shop_id: shopId, credits_left: db.command.gte(1) })
       .update({ data: { credits_left: db.command.inc(-1), updated_at: now } });
-    const updated = (r && (r.stats ? r.stats.updated : r.updated)) || 0;
+    let updated = (r && (r.stats ? r.stats.updated : r.updated)) || 0;
+    if (updated > 0) return true;
+    // 旧行（只有 user_id 没有 shop_id）回落一次，避免已购额度作废
+    const legacy = await db.collection(DIAG_CREDIT_COLL).where({ user_id: shopId, credits_left: db.command.gte(1) })
+      .update({ data: { credits_left: db.command.inc(-1), updated_at: now } });
+    updated = (legacy && (legacy.stats ? legacy.stats.updated : legacy.updated)) || 0;
     return updated > 0;
   } catch (e) {
     return false;

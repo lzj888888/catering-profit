@@ -23,6 +23,8 @@ const { calcGrantExpireAt } = require('./adminAuth');
 async function manualOrder(deps, input) {
   const now = deps.nowMs || Date.now();
   const userId = input.userId;
+  // 🔴 R927g 按店收费：权益主体 = shop_id（每店一行）；缺省回落 userId（旧测试/旧调用）
+  const shopId = input.shopId || '';
   const key = deps.clientRequestId ? `adm_order_${deps.clientRequestId}` : '';
 
   if (key && await deps.checkIdempotent(key)) {
@@ -41,7 +43,7 @@ async function manualOrder(deps, input) {
   const days = plan.days || 30;
 
   // 读当前权益 → 计算新 expire_at（§2.3 累加）
-  const ent = await deps.readEntitlement(userId);
+  const ent = await deps.readEntitlement(shopId || userId);
   const beforeExpireAt = ent ? (ent.expire_at || 0) : 0;
   const newExpireAt = calcGrantExpireAt(beforeExpireAt, now, days);
 
@@ -65,6 +67,7 @@ async function manualOrder(deps, input) {
 
   // 自动发权益（source=manual）
   await deps.upsertEntitlement({
+    shop_id: shopId,
     user_id: userId,
     expire_at: newExpireAt,
     source: 'manual',
@@ -84,7 +87,7 @@ async function manualOrder(deps, input) {
     idempotency_key: key,
   });
 
-  return { order_no: orderNo, user_id: userId, expire_at: newExpireAt, source: 'manual' };
+  return { order_no: orderNo, user_id: userId, shop_id: shopId, expire_at: newExpireAt, source: 'manual' };
 }
 
 module.exports = { manualOrder };

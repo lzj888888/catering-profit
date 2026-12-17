@@ -66,6 +66,25 @@ exports.main = async (event) => {
     const res = await da.list('shop_monthly_account', { shop_id: shopId });
     const accounts = (res && res.data) || [];
 
+    // 🔴 R927g：诊断闸门**已接线**（R927f 终裁 P0）——
+    //   · 免费期（FREE_ACCESS=true）：与 M1/M2/M3 付费域同一开关语义 ⇒ 一律放行（当前阶段行为不变）；
+    //   · 收费期：走旁路 common.canRunDiagnosis（订阅期内不限次 / 单次 19.9 额度 / 24h 同指纹去重 /
+    //     限流 5 次每小时·30 次每天 / 读失败 fail-closed），按 shop_id 记权益与额度（R927g 按店收费）。
+    const diagType = (event && event.diag_type === 'close') ? 'close' : 'open';
+    let gate = null;
+    let snapshotHash = '';
+    if (!common.FREE_ACCESS) {
+      snapshotHash = common.fingerprint({ shop_id: shopId, accounts, facts: (shop && shop.diag_facts) || {} });
+      gate = await common.canRunDiagnosis(db, { userId, shopId, diagType, snapshotHash });
+      if (!gate.allowed) {
+        if (gate.reason === 'rate_limited') return fail(common.ERROR_CODES.FEATURE_LOCKED, '诊断太频繁，请稍后再试');
+        if (gate.reason === 'store_error') return fail(common.ERROR_CODES.SYSTEM_ERROR, '诊断服务繁忙，请稍后再试');
+        if (gate.reason === 'bad_args') return fail(common.ERROR_CODES.INVALID_PARAM, '诊断参数不完整');
+        // need_pay：拒的是**深度诊断（完整报告）**，不是免费简诊
+        return fail(common.ERROR_CODES.FEATURE_LOCKED, '完整诊断报告需开通（可单次购买本月报告）');
+      }
+    }
+
     const out = assemble({ shop, accounts });
 
     // 🔴 R615 处方层：把智库「动作」列接进结论。纯函数、零 IO、零新增录入字段。
@@ -78,6 +97,19 @@ exports.main = async (event) => {
     const mrRaw = df.member_ratio_pct;
     const mrPct = (mrRaw === null || mrRaw === undefined || mrRaw === '') ? null : Number(mrRaw);
     const mrOk = Number.isFinite(mrPct) ? mrPct : null;
+
+    // 🔴 R927g：台账落库（shop_diagnosis_report）—— canRunDiagnosis 的 24h 去重与限流都依赖这张表。
+    //   命中缓存（useCache）时不重复落行；落库失败不拖垮主请求（下次最多多跑一次）。
+    if (gate && !gate.useCache) {
+      try {
+        await db.collection('shop_diagnosis_report').add({ data: {
+          report_id: 'diag_' + shopId + '_' + Date.now(),
+          shop_id: shopId, user_id: userId, diag_type: diagType,
+          snapshot_hash: snapshotHash, pay_source: gate.paySource || 'free',
+          created_at: Date.now(), month: (out.basis && out.basis.month) || '',
+        } });
+      } catch (e) { /* 忽略：台账失败不改变本次结果 */ }
+    }
 
     return ok({
       shop_id: shopId,

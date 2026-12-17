@@ -60,6 +60,9 @@ const EXEMPT_WRITE = new Map([
   ['payCallback', '契约 §5 明定幂等键 = **全局 transaction_id**（微信支付订单号），非 client_request_id 体系：'
     + 'handleCallback 先 `where({transaction_id: txn})` 查重、命中即返回成功不重复发权益（对应 ORDER_DUPLICATE）。'
     + '本守卫的 5 种形态不覆盖它 ⇒ 登记于此；**换键是契约决定，勿"统一"成 client_request_id**'],
+  ['getDiagnosis', 'R927g 接闸门后唯一写是 `shop_diagnosis_report` **追加型诊断台账**（只记一次快照指纹，不写权益/金额/订单）：'
+    + '重复调用不会多扣额度或多发权益（权益与额度由 canRunDiagnosis 管）；收费期同指纹 24h 命中缓存时不落新行、'
+    + '限流 5/小时·30/天兜底；免费期（FREE_ACCESS=true）本就不闸门，每次落一条快照属审计留痕 ⇒ 无需 client_request_id 幂等'],
   ['xpayNotify', '微信**虚拟支付**发货回调（三司会诊 2026-11-22 新建，payCallback 冻结不复用）：幂等键 = '
     + '**业务单号 OutTradeNo**（= payCreateOrder 的 order_no，shop_payment_flow 已有 unique 索引 idx_pay_order），'
     + '非 client_request_id、非 transaction_id（后者只对账）。handleDelivery 先 `readOrder(OutTradeNo)`，'

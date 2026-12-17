@@ -50,7 +50,8 @@ async function refundMark(deps, input) {
   const snapBefore = snap && snap.after_data && snap.after_data.before_expire_at;
 
   const userId = order.user_id || '';
-  const ent = await deps.readEntitlement(userId);
+  // 🔴 R927g 按店收费：回退的权益 = 订单所属店（order.shop_id）；旧订单无 shop_id 回落 userId
+  const ent = await deps.readEntitlement(order.shop_id || userId);
   const currentExpireAt = ent ? (ent.expire_at || 0) : 0;
 
   // 计算回退后的 expire_at

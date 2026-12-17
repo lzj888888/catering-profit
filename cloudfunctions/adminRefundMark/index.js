@@ -42,9 +42,12 @@ exports.main = async (event) => {
         const r = await db.collection('subscription_plan').where({ plan_id: planId }).limit(1).get();
         return (r && r.data && r.data[0]) || null;
       },
-      readEntitlement: async (userId) => {
-        const r = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
-        return (r && r.data && r.data[0]) || null;
+      readEntitlement: async (key) => {
+        const r = await db.collection('shop_entitlement').where({ shop_id: key }).limit(1).get();
+        const hit = r && r.data && r.data[0];
+        if (hit) return hit;
+        const legacy = await db.collection('shop_entitlement').where({ user_id: key }).limit(1).get();
+        return (legacy && legacy.data && legacy.data[0]) || null;
       },
       markOrderRefunded: async (docId) => {
         await db.collection('shop_payment_flow').doc(docId).update({ data: { status: 'refunded', updated_at: now } });

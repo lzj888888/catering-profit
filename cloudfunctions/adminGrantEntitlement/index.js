@@ -32,14 +32,28 @@ exports.main = async (event) => {
   if (typeof v.reason !== 'string' || !v.reason.trim()) return fail(ERROR_CODES.INVALID_PARAM, 'reason 必填（操作留痕）');
   const clientRequestId = v.client_request_id || '';
 
+  // 🔴 R927g 按店收费：调权必须落到具体店铺（权益主体 = shop_id）。
+  //   兼容旧调用（只给 user_id）：取该账号第一家活跃店作为主体；一家都没有则拒绝。
+  let targetShopId = (typeof v.shop_id === 'string') ? v.shop_id : '';
+  if (!targetShopId) {
+    const sr = await db.collection('shop').where({ user_id: v.user_id, is_deleted: false }).limit(1).get();
+    const s0 = sr && sr.data && sr.data[0];
+    targetShopId = s0 ? (s0.shop_id || s0.id || s0._id || '') : '';
+  }
+  if (!targetShopId) return fail(ERROR_CODES.INVALID_PARAM, 'shop_id 必填（该账号下没有店铺可调权）');
+
   const now = nowUtc();
   try {
     const result = await grantEntitlement({
       nowMs: now,
       clientRequestId,
-      readEntitlement: async (userId) => {
-        const r = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
-        return (r && r.data && r.data[0]) || null;
+      readEntitlement: async (shopId) => {
+        const r = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(1).get();
+        const hit = r && r.data && r.data[0];
+        if (hit) return hit;
+        // 兼容旧行（只有 user_id 没有 shop_id）
+        const legacy = await db.collection('shop_entitlement').where({ user_id: v.user_id }).limit(1).get();
+        return (legacy && legacy.data && legacy.data[0]) || null;
       },
       upsertEntitlement: async (doc) => {
         if (doc._id) {
@@ -48,7 +62,11 @@ exports.main = async (event) => {
           });
         } else {
           await db.collection('shop_entitlement').add({
-            data: { user_id: doc.user_id, expire_at: doc.expire_at, source: doc.source, updated_at: doc.updated_at },
+            data: {
+              id: 'ent_' + doc.shop_id, entitlement_id: 'ent_' + doc.shop_id,
+              shop_id: doc.shop_id, user_id: doc.user_id || v.user_id,
+              expire_at: doc.expire_at, source: doc.source, updated_at: doc.updated_at,
+            },
           });
         }
       },
@@ -57,6 +75,7 @@ exports.main = async (event) => {
       writeAudit,
     }, {
       userId: v.user_id,
+      shopId: targetShopId,
       days: v.days,
       reason: v.reason,
       operatorId: sess.adminId,

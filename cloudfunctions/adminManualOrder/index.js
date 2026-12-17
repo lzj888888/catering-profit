@@ -26,6 +26,16 @@ exports.main = async (event) => {
     return fail(ERROR_CODES.INVALID_PARAM, 'amount_fen 必须是非负整数分');
   }
 
+  // 🔴 R927g 按店收费：录单发权益必须落到具体店铺（权益主体 = shop_id）。
+  //   兼容旧调用（只给 user_id）：取该账号第一家活跃店；一家都没有则拒绝。
+  let targetShopId = (typeof v.shop_id === 'string') ? v.shop_id : '';
+  if (!targetShopId) {
+    const sr = await db.collection('shop').where({ user_id: v.user_id, is_deleted: false }).limit(1).get();
+    const s0 = sr && sr.data && sr.data[0];
+    targetShopId = s0 ? (s0.shop_id || s0.id || s0._id || '') : '';
+  }
+  if (!targetShopId) return fail(ERROR_CODES.INVALID_PARAM, 'shop_id 必填（该账号下没有店铺可发权益）');
+
   const now = nowUtc();
   try {
     const result = await manualOrder({
@@ -35,9 +45,12 @@ exports.main = async (event) => {
         const r = await db.collection('subscription_plan').where({ plan_id: planId }).limit(1).get();
         return (r && r.data && r.data[0]) || null;
       },
-      readEntitlement: async (userId) => {
-        const r = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
-        return (r && r.data && r.data[0]) || null;
+      readEntitlement: async (shopId) => {
+        const r = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(1).get();
+        const hit = r && r.data && r.data[0];
+        if (hit) return hit;
+        const legacy = await db.collection('shop_entitlement').where({ user_id: v.user_id }).limit(1).get();
+        return (legacy && legacy.data && legacy.data[0]) || null;
       },
       upsertEntitlement: async (doc) => {
         if (doc._id) {
@@ -46,7 +59,11 @@ exports.main = async (event) => {
           });
         } else {
           await db.collection('shop_entitlement').add({
-            data: { user_id: doc.user_id, expire_at: doc.expire_at, source: doc.source, updated_at: doc.updated_at },
+            data: {
+              id: 'ent_' + doc.shop_id, entitlement_id: 'ent_' + doc.shop_id,
+              shop_id: doc.shop_id, user_id: doc.user_id,
+              expire_at: doc.expire_at, source: doc.source, updated_at: doc.updated_at,
+            },
           });
         }
       },
@@ -63,7 +80,7 @@ exports.main = async (event) => {
       paidAt: v.paid_at ? Number(v.paid_at) : now,
       remark: (typeof v.remark === 'string') ? v.remark : '',
       operatorId: sess.adminId,
-      shopId: (typeof v.shop_id === 'string') ? v.shop_id : '',
+      shopId: targetShopId,
     });
 
     return ok(result);

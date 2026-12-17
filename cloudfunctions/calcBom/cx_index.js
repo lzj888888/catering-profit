@@ -58,6 +58,8 @@ module.exports = {
   //   ⚠️ 同 genId 教训：新符号必须在此聚合导出，否则云端 `common.canRunDiagnosis` 是 undefined。
   diagnosisEntitlement: require('./cx_diagnosisEntitlement'),
   canRunDiagnosis: require('./cx_diagnosisEntitlement').canRunDiagnosis,
+  // R927g：诊断数据指纹（24h 去重键）—— 聚合导出，否则云端 common.fingerprint undefined（genId 事故族）
+  fingerprint: require('./cx_diagnosisEntitlement').fingerprint,
   DIAG_TYPES: require('./cx_diagnosisEntitlement').DIAG_TYPES,
   DIAG_REPORT_COLL: require('./cx_diagnosisEntitlement').DIAG_REPORT_COLL,
   DIAG_CREDIT_COLL: require('./cx_diagnosisEntitlement').DIAG_CREDIT_COLL,

@@ -22,6 +22,8 @@ const { calcGrantExpireAt } = require('./adminAuth');
 async function grantEntitlement(deps, input) {
   const now = deps.nowMs || Date.now();
   const userId = input.userId;
+  // 🔴 R927g 按店收费：权益主体 = shop_id（每店一行）；缺省回落 userId（旧测试/旧调用）
+  const shopId = input.shopId || '';
   const days = input.days;
   const reason = (input.reason || '').trim();
   const key = deps.clientRequestId ? `adm_grant_${deps.clientRequestId}` : '';
@@ -34,7 +36,7 @@ async function grantEntitlement(deps, input) {
   }
 
   // 读当前权益
-  const ent = await deps.readEntitlement(userId);
+  const ent = await deps.readEntitlement(shopId || userId);
   const beforeExpireAt = ent ? (ent.expire_at || 0) : 0;
 
   // 计算新 expire_at（§2.3）
@@ -42,6 +44,7 @@ async function grantEntitlement(deps, input) {
 
   // upsert
   await deps.upsertEntitlement({
+    shop_id: shopId,
     user_id: userId,
     expire_at: newExpireAt,
     source: 'manual',
@@ -54,14 +57,14 @@ async function grantEntitlement(deps, input) {
     action: 'ADMIN_GRANT_ENTITLEMENT',
     operator_type: 'admin',
     operator_id: input.operatorId,
-    shop_id: '',
-    before_data: { user_id: userId, expire_at: beforeExpireAt },
+    shop_id: shopId,
+    before_data: { user_id: userId, shop_id: shopId, expire_at: beforeExpireAt },
     after_data: { user_id: userId, expire_at: newExpireAt, days, source: 'manual' },
     remark: reason,
     idempotency_key: key,
   });
 
-  return { user_id: userId, expire_at: newExpireAt, before_expire_at: beforeExpireAt, source: 'manual' };
+  return { user_id: userId, shop_id: shopId, expire_at: newExpireAt, before_expire_at: beforeExpireAt, source: 'manual' };
 }
 
 module.exports = { grantEntitlement };
