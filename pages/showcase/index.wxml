@@ -1,59 +1,60 @@
-<!-- pages/showcase/index.wxml —— R806/R807：商品详情页式（滚动，非翻页）
-     为什么改：R805 的四屏翻页被李老师判为「像PPT念稿、不震撼、说的不是老板想听的」。
-     现在的节奏 = 京东/淘宝详情页：① 首屏把钱一层层扣**画出来**（漏斗，不是两个孤立数字）
-     → ② 8 屏实证（编号柱分章节，每屏一个钩子标题 + 一句人话 + 3 条打勾 + 一句落钱）
-     → ③ 末屏按"你是什么店"给三条路。
+<!-- pages/showcase/index.wxml —— R927d：商品详情页式（滚动，非翻页）
+     首屏广告语 + 一封信 + 三个模块卖点 + 末屏三个入口（各对到一个模块）。
      ⚠️ 全页零计算、零请求：数字全是示例店的固定文案，末尾显式标注「示例店」。 -->
 <view class="sc-page">
-  <!-- ① 首屏：钱流漏斗（8 万 → 一层层扣 → 8 千） -->
+  <!-- ① 首屏：品牌 + 广告语（深蓝底，底部米色弧形过渡到正文） -->
   <view class="sc-hero">
-    <view class="sc-hero-kick">{{t.title}}</view>
-    <view class="sc-hero-title">{{hero.title}}</view>
-    <view class="sc-hero-lead">{{hero.lead}}</view>
-
-    <!-- 🔴 这是全页唯一的图形：横条长度 = 该项占营业额的比例（pct 由文案表给）。
-         老板不需要读数字，光看条在缩短，就知道钱在哪一层没的。 -->
-    <view class="sc-flow">
-      <view class="sc-flow-row {{item.kind}}" wx:for="{{hero.flows}}" wx:key="lab">
-        <text class="sc-flow-lab">{{item.lab}}</text>
-        <view class="sc-flow-bar">
-          <view class="sc-flow-fill" style="width: {{item.pct}}%"></view>
-        </view>
-        <text class="sc-flow-val">{{item.val}}</text>
+    <view class="sc-hero-top">
+      <image class="sc-logo" src="/images/brand/logo_512.png" mode="aspectFit" />
+      <view class="sc-hero-brand">
+        <view class="sc-brand">{{hero.brand}}</view>
+        <view class="sc-brand-sub">{{hero.brandSub}}</view>
       </view>
-      <view class="sc-flow-foot">{{hero.flowFoot}}</view>
     </view>
-
-    <view class="sc-hero-note">{{hero.note}}</view>
+    <view class="sc-slogan">
+      <view>{{hero.sloganTop}}</view>
+      <view class="sc-slogan-gold">{{hero.sloganBottom}}</view>
+    </view>
+    <view class="sc-hero-sub">
+      <view wx:for="{{hero.subLines}}" wx:key="*this">{{item}}</view>
+    </view>
+    <view class="sc-hero-tags">
+      <view class="sc-tag" wx:for="{{hero.tags}}" wx:key="*this">{{item}}</view>
+    </view>
+    <view class="sc-hero-line"></view>
   </view>
 
-  <!-- ② 8 屏实证：编号柱分章节（不是 8 张一样的白卡）
-       R809：按模块分 4 组，组头小字只在每组第一条有值（group 为空则不渲染）。
-       🔴 为什么要分组（李老师 2026-11-30 拍板）：8 屏平铺时，老板翻到第 5 屏就忘了
-          这条属于哪个模块；加了组头，"每个模块突出的亮点"这句话在页面上**看得见**，
-          并且 4 行小字是唯一新增的视觉负担（正文一字未加长）。 -->
-  <block wx:for="{{sections}}" wx:key="key">
-    <view class="sc-grp" wx:if="{{item.group}}">
-      <text class="sc-grp-name">{{item.group}}</text>
-      <text class="sc-grp-note">{{item.groupNote}}</text>
+  <!-- ② 致餐饮老板的一封信 -->
+  <view class="sc-letter-wrap">
+    <view class="sc-letter">
+      <view class="sc-letter-cap">{{letter.cap}}</view>
+      <view class="sc-letter-p" wx:for="{{letter.paras}}" wx:key="index">
+        <text class="sc-letter-strong" wx:if="{{item.strong}}">{{item.strong}}</text>
+        <text>{{item.text}}</text>
+      </view>
+      <view class="sc-letter-sign">{{letter.sign}}</view>
     </view>
-    <view class="sc-sec">
-      <view class="sc-sec-no">{{item.no}}</view>
-      <view class="sc-sec-bd">
-        <view class="sc-sec-title">{{item.title}}</view>
-        <view class="sc-sec-lead">{{item.lead}}</view>
-        <view class="sc-sec-points">
-          <view class="sc-sec-point" wx:for="{{item.points}}" wx:for-item="p" wx:key="*this">
-            <text class="sc-sec-tick">✓</text>
-            <text class="sc-sec-pt">{{p}}</text>
-          </view>
+  </view>
+
+  <!-- ③ 三个模块：只讲「用了能得到什么」 -->
+  <view class="sc-module" wx:for="{{modules}}" wx:key="key">
+    <view class="sc-mod-head">
+      <text class="sc-mod-no">{{item.no}}</text>
+      <text class="sc-mod-name">{{item.name}}</text>
+      <text class="sc-mod-tag">{{item.tag}}</text>
+    </view>
+    <view class="sc-mod-card">
+      <view class="sc-pt" wx:for="{{item.points}}" wx:for-item="p" wx:key="title">
+        <view class="sc-pt-tick">✓</view>
+        <view class="sc-pt-bd">
+          <view class="sc-pt-title">{{p.title}}</view>
+          <view class="sc-pt-desc">{{p.desc}}</view>
         </view>
-        <view class="sc-sec-money">{{item.money}}</view>
       </view>
     </view>
-  </block>
+  </view>
 
-  <!-- ③ 末屏：按"你是什么店"给三条路 -->
+  <!-- ④ 末屏：三条路，按「最想弄清哪件事」分，各对应一个模块 -->
   <view class="sc-cta">
     <view class="sc-cta-title">{{cta.title}}</view>
     <view class="sc-cta-sub">{{cta.sub}}</view>

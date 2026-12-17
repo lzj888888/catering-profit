@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>餐饮智算 · 详情页效果预览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #E9DFCE;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #2B2620;
+    display: flex;
+    justify-content: center;
+    padding: 28px 16px 48px;
+  }
+  .phone {
+    width: 430px;
+    max-width: 100%;
+    background: #F7F2E6;
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(30, 58, 95, .22);
+  }
+  /* ---------- 首屏 ---------- */
+  .hero {
+    background:
+      radial-gradient(120% 90% at 88% 0%, rgba(240,179,107,.20) 0%, rgba(240,179,107,0) 58%),
+      linear-gradient(160deg, #274C79 0%, #1E3A5F 52%, #162C49 100%);
+    padding: 26px 26px 56px;
+    position: relative;
+    overflow: hidden;
+  }
+  /* 首屏底部米色弧形过渡，与正文米色底自然接上 */
+  .hero::after {
+    content: "";
+    position: absolute;
+    left: -14%;
+    right: -14%;
+    bottom: -1px;
+    height: 44px;
+    background: #F7F2E6;
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  }
+  .hero-top { display: flex; align-items: center; gap: 10px; }
+  .hero-top img { width: 42px; height: 42px; border-radius: 10px; }
+  .brand { color: #fff; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
+  .brand-sub { color: #9DB9D6; font-size: 12px; margin-top: 2px; }
+  .slogan {
+    margin-top: 44px;
+    color: #fff;
+    font-size: 52px;
+    line-height: 1.18;
+    font-weight: 800;
+    letter-spacing: 3px;
+  }
+  .slogan .gold { color: #F0B36B; }
+  .hero-sub {
+    margin-top: 18px;
+    color: #D5E2EF;
+    font-size: 16px;
+    line-height: 1.7;
+  }
+  .hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tag {
+    border: 1px solid rgba(240,179,107,.45);
+    color: #F3C892;
+    font-size: 13px;
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+  .hero-line { height: 1px; background: rgba(240,179,107,.24); margin-top: 28px; }
+  /* 一封信 */
+  .letter {
+    margin: -1px 18px 0;
+    background: #FFFDF8;
+    border-radius: 18px;
+    padding: 24px 22px 20px;
+    box-shadow: 0 10px 28px rgba(30,58,95,.10);
+    position: relative;
+    top: 0;
+  }
+  .letter-inner { margin: 22px 18px 0; }
+  .letter-cap {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; letter-spacing: 2px; color: #B77A2A; font-weight: 600;
+    margin-bottom: 14px;
+  }
+  .letter-cap::before { content: ""; width: 22px; height: 2px; background: #D9A45C; display: inline-block; }
+  .letter p { font-size: 15.5px; line-height: 1.95; color: #3A332B; margin-bottom: 10px; }
+  .letter p:last-of-type { margin-bottom: 0; }
+  .letter .strong { color: #1E3A5F; font-weight: 700; }
+  .letter-sign { margin-top: 16px; text-align: right; color: #8C8175; font-size: 13px; }
+  /* ---------- 模块 ---------- */
+  .module { padding: 34px 20px 6px; }
+  .mod-head { display: flex; align-items: baseline; gap: 12px; padding: 0 4px 14px; border-bottom: 1px solid #E5DCCB; }
+  .mod-no {
+    font-size: 34px; font-weight: 800; color: #D9C7A6; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .mod-name { font-size: 20px; font-weight: 800; color: #1E3A5F; letter-spacing: 1px; }
+  .mod-tag { font-size: 13px; color: #8C8175; margin-left: auto; }
+  .mod-card {
+    background: #FFFDF8;
+    border: 1px solid #EDE6D8;
+    border-radius: 18px;
+    margin-top: 16px;
+    padding: 6px 18px;
+    box-shadow: 0 4px 14px rgba(122,78,18,.04);
+  }
+  .pt { display: flex; gap: 12px; padding: 15px 0; border-bottom: 1px solid #F3EDE1; }
+  .pt:last-child { border-bottom: 0; }
+  .pt-tick {
+    flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%;
+    background: #FBF0DF; color: #B77A2A; font-size: 13px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; margin-top: 2px;
+  }
+  .pt-title { font-size: 16px; font-weight: 700; color: #1E3A5F; line-height: 1.45; }
+  .pt-desc { font-size: 13.5px; color: #6B6157; line-height: 1.6; margin-top: 3px; }
+  /* ---------- 末屏 ---------- */
+  .cta {
+    background:
+      radial-gradient(110% 70% at 90% 100%, rgba(240,179,107,.16) 0%, rgba(240,179,107,0) 60%),
+      linear-gradient(180deg, #24466F 0%, #1E3A5F 55%, #162C49 100%);
+    margin-top: 34px;
+    border-radius: 28px 28px 0 0;
+    padding: 34px 22px 30px;
+    position: relative;
+  }
+  /* 末屏顶部米色细过渡，与上方米色正文衔接 */
+  .cta::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 6px;
+    background: linear-gradient(180deg, rgba(247,242,230,.28), rgba(247,242,230,0));
+    border-radius: 28px 28px 0 0;
+    pointer-events: none;
+  }
+  .cta-title { color: #fff; font-size: 24px; font-weight: 800; letter-spacing: 1px; }
+  .cta-sub { color: #9DB9D6; font-size: 14px; margin-top: 8px; line-height: 1.6; }
+  .cta-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: rgba(247,242,230,.08);
+    border: 1px solid rgba(240,179,107,.30);
+    border-radius: 14px;
+    padding: 15px 16px;
+    margin-top: 12px;
+  }
+  .cta-btn:first-of-type { margin-top: 22px; }
+  .cta-lab { color: #fff; font-size: 16px; font-weight: 700; }
+  .cta-desc { color: #B9CEE4; font-size: 13px; margin-top: 3px; }
+  .cta-go { color: #F0B36B; font-size: 20px; }
+  .cta-foot { color: #7E9AB8; font-size: 12px; line-height: 1.7; margin-top: 20px; }
+  .preview-note {
+    text-align: center; color: #8C8175; font-size: 13px; margin-top: 18px; letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+  <div>
+    <div class="phone">
+      <!-- 首屏 -->
+      <section class="hero">
+        <div class="hero-top">
+          <img src="logo_512.png" alt="餐饮智算">
+          <div>
+            <div class="brand">餐饮智算</div>
+            <div class="brand-sub">餐饮老板的算账工具</div>
+          </div>
+        </div>
+        <div class="slogan">懂餐饮<br><span class="gold">更懂算账</span></div>
+        <div class="hero-sub">收银管收钱，我们帮你算清经营账。<br>不用换收银软件，多一个算账助手。</div>
+        <div class="hero-tags">
+          <span class="tag">不算流水，算真账</span>
+          <span class="tag">不用懂会计</span>
+          <span class="tag">手机随时算</span>
+        </div>
+        <div class="hero-line"></div>
+      </section>
+
+      <!-- 一封信 -->
+      <div class="letter-inner">
+        <div class="letter">
+          <div class="letter-cap">致餐饮老板的一封信</div>
+          <p>开一家店，起早贪黑。流水看着不少，月底一算，钱却不知去哪了。</p>
+          <p>我们懂这本糊涂账。</p>
+          <p><span class="strong">餐饮智算不做收银，只帮你把账算清：</span>这个月到底剩多少，每道菜赚几块，开店要花多少，跟同行比合不合适。</p>
+          <p>账算清了，下一步怎么走，你心里有底。</p>
+          <div class="letter-sign">—— 餐饮智算</div>
+        </div>
+      </div>
+
+      <!-- 01 月度盈利核算 -->
+      <section class="module">
+        <div class="mod-head">
+          <span class="mod-no">01</span>
+          <span class="mod-name">月度盈利核算</span>
+          <span class="mod-tag">这个月到底剩多少</span>
+        </div>
+        <div class="mod-card">
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">月底盘一次，真剩多少当场出</div><div class="pt-desc">不用天天记流水。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">保本线摆在你面前</div><div class="pt-desc">每月卖多少才不亏、离保本还差多少，一眼看到。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">装修设备按月摊</div><div class="pt-desc">跨月跨年自动算，不把 30 万当这个月亏的。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">跟同行比一比</div><div class="pt-desc">房租、人工、毛利率合不合理，一眼看出。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">亏在哪头，先给方向</div><div class="pt-desc">毛利结构问题还是费用问题，不靠猜。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">账月月存着</div><div class="pt-desc">数据在你自己账号里，随时能查、能导出。</div></div></div>
+        </div>
+      </section>
+
+      <!-- 02 经营盈亏沙盘 -->
+      <section class="module">
+        <div class="mod-head">
+          <span class="mod-no">02</span>
+          <span class="mod-name">经营盈亏沙盘</span>
+          <span class="mod-tag">签合同前先算这笔账</span>
+        </div>
+        <div class="mod-card">
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">开店要花多少，先算总账</div><div class="pt-desc">装修、设备、加盟、转让、押金、备用金，一次性要准备多少清清楚楚。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">保本线和目标一起出</div><div class="pt-desc">每月卖多少不亏、想赚多少要卖多少，填几个数就出，不记公式。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">多套方案摆一起比</div><div class="pt-desc">不同房租、人工、毛利率，哪个先亏、哪个更稳一眼看出。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">改一个数，当场重算</div><div class="pt-desc">随便试，不用从头来。</div></div></div>
+        </div>
+      </section>
+
+      <!-- 03 菜品成本毛利核算 -->
+      <section class="module">
+        <div class="mod-head">
+          <span class="mod-no">03</span>
+          <span class="mod-name">菜品成本毛利核算</span>
+          <span class="mod-tag">每道菜到底赚几块</span>
+        </div>
+        <div class="mod-card">
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">建一张成本卡，一道菜赚几块当场知道</div><div class="pt-desc">原料录一次，自动折到每斤每克。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">录入不挑方式</div><div class="pt-desc">手录、原材料导入、临时补一行都行；火锅锅底、卤菜半成品按配方引用算成本。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">套餐单独算</div><div class="pt-desc">几道菜搭一起，成本和毛利一起出。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">原料一涨价，受影响的菜一眼看到</div><div class="pt-desc">哪些菜还压着旧成本，点一下就能更新。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">四象限看菜单</div><div class="pt-desc">谁在扛店、谁在拖后腿，卖得多却不赚的当场现形。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">上活动前先算</div><div class="pt-desc">满 100 减 20 等于打几折、赚不赚，压力测试一眼看到。</div></div></div>
+          <div class="pt"><div class="pt-tick">✓</div><div><div class="pt-title">手机上随时看</div><div class="pt-desc">成本、毛利、菜单表现，不用回电脑前。</div></div></div>
+        </div>
+      </section>
+
+      <!-- 末屏入口 -->
+      <section class="cta">
+        <div class="cta-title">现在就算一笔清楚账</div>
+        <div class="cta-sub">看你现在最想弄清哪一件，点进去直接开始</div>
+        <div class="cta-btn"><div><div class="cta-lab">店已经在开，月底想看清剩多少</div><div class="cta-desc">月度盈利核算：盘一次库，算这个月真剩多少、离保本还差多少</div></div><div class="cta-go">›</div></div>
+        <div class="cta-btn"><div><div class="cta-lab">菜单厚，想把毛利再提一提</div><div class="cta-desc">菜品成本毛利核算：每道菜赚几块、哪道最赚钱一眼看到，套餐和活动先算再上</div></div><div class="cta-go">›</div></div>
+        <div class="cta-btn"><div><div class="cta-lab">想算一笔开店账：要投多少、卖多少保本</div><div class="cta-desc">经营盈亏沙盘：已有铺面、寻找铺面都能算；改个房租或人工当场重算</div></div><div class="cta-go">›</div></div>
+        <div class="cta-foot">不用懂会计，不用记公式；数据在你自己账号里，随时能查、能导出。<br>以上数字为示例店，你店里按你自己填的数算。</div>
+      </section>
+    </div>
+    <div class="preview-note">餐饮智算 · 详情页效果预览（样机，未上线）</div>
+  </div>
+</body>
+</html>

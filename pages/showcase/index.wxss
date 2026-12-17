@@ -1,240 +1,271 @@
-/* pages/showcase/index.wxss —— R806：商品详情页（深色首屏 + 白卡实证 + 末屏入口）
- * 设计口径（对齐首页 hero，不引入新色系）：
- *   · 首屏用与首页 hero 同一深蓝 #1E3A5F ⇒ 从首页点进来有"同一份东西的详情页"的连续感
- *   · 正文底色 #F6F3EC、卡片 #FFFDF8、描边 #E8E2D8（全站同一套）
- *   · 落钱句用 #FAEEDA 底 + #854F0B 字（与 tag 同色），只做**高亮**，不做红绿（红绿在本仓=涨跌语义）
+/* pages/showcase/index.wxss —— R927d：商品详情页（深蓝首屏 + 米色信纸 + 三模块 + 深蓝末屏）
+ * 设计口径（对齐样机 review/mockups/detail_20261217.html，不引入新色系）：
+ *   · 首屏与末屏同一深蓝 #1E3A5F，首屏底部米色弧形 / 末屏顶部大圆角，与正文米色 #F7F2E6 连成一体
+ *   · 正文卡片 #FFFDF8、描边 #EDE6D8（全站同一套）
  *   · 🔴 字号一律 ≥28rpx（AD-G1）；入口按钮 min-height ≥88rpx（AD-G2）
  */
 .sc-page {
   min-height: 100vh;
-  background: #F6F3EC;
+  background: #F7F2E6;
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
 /* ---------- ① 首屏 ---------- */
 .sc-hero {
-  background: #1E3A5F;
-  padding: 48rpx 40rpx 44rpx;
+  position: relative;
+  overflow: hidden;
+  padding: 44rpx 40rpx 100rpx;
+  background:
+    radial-gradient(120% 90% at 88% 0%, rgba(240, 179, 107, 0.20) 0%, rgba(240, 179, 107, 0) 58%),
+    linear-gradient(160deg, #274C79 0%, #1E3A5F 52%, #162C49 100%);
 }
-.sc-hero-kick {
-  font-size: 28rpx;
-  color: #8FB0D0;
+/* 首屏底部米色弧形过渡，与正文米色底自然接上 */
+.sc-hero::after {
+  content: "";
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  bottom: -1rpx;
+  height: 76rpx;
+  background: #F7F2E6;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+.sc-hero-top { display: flex; align-items: center; }
+.sc-logo {
+  flex: none;
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 20rpx;
+}
+.sc-hero-brand { margin-left: 20rpx; }
+.sc-brand {
+  color: #FFFFFF;
+  font-size: 34rpx;
+  font-weight: 700;
   letter-spacing: 2rpx;
 }
-.sc-hero-title {
-  margin-top: 20rpx;
-  font-size: 56rpx;
-  line-height: 1.25;
-  font-weight: 600;
+.sc-brand-sub {
+  margin-top: 4rpx;
+  color: #9DB9D6;
+  font-size: 28rpx;
+}
+.sc-slogan {
+  margin-top: 80rpx;
   color: #FFFFFF;
-  letter-spacing: 1rpx;
+  font-size: 88rpx;
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: 6rpx;
 }
-.sc-hero-lead {
-  margin-top: 20rpx;
-  font-size: 30rpx;
-  line-height: 1.65;
+.sc-slogan-gold { color: #F0B36B; }
+.sc-hero-sub {
+  margin-top: 32rpx;
   color: #D5E2EF;
+  font-size: 32rpx;
+  line-height: 1.7;
 }
-/* 钱流漏斗：横条长度 = 该项占营业额的比例（pct 由文案表给，不是像素值 ⇒ 换机型不错位）。
-   R807 换掉原来的「8万 → 8千」两个孤立数字：老板读两个数只是「哦」，
-   看条一层层缩短才会「我这店也是这样」——这才是详情页首屏该有的冲击。 */
-.sc-flow {
-  margin-top: 36rpx;
-  padding: 26rpx 24rpx 22rpx;
-  background: rgba(255, 255, 255, 0.07);
-  border-radius: 16rpx;
+.sc-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 32rpx;
 }
-.sc-flow-row { display: flex; align-items: center; padding: 10rpx 0; }
-.sc-flow-lab {
-  flex: 0 0 110rpx;
+.sc-tag {
+  margin: 0 16rpx 12rpx 0;
+  padding: 8rpx 22rpx;
+  border: 1rpx solid rgba(240, 179, 107, 0.45);
+  border-radius: 999rpx;
+  color: #F3C892;
   font-size: 28rpx;
-  color: #8FB0D0;
 }
-.sc-flow-bar {
-  flex: 1 1 auto;
-  height: 20rpx;
-  margin: 0 16rpx;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 10rpx;
-  overflow: hidden;
-}
-.sc-flow-fill {
-  height: 100%;
-  border-radius: 10rpx;
-  background: rgba(255, 255, 255, 0.30);
-}
-.sc-flow-val {
-  flex: 0 0 auto;
-  min-width: 120rpx;
-  text-align: right;
-  font-size: 28rpx;
-  color: #D5E2EF;
-}
-/* 被扣掉的那几项：暖色条，和「留下」形成对比 */
-.sc-flow-row.out .sc-flow-fill { background: rgba(240, 179, 107, 0.45); }
-.sc-flow-row.out .sc-flow-val { color: #C9B79E; }
-/* 结余：全页唯一实心亮条 + 加粗 ⇒ 眼睛最后落在这行 */
-.sc-flow-row.rest {
-  margin-top: 8rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid rgba(255, 255, 255, 0.14);
-}
-.sc-flow-row.rest .sc-flow-lab { color: #F0B36B; font-weight: 600; }
-.sc-flow-row.rest .sc-flow-fill { background: #F0B36B; }
-.sc-flow-row.rest .sc-flow-val { color: #F0B36B; font-weight: 600; font-size: 34rpx; }
-.sc-flow-foot {
-  margin-top: 20rpx;
-  font-size: 28rpx;
-  line-height: 1.6;
-  color: #8FB0D0;
-}
-.sc-hero-note {
-  margin-top: 20rpx;
-  font-size: 28rpx;
-  line-height: 1.6;
-  color: #8FB0D0;
+.sc-hero-line {
+  height: 1rpx;
+  margin-top: 44rpx;
+  background: rgba(240, 179, 107, 0.24);
 }
 
-/* ---------- ② 8 屏实证 ---------- */
-/* 8 屏改成「左侧大号编号柱 + 右侧内容」：原来是 8 张完全同构的白卡、全是文字，
-   读起来像文档不像商品页 ⇒ 用编号柱把每一屏切成独立章节，滑动时有翻页感。
-   🔴 编号用浅金 #E3D5BC（装饰，不做信息），不与涨跌红绿撞车。 */
-/* R809 · 模块分组头（4 行小字：月度利润 / 菜品成本 / 开店沙盘 / 经营诊断）
- * 作用：8 屏平铺时老板翻到第 5 屏就忘了这条属于哪个模块；组头把"每个模块的亮点"
- *   在页面上画出来，并且给滑动一个"翻到下一章"的落点。
- * 🔴 克制：不加底色、不加卡片、不加图标 —— 只一条分隔线 + 两个字阶，
- *   否则就变成第 9 张卡，正好撞上李老师「全是字太乱」的原始投诉。
- * 🔴 字号：组名 30rpx / 说明 28rpx，均 ≥28rpx（AD-G1）。
- * 🔴 第一个组头前面留 48rpx（脱离 hero 深色区需要呼吸），组间留 48rpx。 */
-.sc-grp {
+/* ---------- ② 一封信 ---------- */
+.sc-letter-wrap {
+  position: relative;
+  z-index: 2;
+  margin: 8rpx 36rpx 0;
+}
+.sc-letter {
+  padding: 44rpx 40rpx 36rpx;
+  background: #FFFDF8;
+  border-radius: 32rpx;
+  box-shadow: 0 16rpx 48rpx rgba(30, 58, 95, 0.10);
+}
+.sc-letter-cap {
+  display: flex;
+  align-items: center;
+  margin-bottom: 28rpx;
+  color: #B77A2A;
+  font-size: 28rpx;
+  font-weight: 600;
+  letter-spacing: 4rpx;
+}
+.sc-letter-cap::before {
+  content: "";
+  display: inline-block;
+  width: 44rpx;
+  height: 4rpx;
+  margin-right: 16rpx;
+  background: #D9A45C;
+}
+.sc-letter-p {
+  margin-bottom: 20rpx;
+  color: #3A332B;
+  font-size: 30rpx;
+  line-height: 1.95;
+}
+.sc-letter-strong {
+  color: #1E3A5F;
+  font-weight: 700;
+}
+.sc-letter-sign {
+  margin-top: 32rpx;
+  text-align: right;
+  color: #8C8175;
+  font-size: 28rpx;
+}
+
+/* ---------- ③ 三个模块 ---------- */
+.sc-module { padding: 68rpx 36rpx 0; }
+.sc-mod-head {
   display: flex;
   align-items: baseline;
-  margin: 48rpx 40rpx 0;
-  padding-bottom: 12rpx;
-  border-bottom: 1rpx solid #E8E2D8;
+  padding: 0 8rpx 24rpx;
+  border-bottom: 1rpx solid #E5DCCB;
 }
-.sc-grp-name {
-  flex: 0 0 auto;
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #1E3A5F;
-  letter-spacing: 1rpx;
-}
-.sc-grp-note {
-  flex: 1;
-  min-width: 0;
-  margin-left: 16rpx;
-  font-size: 28rpx;
-  color: #8C8175;
-}
-/* 🔴 不用 `.sc-grp + .sc-sec`（WXSS 对相邻兄弟选择器支持不保证，真机可能失效）；
- *   间距全部由组头自身 margin 控制：组头 48rpx 上、12rpx 下（分隔线），卡片再 24rpx。 */
-
-.sc-sec {
-  display: flex;
-  align-items: flex-start;
-  margin: 24rpx 32rpx 0;
-  padding: 34rpx 30rpx 30rpx;
-  background: #FFFDF8;
-  border: 1rpx solid #E8E2D8;
-  border-radius: 20rpx;
-}
-.sc-sec-no {
-  flex: 0 0 auto;
-  width: 72rpx;
-  margin-right: 18rpx;
-  font-size: 44rpx;
-  line-height: 1.15;
-  font-weight: 600;
-  color: #E3D5BC;
-  letter-spacing: 1rpx;
-}
-.sc-sec-bd { flex: 1; min-width: 0; }
-.sc-sec-title {
-  font-size: 38rpx;
-  line-height: 1.35;
-  font-weight: 600;
-  color: #1E3A5F;
-}
-.sc-sec-lead {
-  margin-top: 16rpx;
-  font-size: 30rpx;
-  line-height: 1.65;
-  color: #4A433B;
-}
-.sc-sec-points {
-  margin-top: 24rpx;
-  padding-top: 20rpx;
-  border-top: 1rpx solid #EFEAE1;
-}
-.sc-sec-point { display: flex; align-items: flex-start; margin-bottom: 18rpx; }
-.sc-sec-point:last-child { margin-bottom: 0; }
-/* 要点用 ✓ 而不是小圆点：这 3 条讲的是「你已经能做到什么」，打勾比圆点像清单 */
-.sc-sec-tick {
+.sc-mod-no {
   flex: none;
-  margin-right: 14rpx;
-  font-size: 28rpx;
-  line-height: 1.7;
-  font-weight: 600;
-  color: #1D9E75;
+  margin-right: 20rpx;
+  color: #D9C7A6;
+  font-size: 54rpx;
+  line-height: 1;
+  font-weight: 800;
 }
-.sc-sec-pt {
-  flex: 1;
-  font-size: 28rpx;
-  line-height: 1.7;
-  color: #6B6157;
+.sc-mod-name {
+  flex: none;
+  color: #1E3A5F;
+  font-size: 36rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
 }
-.sc-sec-money {
-  margin-top: 22rpx;
-  padding: 18rpx 22rpx;
-  background: #FAEEDA;
-  border-radius: 12rpx;
+.sc-mod-tag {
+  margin-left: auto;
+  color: #8C8175;
+  font-size: 28rpx;
+}
+.sc-mod-card {
+  margin-top: 28rpx;
+  padding: 8rpx 32rpx;
+  background: #FFFDF8;
+  border: 1rpx solid #EDE6D8;
+  border-radius: 32rpx;
+  box-shadow: 0 8rpx 28rpx rgba(122, 78, 18, 0.04);
+}
+.sc-pt {
+  display: flex;
+  padding: 28rpx 0;
+  border-bottom: 1rpx solid #F3EDE1;
+}
+.sc-pt:last-child { border-bottom: 0; }
+.sc-pt-tick {
+  flex: none;
+  width: 44rpx;
+  height: 44rpx;
+  margin: 4rpx 20rpx 0 0;
+  border-radius: 50%;
+  background: #FBF0DF;
+  color: #B77A2A;
+  font-size: 28rpx;
+  line-height: 44rpx;
+  font-weight: 800;
+  text-align: center;
+}
+.sc-pt-bd { flex: 1; min-width: 0; }
+.sc-pt-title {
+  color: #1E3A5F;
   font-size: 30rpx;
-  line-height: 1.55;
-  font-weight: 500;
-  color: #854F0B;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.sc-pt-desc {
+  margin-top: 6rpx;
+  color: #6B6157;
+  font-size: 28rpx;
+  line-height: 1.6;
 }
 
-/* ---------- ③ 末屏入口 ---------- */
+/* ---------- ④ 末屏入口 ---------- */
 .sc-cta {
-  margin: 40rpx 32rpx 0;
-  padding: 40rpx 32rpx 32rpx;
-  background: #FFFDF8;
-  border: 1rpx solid #E8E2D8;
-  border-radius: 20rpx;
+  position: relative;
+  margin-top: 64rpx;
+  padding: 64rpx 40rpx 56rpx;
+  border-radius: 48rpx 48rpx 0 0;
+  background:
+    radial-gradient(110% 70% at 90% 100%, rgba(240, 179, 107, 0.16) 0%, rgba(240, 179, 107, 0) 60%),
+    linear-gradient(180deg, #24466F 0%, #1E3A5F 55%, #162C49 100%);
+}
+/* 末屏顶部米色细过渡，与上方米色正文衔接 */
+.sc-cta::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 12rpx;
+  border-radius: 48rpx 48rpx 0 0;
+  background: linear-gradient(180deg, rgba(247, 242, 230, 0.28), rgba(247, 242, 230, 0));
+  pointer-events: none;
 }
 .sc-cta-title {
-  font-size: 40rpx;
-  line-height: 1.35;
-  font-weight: 600;
-  color: #1E3A5F;
+  color: #FFFFFF;
+  font-size: 44rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
 }
 .sc-cta-sub {
-  margin-top: 12rpx;
+  margin: 14rpx 0 36rpx;
+  color: #9DB9D6;
   font-size: 28rpx;
-  color: #6B6157;
+  line-height: 1.6;
 }
 .sc-cta-btn {
   display: flex;
   align-items: center;
-  margin-top: 20rpx;
-  padding: 22rpx 24rpx;
+  margin-top: 24rpx;
+  padding: 28rpx;
   min-height: 88rpx;
   box-sizing: border-box;
-  background: #FBF6EC;
-  border: 1rpx solid #E8E2D8;
-  border-radius: 14rpx;
+  background: rgba(247, 242, 230, 0.08);
+  border: 1rpx solid rgba(240, 179, 107, 0.30);
+  border-radius: 24rpx;
 }
 .sc-cta-bd { flex: 1; min-width: 0; }
-.sc-cta-lab { font-size: 32rpx; font-weight: 600; color: #1E3A5F; }
-.sc-cta-desc { margin-top: 6rpx; font-size: 28rpx; color: #6B6157; }
-.sc-cta-go { flex: 0 0 auto; font-size: 36rpx; color: #B99A6B; margin-left: 12rpx; }
-.sc-cta-foot {
-  margin-top: 28rpx;
-  padding-top: 20rpx;
-  border-top: 1rpx solid #EFEAE1;
+.sc-cta-lab {
+  color: #FFFFFF;
+  font-size: 32rpx;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.sc-cta-desc {
+  margin-top: 6rpx;
+  color: #B9CEE4;
   font-size: 28rpx;
-  line-height: 1.6;
-  color: #8C8175;
+  line-height: 1.55;
+}
+.sc-cta-go {
+  flex: none;
+  margin-left: 24rpx;
+  color: #F0B36B;
+  font-size: 40rpx;
+}
+.sc-cta-foot {
+  margin-top: 40rpx;
+  color: #7E9AB8;
+  font-size: 28rpx;
+  line-height: 1.7;
 }
