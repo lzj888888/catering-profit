@@ -41,8 +41,23 @@ exports.main = async (event) => {
   } catch (e) { ent = null; }
 
   const out = entitlementToOut(ent, nowUtc());
+  // 🔴 R927g：套餐列表（唯一价格源 = subscription_plan 表，前端/套餐页不写死价格）
+  //   仅返回 enabled 的档；is_single = 单次额度档（grants=diag_credit），排序按 sort。
+  let plans = [];
+  try {
+    const pr = await db.collection('subscription_plan').where({ enabled: true }).limit(20).get();
+    plans = ((pr && pr.data) || [])
+      .sort((x, y) => (Number(x.sort) || 99) - (Number(y.sort) || 99))
+      .map((p) => ({
+        plan_id: p.plan_id, name: p.name || '', days: Number(p.days) || 0,
+        price_fen: Number(p.price) || 0, is_single: p.grants === 'diag_credit',
+        diag_credits: Number(p.diag_credits) || 0,
+      }));
+  } catch (e) { plans = []; }
+
   return ok({
     shop_id: v.shop_id,
+    plans: plans,
     user_id: auth.user.id,
     expire_at: out.expire_at,
     is_active: out.is_active,
