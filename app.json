@@ -6,6 +6,7 @@
     "pages/showcase/index",
     "pages/help/index",
     "pages/pricing/index",
+    "pages/plans/index",
     "pages/mine/index"
   ],
   "window": {

@@ -3146,6 +3146,22 @@ const TERMS = {
 
     // 🔴 R927g：收费说明页（首版必须新建；从「我的」/套餐页/付费墙/订单页进入）——
     //   全部规则摆明面：每店单独开通、免费/付费一览、套餐对比、退款规则、到期与客服。
+    // 🔴 R927g：套餐页（按店开通；价格从 subscription_plan 下发，前端不写死）
+    plansPage: {
+      title: '套餐',
+      lead: '按店开通：会员只对这一家店生效，各店互不影响。',
+      curActive: '本店会员有效期至 {date}（还剩 {days} 天）',
+      curFree: '本店目前是免费版；开通后可看真实利润、导出月报、完整诊断报告。',
+      tagRecommend: '推荐',
+      tagBest: '最划算',
+      tagSingle: '指定月完整报告',
+      perMonth: '折合每月约 {price} 元',
+      buy: '选这个',
+      noAutoRenew: '所有套餐都不自动续费，到期不扣款。',
+      refundShort: '7 天内未使用可全额退款；查看真实利润、完整报告、导出报表视为已使用。',
+      loading: '正在加载套餐…',
+      loadFail: '套餐没加载出来，下拉重试',
+    },
     pricingPage: {
       head: {
         title: '收费说明',

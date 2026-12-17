@@ -1,0 +1,20 @@
+/* pages/plans/index.wxss —— R927g 套餐页（米色底 + 墨蓝字；字号≥28rpx；按钮≥88rpx） */
+.plan-page { padding: 24rpx 24rpx 48rpx; background: #F7F2E6; min-height: 100vh; box-sizing: border-box; }
+.plan-hero { padding: 8rpx 8rpx 20rpx; }
+.plan-title { font-size: 44rpx; font-weight: 800; color: #1E3A5F; }
+.plan-lead { font-size: 30rpx; color: #6B6157; line-height: 1.5; margin-top: 8rpx; }
+.plan-cur { font-size: 30rpx; color: #2B2620; line-height: 1.5; margin-top: 14rpx; background: #FFFDF8; border-radius: 12rpx; padding: 16rpx 18rpx; }
+.plan-loading, .plan-err { font-size: 30rpx; color: #6B6157; padding: 40rpx 0; text-align: center; }
+.plan-card { display: flex; align-items: center; justify-content: space-between; background: #FFFDF8; border-radius: 16rpx; padding: 22rpx 20rpx; margin-bottom: 16rpx; }
+.plan-info { flex: 1; padding-right: 16rpx; }
+.plan-name-row { display: flex; align-items: center; flex-wrap: wrap; }
+.plan-name { font-size: 34rpx; font-weight: 700; color: #2B2620; margin-right: 12rpx; }
+.plan-tag { font-size: 28rpx; color: #B8792B; background: #F7ECD9; border-radius: 8rpx; padding: 2rpx 12rpx; }
+.plan-note { font-size: 28rpx; color: #6B6157; margin-top: 8rpx; }
+.plan-per { font-size: 28rpx; color: #2F6B4F; margin-top: 6rpx; }
+.plan-right { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.plan-price { font-size: 34rpx; font-weight: 800; color: #1E3A5F; }
+.plan-buy { margin-top: 12rpx; min-height: 88rpx; line-height: 88rpx; padding: 0 32rpx; border-radius: 14rpx; background: #1E3A5F; color: #FFFDF8; font-size: 30rpx; font-weight: 600; }
+.plan-foot { margin-top: 16rpx; padding: 8rpx 6rpx; }
+.plan-foot-line { font-size: 28rpx; color: #6B6157; line-height: 1.55; margin-bottom: 6rpx; }
+.plan-foot-link { font-size: 30rpx; color: #1E3A5F; font-weight: 600; margin-top: 10rpx; }

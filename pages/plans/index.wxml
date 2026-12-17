@@ -1,0 +1,34 @@
+<!-- pages/plans/index.wxml —— R927g：套餐页（按店开通；价格来自接口，不写死） -->
+<view class="plan-page">
+  <view class="plan-hero">
+    <view class="plan-title">{{t.title}}</view>
+    <view class="plan-lead">{{t.lead}}</view>
+    <view class="plan-cur">{{curText}}</view>
+  </view>
+
+  <view class="plan-loading" wx:if="{{loading}}">{{t.loading}}</view>
+  <view class="plan-err" wx:elif="{{errText}}">{{errText}}</view>
+
+  <block wx:else>
+    <view class="plan-card" wx:for="{{plans}}" wx:key="plan_id">
+      <view class="plan-info">
+        <view class="plan-name-row">
+          <text class="plan-name">{{item.name}}</text>
+          <text class="plan-tag" wx:if="{{item.tag}}">{{item.tag}}</text>
+        </view>
+        <view class="plan-note">{{item.note}}</view>
+        <view class="plan-per" wx:if="{{item.perMonth}}">{{item.perMonth}}</view>
+      </view>
+      <view class="plan-right">
+        <view class="plan-price">{{item.priceText}}</view>
+        <view class="plan-buy" bindtap="onBuy" data-plan="{{item.plan_id}}">{{t.buy}}</view>
+      </view>
+    </view>
+
+    <view class="plan-foot">
+      <view class="plan-foot-line">{{t.noAutoRenew}}</view>
+      <view class="plan-foot-line">{{t.refundShort}}</view>
+      <view class="plan-foot-link" bindtap="goPricing">收费说明 ›</view>
+    </view>
+  </block>
+</view>
