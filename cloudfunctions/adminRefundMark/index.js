@@ -42,6 +42,11 @@ exports.main = async (event) => {
         const r = await db.collection('subscription_plan').where({ plan_id: planId }).limit(1).get();
         return (r && r.data && r.data[0]) || null;
       },
+      // 🔴 R927j：按订单级重算权益 —— 读该店全部支付流水（排除本单后重算 expire_at）
+      readPaidOrders: async (shopId) => {
+        const r = await db.collection('shop_payment_flow').where({ shop_id: shopId, is_deleted: false }).limit(200).get();
+        return (r && r.data) || [];
+      },
       readEntitlement: async (key) => {
         const r = await db.collection('shop_entitlement').where({ shop_id: key }).limit(1).get();
         const hit = r && r.data && r.data[0];

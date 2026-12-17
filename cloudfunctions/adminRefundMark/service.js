@@ -6,6 +6,30 @@
 const DAY_MS = 24 * 3600 * 1000;
 
 /**
+ * 🔴 R927j（豆包/功夫复核）：**退款按订单级重算权益**（纯函数）——
+ *   叠购后只退其中一笔，不能整条覆盖/直接扣天数，否则会抹掉其他有效订单的权益。
+ *   口径：把该店「未退款的有效订单」按 paid_at 升序串起来，逐笔 max(now, 当前到期) + days 累加；
+ *   planDaysOf(planId) 返回该档天数（读不到返回 0 ⇒ 该笔不贡献，不猜）。
+ * @param {Array<{plan_id:string, paid_at:number}>} orders
+ * @param {function(string):number} planDaysOf
+ * @param {number} now 退款时刻（重算基准：已过去的时间不再给）
+ * @returns {number} 新的 expire_at 毫秒
+ */
+function recomputeExpireAt(orders, planDaysOf, now) {
+  const base = Number(now) || Date.now();
+  const list = (orders || []).slice().sort((a, b) => (Number(a.paid_at) || 0) - (Number(b.paid_at) || 0));
+  let t = base;
+  for (const o of list) {
+    const days = Number(planDaysOf ? planDaysOf(o.plan_id) : 0) || 0;
+    if (!(days > 0)) continue;
+    const p = Number(o.paid_at) || 0;
+    if (p > t) t = p;
+    t += days * DAY_MS;
+  }
+  return t;
+}
+
+/**
  * @param {object} deps {
  *   nowMs, clientRequestId,
  *   readOrder: async (orderNo) => 订单文档|null,
@@ -54,9 +78,25 @@ async function refundMark(deps, input) {
   const ent = await deps.readEntitlement(order.shop_id || userId);
   const currentExpireAt = ent ? (ent.expire_at || 0) : 0;
 
-  // 计算回退后的 expire_at
+  // 🔴 R927j：优先「按订单级重算」——读该店未退款有效订单，排除本单后重算 expire_at。
+  //   没注入 readPaidOrders（旧调用/旧测试）时回落原「审计快照 / 扣天数」逻辑，保持兼容。
   let refundedExpireAt;
-  if (snapBefore !== undefined && snapBefore !== null && Number(snapBefore) >= 0) {
+  if (typeof deps.readPaidOrders === 'function' && (order.shop_id || userId)) {
+    const paid = await deps.readPaidOrders(order.shop_id || userId);
+    const others = (paid || []).filter((o) => (o.order_no || o._id || o.id) !== input.orderId
+      && o.status !== 'refunded' && o.status !== 'pending' && o.status !== 'PENDING');
+    const daysCache = {};
+    const planDaysOf = (pid) => {
+      if (!(pid in daysCache)) daysCache[pid] = 0;
+      return daysCache[pid];
+    };
+    // 预读各档天数（异步→同步缓存，供纯函数用）
+    for (const o of others) {
+      if (o.plan_id in daysCache && daysCache[o.plan_id] > 0) continue;
+      try { const pl = await deps.readPlan(o.plan_id); daysCache[o.plan_id] = pl ? (Number(pl.days) || 0) : 0; } catch (e) { daysCache[o.plan_id] = 0; }
+    }
+    refundedExpireAt = recomputeExpireAt(others, planDaysOf, now);
+  } else if (snapBefore !== undefined && snapBefore !== null && Number(snapBefore) >= 0) {
     // 用发放时的精确前值（允许前值=0，表示该订单发放前无权益 → 退回到无权益）
     refundedExpireAt = currentExpireAt >= Number(snapBefore) ? Number(snapBefore) : Math.max(0, currentExpireAt);
   } else {
@@ -97,4 +137,4 @@ async function refundMark(deps, input) {
   return { ok: true, order_id: input.orderId, expire_at_after_refund: refundedExpireAt };
 }
 
-module.exports = { refundMark, DAY_MS };
+module.exports = { refundMark, recomputeExpireAt, DAY_MS };
