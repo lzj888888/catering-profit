@@ -27,10 +27,28 @@ const {
 const XPAY_SUCCESS = { errcode: 0, errmsg: 'ok' };
 const XPAY_FAIL = { errcode: -1, errmsg: 'verify_failed' };
 
-// 验签器：默认 fail-closed（未接真实支付）；二期注入官方实现。
-// 这里做成可替换的表，便于单测注入假验签器。
+// 🔴 R927i：真实验签（会诊终裁）——
+//   取回调 Data 全字段，按 key ASCII 升序拼 `k=v&k=v`，用 AppKey 做 HMAC-SHA256(hex) 与 Signature 比对
+//   （不用 session_key、不加 requestVirtualPayment 前缀）。AppKey 走云函数环境变量（common.xpaySign.readConfig）。
+//   缺配置 / 缺签名 / 解析失败一律 fail-closed 返回 false（回调被拒，绝不误发货）。
+function defaultVerify(ev) {
+  try {
+    const cfg = common.xpaySign.readConfig();
+    if (!cfg) return false;
+    const sig = String((ev && (ev.Signature || ev.signature)) || '').toLowerCase();
+    const data = ev && (ev.Data !== undefined ? ev.Data : ev.data);
+    if (!sig || data === undefined || data === null) return false;
+    let obj = data;
+    if (typeof data === 'string') { try { obj = JSON.parse(data); } catch (e) { return false; } }
+    if (!obj || typeof obj !== 'object') return false;
+    const keys = Object.keys(obj).sort();
+    const str = keys.map((k) => k + '=' + (obj[k] === null || obj[k] === undefined ? '' : obj[k])).join('&');
+    return common.xpaySign.hmacHex(cfg.appKey, str) === sig;
+  } catch (e) { return false; }
+}
+// 验签器：可替换的表，便于单测注入假验签器
 const verifiers = {
-  verify: () => false,
+  verify: defaultVerify,
 };
 function setVerifier(fn) { verifiers.verify = (typeof fn === 'function') ? fn : (() => false); }
 
