@@ -1,4 +1,5 @@
 {
   "navigationBarTitleText": "套餐",
+  "enablePullDownRefresh": true,
   "usingComponents": {}
 }

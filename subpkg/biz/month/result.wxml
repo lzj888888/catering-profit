@@ -56,18 +56,21 @@
     <!-- 🔴 R489：钱扣在哪（摊销 / 一次算清）+ 倒轧用的是哪个期末库存。
          三行都"有话说才出现"：空行会把利润卡撑长，反而看不出重点。
          basis 那行可点 —— 老板看见"期末库存 ¥28,000"才想得起来自己是不是随手填的。 -->
-    <view class="muted" wx:if="{{r.amortText}}">{{r.amortText}}</view>
-    <view class="muted" wx:if="{{r.lumpText}}">{{r.lumpText}}</view>
-    <view class="muted basis-line" wx:if="{{r.profitBasis}}" bindtap="goInventory">{{r.profitBasis}} · {{t.basisGo}} ›</view>
-    <!-- R484：给"不盘点、只填了采购入库金额"的老板一句提示 -->
-    <view class="warn" wx:if="{{r.noStockTakeTip}}">{{t.noStockTakeTip}}</view>
+    <!-- 🔴 R928c：锁定态隐藏解释真实利润的行（摊销金额/一次算清金额/倒轧库存） -->
+    <block wx:if="{{!r.realLocked}}">
+      <view class="muted" wx:if="{{r.amortText}}">{{r.amortText}}</view>
+      <view class="muted" wx:if="{{r.lumpText}}">{{r.lumpText}}</view>
+      <view class="muted basis-line" wx:if="{{r.profitBasis}}" bindtap="goInventory">{{r.profitBasis}} · {{t.basisGo}} ›</view>
+      <!-- R484：给"不盘点、只填了采购入库金额"的老板一句提示 -->
+      <view class="warn" wx:if="{{r.noStockTakeTip}}">{{t.noStockTakeTip}}</view>
+    </block>
 
     <!-- 🔴 R515（李老师 2026-10-26）：把「这笔钱怎么算出来的」收进利润卡 —— 它原来是独立第 7 张卡，
          老板看到 ¥41900 想知道"凭什么"却要往下滚 6 张卡。现在原地可展开、默认收起（不撑长首屏）。 -->
     <view class="cell be-more-head" wx:if="{{showPer100 && !r.realLocked}}" bindtap="onToggleProfitCalc">
       <text class="lbl">{{t.flowTitle}} {{profitCalcOpen ? '▴' : '▾'}}</text>
     </view>
-    <block wx:if="{{profitCalcOpen}}">
+    <block wx:if="{{profitCalcOpen && !r.realLocked}}">
       <view style="display:flex;flex-wrap:wrap;align-items:center;gap:10rpx;margin:12rpx 0;">
         <view style="display:flex;flex-direction:column;align-items:center;min-width:110rpx;">
           <text class="muted">{{t.flowSell}}</text>
@@ -179,11 +182,14 @@
         <text class="lbl">{{t.amortEndPre}}</text>
         <text class="val">{{amortView.endMonth}} {{t.amortEndSuf}}</text>
       </view>
-      <view class="cell">
-        <text class="lbl">{{t.amortAfterLbl}}</text>
-        <text class="val">¥{{amortView.afterFen}}</text>
-      </view>
-      <view class="muted">{{t.amortAfterHint}}</view>
+      <!-- 🔴 R928c：摊完后利润归会员（服务端已置 null）⇒ 锁定态不渲染这一行，不显示假 ¥0.00 -->
+      <block wx:if="{{amortView.afterFen}}">
+        <view class="cell">
+          <text class="lbl">{{t.amortAfterLbl}}</text>
+          <text class="val">¥{{amortView.afterFen}}</text>
+        </view>
+        <view class="muted">{{t.amortAfterHint}}</view>
+      </block>
     </block>
   </view>
 

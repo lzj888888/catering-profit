@@ -308,9 +308,13 @@ Page({
       const d = await api.call('getLedger', { month: this.data.month });
       const res = d.result || {};
       const fen = (v) => api.fenToYuan(v || 0, 2);
+      // 🔴 R928c：未付费锁定态 —— 服务端把真实利润/真实消耗/摊销额/摊完后利润置 null（R927g 白名单）。
+      //   所有**由真实利润派生**的展示（结论带/趋势/异常清单/摊完后利润/利润卡金额行/分享利润）
+      //   一律降级隐藏，绝不能用 `null || 0` 算出一个假的「亏损 0 元」。
+      const realLocked = !!(d && d.feature_unlocked && d.feature_unlocked.real_profit === false);
       // C：每卖 100 元约落袋多少（纯前端换算，前端不重算利润口径）
       const incomeFen = res.income_total_fen || 0;
-      const trueFen = res.total_factor_real_profit_fen || 0;
+      const trueFen = realLocked ? 0 : (res.total_factor_real_profit_fen || 0);
       const ratio = incomeFen > 0 ? Math.round((trueFen / incomeFen) * 100) : 0;
       const per100Text = (ratio < 0 ? '−' : '') + Math.abs(ratio);
       // 暖化：顶部「一句话结论 + 红黄绿带」（装饰性，仅判后端真利润正负 + 毛利率，不碰引擎）
@@ -318,7 +322,9 @@ Page({
       // 🔴 R813：这一句的**措辞**不再由本页决定 —— 见下方 `buildVerdict` 覆盖逻辑。
       const gmPct = res.gross_margin_pct != null ? res.gross_margin_pct : 0;
       let bandClass = 'green', bandText = this.data.t.bandGreen;
-      if (trueFen <= 0) { bandClass = 'red'; bandText = this.data.t.bandRed; }
+      // 🔴 R928c：锁定态不出结论带（它判的是真实利润正负；null 不能当 0 判「亏损」）
+      if (realLocked) { bandClass = ''; bandText = ''; }
+      else if (trueFen <= 0) { bandClass = 'red'; bandText = this.data.t.bandRed; }
       else if (gmPct < 30) { bandClass = 'yellow'; bandText = this.data.t.bandYellow; }
       // D1：保存原始明细（snake_case，含 sub_items），供下钻面板展示（前端不重算金额）
       const incDetail = this.buildDetail(d.income_items || []);
@@ -343,20 +349,23 @@ Page({
       let prevProfitFen = null;
       // R690：上月**完整账本** —— 归因要五个因子，不能只有利润一个数
       let prevLedger = null;
-      try {
-        const curM = d.month || this.data.month || '';
-        const pm = prevMonthOf(curM);
-        if (pm) {
-          const pd = await api.call('getLedger', { month: pm });
-          // 🔴 R510：`getLedger` 的利润在 `data.result` 里（ok() 不摊平、api.call 只解到 data），
-          //   原实现读顶层 `pd.total_factor_real_profit_fen` 恒 undefined ⇒ 上月对比从不生效。
-          const pdr = (pd && pd.result) || {};
-          if (pd && pd.account_id && pdr.total_factor_real_profit_fen != null) {
-            prevProfitFen = Number(pdr.total_factor_real_profit_fen);
-            prevLedger = pd;   // R690：复用同一份出参做归因，不额外再请求一次
+      // 🔴 R928c：锁定态不拉上月账 —— 上月真实利润同样是 null，拉回来只会得到「无对比」或假 0 对比
+      if (!realLocked) {
+        try {
+          const curM = d.month || this.data.month || '';
+          const pm = prevMonthOf(curM);
+          if (pm) {
+            const pd = await api.call('getLedger', { month: pm });
+            // 🔴 R510：`getLedger` 的利润在 `data.result` 里（ok() 不摊平、api.call 只解到 data），
+            //   原实现读顶层 `pd.total_factor_real_profit_fen` 恒 undefined ⇒ 上月对比从不生效。
+            const pdr = (pd && pd.result) || {};
+            if (pd && pd.account_id && pdr.total_factor_real_profit_fen != null) {
+              prevProfitFen = Number(pdr.total_factor_real_profit_fen);
+              prevLedger = pd;   // R690：复用同一份出参做归因，不额外再请求一次
+            }
           }
-        }
-      } catch (e) { prevProfitFen = null; prevLedger = null; }
+        } catch (e) { prevProfitFen = null; prevLedger = null; }
+      }
       const be = this.buildBreakeven(d, res, prevProfitFen, inds, prevLedger);
       // 🔴 R813（队列 #163）：把**引擎已判好的结论**送上屏。
       //   为什么放在这里：`buildBreakeven` 刚把 `this._beRaw` 落好（保本线是判断的必需入参），
@@ -365,7 +374,8 @@ Page({
       //   而顶部那句本来就该说这件事，只是过去说的是通用建议。
       //   异常清单（`_anomRaw`）此刻还没取回来，**故意传空**：本句只讲利润与保本线，
       //   异常项在下面那张卡里单独列，不在这一句里混说。
-      const bandVerdict = this.buildVerdict(res);
+      // 🔴 R928c：锁定态不跑引擎结论（它的入参是真实利润；null 会被当成 0 ⇒ 误判亏损）
+      const bandVerdict = realLocked ? { text: '', level: '' } : this.buildVerdict(res);
       // 🔴 R395（队列 #11）：分享卡片取数 —— 只留**原始分**。分享时不再从展示串反解：
       //   展示串经过 `fenToYuan(2)` ⇒「9,160.00」，反解回分必然带格式误差，也会在分享路径上再算一遍业务。
       // ⚠️ 这里**不放** `hasLedger`：它的单源是下面 setData 里那句（R298 定的 `d.account_id` 判据），
@@ -373,7 +383,8 @@ Page({
       const shareFacts = {
         month: d.month || this.data.month || '',
         breakEvenFen: (be && be.ok) ? (Number(be.breakevenFen) || 0) : 0,
-        profitFen: Number(res.total_factor_real_profit_fen) || 0,
+        // 🔴 R928c：锁定态不把真实利润（null）写成 0 发到分享卡 —— 传 undefined ⇒ 分享卡只说保本线
+        profitFen: realLocked ? undefined : (Number(res.total_factor_real_profit_fen) || 0),
       };
       // （inds / scope / sv 已在上方定义 —— 见上面 R480 顺序注释，勿挪动）
       // 🔴 R612：原先此处调 `this.recalcRunway()` 重算「可撑月数」。
@@ -417,8 +428,9 @@ Page({
             last: on && !has && Number(ae.this_fen) > 0,
             remain: has ? Number(ae.remaining_periods) : 0,
             endMonth: has ? (ae.end_month || '') : '',
-            thisFen: on ? fen(ae.this_fen) : '',
-            afterFen: on ? fen(ae.after_profit_fen) : '',
+            // 🔴 R928c：本月摊销额 / 摊完后利润归会员（服务端已置 null）⇒ 锁定态留空，不显示假 ¥0.00
+            thisFen: (on && !realLocked && ae.this_fen != null) ? fen(ae.this_fen) : '',
+            afterFen: (on && !realLocked && ae.after_profit_fen != null) ? fen(ae.after_profit_fen) : '',
           };
         })(),
         // 🔴 R614（2026-11-06 李老师定案）：原 `trView`（本月客流 / 老客 / 复购率 / 会员占比卡）
@@ -474,25 +486,26 @@ Page({
           showLump: (Number(d.effective_lump_sum_fen) || 0) > 0,
           refProfit: fen(res.operation_ref_profit_fen),
           // 🔴 R927g：未付费时服务端不下发真实利润（置 null）⇒ realLocked=true 展示内联锁定卡（不渲染真值）
-          realLocked: !!(d && d.feature_unlocked && d.feature_unlocked.real_profit === false),
-          trueProfit: fen(res.total_factor_real_profit_fen),
+          realLocked,
+          trueProfit: realLocked ? '' : fen(res.total_factor_real_profit_fen),
           // 🔴 R488：标题按"盘没盘点 + 摊销开没开"选，副标题说清算的是哪种账；
           //   没有真盘点时才给提示（有盘点还给提示 = 噪音）。判断全在 utils/profitLabel.js。
           profitTitle: lab.title,
           profitNote: lab.note,
-          noStockTakeTip: lab.tip,
+          // 🔴 R928c：锁定态这些「解释真实利润」的行全隐藏（摊销金额/一次算清金额属会员内容；倒轧期末库存跟着真实消耗走）
+          noStockTakeTip: realLocked ? '' : lab.tip,
           // 🔴 R489：钱扣在哪 + 倒轧用了哪个期末库存（都是"解释这个数"，与标题同一来源）
           //   · amortText：实际扣掉的摊销金额（开关关/没摊销时为空或"本月没有摊销"）
           //   · lumpText：「一次算清」的投入，只在当月扣、不受摊销开关控制
           //   · profitBasis：把老板填的期末库存摆出来 —— 系统不判断准不准，让他自己看
-          amortText: lab.amortText,
-          lumpText: lab.lumpText,
-          profitBasis: (lab.basis === 'stocktake' && lab.closingFen != null)
+          amortText: realLocked ? '' : lab.amortText,
+          lumpText: realLocked ? '' : lab.lumpText,
+          profitBasis: (!realLocked && lab.basis === 'stocktake' && lab.closingFen != null)
             ? TERMS.resultPage.basisStock(fen(lab.closingFen)) : '',
-          per100: per100Text,
+          per100: realLocked ? '' : per100Text,
         },
         loading: false,
-        showPer100: incomeFen > 0,
+        showPer100: !realLocked && incomeFen > 0,
         // R813：引擎有话说就用引擎的（`text` 为空表示引擎不判 ⇒ 保留上面按正负/毛利率给的原句）。
         //   level 只换颜色，不参与判断：红色亏损、黄色「有利润但离保本线很薄」。
         bandClass: bandVerdict.text ? (bandVerdict.level || bandClass) : bandClass,
@@ -503,7 +516,9 @@ Page({
       // 🔴 R399：核对清单在**主数据渲染完之后**再取（最多 6 次 getLedger）——
       //   `this.loadChecklist` 内部自带 try/catch 且**不返回 Promise 给调用方**：
       //   结果页先出，清单后到；清单失败只丢这张卡，不影响任何已算出的数。
-      this.loadChecklist(d);
+      // 🔴 R928c：锁定态不拉趋势/异常清单（两者都由真实利润派生；拉了只会得到全 0 柱与假对比）
+      if (!realLocked) this.loadChecklist(d);
+      else this.setData({ anom: { has: false }, trend: [] });
       // 🔴 R661（Phase 2b）：月底「这个月卖了 N 道菜，M 道在亏」。
       //   与 loadChecklist 同一模式 —— 内部自带 try/catch、不返回 Promise：
       //   结果页先出、这句后到；取不到就**不显示**（锦上添花，不许因它弹错/拖慢首屏）。
@@ -826,6 +841,11 @@ Page({
   async loadChecklist(curLedger) {
     const empty = { has: false };
     if (!curLedger || !curLedger.account_id) { this.setData({ anom: empty }); return; }
+    // 🔴 R928c：锁定态（真实利润未下发）⇒ 趋势与异常清单均不可算（它们的历史对比全基于真实利润）
+    if (curLedger.feature_unlocked && curLedger.feature_unlocked.real_profit === false) {
+      this.setData({ anom: empty, trend: [] });
+      return;
+    }
     // 换月时先清：否则上一月的清单会挂在新月份下面（张冠李戴比不显示更糟）
     this.setData({ anom: empty });
     try {
@@ -869,6 +889,11 @@ Page({
    *   边界：少于 2 个月 ⇒ 返回空（一个月不叫"走势"；出空图会被读成"没数据/坏了"）。
    */
   buildTrend(snaps) {
+    // 🔴 R928c：任一月真实利润为 null（未付费白名单置空）⇒ 整张趋势卡不出（fail-closed），
+    //   绝不用 0 补齐成「全 0 平线」（那是假数据）。
+    const hasMissingProfit = (snaps || []).some((d) => d && d.account_id && d.month
+      && ((d.result || {}).total_factor_real_profit_fen === null || (d.result || {}).total_factor_real_profit_fen === undefined));
+    if (hasMissingProfit) return [];
     const rows = (snaps || [])
       .filter((d) => d && d.account_id && d.month)
       // 🔴 R510：利润在 `d.result` 里（getLedger 出参是 `{ ..., result:{ total_factor_real_profit_fen } }`，

@@ -57,9 +57,13 @@
     const cur = indentOf(lines[idx]);
     for (let i = idx - 1; i >= 0; i--) {
       const l = lines[i];
-      const isHead = /\bfunction\b/.test(l)
+      // 🔴 R928b：控制流块（if/for/while/switch/catch/else/with）不是函数头 ——
+      //   原正则把 `if (!PAYWALL_ENABLED) {` 误判成函数头，导致函数体从 if 行才开始、
+      //   函数开头的 isIOS() 拦截被截在窗口外（误报）。排除关键字即可，判据口径不变。
+      const isCtrl = /^\s*(if|for|while|switch|catch|else|with)\b/.test(l);
+      const isHead = !isCtrl && (/\bfunction\b/.test(l)
         || /(async\s+)?[\w$]+\s*\([^)]*\)\s*\{/.test(l)
-        || /=>\s*\{/.test(l);
+        || /=>\s*\{/.test(l));
       if (isHead && indentOf(l) < cur) return i;
     }
     return 0; // 退化：从文件头到调用行

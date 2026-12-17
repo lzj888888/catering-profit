@@ -6,6 +6,7 @@
 const { TERMS } = require('../../miniprogram/i18n/terms.js');
 const api = require('../../utils/api.js');
 const { PAYWALL_ENABLED } = require('../../utils/featureFlags.js');
+const { isIOS } = require('../../utils/platform.js');
 
 const P = TERMS.card.plansPage;
 const fmtYuan = (fen) => {
@@ -73,11 +74,21 @@ Page({
   async onBuy(e) {
     const planId = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.plan;
     if (!planId) return;
+    // 🔴 R45/R928b：iOS 端不得出现虚拟商品购买入口（合规红线）——在发起任何下单动作前拦住
+    if (isIOS()) {
+      wx.showModal({
+        title: TERMS.pay.iosBlockedTitle, content: TERMS.pay.iosBlockedBody, showCancel: false,
+        confirmColor: '#1e3a5f',
+        confirmText: TERMS.buttons.gotIt,
+      });
+      return;
+    }
     if (!PAYWALL_ENABLED) {
       // 免费期/未开闸门：只告知暂未开放（不报价、不引导客服/站外）
       wx.showModal({
         title: TERMS.pay.notOpenTitle, content: TERMS.pay.notOpenBody, showCancel: false,
-        confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f',
+        confirmColor: '#1e3a5f',
+        confirmText: TERMS.buttons.gotIt,
       });
       return;
     }
@@ -90,7 +101,8 @@ Page({
       if (!r || !r.pay_params) {
         wx.showModal({
           title: TERMS.pay.notOpenTitle, content: TERMS.pay.notOpenBody, showCancel: false,
-          confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f',
+          confirmColor: '#1e3a5f',
+          confirmText: TERMS.buttons.gotIt,
         });
         return;
       }

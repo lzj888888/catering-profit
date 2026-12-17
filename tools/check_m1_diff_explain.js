@@ -184,7 +184,9 @@ check('G-① 结果页**不再**并列展示经营参考利润（旧 refProfit �
 check('G-② 结果页**不再**展示"两口径差异"那一行（同月一个消耗数 ⇒ 无差异）',
   wxmlSrc.indexOf('r.profitDiff') < 0 && wxmlSrc.indexOf('t.profitDiffWhy') < 0);
 check('G-③ 唯一利润 = 会计利润（total_factor_real_profit_fen）',
-  /trueProfit: fen\(res\.total_factor_real_profit_fen\)/.test(rj));
+  // R928c：未付费锁定态不下发真实利润 ⇒ 允许 `realLocked ? '' : fen(res.total_factor_real_profit_fen)`；
+  //   解锁时仍是会计利润这一个数（不是 operation_ref）。
+  /trueProfit: (realLocked \? '' : )?fen\(res\.total_factor_real_profit_fen\)/.test(rj));
 check('G-④ 没盘点时给提示（李老师：只给不盘点、填了采购入库额的人做个提示）',
   /noStockTakeTip/.test(rj) && wxmlSrc.indexOf('r.noStockTakeTip') >= 0
   && /noStockTakeTip/.test(srcs[TERMS_A]));

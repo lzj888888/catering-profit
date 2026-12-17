@@ -63,12 +63,16 @@ check('1-② 聚合入口 common/index.js 已导出 dishKey + normalizeDishName�
 // common/ 全层零外部依赖 —— 否则 importSalesBill/service.js（只 stub xlsx）与本地守卫都加载不了
 const commonDir = path.join(ROOT, 'cloudfunctions', 'common');
 const extDeps = [];
+// 🔴 R928b：Node 内置模块（crypto 等）不算「外部依赖」—— 云函数运行时与本地守卫都自带，
+//   不是 npm 包、也不会污染纯逻辑层加载。只有第三方 npm 包才该判红。
+const BUILTINS = require('module').builtinModules || [];
+const isBuiltinMod = (m) => String(m).indexOf('node:') === 0 || BUILTINS.indexOf(m) >= 0;
 for (const f of fs.readdirSync(commonDir)) {
   if (!f.endsWith('.js')) continue;
   const src = stripComments(rd('cloudfunctions/common/' + f));
   const re = /require\(\s*['"]([^'"]+)['"]\s*\)/g;
   let m;
-  while ((m = re.exec(src))) if (!/^\.\.?\//.test(m[1])) extDeps.push(f + '→' + m[1]);
+  while ((m = re.exec(src))) if (!/^\.\.?\//.test(m[1]) && !isBuiltinMod(m[1])) extDeps.push(f + '→' + m[1]);
 }
 check('1-③ common/ 全层零外部依赖（否则纯逻辑层被污染、本地守卫加载不了）',
   extDeps.length === 0, extDeps.length === 0 ? '0 个外部 require' : '🔴 ' + extDeps.join(', '));
