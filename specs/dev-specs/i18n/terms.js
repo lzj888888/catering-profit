@@ -1359,7 +1359,7 @@ const TERMS = {
     // 选项（显示文案；实际值在 index.js 的 PROMO_D / PROMO_W 里，一一对应）
     promoDiscountOpts: ['9折', '8.5折', '8折', '7折'],
     promoWeightOpts: ['1成', '3成', '5成', '8成', '全部'],
-    profitLadderSub: '按上面毛利率算，改一项就跟着变',
+    profitLadderSub: '按到手毛利率算，改一项就跟着变',
     profitColRev: '月营业额',
     profitColResult: '结果',
     profitAtBreak: '刚好保本',
@@ -1483,7 +1483,7 @@ const TERMS = {
     //   「保本」这个词餐饮人听得懂、天天说 ⇒ 保留；删掉的是「营收」「月利润」这种财务书面词。
     resBreakMonthly: '每月最少卖多少才不亏本',
     beHeroCap: '每月保本线',
-    beHeroHint: '低于这个数就亏钱',
+    beHeroHint: '低于这个数每月现金就倒贴',
     resBreakDaily: '每天最少卖多少才不亏本',
     resTargetMonthly: '想赚这么多，每月要卖多少',
     // 🔴 R340：目标利润没填时，目标月营收 = 保本营收（同一个数），并排显示会让老板以为算错了。
@@ -1500,7 +1500,7 @@ const TERMS = {
     beCashNote2: '不算装修设备折旧',
     fixedBreakNote2: '加起来等于上面的固定费用合计',
     resTargetDaily: '想赚这么多，每天要卖多少',
-    resPayback: '开店投入抵完',
+    resPayback: '建店投入回本',
     targetRow: '每月想赚',
     targetCashHint: '按每月真正到手填，不算装修设备折旧',
     paybackUnit: '个月',
@@ -1747,10 +1747,10 @@ const TERMS = {
     paybackCash: '含押金总投入回收',
     paybackNull: '填了目标月利润才能算回本',
     paybackLongHint: '回本超 24 个月，房租或投入偏高',
-    paybackDisclaimer: '行业参考假设值，非你门店真实投入',
+    paybackDisclaimer: '按你填的建店投入与目标月利润算',
     // 🔴 #8（P1，round272）：全局测算边界免责声明 —— 与 paybackDisclaimer 互补，
     //    点明「结果仅供参考、不构成决策依据」（<18 字，不触发 check_hint_fold）。
-    m2Disclaimer: '结果仅供参考，不构成决策依据',
+    m2Disclaimer: '结果仅供参考，未计税费，不构成决策依据',
     paybackSeeM3: '查看完整回本测算',
     // 🔴 R518：M2 → M1 转化口（免费模块的价值出口）。
     //   此前只有「去 M3 成本卡」一条钩子，缺去 M1（付费主链路：月度真实盈亏）的入口
@@ -4426,7 +4426,7 @@ const TERMS = {
     // 🔴 R443：进来看不出这表在算什么的人不少 —— 两句短话（<18 字，保持平铺、不触发折叠判据）
     matrixEmptyTip: '选几档，一次算出各自保本点',
     matrixReadGrid: '每格 = 该档每月要卖多少',
-    matrixPaybackHint: '回本月数按每月到手利润算：先填建店投入；没填显示「填投入」，目标利润为 0 只算保本。',
+    matrixPaybackHint: '回本月数按每月到手利润算：先填建店投入；没填显示「填投入」，目标利润为 0 只算保本；未计税费。',
     paybackNeedBuild: '填投入',
     paybackNeedTarget: '仅保本',
     dimRent: '月租金档位（元）',
@@ -4449,7 +4449,7 @@ const TERMS = {
     colLabor: '人工',
     // 🔴 R548：原名「人工/月」歧义 ⇒ 改「月人工费」；本列起进默认可见列（人工是第二大刚性成本）。
     colLaborFee: '月人工费',
-    colBreakCash: '账面保本/月',
+    colBreakCash: '含摊销保本',
     // 🔴 R333：人数档位不是对所有业态都有效 —— 说清楚，别让老板白调
     // 🔴 R552：原句「已按你填的总额算，人数只影响人效」—— 现在人数真的会算加人了（按当前人均递增），
     //   旧文案会让人以为改人数没用 ⇒ 换成直说每加一人加多少钱。
@@ -4482,7 +4482,7 @@ const TERMS = {
     buildYearPh: '年',
     buildYearsUnit: '年摊',
     buildSumText: '合计 {total} · 每月摊 {amort}',
-    buildSumNote: '每月摊销会算进保本线（装修设备总得摊回去）',
+    buildSumNote: '摊销看账面保本，现金保本不含摊销',
     // 双保本（R336）：账面看长期值不值，现金看这个月撑不撑得住
     beCashNote: '现金保本 = 房租工资水电付得起就行，不算装修设备折旧',
 
@@ -4507,7 +4507,7 @@ const TERMS = {
     rentPctNote: '房租占营收：填了「你现在月营收」就按它算，没填按目标营收算',
     payback: '建店回本/月',
     unfeasible: '不可行',
-    colBreakMonthly: '保本月营收',
+    colBreakMonthly: '每月保本线',
     colBreakDaily: '保本日均',
     colTargetMonthly: '目标月营收',
     colTargetDaily: '目标日均',
@@ -4589,7 +4589,7 @@ const TERMS = {
     // ===== 多方案对比页（G2）=====
     cmpTitle: '方案对比',
     cmpPlanCol: '方案',
-    cmpBreakMonthly: '保本月营收',
+    cmpBreakMonthly: '每月保本线',
     cmpTargetMonthly: '目标月营收',
     cmpPayback: '建店回本/月',
     cmpVarRate: '综合变动成本率',
@@ -4625,7 +4625,7 @@ const TERMS = {
     typeBiz: '经营推演',
     vers: 'v',
     colName: '指标',
-    rowBreakEven: '保本月营收',
+    rowBreakEven: '每月保本线',
     rowTarget: '目标月营收',
     rowPayback: '建店回本/月',
     rowMargin: '毛利率',

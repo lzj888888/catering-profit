@@ -1,0 +1,89 @@
+{
+  "anchor": {
+    "keys": [
+      "fixed_ex_amort_fen",
+      "fixed_total_fen",
+      "composite_var_rate_pct",
+      "margin_rate_ratio",
+      "break_even_monthly_fen",
+      "break_even_daily_fen",
+      "target_monthly_fen",
+      "target_daily_fen",
+      "payback_months",
+      "cash_fixed_total_fen",
+      "cash_break_even_monthly_fen",
+      "cash_break_even_daily_fen",
+      "cash_target_monthly_fen",
+      "cash_target_daily_fen",
+      "cash_payback_months",
+      "accounting_break_even_monthly_fen",
+      "accounting_break_even_daily_fen",
+      "accounting_profit_at_target_fen"
+    ],
+    "cash": {
+      "fixed_ex_amort_yuan": 33000,
+      "be_month": 60000,
+      "be_day": 2000,
+      "target_month": 78181.82,
+      "target_day": 2606.06,
+      "payback_months": 26.2,
+      "acct_be_month": 71090.91,
+      "acct_profit_at_target": 3900,
+      "amort": 6100,
+      "build_total_yuan": 262000,
+      "margin_rate": 0.55
+    },
+    "old": {
+      "be_month": 71090.91,
+      "target_month": 89272.73,
+      "payback": 26.2,
+      "fixed_total": 39100
+    }
+  },
+  "identities": {
+    "cash_be_profit_0": 0,
+    "cash_target_profit_eq_target": 1000000,
+    "old_be_profit_0_with_amort": 0,
+    "acct_profit_eq_target_minus_amort": 0,
+    "payback_x_target_eq_build": 26200000,
+    "build_total_fen": 26200000
+  },
+  "random1000": {
+    "bad": {
+      "be": 0,
+      "tg": 0,
+      "old": 0,
+      "pb": 0,
+      "acct": 0
+    },
+    "maxErrFen": {
+      "be": 0,
+      "tg": 0,
+      "old": 0
+    }
+  },
+  "scenarios": {
+    "no_amort": {
+      "amort": 0,
+      "cash_be": 60000,
+      "old_be": 60000,
+      "equal": true
+    },
+    "zero_target": {
+      "cash_target": 60000,
+      "cash_be": 60000,
+      "payback": null
+    },
+    "red_alert": {
+      "red": true,
+      "cash_be": null,
+      "cash_payback": null
+    },
+    "transfer_no_amort": {
+      "build_total": 362000,
+      "amort": 6100,
+      "cash_be": 60000,
+      "payback": 36.2
+    }
+  }
+}

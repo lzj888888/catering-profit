@@ -342,6 +342,26 @@ sec('F 现金口径 v2 黄金用例（新 cash_* 主口径 + 旧字段冻结）'
     && /cash_break_even_monthly_fen/.test(cmpSrc) && /cash_break_even_monthly_fen/.test(lstSrc)
     && /cash_target_monthly_fen/.test(mtxSrc) && /cash_payback_months/.test(mtxSrc),
     '四页均含 cash_* 读取');
+  // F-⑭ 正推/目标公式一致性：在现金保本线上利润=0，在目标营收上利润=目标月利润（用现金固定支出）
+  {
+    const k = r.margin_rate_ratio;
+    const pBe = Math.round(r.cash_break_even_monthly_fen * k) - r.cash_fixed_total_fen;
+    const pTg = Math.round(r.cash_target_monthly_fen * k) - r.cash_fixed_total_fen;
+    check('F-⑬ 营收×边际贡献率 − 现金固定成本：保本线处≈0、目标营收处≈目标月利润（±2分）',
+      Math.abs(pBe) <= 2 && Math.abs(pTg - base.targetProfitFen) <= 2,
+      `保本处利润=${pBe} 分 / 目标处利润=${pTg} 分（目标 ${base.targetProfitFen}）`);
+    // 若误用含摊销 fixed_total(3,910,000)，保本处会变成 −610,000 分（= 亏一个月摊销）
+    const wrong = Math.round(r.cash_break_even_monthly_fen * k) - r.fixed_total_fen;
+    check('F-⑭ 反证：用含摊销固定成本算保本处会亏一整月摊销（说明派生必须用 cash_fixed）',
+      wrong === -r.build_amort_monthly_fen, `错口径=${wrong} 分`);
+  }
+  // 派生态统一用 result.fixed_cash（不含摊销），避免主数现金口径、派生却含摊销
+  {
+    const idxSrc2 = stripComments(readRel('subpkg/tools/sandbox/index.js'));
+    const nCash = (idxSrc2.match(/fixed_cash/g) || []).length;
+    check('F-⑮ 单页派生态（底部条/正推表/目标反推/活动卡）统一读 fixed_cash（不再用含摊销 fixed_total）',
+      nCash >= 5, `fixed_cash 出现 ${nCash} 次`);
+  }
   check('F-⑫ 两引擎副本逐字节一致（calcSandbox ≡ savePlan）',
     fs.readFileSync(CF('calcSandbox/service.js')).equals(fs.readFileSync(CF('savePlan/service.js'))),
     'service.js 两副本一致');

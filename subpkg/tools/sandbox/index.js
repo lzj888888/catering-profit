@@ -1049,7 +1049,7 @@ Page({
       //   ⚠️ 只有填了实际营业额才给利润 —— 没填就没有可信锚点，宁可空着也不拿目标利润冒充。
       const expYuan = Number(String(this.data.expectYuan == null ? '' : this.data.expectYuan).replace(/[^\d.]/g, ''));
       const k = Number(r.margin_rate) / 100;
-      const fixed = Number(r.fixed_total);
+      const fixed = Number(r.fixed_cash != null ? r.fixed_cash : r.fixed_total);
       if (expYuan > 0 && isFinite(k) && k > 0 && isFinite(fixed)) {
         const pYuan = Math.round(expYuan * k - fixed);
         // R411：走单源 —— 先取整再分组，小数位绝不被千分位切碎
@@ -1608,7 +1608,7 @@ Page({
     // ⚠️ 单位陷阱（实测）：`result.margin_rate` 是**字符串百分数** "63.0"（不是 0~1），
     //   `result.fixed_total` 也带千分位（"12,345.00"）⇒ 直接 Number() 会得到 63 或 NaN。
     const m = Number(String(r.margin_rate).replace(/,/g, '')) / 100;   // ⇒ 0.63
-    const F = Number(String(r.fixed_total).replace(/,/g, ''));
+    const F = Number(String(r.fixed_cash != null ? r.fixed_cash : r.fixed_total).replace(/,/g, ''));
     const plat = Number(r.platform_pct) || 0;   // 渠道+损耗等费率（%），已是百分数
     if (!(m > 0) || !isFinite(F)) return null;
     // 需要的菜品毛利率 = 100×(F+P)/R + 渠道费率
@@ -1647,7 +1647,7 @@ Page({
 
   profitLadderOf(r) {
     if (!r || r.red_alert) return null;
-    const fixed = Number(r.fixed_total);
+    const fixed = Number(r.fixed_cash != null ? r.fixed_cash : r.fixed_total);
     const ratePct = Number(r.margin_rate);
     const be = Number(r.break_even_monthly);
     if (!isFinite(fixed) || !isFinite(ratePct) || !isFinite(be)) return null;
@@ -1739,7 +1739,7 @@ Page({
   promoOf(r) {
     if (!r || r.red_alert) return null;
     const T = this.data.t;
-    const fixed = Number(String(r.fixed_total).replace(/,/g, ''));
+    const fixed = Number(String(r.fixed_cash != null ? r.fixed_cash : r.fixed_total).replace(/,/g, ''));
     // 🔴🔴 R370（李老师 2026-10-20）：「这个活动是**纯堂食**的，跟外卖没关系」。
     //   原来这里取 `r.margin_rate`——那是**扣过渠道佣金**的合并边际率
     //   （m = (毛利率 − 渠道费率)/100）⇒ 拿它算堂食活动，会把外卖抽成算成活动的代价，**高估伤害**。
@@ -2422,6 +2422,7 @@ Page({
         build_total: fen(d.build_total_fen),
         build_amort: fen(d.build_amort_monthly_fen),
         fixed_total: fen(d.fixed_total_fen),
+        fixed_cash: fen(d.cash_fixed_total_fen != null ? d.cash_fixed_total_fen : d.fixed_ex_amort_fen),
         platform_pct: d.platform_pct,
         margin_rate: d.margin_rate_ratio != null ? (d.margin_rate_ratio * 100).toFixed(1) : '—',
         break_even_monthly: fen(_cashBeFen),
