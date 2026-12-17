@@ -232,6 +232,7 @@ Page({
       usableMargin: M.usableMargin,
       targetProfit: M.targetProfit,
       targetRow: M.targetRow,
+      targetCashHint: M.targetCashHint,
       // 🔴 round279c · #10 敏感度（前端派生，引擎零改）
       sensTitle: M.sensTitle,
       sensSub: M.sensSub,
@@ -280,6 +281,7 @@ Page({
       resTargetMonthly: M.resTargetMonthly,
       resTargetDaily: M.resTargetDaily,
       resPayback: M.resPayback,
+      paybackLongHint: M.paybackLongHint,
       paybackUnit: M.paybackUnit,
       indBand: M.indBand,
       indMine: M.indMine,
@@ -2365,6 +2367,7 @@ Page({
         cash: cash != null ? String(cash) : null,
         investDefault: p._preset.paybackView === 'invest',
         hasData: invest != null || cash != null,
+        longTerm: invest != null && Number(invest) > 24,
         userInvest: investFen > 0 ? api.fenToYuan(investFen, 0) : null,
         userPaybackMonths: userPayback != null ? String(userPayback) : null,
       };

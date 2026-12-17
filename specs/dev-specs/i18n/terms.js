@@ -1293,7 +1293,7 @@ const TERMS = {
     secFixed: '② 每月固定支出',
     secMargin: '③ 菜品毛利率',
     secVar: '跟营业额挂钩的费用',
-    secTarget: '目标月净现金流（每月到手）',
+    secTarget: '目标月利润',
     secResult: '测算结果',
     secIndicators: '你的经营指标对照',
     buildItems: { franchise: '加盟费', decor: '装修', equip: '设备资产', transfer: '转让费', other: '其他投入' },
@@ -1485,7 +1485,7 @@ const TERMS = {
     beHeroCap: '每月保本线',
     beHeroHint: '低于这个数就亏钱',
     resBreakDaily: '每天最少卖多少才不亏本',
-    resTargetMonthly: '想每月净到手这么多，要卖多少',
+    resTargetMonthly: '想赚这么多，每月要卖多少',
     // 🔴 R340：目标利润没填时，目标月营收 = 保本营收（同一个数），并排显示会让老板以为算错了。
     targetEmptyHint: '想月赚多少？填一个数，这里算出要卖多少',
     // 🔴 R342：固定费用构成（index 页）—— 与矩阵页的 fixedBreakTitle 分开：
@@ -1493,15 +1493,16 @@ const TERMS = {
     fixedBreakTitle2: '固定费用怎么构成',
     // 🔴 R343：双保本（与矩阵页共用 utils/bizPreset.js::cashBreakeven，不各写一套）
     // 🔴 R926an：主口径=现金（不扣摊销），账面保本降为副行（旧滑动文案口径反转）
-    beCashLabel2: '每月现金保本线（不扣摊销）',
-    beBookLabel2: '账面保本（含摊销，仅看账）',
-    beBookNote2: '折旧也算进去',
-    accountingProfitLabel: '账面月利润（扣摊销，仅看账）',
+    beCashLabel2: '每月保本线',
+    beBookLabel2: '含装修设备摊销的保本线',
+    beBookNote2: '看长期账用',
+    accountingProfitLabel: '扣摊销后的账面利润',
     beCashNote2: '不算装修设备折旧',
     fixedBreakNote2: '加起来等于上面的固定费用合计',
-    resTargetDaily: '想每月净到手这么多，每天要卖多少',
+    resTargetDaily: '想赚这么多，每天要卖多少',
     resPayback: '开店投入抵完',
-    targetRow: '每月净到手',
+    targetRow: '每月想赚',
+    targetCashHint: '按每月真正到手填，不算装修设备折旧',
     paybackUnit: '个月',
     // ⚠️ 键名必须与 indicatorRef 的 INDICATORS 严格同名（后端只回 key，中文全在前端 —— 术语单源）。
     // grossMargin 是**菜品毛利率**（越高越好）；其余五项是成本/费用占比（越低越好）。
@@ -1624,7 +1625,7 @@ const TERMS = {
     tgtRevLaborImpossible: '人工压到 0 也不够 —— 这个目标得靠提毛利率或提营业额',
     tgtRevMarginImpossible: '毛利率要做到 100% 以上才够 —— 这个营业额下做不到，得先提营业额',
     tgtRevNeedRevenue: '填上「本月实际营业额」就能反推',
-    tgtRevNeedTarget: '先填「每月净到手」，这里才给数',
+    tgtRevNeedTarget: '先填「目标月利润」，这里才给数',
     // ===== M2v1.2（多方案存储 · 第二期）：保存沙盘 / 我的方案入口 =====
     savePlanEntry: '我的方案 ›',
     savePlanBtn: '保存沙盘',
@@ -1744,7 +1745,8 @@ const TERMS = {
     paybackTitle: '回本参考',
     paybackInvest: '建店投入回本（不含押金）',
     paybackCash: '含押金总投入回收',
-    paybackNull: '填了每月净到手才能算回本',
+    paybackNull: '填了目标月利润才能算回本',
+    paybackLongHint: '回本超 24 个月，房租或投入偏高',
     paybackDisclaimer: '行业参考假设值，非你门店真实投入',
     // 🔴 #8（P1，round272）：全局测算边界免责声明 —— 与 paybackDisclaimer 互补，
     //    点明「结果仅供参考、不构成决策依据」（<18 字，不触发 check_hint_fold）。
@@ -4380,14 +4382,14 @@ const TERMS = {
   // ===== M2 G1 场景矩阵生成器（2026-10-11 改造 · 免费引流）=====
   matrix: {
     title: '场景矩阵测算',
-    subtitle: '换不同房租 / 人工 / 毛利率 / 每月净到手，批量算出盈亏平衡点',
+    subtitle: '换不同房租 / 人工 / 毛利率 / 目标利润，批量算出盈亏平衡点',
     // 🔴 round273 · 按**场景**（已有铺面 / 寻找铺面）切换标题、引导语与透视行维度。
     //   同一个矩阵页，问的问题在不同处境下**不一样**：
     //   A（店已经在开）租金已定 ⇒ 扫**毛利率**才有意义（"毛利率提上去，保本能降多少"）；
     //   B（还没拿铺子）租金未定 ⇒ 扫**租金档位**（"这个地段扛不扛得住"）。
     //   ⚠️ 原 title/subtitle 保留作兜底（check_m2_matrix ③ 断言关键键齐全）。
     titleFwd: '场景矩阵测算 · 已有铺面',
-    subtitleFwd: '店已经在开：改毛利率 / 人工 / 每月净到手，看保本点会怎么变',
+    subtitleFwd: '店已经在开：改毛利率 / 人工 / 目标利润，看保本点会怎么变',
     subtitleFwdLocked: '（房租固定 ¥{rent}，只扫人工 / 毛利率 / 目标）',
     titleRev: '场景矩阵测算 · 寻找铺面',
     subtitleRev: '还没拿铺子：扫一批房租档位，看哪个档位扛得住',
@@ -4424,13 +4426,13 @@ const TERMS = {
     // 🔴 R443：进来看不出这表在算什么的人不少 —— 两句短话（<18 字，保持平铺、不触发折叠判据）
     matrixEmptyTip: '选几档，一次算出各自保本点',
     matrixReadGrid: '每格 = 该档每月要卖多少',
-    matrixPaybackHint: '回本月数按现金口径(每月到手)：先填建店投入；没填显示「填投入」，净到手为 0 只算保本。',
+    matrixPaybackHint: '回本月数按每月到手利润算：先填建店投入；没填显示「填投入」，目标利润为 0 只算保本。',
     paybackNeedBuild: '填投入',
     paybackNeedTarget: '仅保本',
     dimRent: '月租金档位（元）',
     dimLabor: '人工人数档位',
     dimMargin: '毛利率档位（%）',
-    dimTarget: '目标月净现金流档位（元）',
+    dimTarget: '目标月利润档位（元）',
     // 🔴 R557：原来 2% 是"暗扣"，老板不知道能调；现在和毛利率一样摆成可扫档位。
     dimOther: '其他杂费档位（%）',
     otherDimHint: '清洁用品、收银纸、低值易耗、零星抹零等；打包耗材在渠道卡单独算，别重复',
@@ -4465,7 +4467,7 @@ const TERMS = {
     energySrcBand: '按行业参考',
     energySrcFallback: '按通用默认',
     energyClampedHint: '你账单折算是 {raw}%，超出同业态参考带，已按带上限算（避免淡季单月把费率顶高）',
-    colTarget: '月净到手',
+    colTarget: '目标利润',
     addDim: '加一档',
     delDim: '删',
     buildLabel: '开店要投多少（押金不算：交多少退多少）',
@@ -4503,10 +4505,10 @@ const TERMS = {
     //   本页已填真实月营收时按真实营收算，否则（找铺面）按目标营收算 ⇒ 列名必须自己交代。
     rentPct: '房租占营收',
     rentPctNote: '房租占营收：填了「你现在月营收」就按它算，没填按目标营收算',
-    payback: '现金回本/月',
+    payback: '建店回本/月',
     unfeasible: '不可行',
-    colBreakMonthly: '现金保本/月',
-    colBreakDaily: '现金保本日均',
+    colBreakMonthly: '保本月营收',
+    colBreakDaily: '保本日均',
     colTargetMonthly: '目标月营收',
     colTargetDaily: '目标日均',
     redAlertHint: '综合变动成本率≥100%，该行不可行',
@@ -4519,11 +4521,11 @@ const TERMS = {
     person: '人',
     // 🔴 round279 · #9 矩阵杠杆：结论高亮 + 房租杠杆提示 + 淡季风险列（纯前端派生，引擎零改）
     insightTitle: '结论速读',
-    insightNone: '当前筛选无可行组合，调低月租或每月净到手再试',
+    insightNone: '当前筛选无可行组合，调低月租或目标利润再试',
     // 🔴 R554：原来的「可承受最高月租」是**假结论** —— 筛选条件只有 !red（毛利率 > 渠道费率），
     //   8 个租金档全部满足 ⇒ 恒等于档位上限。它会让人以为「最高那档也能扛」，方向乐观。
     //   现在必须靠「预估月营收」当锚；没填就不给结论（宁可不说）。
-    insightMaxRent: '可承受最高月租 ¥{rent}（月净到手 ¥{target} @ 毛利率 {margin}%）',
+    insightMaxRent: '可承受最高月租 ¥{rent}（目标利润 ¥{target} @ 毛利率 {margin}%）',
     insightMaxRentEst: '按你预估每月 {est} 元：租金 ≤ {rent} 元才扛得住',
     insightNoRent: '按你预估每月 {est} 元：这排租金档都扛不住（最低那档也要做到 {need} 元/月才保本）',
     insightNeedEst: '填一个「预估月营收」：填了才能算出租金多少以内扛得住',
@@ -4534,7 +4536,7 @@ const TERMS = {
     matrixRowsTooMany: '档位组合 {n} 行，超过上限 {max} 行，请减少档位',
     // 🔴 R357：分批中途失败 ⇒ 已算出的先给，**并说清哪一段没算**（不能整张表空白）
     matrixPartial: '第 {a}-{b} 档没算出来（共 {n} 档），下表只显示已算出的 {m} 档',
-    insightMinMargin: '最低可行毛利率 {margin}%（月租 ¥{rent} @ 月净到手 ¥{target}）',
+    insightMinMargin: '最低可行毛利率 {margin}%（月租 ¥{rent} @ 目标利润 ¥{target}）',
     insightLever: '房租每涨 ¥1000，需多做到手营收 ≈ ¥{lever}（按相邻租金档实测）',
     insightCushion: '抗跌空间 ≈ {cushion}%：营收跌这么多才到保本',
     leverRule: '公式：房租增量 ÷ 毛利率 = 需多做的月营收',
@@ -4587,9 +4589,9 @@ const TERMS = {
     // ===== 多方案对比页（G2）=====
     cmpTitle: '方案对比',
     cmpPlanCol: '方案',
-    cmpBreakMonthly: '现金保本/月',
+    cmpBreakMonthly: '保本月营收',
     cmpTargetMonthly: '目标月营收',
-    cmpPayback: '现金回本/月',
+    cmpPayback: '建店回本/月',
     cmpVarRate: '综合变动成本率',
     cmpVerdict: '结论',
     cmpDoCompare: '开始对比',
@@ -4623,9 +4625,9 @@ const TERMS = {
     typeBiz: '经营推演',
     vers: 'v',
     colName: '指标',
-    rowBreakEven: '现金保本/月',
+    rowBreakEven: '保本月营收',
     rowTarget: '目标月营收',
-    rowPayback: '现金回本/月',
+    rowPayback: '建店回本/月',
     rowMargin: '毛利率',
     rowRentPct: '房租占比',
     unitYuan: '元',

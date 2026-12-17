@@ -446,6 +446,7 @@
         <input class="row-in" type="digit" value="{{targetYuan}}" bindinput="onTarget" adjust-position="{{true}}" cursor-spacing="20" />
       </view>
     </view>
+    <view class="hint">{{t.targetCashHint}}</view>
   </view>
 
 
@@ -680,6 +681,7 @@
       <text class="lbl">{{t.paybackInvest}}</text>
       <text class="val {{payback.investDefault ? 'keynum' : ''}}">{{payback.hasData ? ((payback.invest != null ? payback.invest : '—') + t.months) : '—'}}</text>
     </view>
+    <view class="hint" wx:if="{{payback.longTerm}}">{{t.paybackLongHint}}</view>
     <view class="cell" wx:if="{{payback.cash != null}}">
       <text class="lbl">{{t.paybackCash}}</text>
       <text class="val {{!payback.investDefault ? 'keynum' : ''}}">{{payback.cash + t.months}}</text>
