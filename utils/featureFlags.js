@@ -63,7 +63,7 @@ const PROMO_ENABLED = false;
 // 恢复 = （R827 订正）办完商户号 / 虚拟支付 OfferID + 道具上架 + 真机 1 分钱跑通后，把这里改回 true；
 //   不是"个人虚拟支付接好"——主体已是个体户，走的是「虚拟支付：企业/个体户」通道。
 //   前端其余一行不改，守卫 `tools/check_paywall_coverage.js` L9 会跟着翻面。
-const PAYWALL_ENABLED = false;
+const PAYWALL_ENABLED = true;
 
 // ===== 免费期（R603 修正 R602 的方向错误）=====
 // 🔴 **关售卖 ≠ 关功能**。R602 把闸门挂在 `openPaywall` 入口，而它的 11 个调用点
