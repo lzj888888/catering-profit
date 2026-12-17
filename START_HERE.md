@@ -36,6 +36,8 @@
 
 **当前激活环境**：`miniprogram/config/env.js` 的 `ACTIVE_ENV = 'dev'` —— **未切 prod，未提审**。
 
+**环境路由（R928f · R928e 三司终裁）**：`env.js` 按 **AppID + `envVersion`** 运行时自动路由 —— A 号任意版本 → `dev`；B 号 `develop`/`trial` → `btest`（`ENV_MAP.btest` 占位符未填前临时回落 `prod`，窗口 1 用）；B 号 `release` → `prod`。`deploy.js` 增加 `btest` 目标（B 号测试环境，排除 `initDb`，要求 `.env.btest` 的 `ENV_ID ≡ ENV_MAP.btest`）。窗口 1 操作见 `review/RUNBOOK_2026-12-18_窗口1_B号支付联调.md`；守卫 `tools/check_env_routing.js`。
+
 **账号识别坑（R870 实测）**：千云扫码后的账号列表有 3 项：小程序测试号 / **餐饮店算** / 小游戏测试号。
 **别选测试号**——它走 `/wawep/evcode/sandbox` 后台、AppID `wx59cfdb121dc416f`，与本项目无关。
 切号入口：mp 后台右上角头像 →「切换账号」（左下角账号名只弹 B 号信息，不是切号）。

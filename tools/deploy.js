@@ -3,8 +3,9 @@
  * R868 · 双账号云函数部署（miniprogram-ci + ci-key，免 IDE 扫码）
  *
  * 用法：
- *   node tools/deploy.js test [--dry-run] [--only=fn1,fn2]
- *   node tools/deploy.js prod [--dry-run] [--only=fn1,fn2]
+ *   node tools/deploy.js test  [--dry-run] [--only=fn1,fn2]
+ *   node tools/deploy.js prod  [--dry-run] [--only=fn1,fn2]
+ *   node tools/deploy.js btest [--dry-run] [--only=fn1,fn2]   # R928f：B 号测试环境（体验版用，R928e 终裁）
  *
  * 硬约束（R868 裁定）：
  *   1. 配置只从本地 .env.test / .env.prod 读；ci-key 私钥文件放仓库外，绝不进 git/日志/命令行。
@@ -30,15 +31,20 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const ENV_FILES = { test: '.env.test', prod: '.env.prod' };
+const ENV_FILES = { test: '.env.test', prod: '.env.prod', btest: '.env.btest' };
 const EXPECTED_ENV_IDS = {
   test: 'cloud1-d4gphpoxy337f2a25',
   prod: 'cater-prod-d8ghfpb540d516bed',
+  btest: '', // R928f：B 号测试环境 ID 待李老师控制台新建后填 .env.btest（且必须 ≡ env.js::ENV_MAP.btest）
 };
 const EXPECTED_APPIDS = {
   test: 'wx33c110dc57a9c8dc',
   prod: 'wxe6e6e769ce2b8b57',
+  btest: 'wxe6e6e769ce2b8b57', // B 号测试环境挂在 B 号 AppID 下（与正式版同主体）
 };
+// 环境 key → env.js::ENV_MAP 键（test 对应 dev）
+const ENV_MAP_KEY = { test: 'dev', prod: 'prod', btest: 'btest' };
+const RESERVED_ENV_IDS = ['cloud1-d4gphpoxy337f2a25', 'cater-prod-d8ghfpb540d516bed'];
 
 // miniprogram-ci 2.1.31 自带的最小函数包（index.main），空环境预创建函数壳用。
 // 来源：node_modules/miniprogram-ci/dist/ci/cloud/uploadFunction.js 的 HelloWordCode。
@@ -51,7 +57,7 @@ function die(msg) {
 
 function parseArgs(argv) {
   const env = argv[0];
-  if (!ENV_FILES[env]) die('用法: node tools/deploy.js test|prod [--dry-run] [--only=a,b]');
+  if (!ENV_FILES[env]) die('用法: node tools/deploy.js test|prod|btest [--dry-run] [--only=a,b]');
   const opts = { env, dryRun: false, only: null };
   for (const a of argv.slice(1)) {
     if (a === '--dry-run') opts.dryRun = true;
@@ -110,16 +116,18 @@ function prodGate() {
 // R856/RUNBOOK：prod 环境禁止部署执行 initDb（带 DEV_ENV_ID 白名单）。
 // 口径单源 = check_release_checklist.js D6「部署数 = 函数数 − 1」；此前脚本只靠人工 --only 规避，
 // 全量会误部署。这里在 listFunctions 层硬排除，dev 不受影响。
+// 🔴 R928f：B 号测试环境（btest）同样不部署 initDb（白名单只放 dev；B 号建库走受控导入）。
 const PROD_EXCLUDED = ['initDb'];
+const NO_INITDB_ENVS = ['prod', 'btest'];
 
 function listFunctions(only, env) {
   const dir = path.join(ROOT, 'cloudfunctions');
   let names = fs.readdirSync(dir).filter((n) => fs.existsSync(path.join(dir, n, 'index.js')));
-  if (env === 'prod') {
+  if (NO_INITDB_ENVS.includes(env)) {
     names = names.filter((n) => !PROD_EXCLUDED.includes(n));
   }
   if (only) {
-    const forbidden = only.filter((n) => PROD_EXCLUDED.includes(n) && env === 'prod');
+    const forbidden = only.filter((n) => PROD_EXCLUDED.includes(n) && NO_INITDB_ENVS.includes(env));
     if (forbidden.length) die('prod 禁止部署的函数不能用 --only 指定: ' + forbidden.join(','));
     const miss = only.filter((n) => !names.includes(n));
     if (miss.length) die('--only 指定不存在的函数: ' + miss.join(','));
@@ -193,12 +201,27 @@ async function main() {
   if (cfg.APPID !== EXPECTED_APPIDS[opts.env]) {
     die('APPID 与预期不符: ' + cfg.APPID + '（' + opts.env + ' 应为 ' + EXPECTED_APPIDS[opts.env] + '）');
   }
-  if (cfg.ENV_ID !== EXPECTED_ENV_IDS[opts.env]) {
+  if (opts.env === 'btest') {
+    // 🔴 R928f：B 号测试环境 ID 不写死——但必须是真实 ID、不得等于 dev/prod、且必须与 env.js::ENV_MAP.btest 一致
+    //   （否则体验版路由指向的环境 ≠ 刚部署的环境 ⇒ 回归测的是旧代码/生产库）。
+    if (!cfg.ENV_ID || /xxxxxxxx/.test(cfg.ENV_ID)) die('btest ENV_ID 仍是占位符（先在 B 号控制台新建测试环境并填 .env.btest）');
+    if (RESERVED_ENV_IDS.includes(cfg.ENV_ID)) die('btest ENV_ID 不得等于 dev/prod 环境 ID: ' + cfg.ENV_ID);
+    const envJs = fs.readFileSync(path.join(ROOT, 'miniprogram/config/env.js'), 'utf8');
+    const m = new RegExp(ENV_MAP_KEY.btest + ":\\s*'([^']+)'").exec(envJs);
+    if (!m || m[1] !== cfg.ENV_ID) {
+      die('env.js::ENV_MAP.btest=' + (m ? m[1] : '(未找到)') + ' ≠ .env.btest ENV_ID=' + cfg.ENV_ID + '（体验版会连到别的环境）');
+    }
+  } else if (cfg.ENV_ID !== EXPECTED_ENV_IDS[opts.env]) {
     die('ENV_ID 与预期不符: ' + cfg.ENV_ID + '（' + opts.env + ' 应为 ' + EXPECTED_ENV_IDS[opts.env] + '）');
   }
 
   securityCheck(cfg, ENV_FILES[opts.env]);
   if (opts.env === 'prod') prodGate();
+  if (opts.env === 'btest') {
+    const dirty = git(['status', '--porcelain']);
+    if (dirty) die('btest 要求干净工作区，请先提交/清理：\n' + dirty.split('\n').slice(0, 10).join('\n'));
+    console.log('[门禁] btest worktree=clean（分支 ' + (git(['rev-parse', '--abbrev-ref', 'HEAD']) || '?') + '，不要求 main/tag）');
+  }
 
   const funcs = listFunctions(opts.only, opts.env);
   console.log('========================================================');
@@ -206,7 +229,7 @@ async function main() {
   console.log('AppID   : ' + cfg.APPID);
   console.log('EnvID   : ' + cfg.ENV_ID);
   console.log('云函数  : ' + funcs.length + ' 个' + (opts.only ? '（增量）' : '（全量）')
-    + (opts.env === 'prod' ? '（prod 已排除 ' + PROD_EXCLUDED.join(',') + '）' : ''));
+    + (NO_INITDB_ENVS.includes(opts.env) ? '（' + opts.env + ' 已排除 ' + PROD_EXCLUDED.join(',') + '）' : ''));
   console.log('ci-key  : ' + cfg.CI_KEY_PATH + '（内容不打印）');
   console.log('========================================================');
   console.log('待人工核对的环境变量名（本脚本不读取/不修改其值）:');
