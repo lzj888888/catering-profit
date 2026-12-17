@@ -55,7 +55,7 @@ exports.main = async (event) => {
   //       而「你有 8 道菜没建卡」这句本身就是驱动他去建卡的动力）
   //     · 付费档给他**我们加工出的结论**：完整毛利排行 + 全渠道合计 + 导出
   //  ⚠️ 分层**必须在后端按权益判**，不接受前端传 tier —— 否则改个参数就白嫖，付费墙形同虚设。
-  const unlocked = await hasFeature(db, userId, 'm3_dishreview');
+  const unlocked = await hasFeature(db, shopId, 'm3_dishreview');
   const tier = unlocked ? 'full' : 'free';
 
   const da = makeAdapter(db);

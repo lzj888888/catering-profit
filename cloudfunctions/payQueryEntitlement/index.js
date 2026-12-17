@@ -8,7 +8,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
-const { resolveAuth } = common;
+const { resolveAuth, assertShopOwner } = common;
 const { ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
@@ -26,14 +26,18 @@ exports.main = async (event) => {
   const v = validateInput(event);
   if (v.error) return fail(v.error, v.msg);
 
-  // ===== 3. 读权益（user_id 维度，主体=user_id，非 shop）=====
-  // ⚠️ shop_entitlement 结构只有 user_id/expire_at/source/updated_at（无 is_deleted 字段，
-  //    批次 0 resolveAuth 建档即如此），不能用 dataAdapter.list（会注入 is_deleted=false 恒空），
-  //    直接按 user_id 查第一条。
+  // ===== 3. 读权益（R927g：按店收费 —— 主体 = shop_id；校验店铺归属）=====
+  const owner = await assertShopOwner(db, v.shop_id, auth.user.id);
+  if (owner.error) return fail(owner.error, owner.msg);
   let ent = null;
   try {
-    const res = await db.collection('shop_entitlement').where({ user_id: auth.user.id }).limit(1).get();
+    const res = await db.collection('shop_entitlement').where({ shop_id: v.shop_id }).limit(1).get();
     ent = (res && res.data && res.data[0]) || null;
+    if (!ent) {
+      // 兼容旧默认店权益行（只有 user_id 没有 shop_id）
+      const legacy = await db.collection('shop_entitlement').where({ user_id: auth.user.id }).limit(1).get();
+      ent = (legacy && legacy.data && legacy.data[0]) || null;
+    }
   } catch (e) { ent = null; }
 
   const out = entitlementToOut(ent, nowUtc());

@@ -31,7 +31,7 @@ function defaultShopId(userId) { return 'shop_' + String(userId || ''); }
 
 // 同理：免费档权益。`shop_entitlement.idx_ent_user` 虽是 unique，**并发建档同样会硬失败**
 //   （第二个请求直接报错，而不是优雅回读）⇒ 同样用确定性 `_id` + 容错。
-function defaultEntitlementId(userId) { return 'ent_' + String(userId || ''); }
+function defaultEntitlementId(shopId) { return 'ent_' + String(shopId || ''); }
 
 /**
  * 解析可信身份。仅依赖 ctx.OPENID。
@@ -109,8 +109,8 @@ async function autoProvision(ctx, db, audit) {
     await db.collection('shop_entitlement').add({
       data: {
         // 🔴 R201 同上：不写 `_id`，用确定性业务键 + 下方回读保证幂等
-        id: defaultEntitlementId(userId), entitlement_id: defaultEntitlementId(userId),
-        user_id: userId, expire_at: 0, source: 'auto', updated_at: nowUtc(), is_deleted: false,
+        id: defaultEntitlementId(shopId), entitlement_id: defaultEntitlementId(shopId),
+        shop_id: shopId, user_id: userId, expire_at: 0, source: 'auto', updated_at: nowUtc(), is_deleted: false,
       },
     });
   } catch (e) { if (!isDuplicateKeyError(e)) throw e; }

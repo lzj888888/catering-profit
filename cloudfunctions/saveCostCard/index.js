@@ -365,7 +365,7 @@ exports.main = async (event) => {
     let paidForQuota = false;
     try {
       // 🔴 R215b：付费判定走单源（只读 expire_at）
-      const paid = common.isPaid(await common.entitlement.loadExpireAt(db, userId));
+      const paid = common.isPaid(await common.entitlement.loadExpireAt(db, shopId));
       paidForQuota = paid;
       verdict = judgeCardQuota(limits, activeCount, paid);
     } catch (e) {

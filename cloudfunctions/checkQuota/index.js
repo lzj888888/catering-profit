@@ -79,7 +79,7 @@ exports.main = async (event) => {
   let r;
   try {
     // 🔴 R215b：付费判定走单源（只读 expire_at）
-    const paid = common.isPaid(await common.entitlement.loadExpireAt(db, userId));
+    const paid = common.isPaid(await common.entitlement.loadExpireAt(db, shopId));
     r = checkQuota({ userId, scope: v.scope, activeCount, limits, isPaid: paid });
   } catch (e) {
     if (e && e.code === ERROR_CODES.SYSTEM_ERROR) return fail(e.code, e.message);

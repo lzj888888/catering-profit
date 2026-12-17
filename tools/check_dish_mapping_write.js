@@ -147,7 +147,7 @@ check('A-⑪ 鉴权：resolveAuth + assertShopOwner 均在场（A 类 ⇒ 无需
 //    （M5 实证：卡存在性校验改 `if (false)` 时守卫**不转红** ⇒ 假绿）。
 //    ⇒ 判「有没有真的拒绝」，不判「有没有写过这个词」。
 check('A-⑫ 付费墙真的拦：hasFeature + `if (!unlocked) return fail`（缺后者 = 查了不用）',
-  /common\.hasFeature\(db, userId, FEATURE\)/.test(bareIndex)
+  /common\.hasFeature\(db, shopId, FEATURE\)/.test(bareIndex)
   && /FEATURE = 'm3_dishreview'/.test(bareIndex)
   && /if \(!unlocked\) return fail\(ERROR_CODES\.FEATURE_LOCKED\)/.test(bareIndex),
   'm3_dishreview 且真的 return fail');

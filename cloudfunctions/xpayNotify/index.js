@@ -40,16 +40,16 @@ function setVerifier(fn) { verifiers.verify = (typeof fn === 'function') ? fn : 
  * 这是把「先读后整条覆盖」（并发买两次只加一次）改成 MongoDB 可落地的条件累加。
  * 重试上限 5 次，超过 fail-closed 报错（不静默吞）。
  */
-async function grantExpireAtomic(userId, days, now) {
+async function grantExpireAtomic(shopId, days, now, userId) {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const entRes = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
+    const entRes = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(1).get();
     const ent = entRes && entRes.data && entRes.data[0];
     const currentExpireAt = ent ? (Number(ent.expire_at) || 0) : 0;
-    const spec = makeAtomicExpireWrite(userId, currentExpireAt, now, days);
+    const spec = makeAtomicExpireWrite(shopId, currentExpireAt, now, days);
 
     // 已存在权益行：CAS 条件累加
     if (ent && ent._id) {
-      const res = await db.collection('shop_entitlement').doc(ent._id).update({
+      const res = await db.collection('shop_entitlement').where({ _id: ent._id, expire_at: currentExpireAt }).update({
         data: {
           expire_at: _.inc(spec.update.expire_at.__inc),
           updated_at: spec.update.updated_at,

@@ -59,7 +59,9 @@ const INDEXES = {
     { name: 'idx_shop_user_del', keys: { user_id: 1, is_deleted: 1 } },
   ],
   shop_entitlement: [
-    { name: 'idx_ent_user', unique: true, keys: { user_id: 1 } },
+    // 🔴 R927g：按店收费 —— 每店一行权益，唯一键改 shop_id；user_id 仅审计（非唯一，一账号可多店）
+    { name: 'idx_ent_shop', unique: true, keys: { shop_id: 1 } },
+    { name: 'idx_ent_user', keys: { user_id: 1 } },
     { name: 'idx_ent_expire', keys: { expire_at: 1 } },
   ],
   shop_subscription: [

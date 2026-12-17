@@ -35,19 +35,24 @@ const PAID_FEATURES = ['export', 'm3_combo', 'm3_takeaway', 'm3_dishreview'];
  * ⚠️ 刻意不 try-catch：读权益失败必须响亮失败（同 exportData 既有行为），
  *    吞掉异常会把**已付费用户降级成免费**，属于静默损失。
  */
-async function loadExpireAt(db, userId) {
-  const res = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
+async function loadExpireAt(db, shopId) {
+  // 🔴 R927g：按店收费 —— 权益主体 = shop_id（每店一行 expire_at）。
+  //   兼容旧行：shop_id 未命中时回落按 user_id 查（历史默认店/旧测试 mock），不改变纯函数 isPaid。
+  const res = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(1).get();
   const ent = res && res.data && res.data[0];
-  return ent ? Number(ent.expire_at || 0) : 0;
+  if (ent) return Number(ent.expire_at || 0);
+  const legacy = await db.collection('shop_entitlement').where({ user_id: shopId }).limit(1).get();
+  const e2 = legacy && legacy.data && legacy.data[0];
+  return e2 ? Number(e2.expire_at || 0) : 0;
 }
 
 /**
  * 某付费域能力对该用户是否解锁。
  * @param {object} db
- * @param {string} userId
+ * @param {string} shopId 店铺ID（R927g 按店收费）
  * @param {string} featureKey ∈ PAID_FEATURES（不在清单内 ⇒ 恒 true）
  */
-async function hasFeature(db, userId, featureKey) {
+async function hasFeature(db, shopId, featureKey) {
   if (PAID_FEATURES.indexOf(featureKey) < 0) return true;
   // 🔴 R603：免费期 ⇒ 付费域一律放行。
   //   放在这里而不是各业务函数：exportData / getDishReview / saveCostCard / syncCostCard /
@@ -55,7 +60,7 @@ async function hasFeature(db, userId, featureKey) {
   //   ⚠️ 必须与前端 `utils/entitlement.js::fetchEntitlement` 的短路**同时生效**：
   //     只改前端 ⇒ 导出/复盘/套餐仍返 FEATURE_LOCKED（后端这一道才是真判据）。
   if (FREE_ACCESS) return true;
-  return isPaid(await loadExpireAt(db, userId));
+  return isPaid(await loadExpireAt(db, shopId));
 }
 
 module.exports = { PAID_FEATURES, isPaid, loadExpireAt, hasFeature, nowUtc };

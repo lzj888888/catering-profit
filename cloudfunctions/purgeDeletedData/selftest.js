@@ -171,7 +171,10 @@ async function run() {
   const { INDEXES, COLLECTIONS } = require(path.join(__dirname, '../../cloudfunctions/initDb/collections.js'));
   const allNames = COLLECTIONS.map((x) => (typeof x === 'string' ? x : x.name));
   const byShop = allNames.filter((n) => (INDEXES[n] || []).some((i) => i.keys && Object.keys(i.keys).includes('shop_id')));
-  const uncovered = byShop.filter((n) => !delList.includes(n) && !protList.includes(n));
+  // R927g：shop_entitlement 改按 shop_id 索引，但仍随用户注销按 user_id 清理（DELETABLE_BY_USER）⇒ 纳入覆盖
+  const byUserM = SRC.match(/const DELETABLE_BY_USER = \[([\s\S]*?)\];/);
+  const byUserList = byUserM ? (byUserM[1].match(/'[a-z_0-9]+'/g) || []).map((s) => s.replace(/'/g, '')) : [];
+  const uncovered = byShop.filter((n) => !delList.includes(n) && !protList.includes(n) && !byUserList.includes(n));
   check('含 shop_id 的集合全部有归属（删或显式保护）', uncovered.length === 0,
     uncovered.length ? '未登记：' + uncovered.join(',') : `覆盖 ${byShop.length} 张`);
   check('shop_payment_flow 在保护清单（电子商务法 3 年）', protList.includes('shop_payment_flow'));

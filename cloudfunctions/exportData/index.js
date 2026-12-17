@@ -703,11 +703,11 @@ exports.main = async (event) => {
   //   ⚠️ 不许在本函数里写第二遍 `expireAt > nowUtc()`：付费语义一旦分叉，"导出"与"S1 套餐"就会给出两个答案。
   //   🔴 M2 导出（矩阵 + 对比表，isM2FreeExport）**跳过**此判定（引流免费，见上方 A6 注释）。
   if (!isM2FreeExport && !isMaterialTplFree && !isRecipeFree) {   // 免费 scope 跳过付费墙（M2 引流件 + 原料模板 + 标准卡自录档）
-    const canExport = await hasFeature(db, userId, 'export');
+    const canExport = await hasFeature(db, shopId, 'export');
     if (!canExport) return fail(ERROR_CODES.FEATURE_LOCKED, '导出需开通真实利润');
   }
   // R896nr：标准卡无论付费与否都到此——付费状态只决定写入档位，不拦截。
-  const recipePaid = isRecipeCard ? await hasFeature(db, userId, 'export') : false;
+  const recipePaid = isRecipeCard ? await hasFeature(db, shopId, 'export') : false;
 
   const stamp = nowUtc();
 

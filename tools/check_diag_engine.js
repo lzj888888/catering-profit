@@ -498,7 +498,7 @@ check('S-⑥ 两张诊断表与索引已登记（单源不登记 ⇒ initDb 建�
   `report 索引 ${(C.INDEXES.shop_diagnosis_report || []).length} 个`);
 check('S-⑦ 🔴 额度表与订阅表**物理隔离**：额度不得存进 shop_entitlement'
   + '（payRenew / payCallback 是整条覆盖写 expire_at，混在一起会在续费时把已买额度连带清掉）',
-  C.INDEXES.shop_entitlement.every((ix) => Object.keys(ix.keys).every((k) => k === 'user_id' || k === 'expire_at')),
+  C.INDEXES.shop_entitlement.every((ix) => Object.keys(ix.keys).every((k) => k === 'user_id' || k === 'shop_id' || k === 'expire_at')),
   C.INDEXES.shop_entitlement.map((ix) => ix.name).join(','));
 
 // T 组（R789 · 真机扒出来的）：枚举值不许漏进 note

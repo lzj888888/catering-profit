@@ -68,7 +68,7 @@ exports.main = async (event) => {
   const clientRequestId = v.input.client_request_id;
 
   // ===== 3. 付费墙（铁律：先于付费功能落地）=====
-  const unlocked = await common.hasFeature(db, userId, FEATURE);
+  const unlocked = await common.hasFeature(db, shopId, FEATURE);
   if (!unlocked) return fail(ERROR_CODES.FEATURE_LOCKED);
 
   // ===== 4. 写限流（在鉴权 + 校验之后：非法请求当场拒绝，不占限额）=====

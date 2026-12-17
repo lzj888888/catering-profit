@@ -189,8 +189,8 @@ function calcNewExpireAt(currentExpireAt, serverNowMs, days) {
  * （先例：cx_diagnosisEntitlement.js:220 的 where(gte).update(inc) + stats.updated）。
  * @returns {{where:object, update:object, expectedExpireAt:number}}
  */
-function makeAtomicExpireWrite(userId, expectedExpireAt, serverNowMs, days) {
-  if (!userId) {
+function makeAtomicExpireWrite(shopId, expectedExpireAt, serverNowMs, days) {
+  if (!shopId) {
     const e = new Error('缺 userId，无法生成原子写');
     e.code = ERROR_CODES.USER_NOT_FOUND;
     throw e;
@@ -202,7 +202,7 @@ function makeAtomicExpireWrite(userId, expectedExpireAt, serverNowMs, days) {
     throw e;
   }
   return {
-    where: { user_id: userId, expire_at: Number(expectedExpireAt) || 0 },
+    where: { shop_id: shopId, expire_at: Number(expectedExpireAt) || 0 },
     update: { expire_at: { __inc: d * DAY_MS }, updated_at: Number(serverNowMs) || Date.now() },
     expectedExpireAt: Number(expectedExpireAt) || 0,
   };
@@ -217,8 +217,8 @@ function makeAtomicExpireWrite(userId, expectedExpireAt, serverNowMs, days) {
  *   verifyPlan(planId)         => {ok, days, grants, diag_credits}|null  后端白名单
  *   casMarkPaid(order, ...)    => {ok:boolean}           原子把 PENDING→PAID（CAS，updated=1 才赢）
  *   markDelivered(order)       => void                   原子把 PAID→DELIVERED
- *   grantExpire(userId, days)  => {ok:boolean}           原子条件累加有效期（内部重试直到成功）
- *   grantCredit(userId, n)     => {ok:boolean}           原子加诊断额度（独立于月卡）
+ *   grantExpire(shopId, days, now, userId) => {ok:boolean}  按店原子条件累加有效期（内部重试直到成功）
+ *   grantCredit(shopId, n, userId) => {ok:boolean}          按店原子加诊断额度（独立于月卡）
  *   writeFlow(flowDoc)         => void                   写发货流水（对账用，幂等键=order_no）
  *   now()                      => number
  *
@@ -270,19 +270,21 @@ async function handleDelivery(p, deps) {
   }
 
   // 5) 分流：订阅档加有效期 / 单次诊断加独立额度（绝不碰月卡）
+  // 🔴 R927g：按店收费 —— 权益发放主体 = 订单的 shop_id（缺省回落 user_id 兼容旧单/旧测试）
+  const grantTo = order.shop_id || userId;
   const grant = resolveGrantKind(pre.plan);
   const now = deps.now ? deps.now() : Date.now();
 
   if (grant.kind === 'credit') {
     // 诊断单次：只加 diag_credit，expire_at 一个字节都不动
-    const g = await deps.grantCredit(userId, grant.credits);
+    const g = await deps.grantCredit(grantTo, grant.credits, userId);
     if (!g || g.ok === false) {
       const e = new Error('诊断额度发放失败');
       e.code = ERROR_CODES.SYSTEM_ERROR;
       throw e;
     }
   } else {
-    const g = await deps.grantExpire(userId, grant.days, now);
+    const g = await deps.grantExpire(grantTo, grant.days, now, userId);
     if (!g || g.ok === false) {
       const e = new Error('有效期累加失败（并发重试仍未成功）');
       e.code = ERROR_CODES.SYSTEM_ERROR;

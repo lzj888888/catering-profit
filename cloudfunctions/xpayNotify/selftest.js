@@ -78,8 +78,8 @@ check('累加：已过期从当前起算', calcNewExpireAt(NOW - 5 * DAY, NOW, 3
 
 // ===== 4. 原子写指令：CAS 期望值 + inc =====
 console.log('===== 原子条件累加（云开发 MongoDB 写法）=====');
-const aw = makeAtomicExpireWrite('u1', NOW + 10 * DAY, NOW, 31);
-check('原子写 where 带 user_id + expire_at 期望值', aw.where.user_id === 'u1' && aw.where.expire_at === NOW + 10 * DAY);
+const aw = makeAtomicExpireWrite('shop_1', NOW + 10 * DAY, NOW, 31);
+check('原子写 where 带 shop_id + expire_at 期望值（R927g 按店）', aw.where.shop_id === 'shop_1' && aw.where.expire_at === NOW + 10 * DAY);
 check('原子写 update 用 inc（非整条覆盖）', aw.update.expire_at.__inc === 31 * DAY);
 let badDays = false;
 try { makeAtomicExpireWrite('u1', 0, NOW, 0); } catch (e) { badDays = e.code === ERROR_CODES.INVALID_PARAM; }
@@ -89,7 +89,7 @@ check('days<=0 拒绝生成原子写', badDays);
 console.log('===== handleDelivery 端到端 mock =====');
 function makeDeps(overrides) {
   const state = {
-    order: { order_no: 'PO_1', user_id: 'u1', amount_fen: 2590, plan_id: 'plan_basic_month', status: 'PENDING' },
+    order: { order_no: 'PO_1', user_id: 'u1', shop_id: 'shop_1', amount_fen: 2590, plan_id: 'plan_basic_month', status: 'PENDING' },
     expireWriteCalls: 0, creditCalls: 0, deliveredCalls: 0, flowWrites: 0,
   };
   const deps = {

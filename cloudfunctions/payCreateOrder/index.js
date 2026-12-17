@@ -12,7 +12,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
-const { resolveAuth } = common;
+const { resolveAuth, assertShopOwner } = common;
 const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
@@ -30,6 +30,10 @@ exports.main = async (event) => {
   // ===== 2. 校验 =====
   const v = validateInput(event);
   if (v.error) return fail(v.error, v.msg);
+
+  // 🔴 R927g：按店收费 —— 下单必须校验 shop 归属（权益绑定目标）。
+  const owner = await assertShopOwner(db, v.shop_id, userId);
+  if (owner.error) return fail(owner.error, owner.msg);
 
   // ===== 3. 读套餐配置（后端下发价格/名；订阅版 type=auto_subscribe 在 iOS 由展示层过滤）=====
   const planRes = await db.collection('subscription_plan').where({ plan_id: v.plan_id }).limit(1).get();
