@@ -135,7 +135,7 @@ function fingerprint(inputs) {
 async function canRunDiagnosis(db, opts) {
   const o = opts || {};
   const now = o.now == null ? Date.now() : o.now;
-  const base = { allowed: false, reason: '', paySource: '', useCache: false, cacheReport: null, creditsLeft: 0, retryAfterMs: 0 };
+  const base = { allowed: false, reason: '', paySource: '', useCache: false, cacheReport: null, creditsLeft: 0, retryAfterMs: 0, creditOrderNo: '' };
 
   if (!isValidArgs(o.userId, o.shopId, o.diagType)) return Object.assign(base, { reason: 'bad_args' });
 
@@ -190,12 +190,15 @@ async function canRunDiagnosis(db, opts) {
   }
 
   // ---- 写：单次额度消费（只有 ⑤ 分支会走到）----
+  // 🔴 R928g：消费同时认领一个来源订单号（creditOrderNo）⇒ 报告落库记 order_no，退款可按单收回对应报告
+  let creditOrderNo = '';
   if (verdict.allowed && verdict.consumeCredit) {
-    const okConsume = await consumeOneCredit(db, o.shopId, now);
-    if (!okConsume) {
+    const cons = await consumeOneCredit(db, o.shopId, now);
+    if (!cons || !cons.ok) {
       // 并发被抢（两个请求同时读到 creditsLeft=1）：如实拒绝，不假设成功
       return Object.assign(base, { reason: 'need_pay', creditsLeft: 0 });
     }
+    creditOrderNo = cons.order_no || '';
   }
 
   return Object.assign(base, {
@@ -206,6 +209,7 @@ async function canRunDiagnosis(db, opts) {
     cacheReport: verdict.useCache ? cache : null,
     creditsLeft: verdict.consumeCredit ? Math.max(0, creditsLeft - 1) : creditsLeft,
     retryAfterMs: verdict.reason === 'rate_limited' ? 3600 * 1000 : 0,
+    creditOrderNo,
   });
 }
 
@@ -225,24 +229,57 @@ async function readCredits(db, shopId) {
 }
 
 /**
- * 原子消费 1 次额度。
+ * 原子消费 1 次额度，并认领一个来源订单号（🔴 R928g）。
  * 🔴 必须是**条件更新**（`credits_left >= 1` 才减），不能"先读后写"：
  *    两个并发请求都读到 1、都减 1 ⇒ 只买了一次却跑了两份诊断。
- *    这里返回 false 让上层如实拒绝，而不是假设成功。
+ *    条件更新影响 0 行 ⇒ 返回 {ok:false} 让上层如实拒绝，而不是假设成功。
+ * 订单号认领（best-effort）：从 `order_nos`（发放时入队）里取第一个未在 `used_order_nos` 的订单号，
+ *    写入 `used_order_nos` 供退款按单收回报告。取不到（旧行无队列）⇒ order_no=''，不阻断消费。
+ * @returns {Promise<{ok:boolean, order_no:string}>}
  */
 async function consumeOneCredit(db, shopId, now) {
   try {
     const r = await db.collection(DIAG_CREDIT_COLL).where({ shop_id: shopId, credits_left: db.command.gte(1) })
       .update({ data: { credits_left: db.command.inc(-1), updated_at: now } });
     let updated = (r && (r.stats ? r.stats.updated : r.updated)) || 0;
-    if (updated > 0) return true;
-    // 旧行（只有 user_id 没有 shop_id）回落一次，避免已购额度作废
-    const legacy = await db.collection(DIAG_CREDIT_COLL).where({ user_id: shopId, credits_left: db.command.gte(1) })
-      .update({ data: { credits_left: db.command.inc(-1), updated_at: now } });
-    updated = (legacy && (legacy.stats ? legacy.stats.updated : legacy.updated)) || 0;
-    return updated > 0;
+    let legacyHit = false;
+    if (!(updated > 0)) {
+      // 旧行（只有 user_id 没有 shop_id）回落一次，避免已购额度作废
+      const legacy = await db.collection(DIAG_CREDIT_COLL).where({ user_id: shopId, credits_left: db.command.gte(1) })
+        .update({ data: { credits_left: db.command.inc(-1), updated_at: now } });
+      updated = (legacy && (legacy.stats ? legacy.stats.updated : legacy.updated)) || 0;
+      legacyHit = updated > 0;
+    }
+    if (!(updated > 0)) return { ok: false, order_no: '' };
+    const orderNo = await claimCreditOrderNo(db, shopId, now, legacyHit);
+    return { ok: true, order_no: orderNo };
   } catch (e) {
-    return false;
+    return { ok: false, order_no: '' };
+  }
+}
+
+/** 认领本次消费对应的来源订单号（best-effort；失败/旧行无队列 ⇒ ''，不影响已完成的扣减）。 */
+async function claimCreditOrderNo(db, shopId, now, legacyHit) {
+  try {
+    const r = legacyHit
+      ? await db.collection(DIAG_CREDIT_COLL).where({ user_id: shopId }).limit(1).get()
+      : await db.collection(DIAG_CREDIT_COLL).where({ shop_id: shopId }).limit(1).get();
+    const row = r && r.data && r.data[0];
+    if (!row) return '';
+    const granted = Array.isArray(row.order_nos) ? row.order_nos : [];
+    const used = Array.isArray(row.used_order_nos) ? row.used_order_nos : [];
+    const pick = granted.find((o) => o && used.indexOf(o) < 0) || '';
+    if (!pick) return '';
+    if (legacyHit) {
+      await db.collection(DIAG_CREDIT_COLL).where({ user_id: shopId })
+        .update({ data: { used_order_nos: db.command.push([pick]), updated_at: now } });
+    } else {
+      await db.collection(DIAG_CREDIT_COLL).where({ shop_id: shopId })
+        .update({ data: { used_order_nos: db.command.push([pick]), updated_at: now } });
+    }
+    return pick;
+  } catch (e) {
+    return '';
   }
 }
 

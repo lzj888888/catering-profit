@@ -56,8 +56,8 @@ const sec = (t) => console.log('\n===== ' + t + ' =====');
     && /add\(\{\s*data:\s*\{\s*shop_id:\s*key,\s*user_id:/.test(grantFn)
     && /credits_left:\s*_\.inc\(credits\)/.test(grantFn),
     grantFn ? 'shop_id 主键 + inc(credits)' : 'grantCreditAtomic 未找到');
-  check('B-② handleDelivery 的 grantCredit 注入把 shopKey/credits/userId 三参都传下去',
-    /grantCredit:\s*async\s*\(shopKey,\s*n,\s*uid\)\s*=>\s*grantCreditAtomic\(shopKey,\s*n,\s*uid\)/.test(PAY));
+  check('B-② handleDelivery 的 grantCredit 注入把 shopKey/credits/userId/orderNo 四参都传下去（R928g 起第4参=订单号）',
+    /grantCredit:\s*async\s*\(shopKey,\s*n,\s*uid,\s*orderNo\)\s*=>\s*grantCreditAtomic\(shopKey,\s*n,\s*uid,\s*orderNo\)/.test(PAY));
 
   sec('C · 读取与消费（diagnosisEntitlement）：按店 + 条件扣减');
   check('C-① readCredits 先按 shop_id 查，旧行才回落 user_id=shopId',

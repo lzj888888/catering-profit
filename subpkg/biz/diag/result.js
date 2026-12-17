@@ -57,6 +57,8 @@ Page({
     brief: false,
     creditsLeft: 0,
     creditHint: '',
+    archived: false,   // 🔴 R928g：存档回看的完整报告（永久可看，非本次新生成）
+
     t: {
       title: T.title,
       loading: T.loading,
@@ -64,6 +66,7 @@ Page({
       errLockedCta: T.errLockedCta,
       retry: T.retry,
       briefTag: T.briefTag,
+      archivedHint: T.archivedHint,
       lockTitle: T.lockTitle,
       lockBody: T.lockBody,
       lockPrice: T.lockPrice,
@@ -442,6 +445,7 @@ Page({
 
     this.setData({
       brief,
+      archived: !!(d && d.archived === true),
       creditsLeft,
       creditHint: (brief && creditsLeft > 0) ? T.lockCreditHint.replace('{n}', String(creditsLeft)) : '',
       levelClass: level,

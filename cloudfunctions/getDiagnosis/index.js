@@ -98,27 +98,63 @@ exports.main = async (event) => {
     //   🔴 简诊分支在落库之前 return：免费简诊不写 shop_diagnosis_report（不占限流计数、不扣额度）。
     //   🔴 简诊出参只含 brief.js 白名单字段：11 项分数/结论/依据、全部信号、短板 Top3、
     //     行动建议、近三月利润明细一律不下发（终裁：服务端先裁，不靠前端藏）。
+    // 只回传**展示用**的非敏感摘要（含账面现金的 input 原始值一律不回传，见下）
+    const df = (shop.diag_facts && typeof shop.diag_facts === 'object') ? shop.diag_facts : {};
+    const mrRaw = df.member_ratio_pct;
+    const mrPct = (mrRaw === null || mrRaw === undefined || mrRaw === '') ? null : Number(mrRaw);
+    const mrOk = Number.isFinite(mrPct) ? mrPct : null;
+    const displayObj = {
+      memberRatioPct: mrOk,
+      memberRatioLevel: (common.indicatorRef.memberRatioOf(mrOk) || {}).level || 'na',
+    };
+
     const fullOk = !!common.FREE_ACCESS || !!(gate && gate.allowed);
     if (!fullOk) {
+      const reason = (gate && gate.reason) || 'need_pay';
+      // 🔴 R928g：已生成报告永久可看（终裁：到期只锁「再跑」，不锁「已出的报告」；退款收回在线访问）——
+      //   · need_pay（无订阅/无额度）：回看最新一份未作废存档（report_snapshot）；
+      //   · revoked=true（对应订单已退款）：不给看；
+      //   · need_generate（还有未用额度）：仍回简诊 + 生成按钮（让用户用额度生成新报告）。
+      if (reason === 'need_pay') {
+        try {
+          const rr = await db.collection('shop_diagnosis_report')
+            .where({ shop_id: shopId, diag_type: diagType })
+            .orderBy('created_at', 'desc').limit(5).get();
+          const rows = (rr && rr.data) || [];
+          const rep = rows.find((x) => x && !x.revoked && x.report_snapshot);
+          if (rep) {
+            const snap = rep.report_snapshot || {};
+            return ok({
+              shop_id: shopId,
+              client_request_id: v.input.client_request_id || '',
+              tier: 'full',
+              locked: false,
+              archived: true,
+              report_id: rep.report_id || '',
+              archived_month: rep.month || '',
+              diagnosis: snap.diagnosis || {},
+              derived: snap.derived || {},
+              basis: snap.basis || {},
+              plan: snap.plan || {},
+              display: snap.display || {},
+              elapsedMs: Date.now() - t0,
+            });
+          }
+        } catch (e) { /* 存档读取失败不阻断简诊（fail-soft：最多回到简诊） */ }
+      }
       const br = buildBrief(out);
       return ok({
         shop_id: shopId,
         client_request_id: v.input.client_request_id || '',
         tier: 'brief',
         locked: true,
-        lockReason: (gate && gate.reason) || 'need_pay',
+        lockReason: reason,
         creditsLeft: (gate && gate.creditsLeft) || 0,
         diagnosis: br.diagnosis,
         derived: br.derived,
         elapsedMs: Date.now() - t0,
       });
     }
-
-    // 只回传**展示用**的非敏感摘要（含账面现金的 input 原始值一律不回传，见下）
-    const df = (shop.diag_facts && typeof shop.diag_facts === 'object') ? shop.diag_facts : {};
-    const mrRaw = df.member_ratio_pct;
-    const mrPct = (mrRaw === null || mrRaw === undefined || mrRaw === '') ? null : Number(mrRaw);
-    const mrOk = Number.isFinite(mrPct) ? mrPct : null;
 
     // 🔴 R927g：台账落库（shop_diagnosis_report）—— canRunDiagnosis 的 24h 去重与限流都依赖这张表。
     //   命中缓存（useCache）时不重复落行；落库失败不拖垮主请求（下次最多多跑一次）。
@@ -129,6 +165,13 @@ exports.main = async (event) => {
           shop_id: shopId, user_id: userId, diag_type: diagType,
           snapshot_hash: snapshotHash, pay_source: gate.paySource || 'free',
           created_at: Date.now(), month: (out.basis && out.basis.month) || '',
+          // 🔴 R928g：报告存档（永久可看）+ 来源订单号（退款按单收回）+ 作废标记
+          order_no: (gate && gate.creditOrderNo) || '',
+          revoked: false,
+          report_snapshot: {
+            diagnosis: out.diagnosis, derived: out.derived, basis: out.basis,
+            plan, display: displayObj,
+          },
         } });
       } catch (e) { /* 忽略：台账失败不改变本次结果 */ }
     }
@@ -150,10 +193,7 @@ exports.main = async (event) => {
       // 🔴 R614：会员销售占比的**展示用**摘要（不进评分，引擎不消费它）。
       //   为什么单独回传：老板在补录页填了这个数，就必须在结论页看到它，否则等于白填。
       //   判级复用 indicatorRef.memberRatioOf（阈值单源 <20% warn / <40% ok / ≥40% good）。
-      display: {
-        memberRatioPct: mrOk,
-        memberRatioLevel: (common.indicatorRef.memberRatioOf(mrOk) || {}).level || 'na',
-      },
+      display: displayObj,
       // 🔴 R614：本函数**服务端耗时**（毫秒）。用途只有一个 —— 判断 3 秒超时够不够。
       //   前端在开发/预览版（envVersion !== 'release'）会把它显示在诊断页底部，
       //   正式版不显示（老板不需要知道这个数）。冷启动 ≈ 1.5~2.5s，热启动 ≈ 0.2~0.5s。

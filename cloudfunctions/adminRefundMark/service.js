@@ -113,22 +113,46 @@ async function refundMark(deps, input) {
   //     · 未用额度（credits_left ≥ 1）⇒ 原子条件扣回 1 次（并发抢扣失败按已用处理，如实记账）；
   //     · 已用（credits_left = 0，即已生成报告/额度已扣）⇒ 没有可扣的未用额度，不扣、记录 used；
   //     · 非单次额度订单（订阅档）⇒ 完全不动额度。
-  //   ⚠️ 已知边界（如实登记）：报告台账当前未记 order_no，无法逐单定位「哪一份报告由这单生成」，
-  //     故以额度余额区分未用/已用；报告访问权收回随报告查看功能一并落地。
+  //   🔴 R928g：报告台账记 `order_no` + 额度行记 `order_nos`/`used_order_nos` ⇒ 按单精确区分：
+  //     · 本单已消费（used_order_nos 含本单号，= 已生成报告）⇒ 不扣未用额度，**收回该单对应报告的在线访问**（revoked=true）；
+  //     · 本单未消费且 credits_left≥1 ⇒ 原子扣回 1 次，并把本单号从 order_nos 队列移除（防下次消费认领到已退款单）；
+  //     · 旧行无队列（升级前数据）⇒ 回落原余额口径，并尝试按单收回（若有报告挂了本单号）。
   let creditReclaimed = 0;
   let creditUsed = false;
   let creditsAfter = null;
+  let revokedReports = 0;
+  const orderNo = order.order_no || order._id || input.orderId || '';
   const isCreditOrder = !!((planDoc && planDoc.grants === 'diag_credit') || order.grant_kind === 'credit');
   if (isCreditOrder && typeof deps.readCredits === 'function' && typeof deps.deductCredit === 'function') {
     const c = await deps.readCredits(entKey);
     const left = c ? Math.max(0, Number(c.credits_left || 0)) : 0;
-    if (left >= 1) {
+    const usedArr = (c && Array.isArray(c.used_order_nos)) ? c.used_order_nos : [];
+    const usedByThisOrder = !!(orderNo && usedArr.indexOf(orderNo) >= 0);
+    if (usedByThisOrder) {
+      // 已用（本单额度已消费 ⇒ 已生成报告）：不扣未用额度；收回该单对应报告访问
+      creditUsed = true;
+      creditsAfter = left;
+      if (typeof deps.revokeReportsByOrder === 'function') {
+        revokedReports = Number(await deps.revokeReportsByOrder(entKey, orderNo)) || 0;
+      }
+    } else if (left >= 1) {
       const okD = await deps.deductCredit(entKey);
-      if (okD) { creditReclaimed = 1; creditsAfter = left - 1; }
-      else { creditUsed = true; creditsAfter = 0; }   // 并发被消费/抢扣失败 ⇒ 按已用如实记
+      if (okD) {
+        creditReclaimed = 1; creditsAfter = left - 1;
+        if (typeof deps.releaseCreditOrder === 'function') await deps.releaseCreditOrder(entKey, orderNo);
+      } else {
+        // 并发被消费/抢扣失败 ⇒ 按已用如实记，并尝试收回对应报告
+        creditUsed = true; creditsAfter = 0;
+        if (typeof deps.revokeReportsByOrder === 'function') {
+          revokedReports = Number(await deps.revokeReportsByOrder(entKey, orderNo)) || 0;
+        }
+      }
     } else {
       creditUsed = true;
       creditsAfter = 0;
+      if (typeof deps.revokeReportsByOrder === 'function') {
+        revokedReports = Number(await deps.revokeReportsByOrder(entKey, orderNo)) || 0;
+      }
     }
   }
 
@@ -160,6 +184,7 @@ async function refundMark(deps, input) {
       order_no: input.orderId, expire_at: refundedExpireAt, status: 'refunded', refund_at: now,
       // 🔴 R928d：单次额度回收留痕（未用 ⇒ credit_reclaimed=1；已用 ⇒ credit_used=true）
       credit_reclaimed: creditReclaimed, credit_used: creditUsed, credits_left_after: creditsAfter,
+      revoked_reports: revokedReports,
     },
     remark: (input.reason || '').trim(),
     idempotency_key: key,
@@ -168,6 +193,7 @@ async function refundMark(deps, input) {
   return {
     ok: true, order_id: input.orderId, expire_at_after_refund: refundedExpireAt,
     credit_reclaimed: creditReclaimed, credit_used: creditUsed, credits_left_after: creditsAfter,
+    revoked_reports: revokedReports,
   };
 }
 

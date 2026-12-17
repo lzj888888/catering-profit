@@ -277,7 +277,8 @@ async function handleDelivery(p, deps) {
 
   if (grant.kind === 'credit') {
     // 诊断单次：只加 diag_credit，expire_at 一个字节都不动
-    const g = await deps.grantCredit(grantTo, grant.credits, userId);
+    // 🔴 R928g：把订单号一并交给发放层（额度来源可追溯，退款按单收回对应报告）
+    const g = await deps.grantCredit(grantTo, grant.credits, userId, order.order_no || '');
     if (!g || g.ok === false) {
       const e = new Error('诊断额度发放失败');
       e.code = ERROR_CODES.SYSTEM_ERROR;

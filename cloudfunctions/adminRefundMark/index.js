@@ -75,6 +75,25 @@ exports.main = async (event) => {
         updated = (legacy && (legacy.stats ? legacy.stats.updated : legacy.updated)) || 0;
         return updated > 0;
       },
+      // 🔴 R928g：按订单收回已生成报告的在线访问（退款收回；软标记 revoked，不删数据）
+      revokeReportsByOrder: async (key, orderNo) => {
+        if (!orderNo) return 0;
+        const r = await db.collection('shop_diagnosis_report')
+          .where({ shop_id: key, order_no: orderNo })
+          .update({ data: { revoked: true, revoked_at: now, revoke_reason: 'refund' } });
+        return (r && (r.stats ? r.stats.updated : r.updated)) || 0;
+      },
+      // 🔴 R928g：未用额度退款后把本单号从来源队列移除（防后续消费认领到已退款订单）
+      releaseCreditOrder: async (key, orderNo) => {
+        if (!orderNo) return false;
+        const r = await db.collection('shop_diagnosis_credit').where({ shop_id: key })
+          .update({ data: { order_nos: db.command.pull(orderNo), updated_at: now } });
+        let updated = (r && (r.stats ? r.stats.updated : r.updated)) || 0;
+        if (updated > 0) return true;
+        const legacy = await db.collection('shop_diagnosis_credit').where({ user_id: key })
+          .update({ data: { order_nos: db.command.pull(orderNo), updated_at: now } });
+        return ((legacy && (legacy.stats ? legacy.stats.updated : legacy.updated)) || 0) > 0;
+      },
       markOrderRefunded: async (docId) => {
         await db.collection('shop_payment_flow').doc(docId).update({ data: { status: 'refunded', updated_at: now } });
       },

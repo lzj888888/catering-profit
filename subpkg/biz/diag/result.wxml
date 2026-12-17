@@ -22,6 +22,8 @@
 
   <!-- 数据截止：诊断是跨月趋势，必须让老板知道算到哪个月为止 -->
   <view class="muted dg-asof" wx:if="{{asOfText}}">{{asOfText}}</view>
+  <!-- 🔴 R928g：存档回看的完整报告（已生成报告永久可看；重新生成需开通） -->
+  <view class="muted dg-asof" wx:if="{{archived}}">{{t.archivedHint}}</view>
 
   <!-- ① 结论 -->
   <view class="dg-card lv-{{levelClass}}">
