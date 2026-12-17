@@ -147,3 +147,16 @@
 .ind-st { font-size: 24rpx; margin-right: 16rpx; }
 .ind-rest { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 0 6rpx; }
 .ind-rest-btn { font-size: 26rpx; color: #1e3a5f; }
+
+/* ---------- R928a：免费简诊 / 完整报告两层 ---------- */
+/* 简诊标签：贴在等级徽标旁，说明这一屏是免费层（不抢等级徽标的视觉重量） */
+.dg-brief-tag {
+  font-size: 24rpx; color: #1e3a5f; background: #e3edf9;
+  border-radius: 8rpx; padding: 4rpx 14rpx; margin-left: 12rpx; margin-right: auto;
+}
+/* 锁定卡：浅底 + 左侧蓝条（与处方层同族，不另造深色块；按钮沿用全局 .btn） */
+.dg-lock { border-left: 6rpx solid #2a4e7c; }
+.dg-lock-hd { font-size: 32rpx; font-weight: 700; color: #1e3a5f; margin-bottom: 8rpx; }
+.dg-lock-body { font-size: 28rpx; color: #3A332B; line-height: 1.65; }
+.dg-lock-price { font-size: 28rpx; color: #92610a; margin-top: 12rpx; line-height: 1.6; }
+.dg-lock-more { margin-top: 14rpx; font-size: 28rpx; color: #2a4e7c; font-weight: 600; }

@@ -52,12 +52,23 @@ Page({
     loading: true,
     errText: '',
     locked: false,   // 🔴 R927g：完整报告需开通（FEATURE_LOCKED）时为 true，展示收费说明入口
+    // 🔴 R928a：两层报告 —— brief=true 只渲染免费简诊（等级/分数/覆盖/1 条信号 + 锁定卡），
+    //   完整报告（11 项拆解/全部信号/短板/行动/依据）只在 tier==='full' 时渲染。
+    brief: false,
+    creditsLeft: 0,
+    creditHint: '',
     t: {
       title: T.title,
       loading: T.loading,
       errLoad: T.errLoad,
       errLockedCta: T.errLockedCta,
       retry: T.retry,
+      briefTag: T.briefTag,
+      lockTitle: T.lockTitle,
+      lockBody: T.lockBody,
+      lockPrice: T.lockPrice,
+      lockCta: T.lockCta,
+      lockPricing: T.lockPricing,
       signalTitle: T.signalTitle,
       signalNone: T.signalNone,
       focusTitle: T.focusTitle,
@@ -155,6 +166,16 @@ Page({
   // 🔴 R927g：锁定态 → 收费说明页（先看明白规则再决定）
   goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
 
+  // 🔴 R928a：锁定卡主按钮 ——
+  //   · 有单次额度（creditsLeft>0）：点这里才真正「生成完整报告」并消费 1 次额度（服务端 wantFull 才扣）；
+  //   · 没额度：进套餐页（19.9 单次 / 25.9 月卡，唯一价格源在服务端 subscription_plan）。
+  onGenerateFull() {
+    if (this.data.brief && this.data.creditsLeft > 0) { this.load({ full: true }); return; }
+    this.goPlans();
+  },
+
+  goPlans() { wx.navigateTo({ url: '/pages/plans/index' }); },
+
   goInput() {
     wx.navigateTo({ url: '/subpkg/biz/diag/input' });
   },
@@ -165,12 +186,14 @@ Page({
     wx.navigateTo({ url: '/subpkg/biz/month/index' });
   },
 
-  async load() {
+  async load(opts) {
+    const wantFull = !!(opts && opts.full);
     this.setData({ loading: true, errText: '', locked: false });
     try {
       const shopId = (getApp().globalData && getApp().globalData.shop_id) || '';
       if (!shopId) await api.ensureShop();
-      const d = await api.call('getDiagnosis', {});
+      // 🔴 R928a：full:true 只在用户点「生成完整报告」时传（服务端才允许消费单次额度）
+      const d = await api.call('getDiagnosis', wantFull ? { full: true } : {});
       this.buildView(d || {});
       // 仅开发/预览版显示服务端耗时 —— 用来判断 3 秒超时够不够（正式版对老板无意义）
       let devNote = '';
@@ -194,11 +217,16 @@ Page({
   buildView(d) {
     const dg = (d && d.diagnosis) || {};
     const dv = (d && d.derived) || {};
+    // 🔴 R928a：tier==='brief' ⇒ 服务端只下发了简诊白名单字段（无 anchors/plan/basis/display，
+    //   metrics 只有标题与 hasData）。缺失即缺省为空，不猜、不补算。
+    const brief = !!(d && d.tier === 'brief');
+    const creditsLeft = brief ? Math.max(0, Number(d && d.creditsLeft) || 0) : 0;
     const level = dg.level || 'insufficient';
     const rawMetrics = dg.metrics || [];
 
     // ---- 11 项拆解：有数据的排前面（按"丢分×权重"降序 = 最该动的在最上）----
-    const inds = rawMetrics.map((m) => {
+    //   简诊层不给分数/结论/判定依据 ⇒ 不装配拆解列表（完整报告才有）。
+    const inds = brief ? [] : rawMetrics.map((m) => {
       const has = !!m.hasData;
       const lost = has ? Math.round((100 - m.score) * m.weight / 100 * 10) / 10 : 0;
       const sc = has ? m.score : 0;
@@ -282,28 +310,32 @@ Page({
       : '';
 
     // ---- 依据：这个结论是按什么算的 ----
-    const basisLines = [];
-    if (dv.monthsUsed) basisLines.push(T.basisMonthsPre + dv.monthsUsed + T.basisMonthsSuf);
-    if (dv.lossMonths >= 1) basisLines.push(T.basisLossPre + dv.lossMonths + T.basisLossSuf);
-    if (dv.avgMonthlyNetLossFen > 0) {
-      basisLines.push(T.basisBurnPre + yuanText(dv.avgMonthlyNetLossFen) + T.basisBurnSuf);
+    //   🔴 R928a：连亏月数/月均净亏/近三月利润明细属「趋势证据」⇒ 只在完整报告下发与渲染。
+    let basisLines = [];
+    let basisMonths = [];
+    if (!brief) {
+      if (dv.monthsUsed) basisLines.push(T.basisMonthsPre + dv.monthsUsed + T.basisMonthsSuf);
+      if (dv.lossMonths >= 1) basisLines.push(T.basisLossPre + dv.lossMonths + T.basisLossSuf);
+      if (dv.avgMonthlyNetLossFen > 0) {
+        basisLines.push(T.basisBurnPre + yuanText(dv.avgMonthlyNetLossFen) + T.basisBurnSuf);
+      }
+      // 近三月利润明细：结论要能被自己核对（老板看到"连续亏损 3 个月"最想知道的
+      // 就是"哪三个月、各亏多少"）。数据来自 getDiagnosis 的 basis.months，页面不重算。
+      const bm = (d && d.basis && d.basis.months) || [];
+      basisMonths = bm.map((x) => {
+        const p = Number(x.profitFen);
+        const neg = Number.isFinite(p) && p < 0;
+        return {
+          month: x.month || '',
+          // 符号放在货币符之后（¥-20000），与全站 `{{t.cur}}{{金额}}` 的写法一致
+          profitText: Number.isFinite(p) ? (T.cur + (neg ? '-' : '') + yuanText(Math.abs(p))) : T.indNoData,
+          neg,
+        };
+      });
+      const cashM = rawMetrics.find((m) => m.key === 'cash');
+      basisLines.push((cashM && cashM.hasData && cashM.note) ? cashM.note : T.basisNoCash);
+      if (dv.lossTruncated) basisLines.push(T.basisTrunc);
     }
-    // 近三月利润明细：结论要能被自己核对（老板看到"连续亏损 3 个月"最想知道的
-    // 就是"哪三个月、各亏多少"）。数据来自 getDiagnosis 的 basis.months，页面不重算。
-    const bm = (d && d.basis && d.basis.months) || [];
-    const basisMonths = bm.map((x) => {
-      const p = Number(x.profitFen);
-      const neg = Number.isFinite(p) && p < 0;
-      return {
-        month: x.month || '',
-        // 符号放在货币符之后（¥-20000），与全站 `{{t.cur}}{{金额}}` 的写法一致
-        profitText: Number.isFinite(p) ? (T.cur + (neg ? '-' : '') + yuanText(Math.abs(p))) : T.indNoData,
-        neg,
-      };
-    });
-    const cashM = rawMetrics.find((m) => m.key === 'cash');
-    basisLines.push((cashM && cashM.hasData && cashM.note) ? cashM.note : T.basisNoCash);
-    if (dv.lossTruncated) basisLines.push(T.basisTrunc);
 
     // 🔴 R614 补丁：账本不足（少于 3 个月）时，给「能补、去哪补」的明确出路。
     //   李老师原问：「只经营一个月没有 4 个月账怎么办？以前有账没录进系统怎么填？这个一定需要吗？」
@@ -317,7 +349,7 @@ Page({
     //   老板在补录页填了这个数，就必须在这里看到 —— 填了看不见 = 白填。
     //   判级由云函数给（阈值单源 indicatorRef.memberRatioOf：<20 偏低 / <40 一般 / ≥40 不错）。
     const disp = (d && d.display) || {};
-    let memberLine = T.memberRatioNa;
+    let memberLine = brief ? '' : T.memberRatioNa;
     if (disp.memberRatioPct !== null && disp.memberRatioPct !== undefined) {
       const lv = disp.memberRatioLevel;
       const lvText = lv === 'warn' ? T.memberRatioLvWarn
@@ -357,21 +389,21 @@ Page({
     // 🔴 R772：数据不足分两种说法 —— 缺「记账自动项」和缺「要去找的项」，
     //   老板该做的事完全不同（一个要等一两个月，一个今天就能补）。
     //   判据用引擎已分类好的 kind：auto = 记账自动，manual = 手填/去查。
-    const planInsufficient = (level === 'insufficient')
-      ? ((missAutoCount > 0 && !(dv.monthsUsed > 0))
+    const planInsufficient = (brief || level !== 'insufficient')
+      ? ''
+      : ((missAutoCount > 0 && !(dv.monthsUsed > 0))
         ? T.actInsufficientAuto
-        : (miss.length > 0 ? T.actInsufficientManual : T.actInsufficient))
-      : '';
+        : (miss.length > 0 ? T.actInsufficientManual : T.actInsufficient));
 
     // 🔴 R778：数据不足时把「红线判过没有」说清楚 —— 引擎注释早承诺"前端按 redlineUnjudged 分两种说法"，
     //   但一直没实现：老板只看到「账还不够」，白来一趟。这里补上，且**未判定绝不说成没问题**。
     //   两种说法是并列信息（缺什么数据 + 硬指标状态），不是互斥分支。
     const unjudgedN = (dg.redlineUnjudged || []).length;
-    const planRedlineNote = (level === 'insufficient')
-      ? (unjudgedN === 0
+    const planRedlineNote = (brief || level !== 'insufficient')
+      ? ''
+      : (unjudgedN === 0
         ? T.redlineAllClear
-        : T.redlineSomeUnknown.replace('{n}', String(unjudgedN)))
-      : '';
+        : T.redlineSomeUnknown.replace('{n}', String(unjudgedN)));
 
     // 🔴 R772：需关注档要指出「当前最该盯哪一项」——按"最容易改"挑，**不按"丢分最多"挑**。
     //   为什么：丢分多 ≠ 能改（净利率丢 15 分，但它是综合结果，老板不知道从哪下手）；
@@ -394,12 +426,12 @@ Page({
           : (T.watchFocusPre + hit.label + T.watchFocusEnd);
       }
     }
-    const planEmpty = (!planInsufficient && planActions.length === 0) ? T.actEmpty : '';
+    const planEmpty = (!brief && !planInsufficient && planActions.length === 0) ? T.actEmpty : '';
     // 🔴 R766：数据不足时，**已经算出来**的危险信号要说出来（只报数、不给处方）。
     //   云函数已在 plan.precheck 里给了 { key:'cash', months }（<3 个月才给）；
     //   本页只做字符串拼装，不判断危险、不算数。
     const pc = planRaw.precheck;
-    const planPrecheck = (pc && pc.key === 'cash' && pc.months !== null && pc.months !== undefined)
+    const planPrecheck = (!brief && pc && pc.key === 'cash' && pc.months !== null && pc.months !== undefined)
       ? (T.planPrecheckCashPre + pc.months + T.planPrecheckCashSuf)
       : '';
 
@@ -409,6 +441,9 @@ Page({
     const hasScore = (level !== 'insufficient') && dg.score !== null && dg.score !== undefined;
 
     this.setData({
+      brief,
+      creditsLeft,
+      creditHint: (brief && creditsLeft > 0) ? T.lockCreditHint.replace('{n}', String(creditsLeft)) : '',
       levelClass: level,
       levelLabel: LV[level] || LV.insufficient,
       scoreText: hasScore ? (T.scorePre + dg.score + T.scoreSuf) : T.scoreNa,

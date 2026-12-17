@@ -4,6 +4,8 @@
        ② 11 项拆解（按丢分×权重降序，最该动的在最上）
        ③ 补哪一两项最值（单点引导，不是问卷）
        ④ 依据 + 免责
+     🔴 R928a 两层：brief=true（免费简诊）只渲染 ①结论 + 锁定卡 + 缺项引导 + 依据出路；
+       ②11 项拆解 / ①b 处方层 / ④依据折叠 只在完整报告（!brief）渲染。
      🔴 页面零中文：所有文案来自 TERMS.diagResult（单源），避免两处改一处漂。 -->
 <view class="page" wx:if="{{loading}}">
   <view class="muted center">{{t.loading}}</view>
@@ -25,6 +27,7 @@
   <view class="dg-card lv-{{levelClass}}">
     <view class="dg-hd">
       <text class="dg-badge">{{levelLabel}}</text>
+      <text class="dg-brief-tag" wx:if="{{brief}}">{{t.briefTag}}</text>
       <text class="muted">{{covText}}</text>
     </view>
     <view class="dg-score" wx:if="{{scoreText}}">{{scoreText}}</view>
@@ -39,9 +42,20 @@
     <view class="dg-sig none" wx:else>{{t.signalNone}}</view>
   </view>
 
+  <!-- ①a R928a 免费简诊锁定卡（终裁：先自动出简诊，完整报告区锁定；点「生成完整报告」才校验/扣额度）
+       锁定卡不渲染任何完整报告内容（不打码假数）；有单次额度时点按钮直接生成并扣 1 次，否则进套餐页。 -->
+  <view class="dg-card dg-lock" wx:if="{{brief}}">
+    <view class="dg-lock-hd">{{t.lockTitle}}</view>
+    <view class="dg-lock-body">{{t.lockBody}}</view>
+    <view class="dg-lock-price">{{t.lockPrice}}</view>
+    <view class="hint" wx:if="{{creditHint}}">{{creditHint}}</view>
+    <button class="btn" bindtap="onGenerateFull">{{t.lockCta}} ›</button>
+    <view class="dg-lock-more" bindtap="goPricing">{{t.lockPricing}} ›</view>
+  </view>
+
   <!-- ①b R615 处方层：下一步怎么做（紧接结论，不让老板滚到依据区才找到）
        动作句来自云端预设规则表（带老板自己的数），本页只渲染、不拼中文、不生成判断。 -->
-  <view class="dg-card dg-plan">
+  <view class="dg-card dg-plan" wx:if="{{!brief}}">
     <view class="dg-sec-hd">{{t.actTitle}}</view>
     <view class="muted">{{t.actHint}}</view>
     <view class="dg-plan-tier" wx:if="{{planTierText}}">{{planTierText}}</view>
@@ -76,7 +90,7 @@
        为什么：老板要的不是读完 11 条，是 10 秒知道先改哪一件。11 条全摊开时他只会一路滑过去、一条都不动。
        ⚠️ 一个字都没删：其余项仍在下面折叠区，展开即见，判据与文字与改前逐字一致。
        折叠行必须写清「还有几项、其中几项需关注」——否则老板会以为系统只查了 3 项。 -->
-  <view class="dg-card" wx:if="{{topInds.length}}">
+  <view class="dg-card" wx:if="{{!brief && topInds.length}}">
     <view class="dg-sec-hd">{{topTitleText}}</view>
     <view class="ind" wx:for="{{topInds}}" wx:key="key" wx:for-item="m">
       <view class="ind-hd">
@@ -125,7 +139,8 @@
   <!-- ④ 依据（🔴 R789：默认折叠）
        注意**折叠必须从「账本不足的出路」之后开始** —— moreMonthsText 那段是"数据不足怎么办"的唯一出路，
        藏起来老板就卡死了，所以它留在折叠外。 -->
-  <view class="dg-card">
+  <view class="dg-card" wx:if="{{!brief || moreMonthsText}}">
+    <block wx:if="{{!brief}}">
     <view class="dg-sec-hd" bindtap="toggleBasis">{{t.basisToggle}}<text class="ind-rest-btn" wx:if="{{basisLines.length || basisMonths.length || memberLine}}">　{{basisOpen ? t.collapse : t.expand}}</text></view>
     <block wx:if="{{basisOpen}}">
       <view class="muted basis-line" wx:for="{{basisLines}}" wx:key="index" wx:for-item="line">{{line}}</view>
@@ -138,6 +153,7 @@
           <text class="bm-v {{b.neg ? 'neg' : 'pos'}}">{{b.profitText}}</text>
         </view>
       </block>
+    </block>
     </block>
     <!-- 🔴 R614 补丁：账本不足的出路 —— 「能不能补 / 去哪补 / 补完会不会变」三句话答完，
          否则老板只看到「数据不足」就卡死（李老师原问：只经营一个月怎么办）。**永不折叠**。 -->

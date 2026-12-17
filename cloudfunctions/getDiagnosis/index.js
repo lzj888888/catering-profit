@@ -34,6 +34,7 @@ const { makeAdapter } = common.dataAdapter;
 const { validateInput } = require('./validate');
 const { assemble } = require('./assemble');
 const { buildActions } = require('./actions');   // R615 处方层（纯函数，零 IO）
+const { buildBrief } = require('./brief');       // R928a 免费简诊层（纯函数，零 IO）
 
 exports.main = async (event) => {
   const ctx = cloud.getWXContext();
@@ -71,18 +72,17 @@ exports.main = async (event) => {
     //   · 收费期：走旁路 common.canRunDiagnosis（订阅期内不限次 / 单次 19.9 额度 / 24h 同指纹去重 /
     //     限流 5 次每小时·30 次每天 / 读失败 fail-closed），按 shop_id 记权益与额度（R927g 按店收费）。
     const diagType = (event && event.diag_type === 'close') ? 'close' : 'open';
+    // 🔴 R928a（R927f/R927g 终裁：诊断页两层）：
+    //   wantFull = 用户已点「生成完整报告」⇒ 才允许消费 1 次单次额度；
+    //   页面加载（wantFull=false）只「看一眼」：订阅/24h 缓存照常放行，单次额度返回 need_generate 不偷扣。
+    const wantFull = !!(event && (event.full === true || event.full === '1' || event.full === 1));
     let gate = null;
     let snapshotHash = '';
     if (!common.FREE_ACCESS) {
       snapshotHash = common.fingerprint({ shop_id: shopId, accounts, facts: (shop && shop.diag_facts) || {} });
-      gate = await common.canRunDiagnosis(db, { userId, shopId, diagType, snapshotHash });
-      if (!gate.allowed) {
-        if (gate.reason === 'rate_limited') return fail(common.ERROR_CODES.FEATURE_LOCKED, '诊断太频繁，请稍后再试');
-        if (gate.reason === 'store_error') return fail(common.ERROR_CODES.SYSTEM_ERROR, '诊断服务繁忙，请稍后再试');
-        if (gate.reason === 'bad_args') return fail(common.ERROR_CODES.INVALID_PARAM, '诊断参数不完整');
-        // need_pay：拒的是**深度诊断（完整报告）**，不是免费简诊
-        return fail(common.ERROR_CODES.FEATURE_LOCKED, '完整诊断报告需开通（可单次购买本月报告）');
-      }
+      gate = await common.canRunDiagnosis(db, { userId, shopId, diagType, snapshotHash, wantFull });
+      // 🔴 R928a：未开通（need_pay / need_generate / 限流 / 读库失败）**不再整页报错** ——
+      //   免费简诊永远能看；下面只回简诊字段，完整报告字段一律不下发（服务端先裁，不靠前端藏）。
     }
 
     const out = assemble({ shop, accounts });
@@ -91,6 +91,28 @@ exports.main = async (event) => {
     //   `out.input` 含账面现金等敏感原值，**只在服务端用于填空，绝不回传**；
     //   回传的只有预设规则表里的动作句（数字已填好）。
     const plan = buildActions({ diagnosis: out.diagnosis, derived: out.derived, input: out.input });
+
+    // ---- R928a：两层分流（免费简诊 / 完整报告）----
+    //   FREE_ACCESS=true（免费期）⇒ 与现状一致，一律完整报告；
+    //   收费期：gate.allowed（订阅 / 单次额度且 wantFull / 24h 缓存）⇒ 完整报告；否则只回简诊。
+    //   🔴 简诊分支在落库之前 return：免费简诊不写 shop_diagnosis_report（不占限流计数、不扣额度）。
+    //   🔴 简诊出参只含 brief.js 白名单字段：11 项分数/结论/依据、全部信号、短板 Top3、
+    //     行动建议、近三月利润明细一律不下发（终裁：服务端先裁，不靠前端藏）。
+    const fullOk = !!common.FREE_ACCESS || !!(gate && gate.allowed);
+    if (!fullOk) {
+      const br = buildBrief(out);
+      return ok({
+        shop_id: shopId,
+        client_request_id: v.input.client_request_id || '',
+        tier: 'brief',
+        locked: true,
+        lockReason: (gate && gate.reason) || 'need_pay',
+        creditsLeft: (gate && gate.creditsLeft) || 0,
+        diagnosis: br.diagnosis,
+        derived: br.derived,
+        elapsedMs: Date.now() - t0,
+      });
+    }
 
     // 只回传**展示用**的非敏感摘要（含账面现金的 input 原始值一律不回传，见下）
     const df = (shop.diag_facts && typeof shop.diag_facts === 'object') ? shop.diag_facts : {};
@@ -114,6 +136,9 @@ exports.main = async (event) => {
     return ok({
       shop_id: shopId,
       client_request_id: v.input.client_request_id || '',
+      // 🔴 R928a：完整报告层（与简诊层同一 tier 字段，前端按它决定渲染哪一层）
+      tier: 'full',
+      locked: false,
       // 引擎结论（等级/分数/覆盖/红线/短板/缺项）
       diagnosis: out.diagnosis,
       // 派生量：让前端能解释"这个结论是按哪几个月算的"

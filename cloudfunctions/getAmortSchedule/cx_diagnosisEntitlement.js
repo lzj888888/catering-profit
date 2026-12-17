@@ -127,7 +127,8 @@ function fingerprint(inputs) {
  * IO 编排：读状态 → 交给 judgeDiagnosis → 必要时消费额度。
  *
  * @param {object} db 云开发 db（可注入桩，供 selftest）
- * @param {{userId:string, shopId:string, diagType:string, snapshotHash:string, now?:number}} opts
+ * @param {{userId:string, shopId:string, diagType:string, snapshotHash:string, now?:number, wantFull?:boolean}} opts
+ *        wantFull=true 表示用户已点「生成完整报告」⇒ 允许消费 1 次单次额度；否则仅放行订阅/缓存（返回 need_generate 不扣）
  * @returns {Promise<{allowed:boolean, reason:string, paySource:string, useCache:boolean,
  *                    cacheReport:object|null, creditsLeft:number, retryAfterMs:number}>}
  */
@@ -177,6 +178,16 @@ async function canRunDiagnosis(db, opts) {
   const creditsLeft = await readCredits(db, o.shopId);
 
   const verdict = judgeDiagnosis({ argsOk: true, cache, hourCount, dayCount, paid, creditsLeft });
+
+  // 🔴 R928a（R927f/R927g 终裁：诊断页两层）：
+  //   「打开报告页看一眼」与「点『生成完整报告』」必须分开：
+  //   · 进页面（wantFull 不为 true）：命中缓存/订阅照常放行；**只剩单次额度时不能偷偷扣** ⇒
+  //     返回 need_generate + creditsLeft，让页面展示锁定卡与「生成完整报告」按钮；
+  //   · 点「生成完整报告」（wantFull === true）：才走 ⑤ 分支消费 1 次额度。
+  //   🔴 不改变 judgeDiagnosis 的六分支顺序（守卫 A 段），只在调用侧拦「未经确认的扣减」。
+  if (verdict.allowed && verdict.consumeCredit && !o.wantFull) {
+    return Object.assign(base, { reason: 'need_generate', creditsLeft });
+  }
 
   // ---- 写：单次额度消费（只有 ⑤ 分支会走到）----
   if (verdict.allowed && verdict.consumeCredit) {
