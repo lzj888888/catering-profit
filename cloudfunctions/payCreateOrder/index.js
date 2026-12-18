@@ -11,6 +11,25 @@ const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
+// 🔴 R929f（窗口1）：云调用 openapi 权限在本仓部署通道（miniprogram-ci）下不生效（-604100 API not found，
+//   官方要求用微信开发者工具上传才更新权限）⇒ 兜底走 HTTPS jscode2session（需云函数环境变量 WX_XPAY_APPSECRET）。
+const https = require('https');
+function jscode2session(appid, secret, code) {
+  return new Promise((resolve, reject) => {
+    const qs = '/sns/jscode2session?appid=' + encodeURIComponent(appid || '') + '&secret=' + encodeURIComponent(secret || '')
+      + '&js_code=' + encodeURIComponent(code || '') + '&grant_type=authorization_code';
+    const req = https.request({ hostname: 'api.weixin.qq.com', path: qs, method: 'GET', timeout: 8000 }, (res) => {
+      let buf = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { buf += c; });
+      res.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { reject(new Error('jscode2session bad json: ' + String(buf).slice(0, 120))); } });
+    });
+    req.on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('jscode2session timeout')));
+    req.end();
+  });
+}
+
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
 const { resolveAuth, assertShopOwner } = common;
 const { ERROR_CODES, ok, fail } = common;
@@ -62,8 +81,25 @@ exports.main = async (event) => {
     if (!cfg) payDiag = 'NO_CFG(缺WX_XPAY_OFFER_ID/APPKEY)';
     else if (!loginCode) payDiag = 'NO_LOGIN_CODE';
     else {
-      const cs = await cloud.openapi.auth.code2Session({ jsCode: loginCode });
-      const sessionKey = cs && cs.sessionKey;
+      let cs = null;
+      try {
+        cs = await cloud.openapi.auth.code2Session({ jsCode: loginCode });
+      } catch (e1) {
+        // 🔴 R929f：openapi 权限不生效时兜底 HTTPS jscode2session（WX_XPAY_APPSECRET）
+        const secret = String(process.env.WX_XPAY_APPSECRET || '').trim();
+        const appid = ctx.APPID || process.env.WX_XPAY_APPID || '';
+        if (!secret || !appid) {
+          payDiag = 'OPENAPI_FAIL(' + String((e1 && (e1.errCode || e1.code)) || '') + ')&NO_APPSECRET';
+          throw e1;
+        }
+        const j = await jscode2session(appid, secret, loginCode);
+        if (!j || !j.session_key) {
+          payDiag = 'JSC2S_FAIL:' + JSON.stringify({ errcode: j && j.errcode, errmsg: j && j.errmsg });
+          throw new Error(payDiag);
+        }
+        cs = { openid: j.openid, sessionKey: j.session_key, unionid: j.unionid };
+      }
+      const sessionKey = cs && (cs.sessionKey || cs.session_key);
       // 会诊风险 2：code2Session 返回 openid 必须与云调用上下文一致
       const sameOpenid = !cs || !cs.openid || !ctx.OPENID || cs.openid === ctx.OPENID;
       if (!sessionKey) payDiag = 'NO_SESSION_KEY:' + JSON.stringify(cs || {});
@@ -89,7 +125,7 @@ exports.main = async (event) => {
     }
   } catch (e) {
     payParams = null; enableReal = false;
-    payDiag = 'EXC:' + String((e && (e.errCode || e.code || e.errcode)) || '') + ':' + String((e && (e.errMsg || e.message)) || e || '');
+    if (!payDiag) payDiag = 'EXC:' + String((e && (e.errCode || e.code || e.errcode)) || '') + ':' + String((e && (e.errMsg || e.message)) || e || '');
   }
   if (!enableReal) console.log('[payCreateOrder][xpayDiag]', payDiag, '| openapi?', typeof (cloud.openapi && cloud.openapi.auth && cloud.openapi.auth.code2Session));
   order.enable_real_payment = enableReal;
