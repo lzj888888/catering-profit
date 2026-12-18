@@ -224,6 +224,19 @@ exports.main = async (event) => {
     if (event.httpMethod === 'GET') return String(q.echostr || '');
     const parsed = parsePushBody(event);
     if (!parsed) return PUSH_FAIL;
+    // 🔴 R929g（窗口1）：非发货类推送（如平台退款通知 xpay_refund_notify）——验签已过，但报文没有 OutTradeNo，
+    //   旧逻辑会走 validateInput 失败返回 verify_failed ⇒ 微信持续重试。这里记审计后直接应答成功签收；
+    //   权益回收仍走管理后台 adminRefundMark（权收数据留），不在此处自动改权益。
+    const hasOutTradeNo = !!(parsed.OutTradeNo || parsed.out_trade_no || parsed.outTradeNo);
+    if (!hasOutTradeNo) {
+      await db.collection('audit_log').add({ data: {
+        action: 'XPAY_PUSH_NON_DELIVERY', operator_type: 'system', operator_id: '', shop_id: '',
+        before_data: null,
+        after_data: { event: String(parsed.Event || parsed.event || parsed.MsgType || parsed.msgType || ''), keys: Object.keys(parsed), raw: parsed },
+        remark: '虚拟支付非发货推送（已签收，不自动改权益）', created_at: nowUtc(),
+      } }).catch(() => {});
+      return PUSH_OK;
+    }
     return await handleEvent({ body: parsed }, { http: true });
   }
   return await handleEvent(event, { http: false });
