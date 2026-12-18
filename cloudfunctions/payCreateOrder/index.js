@@ -54,14 +54,20 @@ exports.main = async (event) => {
   //   session_key 优先 cloud.openapi.auth.code2Session({jsCode})（需开 openapi 权限），失败/缺 login_code ⇒ pay_params 仍为 null。
   let payParams = null;
   let enableReal = false;
+  // 🔴 R929d（窗口1 诊断）：失败原因落日志（console + 审计），否则 catch 吞掉后前端只看到「功能完善中」
+  let payDiag = '';
   try {
     const cfg = common.xpaySign.readConfig();
     const loginCode = (event && (event.login_code || (event.input && event.input.login_code))) || '';
-    if (cfg && loginCode) {
+    if (!cfg) payDiag = 'NO_CFG(缺WX_XPAY_OFFER_ID/APPKEY)';
+    else if (!loginCode) payDiag = 'NO_LOGIN_CODE';
+    else {
       const cs = await cloud.openapi.auth.code2Session({ jsCode: loginCode });
       const sessionKey = cs && cs.sessionKey;
       // 会诊风险 2：code2Session 返回 openid 必须与云调用上下文一致
       const sameOpenid = !cs || !cs.openid || !ctx.OPENID || cs.openid === ctx.OPENID;
+      if (!sessionKey) payDiag = 'NO_SESSION_KEY:' + JSON.stringify(cs || {});
+      else if (!sameOpenid) payDiag = 'OPENID_MISMATCH';
       if (sessionKey && sameOpenid) {
         const signData = common.xpaySign.buildSignData({
           offerId: cfg.offerId,
@@ -81,7 +87,11 @@ exports.main = async (event) => {
         enableReal = true;
       }
     }
-  } catch (e) { payParams = null; enableReal = false; }
+  } catch (e) {
+    payParams = null; enableReal = false;
+    payDiag = 'EXC:' + String((e && (e.errCode || e.code || e.errcode)) || '') + ':' + String((e && (e.errMsg || e.message)) || e || '');
+  }
+  if (!enableReal) console.log('[payCreateOrder][xpayDiag]', payDiag, '| openapi?', typeof (cloud.openapi && cloud.openapi.auth && cloud.openapi.auth.code2Session));
   order.enable_real_payment = enableReal;
   order.pay_params = payParams;
 
