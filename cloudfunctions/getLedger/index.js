@@ -311,6 +311,11 @@ exports.main = async (event) => {
   //   · 未付费 ⇒ 真实利润 / 真实消耗 / 摊销金额 / 摊完后利润一律置 null（不下发真值），
   //     前端按 `feature_unlocked.real_profit=false` 展示结果页内联锁定卡（不渲染真值、不打码假数）。
   const realProfitUnlocked = await common.hasFeature(db, shopId, 'real_profit');
+  // 🔴 R930（M1 付费墙收紧）：保本点 / 行业对照（含三项刚性成本率）与真实利润同属「会员判定层」。
+  //   · 未解锁 ⇒ 服务端不下发行业基准带(indicators)/三项成本率(three_cost)/口径范围(indicator_scope)，
+  //     前端按 feature_unlocked.break_even/industry=false 展示带权益清单的内联锁定卡（不渲染真值）。
+  //   · 免费层保留：经营参考利润 + 一句话结论（+ 费用结构/明细）。
+  const m1JudgeUnlocked = realProfitUnlocked;
 
   return ok({
     shop_id: shopId, month: v.month,
@@ -412,20 +417,22 @@ exports.main = async (event) => {
       profit_caliber_version: result.profitCaliberVersion,
     },
     // R927g：本店真实利润是否解锁（前端内联锁定卡的唯一判据；不让前端自己按 isPaid 猜）
-    feature_unlocked: { real_profit: realProfitUnlocked },
+    // 🔴 R930：新增 break_even / industry（与 real_profit 同判定，会员解锁；免费期 FREE_ACCESS=true 时恒 true）
+    feature_unlocked: { real_profit: realProfitUnlocked, break_even: m1JudgeUnlocked, industry: m1JudgeUnlocked },
     // round115：M1 行业指标对照（5 项：毛利率 / 房租 / 人工 / 能耗 / 推广费；**不含 manage**）
     //   每项含 { key, pct, lo, hi, level, redline, redlineHit }；**pct=null 表示该项没数据（不评级）**
     //   —— 前端遇到 null 必须显示「—」，不得显示 0%
-    indicators,
+    // 🔴 R930 白名单：未解锁 ⇒ 不下发（null），防前端藏 UI 但真值仍在包里
+    indicators: m1JudgeUnlocked ? indicators : null,
     // A17：三项刚性成本率（食材+人工+房租，分业态警戒 68/75/74/71 —— **不是统一 70%**）
     //   字段：pct / level / healthy / warn / danger / warnHit / dangerHit / missing[]
-    three_cost: threeCost,
+    three_cost: m1JudgeUnlocked ? threeCost : null,
     // 参考带所依据的范围（供前端 picker 回显 + 明示「是否用的是默认口径」）
-    indicator_scope: {
+    indicator_scope: m1JudgeUnlocked ? {
       biz_type: bizType,
       city_tier: cityTier,
       is_default_scope: !bizType || !cityTier,
-    },
+    } : null,
     client_request_id: v.input.client_request_id || '',
   });
 };

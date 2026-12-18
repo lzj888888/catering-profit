@@ -151,6 +151,20 @@
   </view>
   </view>
 
+  <!-- 🔴 R930（2026-12-18 李老师定案）：M1 判定层锁定卡 —— 保本点 / 行业对照 / 真实利润同属会员层。
+       服务端未解锁时 indicators/three_cost/indicator_scope 置 null（R930 白名单），本卡就地展示、
+       不弹窗不挡路；**必须列清「开通后解锁什么」权益清单**（否则老板不知道值不值就不解锁）。 -->
+  <view class="card2" wx:if="{{judgeLocked}}">
+    <view class="lock-title">{{m1Lock.title}}</view>
+    <view class="lock-tip">{{m1Lock.lead}}</view>
+    <view class="m1-lock-item" wx:for="{{m1Lock.items}}" wx:key="*this">
+      <text class="m1-lock-dot">·</text>
+      <text class="m1-lock-txt">{{item}}</text>
+    </view>
+    <view class="muted m1-lock-free">{{m1Lock.free}}</view>
+    <view class="lock-cta" bindtap="goPricing">{{m1Lock.cta}} ›</view>
+  </view>
+
   <!-- 🔴 R612（2026-11-06 李老师拍板）：原「钱还能撑多久」卡片**已移除**。
        移除原因不是漏了，是**口径错**：它算的是「现金 ÷ 月固定支出（房租+人工+水电）」，
        语义为"假如明天起一分钱不进账"的断粮测试。而老板真正要问的是

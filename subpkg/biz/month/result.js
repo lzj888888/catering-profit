@@ -312,6 +312,11 @@ Page({
       //   所有**由真实利润派生**的展示（结论带/趋势/异常清单/摊完后利润/利润卡金额行/分享利润）
       //   一律降级隐藏，绝不能用 `null || 0` 算出一个假的「亏损 0 元」。
       const realLocked = !!(d && d.feature_unlocked && d.feature_unlocked.real_profit === false);
+      // 🔴 R930：M1 判定层锁定（保本点 / 行业对照 / 三项刚性成本率）—— 与真实利润同属会员层。
+      //   服务端未解锁时不下发 indicators / three_cost / indicator_scope（白名单置 null）⇒
+      //   本页也不跑保本计算、不出行业对照，只渲染带「开通后解锁什么」权益清单的内联锁定卡。
+      const judgeLocked = !!(d && d.feature_unlocked
+        && (d.feature_unlocked.break_even === false || d.feature_unlocked.industry === false));
       // C：每卖 100 元约落袋多少（纯前端换算，前端不重算利润口径）
       const incomeFen = res.income_total_fen || 0;
       const trueFen = realLocked ? 0 : (res.total_factor_real_profit_fen || 0);
@@ -340,7 +345,7 @@ Page({
       //   （Cannot access 'inds' before initialization）⇒ be 拿不到业态区间、回落写死常数
       //   ⇒ **改业态时保本营收/达标营业额纹丝不动**（李老师真机反馈"现在是没有变化的"）。
       //   ⚠️ 顺序本身就是判据：别再把这三行挪回 be 后面（已由 check_m1_indicator_view H-⑨ 守）。
-      const inds = this.decorateInds(d.indicators || []);
+      const inds = judgeLocked ? [] : this.decorateInds(d.indicators || []);
       const scope = d.indicator_scope || {};
       const sv = this.scopeView(scope);
       // 🔴 R311：体检（纯读 M1 结果做解释，**不改任何既有计算**）
@@ -366,7 +371,8 @@ Page({
           }
         } catch (e) { prevProfitFen = null; prevLedger = null; }
       }
-      const be = this.buildBreakeven(d, res, prevProfitFen, inds, prevLedger);
+      const be = judgeLocked ? { locked: true } : this.buildBreakeven(d, res, prevProfitFen, inds, prevLedger);
+      if (judgeLocked) this._beRaw = {};   // R930：锁定态不产出保本原始出参（诊断包/分享不得带出）
       // 🔴 R813（队列 #163）：把**引擎已判好的结论**送上屏。
       //   为什么放在这里：`buildBreakeven` 刚把 `this._beRaw` 落好（保本线是判断的必需入参），
       //   而下面的 setData 还没发生 ⇒ 顶部那句「一句话结论」可以**一次成型**，不会先显示旧句再跳变。
@@ -382,7 +388,7 @@ Page({
       //   在这里再写一遍 `!!(d && d.account_id)` 就是同一语义两份实现 —— 分享时由 handler 读 `data.hasLedger`。
       const shareFacts = {
         month: d.month || this.data.month || '',
-        breakEvenFen: (be && be.ok) ? (Number(be.breakevenFen) || 0) : 0,
+        breakEvenFen: (!judgeLocked && be && be.ok) ? (Number(be.breakevenFen) || 0) : undefined,
         // 🔴 R928c：锁定态不把真实利润（null）写成 0 发到分享卡 —— 传 undefined ⇒ 分享卡只说保本线
         profitFen: realLocked ? undefined : (Number(res.total_factor_real_profit_fen) || 0),
       };
@@ -469,6 +475,15 @@ Page({
         expStruct,
         settle,
         be,
+        // 🔴 R930：判定层锁定 + 锁定卡权益清单（文案单源在 terms.resultPage.m1Lock*）
+        judgeLocked,
+        m1Lock: {
+          title: TERMS.resultPage.m1LockTitle,
+          lead: TERMS.resultPage.m1LockLead,
+          items: TERMS.resultPage.m1LockItems,
+          free: TERMS.resultPage.m1LockFree,
+          cta: TERMS.resultPage.m1LockCta,
+        },
         shareFacts,
         r: {
           income: fen(res.income_total_fen),

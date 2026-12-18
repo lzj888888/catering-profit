@@ -148,3 +148,9 @@
 /* 🔴 R927g：真实利润未付费内联锁定卡（不渲染真值；字号≥28rpx） */
 .lock-tip { font-size: 30rpx; color: #6B6157; line-height: 1.55; margin-top: 8rpx; }
 .lock-cta { display: inline-block; margin-top: 14rpx; padding: 10rpx 24rpx; min-height: 64rpx; line-height: 64rpx; border-radius: 12rpx; background: #F0E9DC; color: #1E3A5F; font-size: 30rpx; font-weight: 600; }
+/* 🔴 R930：M1 判定层锁定卡（权益清单） */
+.lock-title { font-size: 32rpx; font-weight: 700; color: #1E3A5F; }
+.m1-lock-item { display: flex; margin-top: 12rpx; }
+.m1-lock-dot { flex: none; width: 28rpx; color: #B8860B; font-weight: 700; }
+.m1-lock-txt { flex: 1; font-size: 30rpx; color: #3A3A3A; line-height: 1.5; }
+.m1-lock-free { margin-top: 16rpx; }
