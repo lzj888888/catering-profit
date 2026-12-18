@@ -134,17 +134,116 @@ async function grantCreditAtomic(shopId, credits, userId, orderNo) {
   }
 }
 
+// ===== 🔴 R929b（窗口1）：微信「消息推送」通道（HTTP 网关）适配 =====
+// 微信虚拟支付发货推送走的是小程序「消息推送」（开发管理→开发设置→消息推送）：
+//   · GET  ：URL 校验，带 signature/timestamp/nonce/echostr；验签通过原样返回 echostr
+//   · POST ：query 带 signature/timestamp/nonce；body 为 JSON 或 XML（明文模式），
+//            字段 OutTradeNo / OpenId / Env / GoodsInfo{ProductId,ActualPrice,Quantity} / WeChatPayInfo{TransactionId,...}
+//   · 消息推送签名 = sha1(sort(token, timestamp, nonce).join(''))（与 AppKey 无关）
+//   · Token 走云函数环境变量 WX_XPAY_MSG_TOKEN（缺 → fail-closed 拒绝）
+function msgToken() {
+  const t = String(process.env.WX_XPAY_MSG_TOKEN || '').trim();
+  return t || '';
+}
+
+function sha1Hex(str) {
+  return require('crypto').createHash('sha1').update(String(str), 'utf8').digest('hex');
+}
+
+/** 校验微信消息推送签名（query: signature, timestamp, nonce）。fail-closed。 */
+function verifyMsgPushSig(q) {
+  try {
+    const token = msgToken();
+    if (!token) return false;
+    const sig = String((q && q.signature) || '').toLowerCase();
+    const ts = String((q && q.timestamp) || '');
+    const nonce = String((q && q.nonce) || '');
+    if (!sig || !ts || !nonce) return false;
+    const calc = sha1Hex([token, ts, nonce].sort().join(''));
+    return calc === sig;
+  } catch (e) { return false; }
+}
+
+/** 极简 XML → JS 对象（微信消息推送明文 XML：一层嵌套即可）。 */
+function parseXml(xml) {
+  const out = {};
+  const s = String(xml || '').trim();
+  const re = /<([A-Za-z0-9_]+)>([\s\S]*?)<\/\1>/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const k = m[1]; const v = m[2];
+    if (/<[A-Za-z0-9_]+>/.test(v)) out[k] = parseXml(v);
+    else out[k] = v.replace(/^<!\[CDATA\[|\]\]>$/g, '').trim();
+  }
+  return out;
+}
+
+/** 解析消息推送 body（JSON 或 XML；HTTP 网关可能 base64）。 */
+function parsePushBody(ev) {
+  let raw = ev && ev.body;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'object') return raw;
+  let str = String(raw);
+  if (ev && ev.isBase64Encoded) {
+    try { str = Buffer.from(str, 'base64').toString('utf8'); } catch (e) { return null; }
+  }
+  str = str.trim();
+  if (!str) return null;
+  if (str.charAt(0) === '<') {
+    try { return parseXml(str); } catch (e) { return null; }
+  }
+  try { return JSON.parse(str); } catch (e) { return null; }
+}
+
+/** 消息推送事件 → 内部统一结构（兼容旧直连格式的 Data/Signature）。 */
+function normalizePushEvent(ev) {
+  const body = (ev && ev.body) || ev || {};
+  const gi = (body && body.GoodsInfo) || {};
+  const wp = (body && body.WeChatPayInfo) || {};
+  const outTradeNo = body.OutTradeNo || body.out_trade_no || body.outTradeNo || '';
+  const planId = body.PlanId || body.plan_id || gi.ProductId || gi.product_id || '';
+  const amountRaw = body.Amount != null ? body.Amount
+    : (body.total_fee != null ? body.total_fee
+      : (gi.ActualPrice != null ? gi.ActualPrice : (gi.OrigPrice != null ? gi.OrigPrice : 0)));
+  const transactionId = body.TransactionId || body.transaction_id || wp.TransactionId || '';
+  const openid = body.OpenId || body.openid || '';
+  return {
+    event: { OutTradeNo: outTradeNo, OpenId: openid, GoodsInfo: gi, WeChatPayInfo: wp },
+    outTradeNo, openid, planId, transactionId, amountFen: Number(amountRaw) || 0,
+  };
+}
+
+const PUSH_OK = JSON.stringify({ ErrCode: 0, ErrMsg: 'ok', errcode: 0, errmsg: 'ok' });
+const PUSH_FAIL = JSON.stringify({ ErrCode: -1, ErrMsg: 'verify_failed', errcode: -1, errmsg: 'verify_failed' });
+
 exports.main = async (event) => {
+  // 🔴 R929b：HTTP 网关（消息推送）入口
+  if (event && event.httpMethod) {
+    const q = event.queryStringParameters || event.query || {};
+    if (!verifyMsgPushSig(q)) return event.httpMethod === 'GET' ? 'invalid signature' : PUSH_FAIL;
+    if (event.httpMethod === 'GET') return String(q.echostr || '');
+    const parsed = parsePushBody(event);
+    if (!parsed) return PUSH_FAIL;
+    return await handleEvent({ body: parsed }, { http: true });
+  }
+  return await handleEvent(event, { http: false });
+};
+
+async function handleEvent(event, opt) {
   // 1) 结构校验
   const v = validateInput(event);
   if (v.error) return XPAY_FAIL;
 
-  // 2) 验签（fail-closed）
-  if (verifiers.verify(event) !== true) return XPAY_FAIL;
+  // 2) 验签（fail-closed）：消息推送走 Token 签名（已在 HTTP 入口验过）；直连旧格式走 AppKey HMAC
+  if (!(opt && opt.http) && verifiers.verify(event) !== true) return XPAY_FAIL;
 
-  const body = event.body || event;
+  const norm = normalizePushEvent(event);
+  const body = Object.assign({}, event.body || event, {
+    OutTradeNo: norm.outTradeNo, OpenId: norm.openid,
+    PlanId: norm.planId, Amount: norm.amountFen, TransactionId: norm.transactionId,
+  });
   const outTradeNo = v.input.outTradeNo;
-  const openid = body.OpenId || body.openid || '';
+  const openid = norm.openid;
 
   // 3) 注入 DB 依赖 → 纯逻辑内核
   const deps = {
@@ -204,13 +303,14 @@ exports.main = async (event) => {
 
     const result = await handleDelivery({
       outTradeNo,
-      amountFen: body.Amount != null ? Number(body.Amount) : (body.total_fee != null ? Number(body.total_fee) : 0),
+      amountFen: norm.amountFen,
       planId,
       openid,
-      transactionId: body.TransactionId || body.transaction_id || '',
+      transactionId: norm.transactionId,
     }, deps);
 
     // 幂等命中或发货成功 → 都 3 秒应答成功（重复回调不重发）
+    if (opt && opt.http) return result.ok ? PUSH_OK : PUSH_FAIL;
     return result.ok ? XPAY_SUCCESS : XPAY_FAIL;
   } catch (e) {
     // 记审计，返回失败让微信重试（最多 15 次）
@@ -223,9 +323,9 @@ exports.main = async (event) => {
         remark: '虚拟支付发货异常', created_at: nowUtc(),
       },
     }).catch(() => {});
-    return XPAY_FAIL;
+    return (opt && opt.http) ? PUSH_FAIL : XPAY_FAIL;
   }
-};
+}
 
 // 导出仅供 selftest/守卫断言契约（不参与云端运行）
 exports.XPAY_SUCCESS = XPAY_SUCCESS;
@@ -233,3 +333,5 @@ exports.XPAY_FAIL = XPAY_FAIL;
 exports.setVerifier = setVerifier;
 exports.grantExpireAtomic = grantExpireAtomic;
 exports.ERROR_CODES = ERROR_CODES;
+// R929b：消息推送 HTTP 适配内部函数（仅供守卫/自测，不参与云端调用面）
+exports._internal = { verifyMsgPushSig, parseXml, parsePushBody, normalizePushEvent };
