@@ -132,9 +132,9 @@ console.log('\n===== C getLedger 出参契约 =====');
 check('C-① getLedger 调 indicatorRef.evaluateIndicators（复用单源，不自算阈值）',
   /indicatorRef\.evaluateIndicators\(/.test(glSrc));
 check('C-② 出参经 M1 口径过滤（m1IndicatorsOf，不在前端手筛）', /m1IndicatorsOf\(/.test(glSrc));
-// 🔴 R930：getLedger 出参改为白名单表达式 `indicators: m1JudgeUnlocked ? indicators : null,`（未解锁不下发）
+// 🔴 R930/R931：getLedger 出参为白名单表达式 `indicators: m1IndustryUnlocked ? indicators : null,`（未解锁不下发）
 check('C-③ 出参含 indicators 数组', /(^|\s)indicators,\s*$/m.test(glSrc) || /\bindicators,/.test(glSrc)
-  || /indicators:\s*m1JudgeUnlocked\s*\?\s*indicators\s*:\s*null/.test(glSrc));
+  || /indicators:\s*m1(?:Industry|Judge)Unlocked\s*\?\s*indicators\s*:\s*null/.test(glSrc));
 check('C-④ 出参含 indicator_scope（业态/城市回显 + is_default_scope）',
   /indicator_scope/.test(glSrc) && /is_default_scope/.test(glSrc));
 check('C-⑤ 🔴 分母与 result **同源**（revenueFen 取 result.incomeTotalFen）',
@@ -240,9 +240,9 @@ check('H-⑧ 反恒真：改回写死 15/22 的变体必须被判红（证明 H-
 // 🔴 R480 真机暴露：**顺序本身就是判据** —— `const inds` 若写在 `const be` 之后，
 //   同一块作用域内触发 TDZ ⇒ be 拿不到业态区间、回落写死常数 ⇒ 改业态时数字不跟着变。
 //   静态判据全绿也照样崩（判据不读执行顺序就看不见），故单独立一条。
-// 🔴 R930：inds 改为 `const inds = judgeLocked ? [] : this.decorateInds(d.indicators || []);`
-//   （判定层锁定态不出行业对照）——顺序判据仍然有效：inds 定义必须早于 be 计算。
-const INDS_DEF = 'const inds = judgeLocked ? [] : this.decorateInds(';
+// 🔴 R931：inds 改为 `const inds = industryLocked ? [] : this.decorateInds(d.indicators || []);`
+//   （行业对照锁定态不出行业对照；保本点已回免费）——顺序判据仍然有效：inds 定义必须早于 be 计算。
+const INDS_DEF = 'const inds = industryLocked ? [] : this.decorateInds(';
 const I_INDS = jsCode.indexOf(INDS_DEF);
 // R690：同样去掉右括号 —— 本条关心的是「be 的计算在哪个位置」，不是参数表长什么样。
 const I_BE = jsCode.indexOf('buildBreakeven(d, res, prevProfitFen, inds');
@@ -262,7 +262,7 @@ check('H-⑬ 区间降级为脚注且标明来源（不许让老板以为是算�
   /pointNoteText/.test(jsCode) && wxmlCode.indexOf('be.pointNoteText') >= 0
   && wxmlCode.indexOf('be.pointNoteText') < I_FOLD
   && /bePointNote/.test(termsSrc));
-const H_VARIANT2 = jsCode.replace(INDS_DEF, 'const __moved_inds = judgeLocked ? [] : this.decorateInds(');
+const H_VARIANT2 = jsCode.replace(INDS_DEF, 'const __moved_inds = industryLocked ? [] : this.decorateInds(');
 check('H-⑪ 反恒真：把 inds 定义挪走（顺序失效）的变体必须被判红',
   H_VARIANT2 !== jsCode && H_VARIANT2.indexOf(INDS_DEF) < 0);
 

@@ -66,7 +66,7 @@ ok(b4.ok === true && b4.safeMarginPct === 0, '恰好保本 ⇒ 安全垫 0（不
 console.log('\n===== C · 页面同源：三个结论数都从 bk 来 =====');
 ok(/pointText:\s*bk\.breakevenFen\s*>/.test(resultJs), '盈亏平衡点来自 bk.breakevenFen');
 ok(/marginText:[\s\S]{0,160}bk\.safeMarginPct/.test(resultJs), '安全垫来自 bk.safeMarginPct');
-ok(/healthyFen\s*=\s*BE\.healthyRevenue\(/.test(resultJs), '达标营业额来自 BE.healthyRevenue（独立口径，文案已标清「按行业区间」）');
+ok(/healthyFen\s*=\s*(?:industryAvailable\s*\?\s*)?BE\.healthyRevenue\(/.test(resultJs), '达标营业额来自 BE.healthyRevenue（独立口径，文案已标清「按行业区间」；R931 起行业对照锁定时不出）');
 ok(/marginNeg:\s*bk\.safeMarginPct\s*!=\s*null\s*&&\s*bk\.safeMarginPct\s*<\s*0/.test(resultJs),
   '亏损月份不显示安全垫（marginNeg），不会说「再掉 -20% 就亏」这种胡话');
 

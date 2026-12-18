@@ -153,6 +153,7 @@ Page({
       realLockedTitle: TERMS.resultPage.realLockedTitle,
       realLockedBody: TERMS.resultPage.realLockedBody,
       realLockedCta: TERMS.resultPage.realLockedCta,
+      profitLockLine: TERMS.resultPage.profitLockLine,
       profitDiff: TERMS.resultPage.profitDiff,
       profitDiffWhy: TERMS.resultPage.profitDiffWhy,
       // C：钱去哪了 故事线（专业术语保留 + 白话流向）
@@ -312,11 +313,13 @@ Page({
       //   所有**由真实利润派生**的展示（结论带/趋势/异常清单/摊完后利润/利润卡金额行/分享利润）
       //   一律降级隐藏，绝不能用 `null || 0` 算出一个假的「亏损 0 元」。
       const realLocked = !!(d && d.feature_unlocked && d.feature_unlocked.real_profit === false);
-      // 🔴 R930：M1 判定层锁定（保本点 / 行业对照 / 三项刚性成本率）—— 与真实利润同属会员层。
-      //   服务端未解锁时不下发 indicators / three_cost / indicator_scope（白名单置 null）⇒
-      //   本页也不跑保本计算、不出行业对照，只渲染带「开通后解锁什么」权益清单的内联锁定卡。
-      const judgeLocked = !!(d && d.feature_unlocked
-        && (d.feature_unlocked.break_even === false || d.feature_unlocked.industry === false));
+      // 🔴 R931（三司终裁）：免费/会员边界重划 ——
+      //   · 免费：参考利润 + 结论 + 费用结构 + **保本点**（照常算出）+ 你填的输入（期末库存/摊销额/一次算清）
+      //   · 会员：真实利润 + 行业对照(indicators/three_cost) + 达标营业额与归因 + 摊完后利润
+      //   industryLocked 只控行业对照（服务端不下发 indicators/three_cost/indicator_scope）；
+      //   memberLocked 控「会员进阶分析」合并锁定卡（一页只出一张）。
+      const industryLocked = !!(d && d.feature_unlocked && d.feature_unlocked.industry === false);
+      const memberLocked = realLocked || industryLocked;
       // C：每卖 100 元约落袋多少（纯前端换算，前端不重算利润口径）
       const incomeFen = res.income_total_fen || 0;
       const trueFen = realLocked ? 0 : (res.total_factor_real_profit_fen || 0);
@@ -345,7 +348,7 @@ Page({
       //   （Cannot access 'inds' before initialization）⇒ be 拿不到业态区间、回落写死常数
       //   ⇒ **改业态时保本营收/达标营业额纹丝不动**（李老师真机反馈"现在是没有变化的"）。
       //   ⚠️ 顺序本身就是判据：别再把这三行挪回 be 后面（已由 check_m1_indicator_view H-⑨ 守）。
-      const inds = judgeLocked ? [] : this.decorateInds(d.indicators || []);
+      const inds = industryLocked ? [] : this.decorateInds(d.indicators || []);
       const scope = d.indicator_scope || {};
       const sv = this.scopeView(scope);
       // 🔴 R311：体检（纯读 M1 结果做解释，**不改任何既有计算**）
@@ -371,8 +374,8 @@ Page({
           }
         } catch (e) { prevProfitFen = null; prevLedger = null; }
       }
-      const be = judgeLocked ? { locked: true } : this.buildBreakeven(d, res, prevProfitFen, inds, prevLedger);
-      if (judgeLocked) this._beRaw = {};   // R930：锁定态不产出保本原始出参（诊断包/分享不得带出）
+      // R931：保本点回免费 ⇒ 照常算（行业对照锁定时 inds=[]，buildBreakeven 自动不产「达标营业额/归因」）
+      const be = this.buildBreakeven(d, res, prevProfitFen, inds, prevLedger);
       // 🔴 R813（队列 #163）：把**引擎已判好的结论**送上屏。
       //   为什么放在这里：`buildBreakeven` 刚把 `this._beRaw` 落好（保本线是判断的必需入参），
       //   而下面的 setData 还没发生 ⇒ 顶部那句「一句话结论」可以**一次成型**，不会先显示旧句再跳变。
@@ -388,7 +391,7 @@ Page({
       //   在这里再写一遍 `!!(d && d.account_id)` 就是同一语义两份实现 —— 分享时由 handler 读 `data.hasLedger`。
       const shareFacts = {
         month: d.month || this.data.month || '',
-        breakEvenFen: (!judgeLocked && be && be.ok) ? (Number(be.breakevenFen) || 0) : undefined,
+        breakEvenFen: (be && be.ok) ? (Number(be.breakevenFen) || 0) : 0,
         // 🔴 R928c：锁定态不把真实利润（null）写成 0 发到分享卡 —— 传 undefined ⇒ 分享卡只说保本线
         profitFen: realLocked ? undefined : (Number(res.total_factor_real_profit_fen) || 0),
       };
@@ -434,8 +437,8 @@ Page({
             last: on && !has && Number(ae.this_fen) > 0,
             remain: has ? Number(ae.remaining_periods) : 0,
             endMonth: has ? (ae.end_month || '') : '',
-            // 🔴 R928c：本月摊销额 / 摊完后利润归会员（服务端已置 null）⇒ 锁定态留空，不显示假 ¥0.00
-            thisFen: (on && !realLocked && ae.this_fen != null) ? fen(ae.this_fen) : '',
+            // 🔴 R931：本月摊销额属输入派生（投入÷期数）⇒ 免费显示；「摊完后利润」是结论 ⇒ 仍归会员
+            thisFen: (on && ae.this_fen != null) ? fen(ae.this_fen) : '',
             afterFen: (on && !realLocked && ae.after_profit_fen != null) ? fen(ae.after_profit_fen) : '',
           };
         })(),
@@ -475,14 +478,15 @@ Page({
         expStruct,
         settle,
         be,
-        // 🔴 R930：判定层锁定 + 锁定卡权益清单（文案单源在 terms.resultPage.m1Lock*）
-        judgeLocked,
+        // 🔴 R931：一页一张「会员进阶分析」合并锁定卡（文案单源在 terms.resultPage.m1Lock*）
+        memberLocked,
         m1Lock: {
           title: TERMS.resultPage.m1LockTitle,
           lead: TERMS.resultPage.m1LockLead,
           items: TERMS.resultPage.m1LockItems,
           free: TERMS.resultPage.m1LockFree,
           cta: TERMS.resultPage.m1LockCta,
+          sub: TERMS.resultPage.m1LockSub,
         },
         shareFacts,
         r: {
@@ -507,15 +511,16 @@ Page({
           //   没有真盘点时才给提示（有盘点还给提示 = 噪音）。判断全在 utils/profitLabel.js。
           profitTitle: lab.title,
           profitNote: lab.note,
-          // 🔴 R928c：锁定态这些「解释真实利润」的行全隐藏（摊销金额/一次算清金额属会员内容；倒轧期末库存跟着真实消耗走）
-          noStockTakeTip: realLocked ? '' : lab.tip,
+          // 🔴 R931：这些是「你填的输入/输入派生」（是否盘点提示、摊销金额、一次算清、期末库存依据）
+          //   ⇒ 免费可见（三司终裁：不藏老板自己的数；锁的是真实利润/倒轧消耗/摊完后利润等结论）
+          noStockTakeTip: lab.tip,
           // 🔴 R489：钱扣在哪 + 倒轧用了哪个期末库存（都是"解释这个数"，与标题同一来源）
           //   · amortText：实际扣掉的摊销金额（开关关/没摊销时为空或"本月没有摊销"）
           //   · lumpText：「一次算清」的投入，只在当月扣、不受摊销开关控制
           //   · profitBasis：把老板填的期末库存摆出来 —— 系统不判断准不准，让他自己看
-          amortText: realLocked ? '' : lab.amortText,
-          lumpText: realLocked ? '' : lab.lumpText,
-          profitBasis: (!realLocked && lab.basis === 'stocktake' && lab.closingFen != null)
+          amortText: lab.amortText,
+          lumpText: lab.lumpText,
+          profitBasis: (lab.basis === 'stocktake' && lab.closingFen != null)
             ? TERMS.resultPage.basisStock(fen(lab.closingFen)) : '',
           per100: realLocked ? '' : per100Text,
         },
@@ -613,6 +618,9 @@ Page({
     }
     const rentFen = this._sumByName(rows, '房租');
     const laborFen = this._sumByName(rows, '工资') + this._sumByName(rows, '社保');
+    // 🔴 R931：行业对照（业态×城市参考带）归会员 ⇒ 未解锁时 inds=[]，
+    //   「达标营业额 / 房租归因 / 毛利率差多少」这些依赖行业带的行一律不出（保本点/安全垫/回本路径照常免费）。
+    const industryAvailable = !!(inds && inds.length);
     // 🔴 R480：达标营业额必须用**与下方指标卡同一套**「业态 × 城市」区间。
     //   原先房租 15% / 人工 22% / 房租目标 12% 是**前端写死**的常数，而下方指标卡的参考带
     //   来自后端 indicatorRef（分业态 × 分城市）⇒ **同一页两个"正常"口径**：
@@ -629,16 +637,16 @@ Page({
     // 房租目标率 = 该业态区间**中点**（原来是写死的 12，即 8~15 的中点）
     const rentTarget = (rentIt && typeof rentIt.lo === 'number' && typeof rentIt.hi === 'number')
       ? (rentIt.lo + rentIt.hi) / 2 : 12;
-    const healthyFen = BE.healthyRevenue([
+    const healthyFen = industryAvailable ? BE.healthyRevenue([
       { amountFen: rentFen, hiPct: rentHi },
       { amountFen: laborFen, hiPct: laborHi },
-    ]);
+    ]) : 0;
     // 🔴 R311③：归因 —— 房租占比偏高里，"营收不足"与"房租本身贵"各占多少点。
-    const at = BE.attribution({ revenueFen: revFen, itemFen: rentFen, targetRatePct: rentTarget, targetRevenueFen: healthyFen });
+    const at = industryAvailable ? BE.attribution({ revenueFen: revFen, itemFen: rentFen, targetRatePct: rentTarget, targetRevenueFen: healthyFen }) : null;
     // ⚠️ 只在**占比确实偏高**（diffPp > 0）时才给归因：
     //   若房租本来就在区间内，说"有 X 点来自营收不足"是**误导**（它没偏高，不需要解释）。
     //   分母/分子**保留符号**（不取绝对值）：两者可能一正一负，取绝对值会让"加起来等于率差"不成立。
-    const attr = (!at.needTarget && at.diffPp > 0)
+    const attr = (industryAvailable && at && !at.needTarget && at.diffPp > 0)
       ? { rate: String(at.ratePct), denom: String(at.denomPp), numer: String(at.numerPp) }
       : null;
     // 🔴 R311-A：毛利率差距 → **金额化**（全页面唯一"带得出确定金额、又不怨营业额"的建议）。
@@ -647,7 +655,7 @@ Page({
     //   ⚠️ 匹配必须用**机器键** `key === 'grossMargin'`，**不能**用中文名（改名会静默失效）；
     //   ⚠️ fail-soft：找不到 / 已达下限 / lo 缺失 ⇒ null（**不显示**），绝不凑一条假建议。
     let gm = null;
-    {
+    if (industryAvailable) {
       const list = (d && d.indicators) || [];
       const g = list.find((it) => it && it.key === 'grossMargin');
       const gPct = g ? Number(g.pct !== undefined ? g.pct : g.mine) : NaN;
@@ -732,7 +740,7 @@ Page({
         const sv = this.scopeView(d && d.indicator_scope);
         return String(T.beHealthyScope || '').replace('{b}', sv.bizText).replace('{c}', sv.cityText);
       })(),
-      diag: BE.diagnose(healthyFen, bk.breakevenFen),
+      diag: industryAvailable ? BE.diagnose(healthyFen, bk.breakevenFen) : '',
       unknownText: (sp.unknown && sp.unknown.length) ? T.beUnknown : '',
     };
   },

@@ -311,11 +311,11 @@ exports.main = async (event) => {
   //   · 未付费 ⇒ 真实利润 / 真实消耗 / 摊销金额 / 摊完后利润一律置 null（不下发真值），
   //     前端按 `feature_unlocked.real_profit=false` 展示结果页内联锁定卡（不渲染真值、不打码假数）。
   const realProfitUnlocked = await common.hasFeature(db, shopId, 'real_profit');
-  // 🔴 R930（M1 付费墙收紧）：保本点 / 行业对照（含三项刚性成本率）与真实利润同属「会员判定层」。
-  //   · 未解锁 ⇒ 服务端不下发行业基准带(indicators)/三项成本率(three_cost)/口径范围(indicator_scope)，
-  //     前端按 feature_unlocked.break_even/industry=false 展示带权益清单的内联锁定卡（不渲染真值）。
-  //   · 免费层保留：经营参考利润 + 一句话结论（+ 费用结构/明细）。
-  const m1JudgeUnlocked = realProfitUnlocked;
+  // 🔴 R931（三司终裁 · 2026-12-18）：免费/会员边界重划 ——
+  //   · 免费：参考利润 + 一句话结论 + 费用结构 + **保本点**（底线答案，不再锁）+ 你填的输入（期末库存/摊销额/一次算清）
+  //   · 会员：真实利润 + 行业对照(indicators/三项成本率/口径范围) + 达标营业额与归因 + 摊销摊完后利润
+  //   ⇒ 行业对照是否解锁 = m1IndustryUnlocked；保本点 break_even 恒 true（免费）。
+  const m1IndustryUnlocked = realProfitUnlocked;
 
   return ok({
     shop_id: shopId, month: v.month,
@@ -351,7 +351,8 @@ exports.main = async (event) => {
     opening_auto: openingAuto,
     opening_source_month: openingAuto ? prevMonth : '',
     opening_prev_fen: prevClosingFen,
-    amortize_fen: realProfitUnlocked ? amortizeFen : null,
+    // 🔴 R931：本月摊销额 = 老板填的投入/期数派生，免费可见（R927g 白名单只锁「真实利润/真实消耗/摊完后利润」）
+    amortize_fen: amortizeFen,
     // R744：本月「资产处置损失」（提前报废未摊余额）。归档月取落库快照，可为 0。
     disposal_loss_fen: disposalLossFen,
     // A11：摊销三件套。after_profit_fen 的口径是**总因素真实利润 + 本月摊销**，依据
@@ -363,7 +364,7 @@ exports.main = async (event) => {
     // R927g 白名单：剩余期数/摊完月免费给（摊销进度属基础信息）；本月摊销额与摊完后利润归会员。
     amort_extra: {
       switch_on: true,
-      this_fen: realProfitUnlocked ? result.effectiveAmortizeFen : null,
+      this_fen: result.effectiveAmortizeFen,
       remaining_periods: remainPeriods,
       end_month: endMonthMax,
       after_profit_fen: realProfitUnlocked ? (result.totalFactorRealProfitFen + result.effectiveAmortizeFen) : null,
@@ -407,7 +408,7 @@ exports.main = async (event) => {
       total_factor_real_profit_fen: realProfitUnlocked ? result.totalFactorRealProfitFen : null,
       profit_diff_fen: realProfitUnlocked ? result.profitDiffFen : null,
       real_consume_fen: realProfitUnlocked ? result.realConsumeFen : null,
-      effective_amortize_fen: realProfitUnlocked ? result.effectiveAmortizeFen : null,
+      effective_amortize_fen: result.effectiveAmortizeFen,
       // R477：参考口径**取了哪个数**、**为什么**（前端解释「两口径差异」的取数单源，
       //   不许前端自己猜 —— 猜错就会拿新解释配旧数字，那叫说谎）。
       //   ref_material_source = 'reverse' ⇒ 库存模式下没填直接消耗，用了倒轧值；
@@ -417,18 +418,18 @@ exports.main = async (event) => {
       profit_caliber_version: result.profitCaliberVersion,
     },
     // R927g：本店真实利润是否解锁（前端内联锁定卡的唯一判据；不让前端自己按 isPaid 猜）
-    // 🔴 R930：新增 break_even / industry（与 real_profit 同判定，会员解锁；免费期 FREE_ACCESS=true 时恒 true）
-    feature_unlocked: { real_profit: realProfitUnlocked, break_even: m1JudgeUnlocked, industry: m1JudgeUnlocked },
+    // 🔴 R931：break_even 恒 true（保本点免费）；industry 与 real_profit 同判定（会员解锁）
+    feature_unlocked: { real_profit: realProfitUnlocked, break_even: true, industry: m1IndustryUnlocked },
     // round115：M1 行业指标对照（5 项：毛利率 / 房租 / 人工 / 能耗 / 推广费；**不含 manage**）
     //   每项含 { key, pct, lo, hi, level, redline, redlineHit }；**pct=null 表示该项没数据（不评级）**
     //   —— 前端遇到 null 必须显示「—」，不得显示 0%
     // 🔴 R930 白名单：未解锁 ⇒ 不下发（null），防前端藏 UI 但真值仍在包里
-    indicators: m1JudgeUnlocked ? indicators : null,
+    indicators: m1IndustryUnlocked ? indicators : null,
     // A17：三项刚性成本率（食材+人工+房租，分业态警戒 68/75/74/71 —— **不是统一 70%**）
     //   字段：pct / level / healthy / warn / danger / warnHit / dangerHit / missing[]
-    three_cost: m1JudgeUnlocked ? threeCost : null,
+    three_cost: m1IndustryUnlocked ? threeCost : null,
     // 参考带所依据的范围（供前端 picker 回显 + 明示「是否用的是默认口径」）
-    indicator_scope: m1JudgeUnlocked ? {
+    indicator_scope: m1IndustryUnlocked ? {
       biz_type: bizType,
       city_tier: cityTier,
       is_default_scope: !bizType || !cityTier,

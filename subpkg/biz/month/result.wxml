@@ -47,17 +47,17 @@
       <view class="result-num" style="color:#1a7d55;">{{t.cur}}{{r.trueProfit}}</view>
       <view class="muted">{{r.profitNote}}</view>
     </block>
-    <!-- 🔴 R927g：未付费内联锁定卡（不渲染真值、不打码假数；点开先看收费说明，不直接下单） -->
+    <!-- 🔴 R931（三司终裁）：一页只出一张「会员进阶分析」合并锁定卡（在本卡下方）——
+         这里只留一句导航，不再摆第二张锁卡 + 第二个按钮（旧版两张锁卡各说各话=到处收费感）。 -->
     <block wx:else>
-      <view class="muted">{{t.realLockedTitle}}</view>
-      <view class="lock-tip">{{t.realLockedBody}}</view>
-      <view class="lock-cta" bindtap="goPricing">{{t.realLockedCta}} ›</view>
+      <view class="muted">{{t.profitLockLine}}</view>
     </block>
     <!-- 🔴 R489：钱扣在哪（摊销 / 一次算清）+ 倒轧用的是哪个期末库存。
          三行都"有话说才出现"：空行会把利润卡撑长，反而看不出重点。
          basis 那行可点 —— 老板看见"期末库存 ¥28,000"才想得起来自己是不是随手填的。 -->
-    <!-- 🔴 R928c：锁定态隐藏解释真实利润的行（摊销金额/一次算清金额/倒轧库存） -->
-    <block wx:if="{{!r.realLocked}}">
+    <!-- 🔴 R931：这些是「你填的输入/输入派生」（摊销金额=投入÷期数、一次算清投入、期末库存依据、
+         是否盘点提示）⇒ 免费照常显示（三司终裁：不藏老板自己的数） -->
+    <block>
       <view class="muted" wx:if="{{r.amortText}}">{{r.amortText}}</view>
       <view class="muted" wx:if="{{r.lumpText}}">{{r.lumpText}}</view>
       <view class="muted basis-line" wx:if="{{r.profitBasis}}" bindtap="goInventory">{{r.profitBasis}} · {{t.basisGo}} ›</view>
@@ -151,10 +151,10 @@
   </view>
   </view>
 
-  <!-- 🔴 R930（2026-12-18 李老师定案）：M1 判定层锁定卡 —— 保本点 / 行业对照 / 真实利润同属会员层。
-       服务端未解锁时 indicators/three_cost/indicator_scope 置 null（R930 白名单），本卡就地展示、
-       不弹窗不挡路；**必须列清「开通后解锁什么」权益清单**（否则老板不知道值不值就不解锁）。 -->
-  <view class="card2" wx:if="{{judgeLocked}}">
+  <!-- 🔴 R931（三司终裁 · 2026-12-18）：M1 唯一一张「会员进阶分析」合并锁定卡
+       （真实利润 + 同行对照 + 分摊回本；保本点/参考利润/费用结构/你填的输入全部免费）。就地展示、
+       不弹窗不挡路；按钮=解锁这 3 项 + 小字不直接扣款；一页只此一张锁卡。 -->
+  <view class="card2" wx:if="{{memberLocked}}">
     <view class="lock-title">{{m1Lock.title}}</view>
     <view class="lock-tip">{{m1Lock.lead}}</view>
     <view class="m1-lock-item" wx:for="{{m1Lock.items}}" wx:key="*this">
@@ -163,6 +163,7 @@
     </view>
     <view class="muted m1-lock-free">{{m1Lock.free}}</view>
     <view class="lock-cta" bindtap="goPricing">{{m1Lock.cta}} ›</view>
+    <view class="muted m1-lock-sub">{{m1Lock.sub}}</view>
   </view>
 
   <!-- 🔴 R612（2026-11-06 李老师拍板）：原「钱还能撑多久」卡片**已移除**。

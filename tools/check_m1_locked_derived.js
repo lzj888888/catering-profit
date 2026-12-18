@@ -73,7 +73,7 @@ function makeLedger(locked) {
     total_factor_real_profit_fen: locked ? null : -2000000,
     profit_diff_fen: locked ? null : -4000000,
     real_consume_fen: locked ? null : 3000000,
-    effective_amortize_fen: locked ? null : 500000,
+    effective_amortize_fen: 500000,
     ref_material_fen: 3000000, ref_material_source: 'direct', profit_caliber_version: 2,
   };
   return {
@@ -84,17 +84,17 @@ function makeLedger(locked) {
       { category: 'labor', name: '工资', amount_fen: 1000000, sub_items: [] },
     ],
     fixed_items_fen: { rent: 2000000, labor: 1000000, utility: null },
-    indicators: [], indicator_scope: {}, three_cost: null,
+    indicators: locked ? null : [], indicator_scope: locked ? null : {}, three_cost: null,
     switches: { inventorySwitchOn: false, amortizeSwitchOn: true },
     amort_extra: {
-      switch_on: true, this_fen: locked ? null : 500000, remaining_periods: 10, end_month: '2027-09',
+      switch_on: true, this_fen: 500000, remaining_periods: 10, end_month: '2027-09',
       after_profit_fen: locked ? null : -1500000, profit_basis: 'total_factor',
     },
-    effective_lump_sum_fen: 0, lump_sum_fen: 0, direct_consume_fen: 0,
+    effective_lump_sum_fen: 500000, lump_sum_fen: 500000, direct_consume_fen: 0,
     stock_take_done: false, traffic: {},
     result: res,
-    // 🔴 R930：判定层（保本点/行业对照）与真实利润同锁；未解锁时服务端不下发行业数据
-    feature_unlocked: { real_profit: !locked, break_even: !locked, industry: !locked },
+    // 🔴 R931（三司终裁）：保本点恒免费（break_even=true）；行业对照与真实利润同锁
+    feature_unlocked: { real_profit: !locked, break_even: true, industry: !locked },
   };
 }
 
@@ -130,12 +130,13 @@ function makeLedger(locked) {
     dB.r && dB.r.realLocked === true && dB.r.trueProfit === '', JSON.stringify({ locked: dB.r && dB.r.realLocked, tp: dB.r && dB.r.trueProfit }));
   check('B-② 🔴 顶部结论带不出（bandClass/bandText 空）—— null 不能当 0 判「亏损」',
     dB.bandClass === '' && dB.bandText === '', JSON.stringify({ c: dB.bandClass, t: dB.bandText }));
-  check('B-③ 🔴 利润卡解释行隐藏（摊销金额/一次算清/倒轧库存/不盘点提示 全空）',
-    dB.r.amortText === '' && dB.r.lumpText === '' && dB.r.profitBasis === '' && dB.r.noStockTakeTip === '',
-    JSON.stringify({ a: dB.r.amortText, l: dB.r.lumpText, b: dB.r.profitBasis }));
-  check('B-④ 🔴 摊销卡：摊完后月利润为空（不显示 ¥0.00）；还剩几期/摊完月 仍保留（免费信息）',
-    dB.amortView && dB.amortView.afterFen === '' && dB.amortView.remain === 10 && dB.amortView.endMonth === '2027-09',
-    JSON.stringify({ after: dB.amortView && dB.amortView.afterFen, remain: dB.amortView && dB.amortView.remain }));
+  check('B-③ 🔴 R931 输入类免费可见：摊销金额/一次算清 照常显示（不藏老板自己的数）',
+    dB.r.amortText !== '' && dB.r.lumpText !== '',
+    JSON.stringify({ a: dB.r.amortText, l: dB.r.lumpText }));
+  check('B-④ 🔴 摊销卡：本月摊销额可见（输入派生）、摊完后月利润为空（结论归会员）；剩余期数/摊完月保留',
+    dB.amortView && dB.amortView.thisFen !== '' && dB.amortView.afterFen === ''
+    && dB.amortView.remain === 10 && dB.amortView.endMonth === '2027-09',
+    JSON.stringify({ thisFen: dB.amortView && dB.amortView.thisFen, after: dB.amortView && dB.amortView.afterFen }));
   check('B-⑤ 🔴 分享卡不带假利润（shareFacts.profitFen === undefined）',
     dB.shareFacts && dB.shareFacts.profitFen === undefined, JSON.stringify({ pf: dB.shareFacts && dB.shareFacts.profitFen }));
   check('B-⑥ 🔴 趋势与异常清单不加载（trend=[]、anom.has=false，且没为历史月多调 getLedger）',
@@ -145,18 +146,20 @@ function makeLedger(locked) {
   check('B-⑦ 免费内容仍在：参考利润/收入/毛利/费用结构 照常装配（判定层除外）',
     dB.r.refProfit && dB.r.income && dB.r.grossProfit && dB.r.expense,
     JSON.stringify({ ref: dB.r.refProfit, inc: dB.r.income, gp: dB.r.grossProfit }));
-  // 🔴 R930：判定层锁定（保本点 / 行业对照 / 三项成本率）—— 不跑保本计算、不出行业对照、给权益清单锁定卡
-  check('B-⑧ 🔴 R930 判定层锁定：judgeLocked=true、be.locked=true（无保本数）、inds 空、threeView 不显示',
-    dB.judgeLocked === true && dB.be && dB.be.locked === true && dB.be.ok !== true
+  // 🔴 R931（三司终裁）：保本点免费（照常算出），行业对照/达标营业额(依赖行业带)仍归会员
+  check('B-⑧ 🔴 R931 保本点回免费：be.ok=true 且 pointText 非空；行业对照锁定：inds 空、threeView 不显示、达标营业额/归因不出',
+    dB.be && dB.be.ok === true && dB.be.pointText !== '' && !dB.be.healthyText && !dB.be.gm && !dB.be.attr
     && Array.isArray(dB.inds) && dB.inds.length === 0 && dB.threeView && dB.threeView.show === false,
-    JSON.stringify({ jl: dB.judgeLocked, be: dB.be, inds: (dB.inds || []).length, tv: dB.threeView && dB.threeView.show }));
-  check('B-⑨ 🔴 R930 锁定卡权益清单：标题/引导/4 条权益/免费说明/CTA 齐备（文案来自 terms 单源）',
-    dB.m1Lock && dB.m1Lock.title && dB.m1Lock.lead && Array.isArray(dB.m1Lock.items) && dB.m1Lock.items.length === 4
-    && dB.m1Lock.free && dB.m1Lock.cta,
-    JSON.stringify({ items: dB.m1Lock && dB.m1Lock.items && dB.m1Lock.items.length, cta: dB.m1Lock && dB.m1Lock.cta }));
-  check('B-⑩ 🔴 R930 锁定态不带出保本数：shareFacts.breakEvenFen undefined、_beRaw 为空对象',
-    dB.shareFacts && dB.shareFacts.breakEvenFen === undefined && instB._beRaw && Object.keys(instB._beRaw).length === 0,
-    JSON.stringify({ beFen: dB.shareFacts && dB.shareFacts.breakEvenFen, raw: instB._beRaw }));
+    JSON.stringify({ beOk: dB.be && dB.be.ok, point: dB.be && dB.be.pointText, healthy: dB.be && dB.be.healthyText, inds: (dB.inds || []).length }));
+  check('B-⑨ 🔴 R931 合并锁卡「会员进阶分析」：标题/引导/3 条权益/免费说明/CTA/不扣款小字 齐备（terms 单源）',
+    dB.memberLocked === true && dB.m1Lock && dB.m1Lock.title && dB.m1Lock.lead
+    && Array.isArray(dB.m1Lock.items) && dB.m1Lock.items.length === 3
+    && dB.m1Lock.free && dB.m1Lock.cta && dB.m1Lock.sub,
+    JSON.stringify({ ml: dB.memberLocked, title: dB.m1Lock && dB.m1Lock.title, items: dB.m1Lock && dB.m1Lock.items && dB.m1Lock.items.length }));
+  check('B-⑩ 🔴 R931 分享卡带保本线（免费）但不带利润：breakEvenFen 为数字、profitFen undefined、_beRaw 有 breakevenFen',
+    dB.shareFacts && typeof dB.shareFacts.breakEvenFen === 'number' && dB.shareFacts.profitFen === undefined
+    && instB._beRaw && typeof instB._beRaw.breakevenFen === 'number',
+    JSON.stringify({ beFen: dB.shareFacts && dB.shareFacts.breakEvenFen, pf: dB.shareFacts && dB.shareFacts.profitFen }));
 
   sec('C · 对照真跑（unlocked getLedger）：同一份数据解锁时这些面照常出');
   const callsC = []; callsC._locked = false;
@@ -168,9 +171,9 @@ function makeLedger(locked) {
     dC.r.realLocked === false && dC.r.trueProfit !== '' && dC.bandClass !== '' && dC.amortView.afterFen !== ''
     && dC.shareFacts.profitFen === -2000000,
     JSON.stringify({ tp: dC.r.trueProfit, band: dC.bandClass, after: dC.amortView.afterFen, pf: dC.shareFacts.profitFen }));
-  check('C-③ 反恒真：解锁态 judgeLocked=false、保本线照常算出（be.ok=true）',
-    dC.judgeLocked === false && dC.be && dC.be.ok === true,
-    JSON.stringify({ jl: dC.judgeLocked, beOk: dC.be && dC.be.ok }));
+  check('C-③ 反恒真：解锁态 memberLocked=false、保本线照常算出（be.ok=true）',
+    dC.memberLocked === false && dC.be && dC.be.ok === true,
+    JSON.stringify({ ml: dC.memberLocked, beOk: dC.be && dC.be.ok }));
   check('C-② 解锁态：loadChecklist 照常执行（会去取历史月 getMonthList）',
     callsC.indexOf('getMonthList') >= 0, 'calls=' + callsC.join(','));
 
@@ -181,14 +184,19 @@ function makeLedger(locked) {
     /if \(!realLocked\) this\.loadChecklist\(d\);/.test(RJS)
     && /feature_unlocked\.real_profit === false\) \{[\s\S]{0,120}?trend: \[\]/.test(RJS)
     && /wx:if="\{\{trend\.length\}\}"/.test(WX) && /wx:if="\{\{anom\.has\}\}"/.test(WX));
-  check('D-② 利润卡解释行（摊销/一次算清/倒轧库存/不盘点提示）整块包在 !r.realLocked 内',
-    /<block wx:if="\{\{!r\.realLocked\}\}">[\s\S]{0,900}?r\.amortText[\s\S]{0,900}?r\.noStockTakeTip/.test(WX));
+  check('D-② R931 输入类（摊销金额/一次算清/倒轧库存/不盘点提示）不再被 realLocked 门挡；真实利润数值仍由 realLocked 门守',
+    /<block>\s*<view class="muted" wx:if="\{\{r\.amortText\}\}">\{\{r\.amortText\}\}<\/view>/.test(WX)
+    && !/<block wx:if="\{\{!r\.realLocked\}\}">[\s\S]{0,200}?r\.amortText/.test(WX)
+    && /<block wx:if="\{\{!r\.realLocked\}\}">[\s\S]{0,200}?r\.trueProfit/.test(WX));
   check('D-③ 利润拆解展开块与摊销「摊完后利润」行均带 realLocked/afterFen 门',
     /wx:if="\{\{profitCalcOpen && !r\.realLocked\}\}"/.test(WX)
     && /wx:if="\{\{amortView\.afterFen\}\}"[\s\S]{0,300}?amortAfterLbl/.test(WX));
-  check('D-④ R930 判定层锁定卡在 wxml 存在且带权益清单循环 + 收费说明入口（judgeLocked 门）',
-    /wx:if="\{\{judgeLocked\}\}"/.test(WX) && /wx:for="\{\{m1Lock\.items\}\}"/.test(WX)
-    && /bindtap="goPricing"\>\{\{m1Lock\.cta\}\}/.test(WX));
+  check('D-④ R931 合并锁定卡：memberLocked 门 + 权益清单循环 + CTA + 不扣款小字 + 利润卡导航行',
+    /wx:if="\{\{memberLocked\}\}"/.test(WX) && /wx:for="\{\{m1Lock\.items\}\}"/.test(WX)
+    && /bindtap="goPricing"\>\{\{m1Lock\.cta\}\}/.test(WX) && /m1Lock\.sub/.test(WX)
+    && /t\.profitLockLine/.test(WX));
+  check('D-⑤ 旧「判定层锁卡」judgeLocked 残留清零（避免第二张锁卡复活）',
+    !/judgeLocked/.test(WX) && !/judgeLocked/.test(RJS));
 
   console.log('\n===== R928c M1 锁定态派生降级守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN ? 1 : 0);
