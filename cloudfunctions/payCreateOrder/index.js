@@ -71,7 +71,9 @@ exports.main = async (event) => {
           env: cfg.env,
         });
         payParams = {
-          mode: 'short_series_gp',
+          // 🔴 R929a（窗口1 对照官方文档 wx.requestVirtualPayment 纠错）：合法 mode 只有
+          //   short_series_goods（道具直购）/ short_series_coin（代币充值）；原 short_series_gp 不是合法值。
+          mode: 'short_series_goods',
           signData,
           paySig: common.xpaySign.paySig(cfg.appKey, signData),
           signature: common.xpaySign.signature(sessionKey, signData),

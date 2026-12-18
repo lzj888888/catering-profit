@@ -110,7 +110,7 @@ Page({
       const pp = r.pay_params;
       const payOk = await new Promise((resolve) => {
         wx.requestVirtualPayment({
-          signData: pp.signData, paySig: pp.paySig, signature: pp.signature, mode: pp.mode || 'short_series_gp',
+          signData: pp.signData, paySig: pp.paySig, signature: pp.signature, mode: pp.mode || 'short_series_goods',
           success: () => resolve(true), fail: () => resolve(false),
         });
       });

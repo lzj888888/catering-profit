@@ -9,8 +9,10 @@
 //   · signData 必须是**紧凑 JSON 字符串**（键序固定按官方字段顺序），前端只透传不改写。
 //
 // 签名口径（按微信小程序虚拟支付「道具直购」文档）：
-//   paySig    = HMAC-SHA256(AppKey, 'requestVirtualPayment' + signDataString)  → hex
-//   signature = HMAC-SHA256(session_key, signDataString)                        → hex
+//   paySig    = HMAC-SHA256(AppKey, 'requestVirtualPayment' + '&' + signDataString) → hex
+//   signature = HMAC-SHA256(session_key, signDataString)                             → hex
+//   🔴 R929a（窗口1 对照官方文档「签名详解」纠错）：wx API 的 uri 固定为 requestVirtualPayment，
+//     拼接公式是 uri + '&' + signData（此前漏了 '&' ⇒ 真机会 -15006 paySig 错误）。
 //   ⚠️ 首次真机联调若报签名错，优先核对这两条口径与文档是否一致（在 B 号窗口 1 验证）。
 'use strict';
 
@@ -50,9 +52,9 @@ function buildSignData(p) {
   return JSON.stringify(obj);
 }
 
-/** paySig = HMAC-SHA256(AppKey, 'requestVirtualPayment' + signData) */
+/** paySig = HMAC-SHA256(AppKey, 'requestVirtualPayment' + '&' + signData)（官方「签名详解」：uri + '&' + signData） */
 function paySig(appKey, signDataStr) {
-  return hmacHex(appKey, 'requestVirtualPayment' + String(signDataStr || ''));
+  return hmacHex(appKey, 'requestVirtualPayment&' + String(signDataStr || ''));
 }
 
 /** signature = HMAC-SHA256(session_key, signData)（session_key 来自 wx.login code → code2Session） */
