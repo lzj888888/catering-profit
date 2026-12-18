@@ -174,36 +174,19 @@ function showFreeLimit(opts) {
  *    （守卫 tools/check_ios_pay.js 只保证"文件里做了判断"，本行保证"运行时真挡住"）。
  */
 async function onConfirm(type, opts) {
-  // 🔴 纵深第一道：绕过 openPaywall 直调本函数（deep link / 改版）时，同样不得建单
+  // 🔴 纵深第一道：绕过 openPaywall 直调本函数（deep link / 改版）时，同样不得放行
   if (!PAYWALL_ENABLED) return showNotOpen();
   if (isIOS()) return showIOSBlocked();
-  const shopId = (opts && opts.shopId) || (getApp && getApp().globalData && getApp().globalData.shop_id) || '';
-  const planId = (opts && opts.planId) || 'plan_basic_month';
-  try {
-    const order = await api.call('payCreateOrder', {
-      shop_id: shopId,
-      plan_id: planId,
-      channel: 'wechat',
-      client_request_id: 'pw_' + Date.now(),
-    });
-    if (opts && typeof opts.onOrderCreated === 'function') opts.onOrderCreated(order);
-    if (order && order.enable_real_payment === false) {
-      // 私域阶段：提示联系客服（文案走 i18n）
-      // 🔴 R193：原文案叫用户「请联系客服」，但**没有任何可点的地方**（全站此前 0 处客服入口）
-      //   ⇒ 取消键留给「再想想」，确认键直接进客服会话。
-      wx.showModal({
-        title: TERMS.pay.contactService,
-        content: TERMS.pay.contactServiceHint,
-        cancelText: TERMS.buttons.thinkAgain,
-        confirmText: TERMS.exp.serviceEntry,
-        confirmColor: '#1e3a5f',
-        success: (r) => { if (r.confirm) openService(); },
-      });
-    }
-    // enable_real_payment=true 后：pay_params 非空 → 拉起 wx.requestPayment（批次 5 后接真实支付）
-  } catch (e) {
-    api.toastError(e);
-  }
+  // 🔴 R932（三司终裁 · 2026-12-19）：去开通 = 直接进唯一「会员权益」页（权益清单 + 套餐 + 在线收银台）。
+  //   不再在这里二次建单、也不再弹「私域开通阶段 / 联系客服」死路（李老师：不走客服私域）。
+  //   真正下单/拉起虚拟支付/轮询到账统一在 pages/plans/index.js（单条已验证通路，避免两处各写一套）。
+  wx.navigateTo({
+    url: '/pages/plans/index',
+    fail: () => wx.showModal({
+      title: TERMS.pay.notOpenTitle, content: TERMS.pay.notOpenBody, showCancel: false,
+      confirmColor: '#1e3a5f', confirmText: TERMS.buttons.gotIt,
+    }),
+  });
 }
 
 /**

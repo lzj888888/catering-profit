@@ -167,7 +167,7 @@ Page({
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
 
   // 🔴 R927g：锁定态 → 收费说明页（先看明白规则再决定）
-  goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
+  goPricing() { wx.navigateTo({ url: '/pages/plans/index' }); },
 
   // 🔴 R928a：锁定卡主按钮 ——
   //   · 有单次额度（creditsLeft>0）：点这里才真正「生成完整报告」并消费 1 次额度（服务端 wantFull 才扣）；

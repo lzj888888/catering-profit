@@ -1275,6 +1275,6 @@ Page({
       profitFen: f.profitFen,
     });
   },
-  // 🔴 R927g：内联锁定卡 → 收费说明页（不下单，先让人看明白规则）
-  goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
+  // 🔴 R932：内联锁定卡「解锁这 3 项」→ 唯一「会员权益」页（权益清单 + 套餐 + 在线收银台）
+  goPricing() { wx.navigateTo({ url: '/pages/plans/index' }); },
 });

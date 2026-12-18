@@ -6,6 +6,22 @@
     <view class="plan-cur">{{curText}}</view>
   </view>
 
+  <!-- 🔴 R932：权益清单（免费已看 / 会员解锁；文案单源 terms.pricingPage） -->
+  <view class="mem-card">
+    <view class="mem-sec">{{t.freeTitle}}</view>
+    <view class="mem-item" wx:for="{{freeItems}}" wx:key="*this">
+      <view class="mem-dot"></view>
+      <view class="mem-txt">{{item}}</view>
+    </view>
+  </view>
+  <view class="mem-card">
+    <view class="mem-sec mem-sec-vip">{{t.paidTitle}}</view>
+    <view class="mem-item" wx:for="{{paidItems}}" wx:key="*this">
+      <view class="mem-dot mem-dot-vip"></view>
+      <view class="mem-txt">{{item}}</view>
+    </view>
+  </view>
+
   <view class="plan-loading" wx:if="{{loading}}">{{t.loading}}</view>
   <view class="plan-err" wx:elif="{{errText}}">{{errText}}</view>
 
@@ -21,7 +37,7 @@
       </view>
       <view class="plan-right">
         <view class="plan-price">{{item.priceText}}</view>
-        <view class="plan-buy" bindtap="onBuy" data-plan="{{item.plan_id}}">{{t.buy}}</view>
+        <view class="plan-buy" bindtap="onBuy" data-plan="{{item.plan_id}}">{{item.is_single ? t.buySingle : t.buy}}</view>
       </view>
     </view>
 

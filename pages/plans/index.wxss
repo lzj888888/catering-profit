@@ -18,3 +18,11 @@
 .plan-foot { margin-top: 16rpx; padding: 8rpx 6rpx; }
 .plan-foot-line { font-size: 28rpx; color: #6B6157; line-height: 1.55; margin-bottom: 6rpx; }
 .plan-foot-link { font-size: 30rpx; color: #1E3A5F; font-weight: 600; margin-top: 10rpx; }
+/* 🔴 R932：会员权益清单（免费 / 会员） */
+.mem-card { background: #FFFDF8; border-radius: 16rpx; padding: 20rpx; margin-bottom: 16rpx; }
+.mem-sec { font-size: 32rpx; font-weight: 700; color: #1E3A5F; margin-bottom: 10rpx; }
+.mem-sec-vip { color: #8A5A12; }
+.mem-item { display: flex; margin-top: 8rpx; }
+.mem-dot { flex: none; width: 16rpx; height: 16rpx; border-radius: 50%; background: #2F6B4F; margin: 14rpx 14rpx 0 0; }
+.mem-dot-vip { background: #B8792B; }
+.mem-txt { flex: 1; font-size: 28rpx; color: #3A3328; line-height: 1.55; }

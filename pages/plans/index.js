@@ -1,4 +1,5 @@
-// pages/plans/index.js —— R927g：套餐页（按店开通）
+// pages/plans/index.js —— R932：唯一「会员权益」页（权益清单 + 套餐 + 在线收银台，按店开通）
+//   🔴 三司终裁（2026-12-18/19）：全站锁卡/导出/我的 → 都导向本页；私域客服死路已删。
 //
 // 数据：payQueryEntitlement 出参 plans（唯一价格源 subscription_plan）+ 本店权益（is_active / expire_at / days_left）。
 // 下单：点「选这个」→ payCreateOrder；未开支付闸门时只提示「暂未开放」，不报价、不引导站外。
@@ -25,16 +26,23 @@ Page({
     errText: '',
     curText: '',
     plans: [],
+    // 权益清单单源 = pricingPage（免费/会员边界全站一处写，不在本页另抄一份）
+    freeItems: TERMS.card.pricingPage.freeItems,
+    paidItems: TERMS.card.pricingPage.paidItems,
     t: {
       title: P.title,
       lead: P.lead,
       buy: P.buy,
+      buySingle: P.buySingle,
+      freeTitle: P.freeTitle,
+      paidTitle: P.paidTitle,
       noAutoRenew: P.noAutoRenew,
       refundShort: P.refundShort,
       loading: P.loading,
       loadFail: P.loadFail,
       payPaying: P.payPaying,
       payDone: P.payDone,
+      paySingleDone: P.paySingleDone,
       payWait: P.payWait,
     },
   },
@@ -47,7 +55,9 @@ Page({
     try {
       const d = await api.call('payQueryEntitlement', {});
       const raw = (d && d.plans) || [];
+      const singleMap = {};
       const plans = raw.map((p) => {
+        singleMap[p.plan_id] = !!p.is_single;
         const price = fmtYuan(p.price_fen);
         const days = Number(p.days) || 0;
         let tag = '';
@@ -56,11 +66,12 @@ Page({
         else if (p.plan_id === 'plan_basic_year') tag = P.tagBest;
         const perMonth = (!p.is_single && days >= 90) ? P.perMonth.replace('{price}', (Number(p.price_fen) / days * 30 / 100).toFixed(1)) : '';
         return {
-          plan_id: p.plan_id, name: p.name || '', tag,
+          plan_id: p.plan_id, name: p.name || '', tag, is_single: !!p.is_single,
           priceText: price + ' 元', perMonth,
           note: p.is_single ? '永久可看' : ('有效期 ' + days + ' 天'),
         };
       });
+      this._singleMap = singleMap;
       const active = !!(d && d.is_active);
       const curText = active
         ? P.curActive.replace('{date}', fmtDate(d.expire_at)).replace('{days}', String(Number(d.days_left) || 0))
@@ -115,6 +126,12 @@ Page({
         });
       });
       if (!payOk) return;
+      // 🔴 R932：单次诊断单（额度类）不走 is_active 轮询 —— 支付成功直接提示，额度由 xpayNotify 回调发放
+      if (this._singleMap && this._singleMap[planId]) {
+        wx.showToast({ title: P.paySingleDone, icon: 'none', duration: 2500 });
+        this.load();
+        return;
+      }
       wx.showToast({ title: P.payPaying, icon: 'none' });
       // 轮询本店权益：每 1.5 秒一次，最多 10 次（约 15 秒）
       for (let i = 0; i < 10; i++) {

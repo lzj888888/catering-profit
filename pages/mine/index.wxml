@@ -31,6 +31,15 @@
        ① 我的订阅 / 订单：付费用户此前在「我的」里完全找不到自己的有效期与续费入口；
        ② 联系客服：全站此前 0 处客服会话，而付费上限提示里却写着「请联系客服」；
        ③ 使用指引：新用户打开就是四张卡，没有任何"第一次怎么用"。 -->
+  <!-- 🔴 R932：会员状态条（免费版 / 会员有效期）→ 会员权益页 -->
+  <view class="card2 member-bar" wx:if="{{memberText}}" bindtap="goPricing">
+    <view class="cell">
+      <text class="lbl">{{memberText}}</text>
+      <text class="val muted">›</text>
+    </view>
+    <view class="muted member-sub">{{memberSub}}</view>
+  </view>
+
   <view class="card2">
     <view class="cell" bindtap="goOrders">
       <text class="lbl">{{t.ordersEntry}}</text>

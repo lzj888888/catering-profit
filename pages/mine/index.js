@@ -39,6 +39,8 @@ Page({
       ordersEntry: TERMS.exp.ordersEntry,
       goPricingEntry: TERMS.exp.goPricingEntry,
       serviceEntry: TERMS.exp.serviceEntry,
+      memberFree: TERMS.exp.memberFree,
+      memberMore: TERMS.exp.memberMore,
       guideEntry: TERMS.exp.guideEntry,
       guideBody: TERMS.exp.guideBody,
       guideOk: TERMS.exp.guideOk,
@@ -73,6 +75,27 @@ Page({
       avatarUrl: wx.getStorageSync('user_avatar') || '',
       nickname: wx.getStorageSync('user_nickname') || '',
     });
+    this.loadMember();
+  },
+
+  // 🔴 R932：会员状态条（免费版｜能记账、看参考利润和保本点 → 会员多拿 3 类分析；会员版｜有效期至…）
+  //   失败静默（不拿权益接口错误打扰「我的」页其它入口）。
+  async loadMember() {
+    try {
+      const ent = await require('../../utils/entitlement.js').fetchEntitlement();
+      const active = !!(ent && ent.is_active);
+      let memberText = TERMS.exp.memberFree;
+      let memberSub = TERMS.exp.memberMore;
+      if (active) {
+        const d = new Date(Number(ent.expire_at) || 0);
+        const ds = (d.getTime() > 0)
+          ? (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))
+          : '';
+        memberText = String(TERMS.exp.memberVip || '').replace('{date}', ds);
+        memberSub = TERMS.exp.memberVipSub;
+      }
+      this.setData({ memberActive: active, memberText, memberSub });
+    } catch (e) { /* 静默：状态条缺省不显示 */ }
   },
 
   // G5：头像选择（新能力 chooseAvatar，不用 getUserProfile）
@@ -103,8 +126,8 @@ Page({
   //   已付费用户在「我的」里根本找不到自己的有效期与续费入口（提醒条只在快到期才出现）。
   goOrders() { wx.navigateTo({ url: '/subpkg/tools/pay/orders' }); },
 
-  // 🔴 R927g：收费说明页入口（规则提前明示）
-  goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
+  // 🔴 R932：统一「会员权益」页入口（权益清单 + 套餐 + 在线收银台；不再走私域客服开通）
+  goPricing() { wx.navigateTo({ url: '/pages/plans/index' }); },
 
   // R193：使用指引 —— 新用户打开就是四张卡，M1 要填 40+ 字段，没有"第一次怎么用"。
   // 🔴 showModal confirmText ≤4 字符（文案已按此约束给「知道了」）。

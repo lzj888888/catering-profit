@@ -35,3 +35,4 @@
 /* 🔴 R858：颜色/字号交给全局 .muted（#6B6157 / 28rpx，对比度达标）；
    这里只补内边距。此前写 #8a8a8a 被 check_text_contrast 判低对比（3.4:1 < 4.5:1）。 */
 .id-hint { padding: 0 28rpx 22rpx; line-height: 1.5; }
+.member-sub { padding: 0 28rpx 20rpx; line-height: 1.5; }
