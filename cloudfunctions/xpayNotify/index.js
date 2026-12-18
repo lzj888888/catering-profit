@@ -216,6 +216,147 @@ function normalizePushEvent(ev) {
 const PUSH_OK = JSON.stringify({ ErrCode: 0, ErrMsg: 'ok', errcode: 0, errmsg: 'ok' });
 const PUSH_FAIL = JSON.stringify({ ErrCode: -1, ErrMsg: 'verify_failed', errcode: -1, errmsg: 'verify_failed' });
 
+// ===== 🔴 R929h（窗口1）：平台退款通知 xpay_refund_notify → 自动按单收回权益 =====
+// 报文（消息推送 JSON/XML 明文，签名已在上层校验）：Event='xpay_refund_notify'、MchOrderId(=我方 order_no)、
+//   WxOrderId、WxRefundId、MchRefundId、RefundFee(分)、RetCode(0=成功)、RetMsg、RefundSuccTimestamp…
+// 口径与 adminRefundMark「权收数据留」一致：数据不删，只标记 + 按单回收；重复通知幂等。
+//   · RetCode≠0：只记审计并签收，不回收；
+//   · 订单已 refunded：直接成功（幂等）；
+//   · 单次额度单：已用（used_order_nos 含本单）→ 收回该单报告（revoked=true）；未用 → 原子扣回 1 次并移出 order_nos；
+//   · 订阅单：按该店剩余未退款有效订单重算 expire_at（R927j 同口径）。
+async function revokeReportsByOrder(key, orderNo, now) {
+  if (!key || !orderNo) return 0;
+  const r = await db.collection('shop_diagnosis_report')
+    .where({ shop_id: key, order_no: orderNo })
+    .update({ data: { revoked: true, revoked_at: now, revoke_reason: 'refund' } });
+  return (r && (r.stats ? r.stats.updated : r.updated)) || 0;
+}
+
+async function handleRefundNotify(p) {
+  const now = nowUtc();
+  const orderNo = String(p.MchOrderId || p.mch_order_id || p.OutTradeNo || '').trim();
+  const retCode = p.RetCode != null ? Number(p.RetCode) : 0;
+  const refundFee = Number(p.RefundFee != null ? p.RefundFee : 0) || 0;
+  const base = { operator_type: 'system', operator_id: '', shop_id: '', remark: '虚拟支付平台退款通知自动回收' };
+  const audit = (action, before, after) => db.collection('audit_log').add({
+    data: Object.assign({ action, before_data: before, after_data: after, created_at: now }, base),
+  }).catch(() => {});
+
+  if (!orderNo) { await audit('XPAY_REFUND_NO_ORDER', null, { keys: Object.keys(p) }); return true; }
+  if (retCode !== 0) {
+    await audit('XPAY_REFUND_NOT_SUCCESS', null, { order_no: orderNo, ret_code: retCode, ret_msg: p.RetMsg || '', refund_fee: refundFee });
+    return true;
+  }
+  const r = await db.collection('shop_payment_flow').where({ order_no: orderNo }).limit(1).get();
+  const order = r && r.data && r.data[0];
+  if (!order) { await audit('XPAY_REFUND_ORDER_NOT_FOUND', null, { order_no: orderNo, refund_fee: refundFee }); return true; }
+
+  const st = String(order.status || '').toLowerCase();
+  if (st === 'refunded') return true; // 幂等：重复通知直接成功
+
+  const userId = order.user_id || '';
+  const key = order.shop_id || userId;
+  const orderNoDoc = order.order_no || orderNo;
+
+  // 判是否单次额度单：订单快照 grant_kind==='credit' 或 套餐配置 grants==='diag_credit'
+  let planDoc = null;
+  try {
+    if (order.plan_id) {
+      const pr = await db.collection('subscription_plan').where({ plan_id: order.plan_id }).limit(1).get();
+      planDoc = (pr && pr.data && pr.data[0]) || null;
+    }
+  } catch (e) { planDoc = null; }
+  const isCreditOrder = (order.grant_kind === 'credit') || !!(planDoc && planDoc.grants === 'diag_credit');
+
+  let creditReclaimed = 0; let creditUsed = false; let creditsAfter = null; let revokedReports = 0;
+  if (isCreditOrder && key) {
+    let c = null;
+    const cr = await db.collection('shop_diagnosis_credit').where({ shop_id: key }).limit(1).get();
+    c = (cr && cr.data && cr.data[0]) || null;
+    if (!c) {
+      const lr = await db.collection('shop_diagnosis_credit').where({ user_id: key }).limit(1).get();
+      c = (lr && lr.data && lr.data[0]) || null;
+    }
+    if (c) {
+      const left = Math.max(0, Number(c.credits_left || 0));
+      const usedArr = Array.isArray(c.used_order_nos) ? c.used_order_nos : [];
+      const usedByThis = usedArr.indexOf(orderNoDoc) >= 0;
+      if (!usedByThis && left >= 1) {
+        const ur = await db.collection('shop_diagnosis_credit')
+          .where({ _id: c._id, credits_left: _.gte(1) })
+          .update({ data: { credits_left: _.inc(-1), order_nos: _.pull(orderNoDoc), updated_at: now } });
+        const upd = (ur && (ur.stats ? ur.stats.updated : ur.updated)) || 0;
+        if (upd > 0) { creditReclaimed = 1; creditsAfter = left - 1; }
+        else {
+          // 并发被消费/抢扣失败 ⇒ 按已用处理：收回报告
+          creditUsed = true; creditsAfter = 0;
+          revokedReports = await revokeReportsByOrder(key, orderNoDoc, now);
+        }
+      } else {
+        creditUsed = true; creditsAfter = usedByThis ? left : 0;
+        revokedReports = await revokeReportsByOrder(key, orderNoDoc, now);
+      }
+    }
+  }
+
+  // 订阅单：按该店剩余未退款有效订单重算 expire_at（R927j 同口径）
+  let newExpireAt = null;
+  if (!isCreditOrder && key) {
+    let ent = null;
+    const er = await db.collection('shop_entitlement').where({ shop_id: key }).limit(1).get();
+    ent = (er && er.data && er.data[0]) || null;
+    if (!ent) {
+      const lr2 = await db.collection('shop_entitlement').where({ user_id: key }).limit(1).get();
+      ent = (lr2 && lr2.data && lr2.data[0]) || null;
+    }
+    if (ent) {
+      const pr2 = await db.collection('shop_payment_flow').where({ shop_id: order.shop_id || key, is_deleted: false }).limit(200).get();
+      const paid = (pr2 && pr2.data) || [];
+      const others = paid.filter((o) => (o.order_no || o._id) !== orderNoDoc
+        && o.status !== 'refunded' && o.status !== 'pending' && o.status !== 'PENDING');
+      const daysCache = {};
+      for (const o of others) {
+        if (!(o.plan_id in daysCache)) {
+          try {
+            const plr = await db.collection('subscription_plan').where({ plan_id: o.plan_id }).limit(1).get();
+            const pl = plr && plr.data && plr.data[0];
+            daysCache[o.plan_id] = pl ? (Number(pl.days) || 0) : 0;
+          } catch (e) { daysCache[o.plan_id] = 0; }
+        }
+      }
+      const DAY = 24 * 3600 * 1000;
+      const sorted = others.slice().sort((a, b) => (Number(a.paid_at) || 0) - (Number(b.paid_at) || 0));
+      let t = Number(now) || Date.now();
+      for (const o of sorted) {
+        const d = Number(daysCache[o.plan_id] || 0);
+        if (!(d > 0)) continue;
+        const pa = Number(o.paid_at) || 0;
+        if (pa > t) t = pa;
+        t += d * DAY;
+      }
+      newExpireAt = t;
+      await db.collection('shop_entitlement').doc(ent._id).update({ data: { expire_at: newExpireAt, updated_at: now } });
+    }
+  }
+
+  // 订单置 refunded（不删）+ 写 order_refund + 审计
+  await db.collection('shop_payment_flow').doc(order._id).update({
+    data: { status: 'refunded', refunded_at: now, updated_at: now },
+  });
+  await db.collection('order_refund').add({ data: {
+    order_id: orderNoDoc, user_id: userId, shop_id: order.shop_id || '',
+    amount: refundFee || Number(order.amount_fen) || 0, refund_at: now,
+    reason: 'platform_refund_notify', operator: 'system', created_at: now,
+  } }).catch(() => {});
+  await audit('XPAY_REFUND', { order_no: orderNoDoc, status: order.status }, {
+    order_no: orderNoDoc, status: 'refunded', refund_fee: refundFee,
+    wx_refund_id: p.WxRefundId || '', mch_refund_id: p.MchRefundId || '',
+    credit_reclaimed: creditReclaimed, credit_used: creditUsed, credits_left_after: creditsAfter,
+    revoked_reports: revokedReports, expire_at_after_refund: newExpireAt,
+  });
+  return true;
+}
+
 exports.main = async (event) => {
   // 🔴 R929b：HTTP 网关（消息推送）入口
   if (event && event.httpMethod) {
@@ -227,6 +368,21 @@ exports.main = async (event) => {
     // 🔴 R929g（窗口1）：非发货类推送（如平台退款通知 xpay_refund_notify）——验签已过，但报文没有 OutTradeNo，
     //   旧逻辑会走 validateInput 失败返回 verify_failed ⇒ 微信持续重试。这里记审计后直接应答成功签收；
     //   权益回收仍走管理后台 adminRefundMark（权收数据留），不在此处自动改权益。
+    const evType = String(parsed.Event || parsed.event || '');
+    if (evType === 'xpay_refund_notify' || /refund/i.test(evType)) {
+      // 🔴 R929h：平台退款通知 → 按单自动收回（幂等；异常向外抛 → 回 PUSH_FAIL 让微信重试）
+      try {
+        await handleRefundNotify(parsed);
+        return PUSH_OK;
+      } catch (e) {
+        await db.collection('audit_log').add({ data: {
+          action: 'XPAY_REFUND_ERROR', operator_type: 'system', operator_id: '', shop_id: '',
+          before_data: null, after_data: { order_no: String(parsed.MchOrderId || ''), err: String((e && e.message) || e) },
+          remark: '虚拟支付退款通知处理异常', created_at: nowUtc(),
+        } }).catch(() => {});
+        return PUSH_FAIL;
+      }
+    }
     const hasOutTradeNo = !!(parsed.OutTradeNo || parsed.out_trade_no || parsed.outTradeNo);
     if (!hasOutTradeNo) {
       await db.collection('audit_log').add({ data: {
@@ -347,4 +503,4 @@ exports.setVerifier = setVerifier;
 exports.grantExpireAtomic = grantExpireAtomic;
 exports.ERROR_CODES = ERROR_CODES;
 // R929b：消息推送 HTTP 适配内部函数（仅供守卫/自测，不参与云端调用面）
-exports._internal = { verifyMsgPushSig, parseXml, parsePushBody, normalizePushEvent };
+exports._internal = { verifyMsgPushSig, parseXml, parsePushBody, normalizePushEvent, handleRefundNotify };
