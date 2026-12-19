@@ -148,7 +148,10 @@ function cellValue(v) {
  */
 async function xlsxSheetsBase64(sheets) {
   const ExcelJS = loadExcelJS();
-  if (!ExcelJS) return '';
+  // 🔴 R935（真机 2026-12-19「导出月度报表→系统异常」）：exceljs 在云端运行时可能加载失败/序列化抛错，
+  //   旧实现静默返回 '' ⇒ 统一映射成「系统异常」看不出原因。现改为：exceljs 不可用或失败时
+  //   自动降级用 SheetJS(xlsx) 写多表（同依赖清单内、R924 前一直在云端用过的通路），不丢功能。
+  if (!ExcelJS) return sheetsToSheetJSBase64(sheets);
   // 🔴 R924：**空 sheets 必须返回空串**（契约见守卫 E2b）。
   //   实测：exceljs 对 0 工作表会**正常生成一个空工作簿**（而 SheetJS 是抛异常被 try 兜成 ''）。
   //   若不显式拦住 ⇒ 老板会拿到一个打不开的 .xlsx，而界面显示"导出成功"—— 比报错更坏。
@@ -277,6 +280,50 @@ async function xlsxSheetsBase64(sheets) {
     return Buffer.from(buf).toString('base64');
   } catch (e) {
     console.error('[exportData] xlsx 序列化失败：' + ((e && e.message) || e));
+    const fb = sheetsToSheetJSBase64(sheets);
+    return fb;
+  }
+}
+
+/**
+ * R935：SheetJS 兜底写多表（exceljs 不可用/抛错时用）。只保内容与基本列宽/合并 —— 模板版式可后补。
+ * @param {Array} sheets 同 xlsxSheetsBase64 的 sheets 结构
+ */
+function sheetsToSheetJSBase64(sheets) {
+  const XLSX = loadXlsx();
+  if (!XLSX) return '';
+  if (!Array.isArray(sheets) || !sheets.length) return '';
+  try {
+    const wb = XLSX.utils.book_new();
+    const used = { SheetNames: [] };
+    (sheets || []).forEach((s) => {
+      const name = uniqueSheetName(used, s && s.name);
+      used.SheetNames.push(name);
+      const aoa = (s.headerInRows ? [] : [s.header]).concat(s.rows || []);
+      const ws = XLSX.utils.aoa_to_sheet(aoa.map((r) => (r || []).map((v) => {
+        if (typeof v === 'number' && isFinite(v)) return v;
+        if (typeof v === 'boolean') return v;
+        return String(v == null ? '' : v);
+      })));
+      if (Array.isArray(s.widths) && s.widths.length) {
+        ws['!cols'] = s.widths.map((w) => ({ wch: Number(w) > 0 ? Number(w) : DEFAULT_WIDTH }));
+      }
+      if (Array.isArray(s.merges) && s.merges.length) {
+        const ms = [];
+        s.merges.forEach((m) => {
+          if (!Array.isArray(m) || m.length !== 4) return;
+          const r1 = Number(m[0]); const c1 = Number(m[1]); const r2 = Number(m[2]); const c2 = Number(m[3]);
+          if (r1 >= 0 && r2 >= r1 && c1 >= 0 && c2 >= c1) ms.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+        });
+        if (ms.length) ws['!merges'] = ms;
+      }
+      XLSX.utils.book_append_sheet(wb, ws, name);
+    });
+    if (!wb.SheetNames || !wb.SheetNames.length) return '';
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    return Buffer.from(buf).toString('base64');
+  } catch (e) {
+    console.error('[exportData] SheetJS 兜底序列化失败：' + ((e && e.message) || e));
     return '';
   }
 }
@@ -994,6 +1041,6 @@ exports.xlsxBase64 = xlsxBase64;
 // 🔴 R922：暴露给守卫直调（判"CSV 注入是否真被拦住"，不靠读代码猜）
 exports.csvGuardCell = csvGuardCell;
 exports.xlsxSheetsBase64 = xlsxSheetsBase64;
-exports.xlsxSheetsBase64 = xlsxSheetsBase64;
+exports.sheetsToSheetJSBase64 = sheetsToSheetJSBase64;
 exports.yuan = yuan;
 exports.buildMonthlySheets = buildMonthlySheets;

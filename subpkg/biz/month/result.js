@@ -221,6 +221,8 @@ Page({
       exportBtn: TERMS.exportBtn.m1Report,
       aiPackBtn: TERMS.exportBtn.aiPackBtn,
       aiPackHint: TERMS.exportBtn.aiPackHint,
+      aiPackHelpTitle: TERMS.exportBtn.aiPackHelpTitle,
+      aiPackHelpItems: TERMS.exportBtn.aiPackHelpItems,
       aiPackCopied: TERMS.exportBtn.aiPackCopied,
       aiPackLoading: TERMS.exportBtn.aiPackLoading,
       exportIng: TERMS.exp.exportIng,
@@ -761,6 +763,11 @@ Page({
   //   原来这块水面线是独立第 7 张卡，老板看到利润想知道"凭什么"要往下滚 6 张卡 ⇒ 收进利润卡。
   onToggleProfitCalc() {
     this.setData({ profitCalcOpen: !this.data.profitCalcOpen });
+  },
+
+  // 🔴 R935：诊断包说明（默认收起；点开列出 免费版/会员版 包里差异 —— 店主 2026-12-19 问）
+  onTogglePackHelp() {
+    this.setData({ packHelpOpen: !this.data.packHelpOpen });
   },
 
   // 🔴 R579 / #108：说明卡开合（与 profitCalcOpen 同款：默认收起，点开原地展开）

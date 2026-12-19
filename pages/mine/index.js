@@ -8,6 +8,7 @@ const loading = require('../../utils/loading.js');
 const { TERMS } = require('../../miniprogram/i18n/terms.js');
 const shopGuard = require('../../utils/shopGuard.js');
 const exportFile = require('../../utils/exportFile.js');   // R723：注销前清理导出件
+const { PAYWALL_ENABLED } = require('../../utils/featureFlags.js');
 
 Page({
   data: {
@@ -85,14 +86,17 @@ Page({
       const ent = await require('../../utils/entitlement.js').fetchEntitlement();
       const active = !!(ent && ent.is_active);
       let memberText = TERMS.exp.memberFree;
-      let memberSub = TERMS.exp.memberMore;
+      // 🔴 R935（店主 2026-12-19）：副文案要露出「怎么开通 / 怎么续费」——
+      //   · 开墙时：免费 ⇒「去开通会员 ›」；会员 ⇒「续费 / 会员权益 ›」
+      //   · 免费期（提审/关售卖）：不提开通，免费 ⇒「会员多拿 3 类分析 ›」；会员 ⇒「到期不扣费，数据不清空 ›」
+      let memberSub = PAYWALL_ENABLED ? TERMS.exp.memberOpen : TERMS.exp.memberMore;
       if (active) {
         const d = new Date(Number(ent.expire_at) || 0);
         const ds = (d.getTime() > 0)
           ? (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))
           : '';
         memberText = String(TERMS.exp.memberVip || '').replace('{date}', ds);
-        memberSub = TERMS.exp.memberVipSub;
+        memberSub = PAYWALL_ENABLED ? TERMS.exp.memberRenew : TERMS.exp.memberVipSub;
       }
       this.setData({ memberActive: active, memberText, memberSub });
     } catch (e) { /* 静默：状态条缺省不显示 */ }

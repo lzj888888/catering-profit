@@ -447,6 +447,13 @@
   <button class="btn ghost" bindtap="onExport">{{t.exportBtn}}</button>
   <!-- R464：诊断包 = 给 AI 读的事实包（不是报表），与导出分开、不占付费墙 -->
   <button class="btn ghost" bindtap="onCopyPack">{{t.aiPackBtn}}</button>
+  <!-- 🔴 R935：诊断包说明（默认收起，点开看免费版/会员版包里有什么不同） -->
+  <view class="cell be-more-head" bindtap="onTogglePackHelp">
+    <text class="lbl">{{t.aiPackHelpTitle}} {{packHelpOpen ? '▴' : '▾'}}</text>
+  </view>
+  <block wx:if="{{packHelpOpen}}">
+    <view class="muted" wx:for="{{t.aiPackHelpItems}}" wx:key="*this">{{item}}</view>
+  </block>
   <view class="ind-note">{{t.aiPackHint}}</view>
   <!-- R265：用户反馈「点了导出只看到『导出完成』，不知道什么格式、去哪看」⇒ 常驻一行说明 -->
   <view class="ind-note">{{t.exportHint}}</view>

@@ -400,9 +400,10 @@ exports.main = async (event) => {
     result: {
       income_total_fen: result.incomeTotalFen,
       expense_total_fen: result.expenseTotalFen,
-      material_cost_fen: result.materialCostFen,
-      gross_profit_fen: result.grossProfitFen,
-      gross_margin_pct: result.grossMarginRatePctDisplay,
+      // 🔴 R935：真实口径（食材消耗/毛利额/毛利率）同属会员判定 ⇒ 未解锁置 null（诊断包/分享不得带出）
+      material_cost_fen: realProfitUnlocked ? result.materialCostFen : null,
+      gross_profit_fen: realProfitUnlocked ? result.grossProfitFen : null,
+      gross_margin_pct: realProfitUnlocked ? result.grossMarginRatePctDisplay : null,
       operation_ref_profit_fen: result.operationRefProfitFen,
       // R927g 字段白名单：未付费不下发真实利润 / 差异 / 真实消耗 / 摊销额（全置 null，不是打码假数）
       total_factor_real_profit_fen: realProfitUnlocked ? result.totalFactorRealProfitFen : null,
