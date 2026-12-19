@@ -33,7 +33,7 @@ module.exports = {
   ENV_MAP: {
     dev: 'cloud1-d4gphpoxy337f2a25', // 真实 dev 环境 ID（A 号「餐饮店算」；微信侧免费环境，2026-09-14 定）
     prod: 'cater-prod-d8ghfpb540d516bed', // 真实 prod 环境 ID（B 号「餐饮智算」，2026-12-03 建）
-    btest: 'cater-test-xxxxxxxx', // B 号测试环境：待李老师在 B 号控制台新建后填真实 ID（R928e 终裁）
+    btest: 'env-d5gx0ahbp7b6c5244', // B 号测试环境：2026-12-19 李老师在 B 号控制台新建（个人版，名 cater-test）
   },
 
   // 本地/无 wx 环境（node 守卫、单测）的兜底激活环境；小程序端运行时以 ROUTE_BY_VERSION 为准。
