@@ -10,7 +10,7 @@ const entitle = require('../../../utils/entitlement.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 const { isIOS } = require('../../../utils/platform.js');
 const { PAYWALL_ENABLED } = require('../../../utils/featureFlags.js');
-const { showNotOpen } = require('../../../utils/paywall.js');
+const { showNotOpen, openService } = require('../../../utils/paywall.js');
 
 Page({
   data: {
@@ -35,6 +35,8 @@ Page({
       //    contactService 仅留给 onRenew 的 modal（check_pay_orders_stub C-④ 钉死，勿动）。
       serviceEntry: TERMS.exp.serviceEntry,
       feedback: TERMS.exp.feedback,
+      refundApply: TERMS.pay.refundApplyBtn,
+      refundRules: TERMS.pay.refundRulesLink,
       thinkAgain: TERMS.buttons.thinkAgain,
       cur: '¥',
       loading: TERMS.ui.loading,
@@ -61,15 +63,25 @@ Page({
       const expireText = ent.expire_at > 0 ? entitle.beijingDate(ent.expire_at) : '';
       // 2) 订单列表
       const d = await api.call('payOrderList', {});
-      const orders = (d.list || []).map((o) => ({
-        order_no: o.order_no,
-        plan_name: o.plan_name || '',
-        amount: api.fenToYuan(o.amount_fen, 2),
-        channel: o.channel || '',
-        status_text: this.statusText(o.status),
-        status: o.status,
-        paid_at: o.paid_at ? this.fmtTime(o.paid_at) : '—',
-      }));
+      const nowMs = Date.now();
+      const orders = (d.list || []).map((o) => {
+        const st = String(o.status || '').toLowerCase();
+        const paidMs = Number(o.paid_at) || 0;
+        // 🔴 R938：可申请退款 = 已支付(paid/delivered) + 支付后 7 天内 + 未申请/未退款
+        const canRefund = (st === 'paid' || st === 'delivered') && paidMs > 0
+          && (nowMs - paidMs) <= 7 * 86400000
+          && !(o.refund_apply_status === 'pending');
+        return {
+          order_no: o.order_no,
+          plan_name: o.plan_name || '',
+          amount: api.fenToYuan(o.amount_fen, 2),
+          channel: o.channel || '',
+          status_text: this.statusText(o.status),
+          status: o.status,
+          paid_at: o.paid_at ? this.fmtTime(o.paid_at) : '—',
+          can_refund: canRefund,
+        };
+      });
       this.setData({
         orders,
         expireText,
@@ -129,13 +141,55 @@ Page({
     } catch (e) { api.toastError(e); }
   },
 
-  // 售后兜底：客服会话拉不起（后台未绑定/基础库过低）时走官方意见反馈
+  // 🔴 R938：联系客服 = 客服微信号（openService 统一：有微信号弹复制卡，无则回退原生会话）
+  onService() { openService(); },
+
+  // 🔴 R938：申请退款（订单页按钮）→ 弹规则+确认 → applyRefund 落库（管理员后台发起退款→自动回收）
+  onRefund(e) {
+    const no = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.no;
+    if (!no) return;
+    wx.showModal({
+      title: TERMS.pay.refundApplyTitle,
+      content: TERMS.pay.refundNotice + '\n\n' + TERMS.pay.refundApplyBody,
+      cancelText: TERMS.buttons.thinkAgain,
+      confirmText: TERMS.pay.refundApplyBtn,
+      confirmColor: '#1e3a5f',
+      success: (r) => {
+        if (!r.confirm) return;
+        api.call('applyRefund', { order_no: no }).then(() => {
+          wx.showToast({ title: TERMS.pay.refundApplyDone, icon: 'none', duration: 2500 });
+          this.load();
+        }).catch((err) => api.toastError(err));
+      },
+    });
+  },
+
+  // 🔴 R938：退款规则入口（订单页常显）
+  goRefundRules() {
+    wx.showModal({
+      title: TERMS.pay.refundTitle, content: TERMS.pay.refundNotice, showCancel: false,
+      confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f',
+    });
+  },
+
+  // 🔴 R938：意见反馈落库（弹窗输入 → submitFeedback → 回执）
   onFeedback() {
-    if (wx.openFeedback) {
-      wx.openFeedback({});
-    } else {
-      wx.showToast({ title: TERMS.exp.feedbackHint, icon: 'none' });
-    }
+    wx.showModal({
+      title: TERMS.exp.feedbackTitle,
+      editable: true,
+      placeholderText: TERMS.exp.feedbackPlaceholder,
+      cancelText: TERMS.buttons.cancel,
+      confirmText: TERMS.buttons.submit,
+      confirmColor: '#1e3a5f',
+      success: (r) => {
+        if (!r.confirm) return;
+        const content = String(r.content || '').trim();
+        if (content.length < 2) { wx.showToast({ title: TERMS.exp.feedbackPlaceholder, icon: 'none' }); return; }
+        api.call('submitFeedback', { content, page: 'orders', at: Date.now() }).then(() => {
+          wx.showToast({ title: TERMS.exp.feedbackDone, icon: 'none' });
+        }).catch((err) => api.toastError(err));
+      },
+    });
   },
 
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },

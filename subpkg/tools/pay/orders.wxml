@@ -5,6 +5,10 @@
       <text class="lbl">{{t.expireInfo}}</text>
       <text class="val">{{expireText}}</text>
     </view>
+    <view class="cell" bindtap="goRefundRules">
+      <text class="lbl">{{t.refundRules}}</text>
+      <text class="val muted">›</text>
+    </view>
     <button class="btn ghost btn-block" wx:if="{{showRenew}}" bindtap="onRenew">{{t.renew}}</button>
   </view>
 
@@ -34,6 +38,8 @@
       <text class="lbl">{{t.paidAt}}</text>
       <text class="val muted">{{item.paid_at}}</text>
     </view>
+    <!-- 🔴 R938：7 天内已支付订单 → 申请退款 -->
+    <button class="btn ghost btn-block" wx:if="{{item.can_refund}}" bindtap="onRefund" data-no="{{item.order_no}}">{{t.refundApply}}</button>
   </view>
 
   <!-- 🔴 R853：失败态与空态分开 —— 网络失败时不能说「还没有订单」 -->
@@ -44,10 +50,10 @@
        🔴 open-type=contact 只能挂 <button>；照 R193 透明覆盖层写法，视觉等同普通 cell。
        后台未绑定客服人员时会话拉不起 ⇒ 旁边保留「意见反馈」兜底（t.feedback）。 -->
   <view class="card2 aftersale-card">
-    <view class="cell service-cell">
+    <!-- 🔴 R938：统一走 onService（客服微信号可复制；未配则回退原生客服会话） -->
+    <view class="cell service-cell" bindtap="onService">
       <text class="lbl">{{t.serviceEntry}}</text>
       <text class="val muted">›</text>
-      <button class="cell-btn-cover" open-type="contact" session-from="orders"></button>
     </view>
     <view class="cell" bindtap="onFeedback">
       <text class="lbl">{{t.feedback}}</text>

@@ -158,6 +158,7 @@ const TERMS = {
     addCostCard: '+ 新增', // M3，免费张数由配置下发（plan_free.limits），超限触发 paywall.saveLimit
     // R191 改名：原名「+ 新增菜品」概括不了套餐（卡类型选「套餐」后建的也是卡）⇒ 去掉品类限定词。
     save: '保存',
+    submit: '提交',
     calc: '算一算', // 不叫"计算盈利"
     // 🔴 R723（R721 台账 R2-3）：原来叫「导出 / 打印」，实际只产 xlsx、全页没有打印能力
     //   ⇒ 老板以为能出纸质成本卡。点名格式，不提打印。
@@ -4741,6 +4742,12 @@ const TERMS = {
     // 🔴 三句话必须一次说完：退的条件、不退的条件、不退的原因。少一句就会出现"买完才知道不能退"。
     refundTitle: '退款说明',
     refundNotice: '7 天内且未使用（未导出报表、未生成深度诊断报告）可全额退；一旦导出或生成报告，按虚拟商品规则不退；重复扣款、系统故障、付款未到账，无条件全额退。',
+    // 🔴 R938：订单页「申请退款」按钮 + 退款规则入口
+    refundApplyBtn: '申请退款',
+    refundApplyTitle: '申请退款',
+    refundApplyBody: '提交后 1-2 个工作日内原路退回；已使用会员权益的部分按上方规则处理。',
+    refundApplyDone: '已提交，1-2 个工作日内原路退回',
+    refundRulesLink: '退款规则 ›',
     refundShort: '虚拟商品，用过后不退',
     // 判定结论 → 客服/用户话术（键 = refundPolicy.CODES 的 code，后端只回码、不回中文）
     // 🔴 R851：原文「已全额原路退回」是虚标 —— 全仓零退款 API，adminRefundMark 只回退权益+记账。
@@ -4925,6 +4932,11 @@ const TERMS = {
     memberMore: '会员多拿 3 类分析 ›',
     memberOpen: '去开通会员 ›',
     memberRenew: '续费 / 会员权益 ›',
+    memberExpiring: '{days} 天后到期 · 续费 ›',
+    memberExpiringFree: '{days} 天后到期',
+    feedbackTitle: '意见反馈',
+    feedbackPlaceholder: '请写遇到的问题或建议（5–500 字）',
+    feedbackDone: '已收到，谢谢你的反馈',
     memberVip: '会员版 · 有效期至 {date}',
     memberVipSub: '到期不扣费，数据不清空 ›',
     goPricingEntry: '收费说明',

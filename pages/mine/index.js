@@ -97,6 +97,12 @@ Page({
           : '';
         memberText = String(TERMS.exp.memberVip || '').replace('{date}', ds);
         memberSub = PAYWALL_ENABLED ? TERMS.exp.memberRenew : TERMS.exp.memberVipSub;
+        // 🔴 R938：临期（≤7 天）提醒 —— 我的页状态条副文案直接说「X 天后到期」
+        const dl = Number(ent.days_left);
+        if (dl >= 0 && dl <= 7) {
+          const tpl = PAYWALL_ENABLED ? TERMS.exp.memberExpiring : TERMS.exp.memberExpiringFree;
+          memberSub = String(tpl || '').replace('{days}', String(dl));
+        }
       }
       this.setData({ memberActive: active, memberText, memberSub });
     } catch (e) { /* 静默：状态条缺省不显示 */ }
@@ -149,13 +155,24 @@ Page({
     }
   },
 
-  // C1：意见反馈（AD-16 客服入口）
+  // 🔴 R938：意见反馈落库（弹窗输入 → submitFeedback → 回执；不再只弹一句提示）
   onFeedback() {
-    if (wx.openFeedback) {
-      wx.openFeedback({});
-    } else {
-      wx.showToast({ title: TERMS.exp.feedbackHint, icon: 'none' });
-    }
+    wx.showModal({
+      title: TERMS.exp.feedbackTitle,
+      editable: true,
+      placeholderText: TERMS.exp.feedbackPlaceholder,
+      cancelText: TERMS.buttons.cancel,
+      confirmText: TERMS.buttons.submit,
+      confirmColor: '#1e3a5f',
+      success: (r) => {
+        if (!r.confirm) return;
+        const content = String(r.content || '').trim();
+        if (content.length < 2) { wx.showToast({ title: TERMS.exp.feedbackPlaceholder, icon: 'none' }); return; }
+        api.call('submitFeedback', { content, page: 'mine', at: Date.now() }).then(() => {
+          wx.showToast({ title: TERMS.exp.feedbackDone, icon: 'none' });
+        }).catch((err) => api.toastError(err));
+      },
+    });
   },
 
   // R193：我的订阅 / 订单 —— 此前 pay/orders 只能从「到期提醒条 / 月列表 / 成本卡列表」进，
