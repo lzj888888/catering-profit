@@ -141,7 +141,9 @@
   // S2：命中数下限 —— 若支付动作改名/被删导致零命中，说明守卫已空跑（静默失效）⇒ 判红。
   //     ⚠️ 下限取 2 = 本轮实测的两个真实入口（utils/paywall.js 下单 + subpkg/tools/pay/orders.js 续费）；
   //        新增入口只会让数字变大，**不会**让本条失去意义（它是下限，不是相等）。
-  check('S2 支付入口命中数 ≥ 2（防支付动作改名/被删导致守卫空跑）', hitFiles.length >= 2,
+  // 🔴 R933：下限改 1 —— 收银台收敛为唯一入口 pages/plans/index.js（paywall.onConfirm 与 orders.onRenew
+  //        改为跳「会员权益」页，不再在各自文件里直接调支付 SDK）；新增入口只会让数字变大。
+  check('S2 支付入口命中数 ≥ 1（防支付动作改名/被删导致守卫空跑；R933 收银台已单一入口）', hitFiles.length >= 1,
     '实测命中 ' + hitFiles.length + ' 个文件：' + hitFiles.map((x) => x.rel).join(' , '));
 
   console.log('\n===== P1 · 支付入口须做 iOS 过滤 =====');

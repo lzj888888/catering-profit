@@ -119,6 +119,7 @@ global.wx = {
   showToast: (o) => { seen.toasts = (seen.toasts || []).concat([o]); },
   showModal: (o) => { seen.modals = (seen.modals || []).concat([o]); },
   stopPullDownRefresh: () => { seen.stopped = true; },
+  navigateTo: (o) => { seen.navs = (seen.navs || []).concat([o && o.url]); },
 };
 
 // 一组订单样本：覆盖三种状态 + 有/无支付时间
@@ -244,25 +245,25 @@ const ORDERS = [
     'modal=' + mIos.title + ' payRenew=' + callsIos.length);
 
   await renew(true, false);
-  const rn = (seen.calls || []).filter((c) => c.name === 'payRenew')[0];
-  check('C-③ 开关开 + 非 iOS ⇒ 真调 payRenew，载荷带 plan_id / channel / 幂等键',
-    !!rn && rn.params.plan_id === 'plan_basic_month' && rn.params.channel === 'wechat'
-    && /^rn_/.test(rn.params.client_request_id),
-    rn ? JSON.stringify(rn.params) : '未调用');
+  const rnCalls = (seen.calls || []).filter((c) => c.name === 'payRenew');
+  const navC = (seen.navs || [])[0] || '';
+  check('C-③ 🔴 R933 开关开 + 非 iOS ⇒ 跳「会员权益」页在线开通（不再调只建 pending 单的 payRenew）',
+    navC === '/pages/plans/index' && rnCalls.length === 0,
+    'nav=' + navC + ' payRenew=' + rnCalls.length);
 
-  const modalCs = (seen.modals || [])[0] || {};
-  check('C-④ enable_real_payment=false ⇒ 弹「联系客服开通」（私域阶段不假装能付）',
-    modalCs.title === TERMS.pay.contactService && modalCs.content === TERMS.pay.contactServiceHint,
-    'modal=' + modalCs.title);
+  const modalCs = (seen.modals || []).filter((m) => m && m.title === TERMS.pay.contactService)[0] || null;
+  check('C-④ 🔴 R933 私域客服死路已删：不再弹「联系客服开通」',
+    modalCs === null, 'contactServiceModal=' + (modalCs ? modalCs.title : 'none'));
 
   await renew(true, false, { enable_real_payment: true });
-  check('C-⑤ enable_real_payment=true ⇒ 不弹客服窗（不误导）',
+  check('C-⑤ 走权益页后无多余弹窗（不误导）',
     (seen.modals || []).length === 0, 'modals=' + (seen.modals || []).length);
 
-  let cErr = null;
-  try { await renew(true, false, {}, true); } catch (e) { cErr = e; }
-  check('C-⑥ 下单接口抛错 ⇒ 不崩 + toastError',
-    cErr === null && seen.toastError === 1, 'toastError=' + (seen.toastError || 0));
+  const pageNow = fs.readFileSync(PAGE, 'utf8');
+  check('C-⑥ 续费入口仍带付费墙闸门与 iOS 纵深；页面不再调用 payRenew（无 api.call(payRenew)）',
+    pageNow.indexOf("api.call('payRenew'") < 0 && pageNow.indexOf('api.call("payRenew"') < 0
+    && SRC.indexOf('PAYWALL_ENABLED') >= 0,
+    'hasApiCallPayRenew=' + (pageNow.indexOf("api.call('payRenew'") >= 0));
 
   reset(); payFlag = false; orderResp = { list: [] };
   p = fresh(loadCfg());
@@ -333,8 +334,8 @@ const ORDERS = [
     () => { reset(); payFlag = false; iosFlag = false; renewResp = { enable_real_payment: false }; },
     async (mc) => {
       const q = fresh(mc); await q.onRenew();
-      const n = (seen.calls || []).filter((c) => c.name === 'payRenew').length;
-      return { degraded: !seen.showNotOpen && n > 0, detail: 'C-① 提审期竟建单：payRenew=' + n + ' showNotOpen=' + (seen.showNotOpen || 0) };
+      const nv = (seen.navs || []).filter((u) => u === '/pages/plans/index').length;
+      return { degraded: !seen.showNotOpen && nv > 0, detail: 'C-① 提审期竟跳下单页：nav=' + nv + ' showNotOpen=' + (seen.showNotOpen || 0) };
     });
 
   // M-4 放宽到期窗口 ⇒ 长期有效也挂续费

@@ -196,6 +196,26 @@ async function onConfirm(type, opts) {
  * ⚠️ 需 mp 后台「客服」里绑定客服人员，否则微信侧会话不可用（此时走兜底提示）。
  */
 function openService() {
+  // 🔴 R933：优先客服微信号（弹窗 + 一键复制，不依赖 mp 后台客服人员绑定）
+  const id = String((TERMS.exp && TERMS.exp.serviceWechatId) || '').trim();
+  if (id) {
+    wx.showModal({
+      title: TERMS.exp.serviceWechatTitle,
+      content: TERMS.exp.serviceWechatBody(id),
+      confirmText: TERMS.exp.serviceWechatCopy,
+      cancelText: TERMS.exp.serviceWechatClose,
+      confirmColor: '#1e3a5f',
+      success: (r) => {
+        if (r.confirm) {
+          wx.setClipboardData({
+            data: id,
+            success: () => wx.showToast({ title: TERMS.exp.serviceWechatCopied, icon: 'none' }),
+          });
+        }
+      },
+    });
+    return true;
+  }
   if (wx.openCustomerServiceConversation) {
     wx.openCustomerServiceConversation({
       sessionFrom: 'paywall',

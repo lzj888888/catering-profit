@@ -113,6 +113,38 @@ Page({
     wx.setStorageSync('user_nickname', v);
   },
 
+  // 🔴 R933：联系客服 —— 优先弹「客服微信号 + 一键复制」（不依赖 mp 后台客服人员绑定）；
+  //   terms.exp.serviceWechatId 为空时回退微信原生客服会话（fail-closed toast，绝不静默）。
+  onService() {
+    const id = String(TERMS.exp.serviceWechatId || '').trim();
+    if (id) {
+      wx.showModal({
+        title: TERMS.exp.serviceWechatTitle,
+        content: TERMS.exp.serviceWechatBody(id),
+        confirmText: TERMS.exp.serviceWechatCopy,
+        cancelText: TERMS.exp.serviceWechatClose,
+        confirmColor: '#1e3a5f',
+        success: (r) => {
+          if (r.confirm) {
+            wx.setClipboardData({
+              data: id,
+              success: () => wx.showToast({ title: TERMS.exp.serviceWechatCopied, icon: 'none' }),
+            });
+          }
+        },
+      });
+      return;
+    }
+    if (wx.openCustomerServiceConversation) {
+      wx.openCustomerServiceConversation({
+        sessionFrom: 'mine',
+        fail: () => wx.showToast({ title: TERMS.exp.serviceNotOpen, icon: 'none' }),
+      });
+    } else {
+      wx.showToast({ title: TERMS.exp.serviceNotOpen, icon: 'none' });
+    }
+  },
+
   // C1：意见反馈（AD-16 客服入口）
   onFeedback() {
     if (wx.openFeedback) {

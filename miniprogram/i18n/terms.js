@@ -968,7 +968,7 @@ const TERMS = {
       itemGrossActualNote: '这些毛利按成本卡售价算，没扣平台抽成 —— 加起来会比上面的本单利润大。',
       // A9（2026-11-05 · 规范 v1.1 §1「算免费、拿走收费」）：逐行明细由「拦在点计算」改为「汇总免费、明细收费」。
       //   措辞顺序不能反：先讲**他已经拿到了什么**（本单汇总），再讲还差什么 —— 否则等于把旧墙换个位置继续挡人。
-      itemGrossLocked: '本单汇总已算出。逐行毛利（哪道菜在亏、哪个套餐在给平台白干）需开通后展开。',
+      itemGrossLocked: '本单汇总已算出。逐行毛利（哪道菜在亏、哪个套餐在给平台白干）开通会员后可展开。',
       itemGrossUnlockBtn: '展开逐行毛利',
       itemComboTag: '套餐',
       itemGrossProfit: '毛利',
@@ -3723,8 +3723,8 @@ const TERMS = {
     // 🔴 P0#6（2026-10-11）：付费小字（外卖 / 单品毛利复盘 / 对账 属付费域；成本卡 + 原料库免费）
     //   付费卡挂一行小字，老板一眼知道哪些要开通，不点进去才发现有墙。
     //   ⚠️ 值禁用「付费 / 订阅 / 会员费」（触发虚拟支付审核）；用「开通」系（check_terms_forbidden T5 守着）。
-    payTag: '需开通',
-    payTagNote: '开通后可用',
+    payTag: '会员',
+    payTagNote: '会员可用',
   },
 
   // ===== 十五、M1 库存录入页（shop_inventory）=====
@@ -4929,6 +4929,14 @@ const TERMS = {
     guideFoldHide: '收起使用指引',
     // 客服会话拉不起时的兜底（未绑客服人员 / 基础库过低）
     serviceNotOpen: '客服暂未开通，可先在「意见反馈」里留言',
+    // 🔴 R933（2026-12-19）：客服联系方式收敛到一处 —— 客服微信号（唯一配置点，回填即生效）。
+    //   有微信号 ⇒ 弹「复制微信号」；为空 ⇒ 回退微信原生客服会话（openCustomerServiceConversation）。
+    serviceWechatId: '',
+    serviceWechatTitle: '加客服微信',
+    serviceWechatBody: (id) => '客服微信号：' + id + '\n点「复制」后，到微信「添加朋友」搜索这个号即可。',
+    serviceWechatCopy: '复制',
+    serviceWechatClose: '关闭',
+    serviceWechatCopied: '微信号已复制，去微信添加',
     guideOk: '知道了',
     disclaimerLabel: '免责声明',
     aiConsentLabel: 'AI 辅助分析（即将开放）',

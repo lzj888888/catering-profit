@@ -104,7 +104,7 @@ Page({
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   },
 
-  // 续费：下单（复用 payCreateOrder 逻辑的 payRenew）；私域阶段提示联系客服
+  // 🔴 R933：续费 = 去「会员权益」页选套餐在线开通（payRenew 只建 pending 单、不产支付参数 ⇒ 不再走它/不再弹客服死路）
   async onRenew() {
     // 🔴 纵深：入口已隐藏，此处再拦一道（防 wxml 改版 / deep link 直达漏网）；
     //    提审期（PAYWALL_ENABLED=false）连建单都不允许 ⇒ 直接回「暂未开放」，不调 payRenew。
@@ -122,20 +122,10 @@ Page({
     }
     try {
       await api.ensureShop();
-      const order = await api.call('payRenew', {
-        plan_id: 'plan_basic_month',
-        channel: 'wechat',
-        client_request_id: 'rn_' + Date.now(),
+      wx.navigateTo({
+        url: '/pages/plans/index',
+        fail: () => wx.showToast({ title: TERMS.pay.notOpenBody, icon: 'none' }),
       });
-      if (order && order.enable_real_payment === false) {
-        wx.showModal({
-          title: TERMS.pay.contactService,
-          content: TERMS.pay.contactServiceHint,
-          showCancel: false,
-          confirmText: TERMS.buttons.thinkAgain,
-          confirmColor: '#1e3a5f',
-        });
-      }
     } catch (e) { api.toastError(e); }
   },
 

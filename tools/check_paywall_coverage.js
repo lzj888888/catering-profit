@@ -531,11 +531,14 @@ for (const wf of KF_WXML) {
   const lines = src.split('\n');
   // ⚠️ 必须只匹配**真实 button 标签**：mine 页注释里也写着 open-type="contact"（解释为什么要用原生按钮），
   //    按裸字符串找会命中注释行、把扫描窗口错位到注释块 ⇒ 误判"未绑定"。
-  const i = lines.findIndex((l) => /<button[^>]*open-type\s*=\s*["']contact["']/.test(l));
+  // 🔴 R933：客服入口两种形态都算 —— ① 原生 button open-type="contact"（会话） ② bindtap="onService"（客服微信号复制卡）
+  const i = lines.findIndex((l) => /<button[^>]*open-type\s*=\s*["']contact["']/.test(l)
+    || /bindtap\s*=\s*["']onService["']/.test(l));
   if (i < 0) continue;
   kfScanned++;
   // 取客服按钮前 10 行（覆盖整个 cell 块的文案绑定）
-  const block = lines.slice(Math.max(0, i - 10), i + 1).join('\n');
+  // R933：bindtap="onService" 的文案在下一行 ⇒ 窗口向后多取 4 行（仍只覆盖本 cell 块）
+  const block = lines.slice(Math.max(0, i - 10), i + 4).join('\n');
   if (/t\.contactService/.test(block)) kfBad.push(wf + ' 用了 t.contactService（含"开通"）');
   else if (!/t\.serviceEntry/.test(block)) kfBad.push(wf + ' 未绑定 t.serviceEntry');
 }

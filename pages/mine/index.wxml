@@ -57,10 +57,10 @@
          做法：**文字与箭头仍由普通 .cell 渲染**（与上下行像素级一致），button 做成铺满该行的
          透明覆盖层只负责接点击 —— 试过"把 cell 塞进 button 里重置样式"，
          实测（R193 模拟器截图）button 内置居中样式会赢，客服两字居中、箭头也不在最右。 -->
-    <view class="cell service-cell">
+    <!-- 🔴 R933：统一点击进 onService（客服微信号可复制为主；未配则回退原生客服会话） -->
+    <view class="cell service-cell" bindtap="onService">
       <text class="lbl">{{t.serviceEntry}}</text>
       <text class="val muted">›</text>
-      <button class="cell-btn-cover" open-type="contact" session-from="mine"></button>
     </view>
   </view>
 
