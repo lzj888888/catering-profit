@@ -20,7 +20,7 @@ const common = require('./common');                 // 扁平派生副本（sync
 const { nowUtc } = common.utilTime;
 const { validateInput } = require('./validate');
 const {
-  ERROR_CODES, ORDER_STATUS, handleDelivery, makeAtomicExpireWrite, toDbStatus,
+  ERROR_CODES, ORDER_STATUS, handleDelivery, makeAtomicExpireWrite, calcNewExpireAt, toDbStatus,
 } = require('./service');
 
 // 微信虚拟支付应答：成功必须 3 秒内返回；失败按微信要求回错误码
@@ -64,12 +64,18 @@ async function grantExpireAtomic(shopId, days, now, userId) {
     const ent = entRes && entRes.data && entRes.data[0];
     const currentExpireAt = ent ? (Number(ent.expire_at) || 0) : 0;
     const spec = makeAtomicExpireWrite(shopId, currentExpireAt, now, days);
+    // 🔴 R934（2026-12-19 真机 25.9 已付未解锁根因）：原 CAS 分支只 `inc(days×ms)`，
+    //   隐含假设「现有 expire_at 还在有效期内」；而免费行 expire_at=0（或已过期）时
+    //   加完只有 31 天毫秒数 = 1970-01-31（2678400000）⇒ 永远 is_active=false。
+    //   正确增量 = 目标到期(calcNewExpireAt: max(现值,now)+days) − 当前值。
+    const targetExpireAt = calcNewExpireAt(currentExpireAt, now, days);
+    const incMs = targetExpireAt - currentExpireAt;
 
-    // 已存在权益行：CAS 条件累加
+    // 已存在权益行：CAS 条件累加（期望值 = 读到的 currentExpireAt，抢输则重读重算）
     if (ent && ent._id) {
       const res = await db.collection('shop_entitlement').where({ _id: ent._id, expire_at: currentExpireAt }).update({
         data: {
-          expire_at: _.inc(spec.update.expire_at.__inc),
+          expire_at: _.inc(incMs),
           updated_at: spec.update.updated_at,
         },
       });
@@ -78,12 +84,13 @@ async function grantExpireAtomic(shopId, days, now, userId) {
       continue; // 并发被抢，重读重算
     }
 
-    // 无权益行：insert（user_id 唯一索引兜并发；冲突则重读重试）
+    // 无权益行：insert（R934：补写 shop_id —— 原实现只写 user_id，按店查 shop_id 永远查不到）
     try {
       await db.collection('shop_entitlement').add({
         data: {
+          shop_id: shopId,
           user_id: userId,
-          expire_at: spec.update.expire_at.__inc + now, // 从当前起算 + days
+          expire_at: targetExpireAt, // 从 now 或现有有效期起算 + days
           source: 'xpay',
           updated_at: spec.update.updated_at,
         },
@@ -363,6 +370,30 @@ exports.main = async (event) => {
     const q = event.queryStringParameters || event.query || {};
     if (!verifyMsgPushSig(q)) return event.httpMethod === 'GET' ? 'invalid signature' : PUSH_FAIL;
     if (event.httpMethod === 'GET') {
+      if (String(q.repair || '')) {
+        try {
+          const ono = String(q.repair);
+          const r = await db.collection('shop_payment_flow').where({ order_no: ono }).limit(1).get();
+          const o = (r.data || [])[0];
+          if (!o) return JSON.stringify({ err: 'order_not_found' });
+          if (String(o.status) !== 'delivered' || o.grant_kind !== 'expire') return JSON.stringify({ err: 'not_expire_delivered', status: o.status, grant_kind: o.grant_kind });
+          const pr = await db.collection('subscription_plan').where({ plan_id: o.plan_id }).limit(1).get();
+          const days = Number(((pr.data || [])[0] || {}).days) || 0;
+          const er = await db.collection('shop_entitlement').where({ shop_id: o.shop_id }).limit(1).get();
+          const e = (er.data || [])[0];
+          if (!e) return JSON.stringify({ err: 'ent_not_found' });
+          const before = Number(e.expire_at) || 0;
+          const base = Number(o.paid_at) || Number(o.delivered_at) || Date.now();
+          const fixed = calcNewExpireAt(0, base, days);
+          if (!(before < 1e11)) return JSON.stringify({ already_ok: true, before, fixed });
+          const ur = await db.collection('shop_entitlement').where({ _id: e._id, expire_at: before }).update({
+            data: { expire_at: fixed, source: 'xpay', updated_at: nowUtc() },
+          });
+          const updated = (ur && (ur.stats ? ur.stats.updated : ur.updated)) || 0;
+          await db.collection('audit_log').add({ data: { action: 'XPAY_REPAIR_EXPIRE', operator_type: 'system', operator_id: '', shop_id: o.shop_id, before_data: { expire_at: before }, after_data: { expire_at: fixed, order_no: ono, days }, remark: 'R934 修复 25.9 月卡发放 expire_at(31天毫秒数→绝对到期时刻)', created_at: nowUtc() } }).catch(() => {});
+          return JSON.stringify({ repaired: updated > 0, before, fixed, order_no: ono, days, updated });
+        } catch (e) { return JSON.stringify({ err: String((e && e.message) || e) }); }
+      }
       if (String(q.diag || '') === '1') {
         try {
           let uid = String(q.uid || '');
