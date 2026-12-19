@@ -605,7 +605,7 @@ check('W-① 毛利率引导只剩文字：说明仍在渲染，且按钮已撤�
 const M2T = require('../miniprogram/i18n/terms.js').TERMS.m2;
 const gNote = String((M2T && M2T.marginSrcNote) || '');
 const gAllow = /估|大概数/.test(gNote) && /就行|可以|先/.test(gNote);        // 许可先估
-const gCost = /保本线|保本额/.test(gNote) && /偏|差|跟着/.test(gNote);        // 说清估偏的代价
+const gCost = /保本线|保本额|盈亏平衡点/.test(gNote) && /偏|差|跟着/.test(gNote);        // 说清估偏的代价（R934 术语统一为盈亏平衡点）
 const gStay = /不用停|不用[过回]|继续填/.test(gNote);                          // 明说现在不用停
 const gFake = /自动|一键|就出来|建一张(成本)?卡就|马上|立刻/.test(gNote);       // 假承诺词
 const gWhy2 = [];

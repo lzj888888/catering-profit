@@ -142,7 +142,8 @@ sec('C 会员销售占比（V客²-1）：<20% 报警 / 边界不报 / 缺项不
 sec('D 接线：getLedger 出参 + 页面真的渲染');
 {
   const gL = READ('cloudfunctions/getLedger/index.js');
-  ok('D-① getLedger 出参含 three_cost', /three_cost:\s*threeCost/.test(gL), /three_cost/.test(gL) ? '已出参' : '缺出参');
+  // R931/R935：未解锁时出参为 three_cost: m1IndustryUnlocked ? threeCost : null（字段仍在，只是值 null）
+  ok('D-① getLedger 出参含 three_cost', /three_cost:\s*[^\n]*threeCost/.test(gL), /three_cost/.test(gL) ? '已出参' : '缺出参');
   ok('D-② getLedger 调 indicatorRef.threeCostOf（不在云函数里自己拼 100−gm）',
     gL.indexOf('indicatorRef.threeCostOf(') >= 0 && gL.indexOf('(100 - ') < 0,
     gL.indexOf('indicatorRef.threeCostOf(') >= 0 ? '走单源' : '未调单源');

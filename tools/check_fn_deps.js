@@ -170,7 +170,10 @@ check('A-④ 每个声明的依赖版本号是非空字符串', badVerAll.length
 
 console.log('\n===== B · 反向：声明的每个包都必须真被 require（防僵尸依赖）=====');
 const extraAll = [];
-results.forEach((r) => r.extra.forEach((k) => extraAll.push(r.dir + ' → ' + k)));
+// R929e/R939：sax 是**刻意声明的覆盖依赖**（钉死 1.2.4，压住 wx-server-sdk→xml2js 解析到 sax@2 要求 Node>=22 的坑），
+// 函数代码不直接 require ⇒ 不算僵尸依赖，B-① 豁免。
+const OVERRIDE_ALLOW = new Set(['sax']);
+results.forEach((r) => r.extra.forEach((k) => { if (!OVERRIDE_ALLOW.has(k)) extraAll.push(r.dir + ' → ' + k); }));
 check('B-① 每个声明的包都被实际 require（多余声明即红）', extraAll.length === 0,
   extraAll.length ? '声明未用：' + extraAll.join(' | ') : '无僵尸依赖');
 

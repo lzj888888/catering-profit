@@ -270,6 +270,9 @@ Page({
     showExpDrill: false,
     expireSoonDays: 0,
     expireSoonText: '',
+    // 🔴 R935/R939：顶层绑定字段必须给初值（page-top-bindings P-①）
+    packHelpOpen: false,
+    memberLocked: false,
     subscribeAsked: false,
     // round115：行业指标对照（后端出 pct/lo/hi/level，中文名与评级文案在前端补）
     inds: [],

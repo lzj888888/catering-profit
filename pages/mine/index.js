@@ -56,6 +56,10 @@ Page({
     },
     shopName: '',
     userId: '',
+    // 🔴 R932/R939：会员状态条字段初值（page-top-bindings P-①）
+    memberActive: false,
+    memberText: '',
+    memberSub: '',
     avatarUrl: '',
     nickname: '',
     loadingLogout: false,
