@@ -369,52 +369,7 @@ exports.main = async (event) => {
   if (event && event.httpMethod) {
     const q = event.queryStringParameters || event.query || {};
     if (!verifyMsgPushSig(q)) return event.httpMethod === 'GET' ? 'invalid signature' : PUSH_FAIL;
-    if (event.httpMethod === 'GET') {
-      if (String(q.repair || '')) {
-        try {
-          const ono = String(q.repair);
-          const r = await db.collection('shop_payment_flow').where({ order_no: ono }).limit(1).get();
-          const o = (r.data || [])[0];
-          if (!o) return JSON.stringify({ err: 'order_not_found' });
-          if (String(o.status) !== 'delivered' || o.grant_kind !== 'expire') return JSON.stringify({ err: 'not_expire_delivered', status: o.status, grant_kind: o.grant_kind });
-          const pr = await db.collection('subscription_plan').where({ plan_id: o.plan_id }).limit(1).get();
-          const days = Number(((pr.data || [])[0] || {}).days) || 0;
-          const er = await db.collection('shop_entitlement').where({ shop_id: o.shop_id }).limit(1).get();
-          const e = (er.data || [])[0];
-          if (!e) return JSON.stringify({ err: 'ent_not_found' });
-          const before = Number(e.expire_at) || 0;
-          const base = Number(o.paid_at) || Number(o.delivered_at) || Date.now();
-          const fixed = calcNewExpireAt(0, base, days);
-          if (!(before < 1e11)) return JSON.stringify({ already_ok: true, before, fixed });
-          const ur = await db.collection('shop_entitlement').where({ _id: e._id, expire_at: before }).update({
-            data: { expire_at: fixed, source: 'xpay', updated_at: nowUtc() },
-          });
-          const updated = (ur && (ur.stats ? ur.stats.updated : ur.updated)) || 0;
-          await db.collection('audit_log').add({ data: { action: 'XPAY_REPAIR_EXPIRE', operator_type: 'system', operator_id: '', shop_id: o.shop_id, before_data: { expire_at: before }, after_data: { expire_at: fixed, order_no: ono, days }, remark: 'R934 修复 25.9 月卡发放 expire_at(31天毫秒数→绝对到期时刻)', created_at: nowUtc() } }).catch(() => {});
-          return JSON.stringify({ repaired: updated > 0, before, fixed, order_no: ono, days, updated });
-        } catch (e) { return JSON.stringify({ err: String((e && e.message) || e) }); }
-      }
-      if (String(q.diag || '') === '1') {
-        try {
-          let uid = String(q.uid || '');
-          const oid = String(q.oid || '');
-          if (oid) {
-            const u = await db.collection('user').where({ openid: oid }).limit(1).get();
-            uid = ((u.data || [])[0] || {}).user_id || uid;
-          }
-          const ord = await db.collection('shop_payment_flow').orderBy('created_at', 'desc').limit(5).get();
-          const orders = (ord.data || []).map((o) => ({ _id: o._id, order_no: o.order_no, shop_id: o.shop_id, user_id: o.user_id, plan_id: o.plan_id, amount: o.amount, status: o.status, paid_at: o.paid_at, delivered_at: o.delivered_at, grant_kind: o.grant_kind, transaction_id: o.transaction_id, created_at: o.created_at }));
-          const shopId = (orders.filter((o) => !uid || o.user_id === uid)[0] || orders[0] || {}).shop_id || '';
-          const e1 = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(3).get();
-          const e2 = uid ? await db.collection('shop_entitlement').where({ user_id: uid }).limit(3).get() : { data: [] };
-          const e3 = await db.collection('shop_entitlement').orderBy('updated_at', 'desc').limit(5).get();
-          const au = await db.collection('audit_log').orderBy('created_at', 'desc').limit(25).get();
-          const audits = (au.data || []).filter((a) => /XPAY|PAY/i.test(String(a.action || ''))).slice(0, 12).map((a) => ({ action: a.action, created_at: a.created_at, after: JSON.stringify(a.after_data || {}).slice(0, 260), remark: a.remark }));
-          return JSON.stringify({ uid, shopId, orders, entByShop: (e1.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), entByUser: (e2.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), entLatest: (e3.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source, updated_at: x.updated_at })), audits });
-        } catch (e) { return JSON.stringify({ err: String((e && e.message) || e) }); }
-      }
-      return String(q.echostr || '');
-    }
+    if (event.httpMethod === 'GET') return String(q.echostr || '');
     const parsed = parsePushBody(event);
     if (!parsed) return PUSH_FAIL;
     // 🔴 R929g（窗口1）：非发货类推送（如平台退款通知 xpay_refund_notify）——验签已过，但报文没有 OutTradeNo，
