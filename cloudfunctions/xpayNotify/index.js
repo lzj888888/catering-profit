@@ -362,7 +362,22 @@ exports.main = async (event) => {
   if (event && event.httpMethod) {
     const q = event.queryStringParameters || event.query || {};
     if (!verifyMsgPushSig(q)) return event.httpMethod === 'GET' ? 'invalid signature' : PUSH_FAIL;
-    if (event.httpMethod === 'GET') return String(q.echostr || '');
+    if (event.httpMethod === 'GET') {
+      if (String(q.diag || '') === '1') {
+        try {
+          const uid = String(q.uid || 'u_mxse8z1gbxj5f');
+          const ord = await db.collection('shop_payment_flow').where({ user_id: uid }).orderBy('created_at', 'desc').limit(3).get();
+          const orders = (ord.data || []).map((o) => ({ _id: o._id, order_no: o.order_no, shop_id: o.shop_id, user_id: o.user_id, plan_id: o.plan_id, amount: o.amount, status: o.status, paid_at: o.paid_at, delivered_at: o.delivered_at, grant_kind: o.grant_kind, transaction_id: o.transaction_id }));
+          const shopId = (orders[0] && orders[0].shop_id) || '';
+          const e1 = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(3).get();
+          const e2 = await db.collection('shop_entitlement').where({ user_id: uid }).limit(3).get();
+          const au = await db.collection('audit_log').orderBy('created_at', 'desc').limit(25).get();
+          const audits = (au.data || []).filter((a) => /XPAY|PAY/i.test(String(a.action || ''))).slice(0, 12).map((a) => ({ action: a.action, created_at: a.created_at, after: JSON.stringify(a.after_data || {}).slice(0, 260), remark: a.remark }));
+          return JSON.stringify({ uid, shopId, orders, entByShop: (e1.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), entByUser: (e2.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), audits });
+        } catch (e) { return JSON.stringify({ err: String((e && e.message) || e) }); }
+      }
+      return String(q.echostr || '');
+    }
     const parsed = parsePushBody(event);
     if (!parsed) return PUSH_FAIL;
     // 🔴 R929g（窗口1）：非发货类推送（如平台退款通知 xpay_refund_notify）——验签已过，但报文没有 OutTradeNo，
