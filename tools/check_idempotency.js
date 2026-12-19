@@ -72,6 +72,8 @@ const EXEMPT_WRITE = new Map([
   ['payCreateOrder', '契约 §5 鉴权列 = `user`（未标 +幂等）：重复提交只多一条 status=pending 的流水，'
     + '**不发放任何权益**（权益只由 payCallback 按 transaction_id 发放）⇒ 无数据放大；前端另有 withLock 防连点'],
   ['payRenew', '同上（续费=再建一条 pending 订单）；expire_at 的累加由 payCallback 按 transaction_id 幂等完成'],
+  ['applyRefund', 'R938 用户申请退款：天然幂等 —— 同一订单已有 refund_apply.status=pending 直接返回 {applied:true,already:true} 不重复写审计；写订单用 where({_id,status}).update CAS（并发只赢一次）；且限本人订单/7天内/已支付，不涉及金额发放'],
+  ['submitFeedback', 'R938 意见反馈：纯追加留言（audit_log action=USER_FEEDBACK），不涉及金额/权益/订单；重复提交最多多一条留言，无数据放大风险；前端一次点击一次调用'],
 
   // ——— 环境隔离 / 探针 / 引导：本就不该在 prod 跑 ———
   ['purgeDeletedData', 'R688 定时清理（每天 03:00），**纯定时触发、没有任何用户调用路径** ⇒ 无 client_request_id 可校验。'
