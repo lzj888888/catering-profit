@@ -369,23 +369,7 @@ exports.main = async (event) => {
   if (event && event.httpMethod) {
     const q = event.queryStringParameters || event.query || {};
     if (!verifyMsgPushSig(q)) return event.httpMethod === 'GET' ? 'invalid signature' : PUSH_FAIL;
-    if (event.httpMethod === 'GET') {
-      if (String(q.diag || '') === '1') {
-        try {
-          const oid = String(q.oid || '');
-          const u = oid ? await db.collection('user').where({ openid: oid }).limit(1).get() : { data: [] };
-          const uid = ((u.data || [])[0] || {}).user_id || '';
-          const ord = await db.collection('shop_payment_flow').orderBy('created_at', 'desc').limit(4).get();
-          const orders = (ord.data || []).map((o) => ({ order_no: o.order_no, shop_id: o.shop_id, user_id: o.user_id, plan_id: o.plan_id, amount: o.amount, status: o.status, paid_at: o.paid_at, delivered_at: o.delivered_at, grant_kind: o.grant_kind, refunded_at: o.refunded_at, refund_fee: o.refund_fee }));
-          const shopId = (orders.filter((o) => o.user_id === uid)[0] || orders[0] || {}).shop_id || '';
-          const e1 = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(2).get();
-          const au = await db.collection('audit_log').orderBy('created_at', 'desc').limit(20).get();
-          const audits = (au.data || []).filter((a) => /XPAY/i.test(String(a.action || ''))).slice(0, 6).map((a) => ({ action: a.action, created_at: a.created_at, after: JSON.stringify(a.after_data || {}).slice(0, 320) }));
-          return JSON.stringify({ uid, shopId, orders, entByShop: (e1.data || []).map((x) => ({ shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source, updated_at: x.updated_at })), audits });
-        } catch (e) { return JSON.stringify({ err: String((e && e.message) || e) }); }
-      }
-      return String(q.echostr || '');
-    }
+    if (event.httpMethod === 'GET') return String(q.echostr || '');
     const parsed = parsePushBody(event);
     if (!parsed) return PUSH_FAIL;
     // 🔴 R929g（窗口1）：非发货类推送（如平台退款通知 xpay_refund_notify）——验签已过，但报文没有 OutTradeNo，
