@@ -18,6 +18,6 @@
 //   ② 虚拟支付开通后：改 false，恢复按 `shop_entitlement.expire_at` 判定
 'use strict';
 
-const FREE_ACCESS = false;
+const FREE_ACCESS = true;
 
 module.exports = { FREE_ACCESS };
