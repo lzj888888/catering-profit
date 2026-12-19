@@ -35,7 +35,7 @@ const ENV_FILES = { test: '.env.test', prod: '.env.prod', btest: '.env.btest' };
 const EXPECTED_ENV_IDS = {
   test: 'cloud1-d4gphpoxy337f2a25',
   prod: 'cater-prod-d8ghfpb540d516bed',
-  btest: 'env-d5gx0ahbp7b6c5244', // R941：B 号测试环境已建（cater-test，个人版，2026-12-19）；必须 ≡ .env.btest 与 env.js::ENV_MAP.btest
+  btest: '', // R942：腾讯云个人版 env-d5g... 不能直接给小程序用（需账号关联+开发者工具导入）；待从 B号小程序云开发入口新建真正的 btest 再填（且必须 ≡ env.js::ENV_MAP.btest）
 };
 const EXPECTED_APPIDS = {
   test: 'wx33c110dc57a9c8dc',
