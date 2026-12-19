@@ -93,12 +93,9 @@
       <text class="lbl">{{t.disclaimerLabel}}</text>
       <text class="val muted">›</text>
     </view>
-    <!-- R434（队列 #29）：AI 辅助分析授权入口。放在"关于/免责"上面一格：
-         它和"数据怎么用"是同一类事，老板找的时候会先看这一块。 -->
-    <view class="cell" bindtap="onAiConsent">
-      <text class="lbl">{{t.aiConsentLabel}}</text>
-      <text class="val muted">›</text>
-    </view>
+    <!-- 🔴 R940（2026-12-19）：AI 辅助分析整体冻结（2026-10-31 三司会诊裁定）—— 入口下架。
+         原文案「即将开放」+ 点进去「同意并开启」授权一个尚不存在的功能：既误导又是提审风险
+         （授权页收集 AI 数据用途同意，却无 AI 功能/无对应数据使用）。恢复时连同隐私指引一起补。 -->
   </view>
 
   <view class="card2">
