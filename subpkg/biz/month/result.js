@@ -154,6 +154,8 @@ Page({
       realLockedBody: TERMS.resultPage.realLockedBody,
       realLockedCta: TERMS.resultPage.realLockedCta,
       profitLockLine: TERMS.resultPage.profitLockLine,
+      memberOnly: TERMS.resultPage.memberOnly,
+      noneDash: TERMS.resultPage.noneDash,
       profitDiff: TERMS.resultPage.profitDiff,
       profitDiffWhy: TERMS.resultPage.profitDiffWhy,
       // C：钱去哪了 故事线（专业术语保留 + 白话流向）
@@ -492,11 +494,14 @@ Page({
         r: {
           income: fen(res.income_total_fen),
           expense: fen(res.expense_total_fen),
-          grossProfit: fen(res.gross_profit_fen),
-          grossMargin: res.gross_margin_pct != null ? res.gross_margin_pct : '—',
-          materialCost: fen(res.material_cost_fen),
-          realConsume: fen(res.real_consume_fen),
-          effectiveAmortize: fen(res.effective_amortize_fen),
+          // 🔴 R934（2026-12-19 真机反馈）：锁定态这三项（食材成本=真实消耗/真实消耗/毛利额/毛利率）不下发或=0，
+          //   直接显示 ¥0.00 让人以为「这月食材没花钱」——锁定态改为「会员可看」，不渲染假 0。
+          grossProfit: realLocked ? '' : fen(res.gross_profit_fen),
+          grossMargin: realLocked ? '' : (res.gross_margin_pct != null ? res.gross_margin_pct : '—'),
+          materialCost: realLocked ? '' : fen(res.material_cost_fen),
+          realConsume: realLocked ? '' : fen(res.real_consume_fen),
+          // 当月摊销=你填的投入÷期数（免费可见）；真为 0（没资产在摊）显示「—」而不是 ¥0.00
+          effectiveAmortize: Number(res.effective_amortize_fen || 0) > 0 ? fen(res.effective_amortize_fen) : '—',
           // 🔴 R815：「一次算清」的投入**不在 res 里**，它在 getLedger 出参的顶层
           //   （`cloudfunctions/getLedger/index.js:369 effective_lump_sum_fen`），
           //   所以这里必须从 d 取，不能从 res 取 —— 从 res 取恒为 undefined ⇒ 页面永远不显示这一项，

@@ -356,11 +356,13 @@
 
     <view class="cell">
       <text class="lbl">{{t.grossProfit}}</text>
-      <text class="val">{{t.cur}}{{r.grossProfit}}</text>
+      <text class="val" wx:if="{{!r.realLocked}}">{{t.cur}}{{r.grossProfit}}</text>
+      <text class="val muted" wx:else>{{t.memberOnly}}</text>
     </view>
     <view class="cell">
       <text class="lbl">{{t.grossMargin}}</text>
-      <text class="val">{{r.grossMargin}}%</text>
+      <text class="val" wx:if="{{!r.realLocked}}">{{r.grossMargin}}%</text>
+      <text class="val muted" wx:else>{{t.memberOnly}}</text>
     </view>
   </view>
 
@@ -368,15 +370,17 @@
   <view class="card2">
     <view class="cell">
       <text class="lbl">{{t.materialCost}}</text>
-      <text class="val">{{t.cur}}{{r.materialCost}}</text>
+      <text class="val" wx:if="{{!r.realLocked}}">{{t.cur}}{{r.materialCost}}</text>
+      <text class="val muted" wx:else>{{t.memberOnly}}</text>
     </view>
     <view class="cell">
       <text class="lbl">{{t.realConsume}}</text>
-      <text class="val">{{t.cur}}{{r.realConsume}}</text>
+      <text class="val" wx:if="{{!r.realLocked}}">{{t.cur}}{{r.realConsume}}</text>
+      <text class="val muted" wx:else>{{t.memberOnly}}</text>
     </view>
     <view class="cell">
       <text class="lbl">{{t.effectiveAmortize}}</text>
-      <text class="val">{{t.cur}}{{r.effectiveAmortize}}</text>
+      <text class="val">{{r.effectiveAmortize === '—' ? t.noneDash : t.cur + r.effectiveAmortize}}</text>
     </view>
     <!-- 🔴 R484：「两口径差异」整块取消 —— 一个月份只用一个消耗数，
          两个口径恒等，差异只剩当月摊销（摊销已在上面单独一行展示）。 -->

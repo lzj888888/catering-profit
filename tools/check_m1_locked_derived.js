@@ -143,9 +143,10 @@ function makeLedger(locked) {
     Array.isArray(dB.trend) && dB.trend.length === 0 && dB.anom && dB.anom.has === false
     && callsB.filter((n) => n === 'getLedger').length === 1,
     'getLedger 调用次数=' + callsB.filter((n) => n === 'getLedger').length + ' trend=' + (dB.trend || []).length);
-  check('B-⑦ 免费内容仍在：参考利润/收入/毛利/费用结构 照常装配（判定层除外）',
-    dB.r.refProfit && dB.r.income && dB.r.grossProfit && dB.r.expense,
-    JSON.stringify({ ref: dB.r.refProfit, inc: dB.r.income, gp: dB.r.grossProfit }));
+  check('B-⑦ 免费内容仍在：参考利润/收入/费用结构 照常装配；🔴 R934 毛利额/毛利率/真实消耗锁定态为空串（不渲染假 ¥0.00）',
+    dB.r.refProfit && dB.r.income && dB.r.expense
+    && dB.r.grossProfit === '' && dB.r.grossMargin === '' && dB.r.realConsume === '' && dB.r.materialCost === '',
+    JSON.stringify({ ref: dB.r.refProfit, inc: dB.r.income, gp: dB.r.grossProfit, rc: dB.r.realConsume }));
   // 🔴 R931（三司终裁）：保本点免费（照常算出），行业对照/达标营业额(依赖行业带)仍归会员
   check('B-⑧ 🔴 R931 保本点回免费：be.ok=true 且 pointText 非空；行业对照锁定：inds 空、threeView 不显示、达标营业额/归因不出',
     dB.be && dB.be.ok === true && dB.be.pointText !== '' && !dB.be.healthyText && !dB.be.gm && !dB.be.attr
