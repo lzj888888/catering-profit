@@ -365,15 +365,21 @@ exports.main = async (event) => {
     if (event.httpMethod === 'GET') {
       if (String(q.diag || '') === '1') {
         try {
-          const uid = String(q.uid || 'u_mxse8z1gbxj5f');
-          const ord = await db.collection('shop_payment_flow').where({ user_id: uid }).orderBy('created_at', 'desc').limit(3).get();
-          const orders = (ord.data || []).map((o) => ({ _id: o._id, order_no: o.order_no, shop_id: o.shop_id, user_id: o.user_id, plan_id: o.plan_id, amount: o.amount, status: o.status, paid_at: o.paid_at, delivered_at: o.delivered_at, grant_kind: o.grant_kind, transaction_id: o.transaction_id }));
-          const shopId = (orders[0] && orders[0].shop_id) || '';
+          let uid = String(q.uid || '');
+          const oid = String(q.oid || '');
+          if (oid) {
+            const u = await db.collection('user').where({ openid: oid }).limit(1).get();
+            uid = ((u.data || [])[0] || {}).user_id || uid;
+          }
+          const ord = await db.collection('shop_payment_flow').orderBy('created_at', 'desc').limit(5).get();
+          const orders = (ord.data || []).map((o) => ({ _id: o._id, order_no: o.order_no, shop_id: o.shop_id, user_id: o.user_id, plan_id: o.plan_id, amount: o.amount, status: o.status, paid_at: o.paid_at, delivered_at: o.delivered_at, grant_kind: o.grant_kind, transaction_id: o.transaction_id, created_at: o.created_at }));
+          const shopId = (orders.filter((o) => !uid || o.user_id === uid)[0] || orders[0] || {}).shop_id || '';
           const e1 = await db.collection('shop_entitlement').where({ shop_id: shopId }).limit(3).get();
-          const e2 = await db.collection('shop_entitlement').where({ user_id: uid }).limit(3).get();
+          const e2 = uid ? await db.collection('shop_entitlement').where({ user_id: uid }).limit(3).get() : { data: [] };
+          const e3 = await db.collection('shop_entitlement').orderBy('updated_at', 'desc').limit(5).get();
           const au = await db.collection('audit_log').orderBy('created_at', 'desc').limit(25).get();
           const audits = (au.data || []).filter((a) => /XPAY|PAY/i.test(String(a.action || ''))).slice(0, 12).map((a) => ({ action: a.action, created_at: a.created_at, after: JSON.stringify(a.after_data || {}).slice(0, 260), remark: a.remark }));
-          return JSON.stringify({ uid, shopId, orders, entByShop: (e1.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), entByUser: (e2.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), audits });
+          return JSON.stringify({ uid, shopId, orders, entByShop: (e1.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), entByUser: (e2.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source })), entLatest: (e3.data || []).map((x) => ({ _id: x._id, shop_id: x.shop_id, user_id: x.user_id, expire_at: x.expire_at, source: x.source, updated_at: x.updated_at })), audits });
         } catch (e) { return JSON.stringify({ err: String((e && e.message) || e) }); }
       }
       return String(q.echostr || '');
