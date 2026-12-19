@@ -3169,6 +3169,13 @@ const TERMS = {
       payDone: '已开通，正在刷新…',
       paySingleDone: '支付成功，报告生成中…',
       payWait: '支付还没到账，稍后可在「我的订单」里再看',
+      // 🔴 R937：付完款返回后的提示（弹窗，含到期日；超时也给明确下一步，不再只闪一条 toast）
+      payDoneTitle: '开通成功',
+      payDoneBody: '会员有效期至 {date}，全部会员功能已解锁。',
+      payWaitTitle: '支付成功，开通中',
+      payWaitBody: '微信已扣款成功，会员权益正在到账（通常几秒内）。可稍后下拉刷新，或到「我的 - 我的订单」查看。',
+      paySingleTitle: '支付成功',
+      paySingleBody: '单次深度诊断已购买，去「深度诊断」生成完整报告即可。',
     },
     pricingPage: {
       head: {

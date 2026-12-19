@@ -128,24 +128,32 @@ Page({
       if (!payOk) return;
       // 🔴 R932：单次诊断单（额度类）不走 is_active 轮询 —— 支付成功直接提示，额度由 xpayNotify 回调发放
       if (this._singleMap && this._singleMap[planId]) {
-        wx.showToast({ title: P.paySingleDone, icon: 'none', duration: 2500 });
+        // 🔴 R937：单次诊断也改为明确弹窗（标题「支付成功」+ 下一步去哪）
+        wx.showModal({ title: P.paySingleTitle, content: P.paySingleBody, showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f' });
         this.load();
         return;
       }
       wx.showToast({ title: P.payPaying, icon: 'none' });
-      // 轮询本店权益：每 1.5 秒一次，最多 10 次（约 15 秒）
-      for (let i = 0; i < 10; i++) {
+      // 轮询本店权益：每 1.5 秒一次，最多 12 次（约 18 秒）—— 回调可能晚几秒到
+      for (let i = 0; i < 12; i++) {
         await new Promise((r2) => setTimeout(r2, 1500));
         try {
           const d = await api.call('payQueryEntitlement', {});
           if (d && d.is_active) {
-            wx.showToast({ title: P.payDone, icon: 'none' });
+            // 🔴 R937：付完款返回后给明确结果弹窗（带到期日），替代原来只闪一条 toast
+            wx.showModal({
+              title: P.payDoneTitle,
+              content: String(P.payDoneBody || '').replace('{date}', fmtDate(d.expire_at)),
+              showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f',
+            });
             this.load();
             return;
           }
         } catch (e2) { /* 单次轮询失败不打断，继续下一次 */ }
       }
-      wx.showToast({ title: P.payWait, icon: 'none', duration: 2500 });
+      // 超时：别只说"稍后看"，给明确下一步（等/下拉刷新/订单页）
+      wx.showModal({ title: P.payWaitTitle, content: P.payWaitBody, showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f' });
+      this.load();
     } catch (err) {
       api.toastError(err);
     }
