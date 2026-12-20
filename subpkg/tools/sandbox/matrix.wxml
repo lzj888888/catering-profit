@@ -154,6 +154,7 @@
         <input class="minp dim-inp" type="digit" value="{{item}}" data-dim="margin" data-idx="{{idx}}" bindinput="onDimInput" adjust-position="{{true}}" cursor-spacing="20" />
         <view class="del" wx:if="{{dims.margin.length>1}}" bindtap="delDim" data-dim="margin" data-idx="{{idx}}">{{t.delDim}}</view>
       </view>
+      <view class="hint">{{t.dimMarginHint}}</view>
     </view>
     <!-- R926ak：其他杂费从矩阵维度移除（三司一致：非一级敏感变量、徒增组合与表格噪音；
          改为在「经营盈亏沙盘」单页固定支出区调，矩阵从沙盘种子读取单一值） -->

@@ -109,6 +109,7 @@ Page({
       resetDimsNote: M.resetDimsNote,
       dimLabor: M.dimLabor,
       dimMargin: M.dimMargin,
+      dimMarginHint: M.dimMarginHint,
       dimTarget: M.dimTarget,
       // 🔴 round276：屏幕表头短名（见 terms.js 同名注释块）—— 只改显示用列，导出 Excel 仍用长名
       colRent: M.colRent,
