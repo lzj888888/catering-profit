@@ -465,11 +465,17 @@ function assembleItems(preset, input, coef) {
       const elec = Number(in_.electricYuan != null ? in_.electricYuan : fy.electric) || 0;
       const energy = in_.energyYuan != null ? (Number(in_.energyYuan) || 0) : (w + elec);
       const gas = Number(in_.gasYuan != null ? in_.gasYuan : fy.gas) || 0;
+      // 🔴 R944-2a：半变动（基数 + 费率）—— `energyBaseYuan` 进固定 utility、`energyFeePct` 进 var energy，
+      //   两者可**同时**产出（引擎 service/evaluateIndicators 已支持 fixed.utility + var.energy 并存）。
+      //   仅「行业参考底子」走半变动；老板手填/账单带入传的是 energyYuan（总额）⇒ 仍按固定额，不重复计。
+      const eBase = Number(in_.energyBaseYuan) || 0;
       if (useEnergyRate) {
-        // 费率形态：utility 不进固定成本（进分母由引擎扣）
         varItems.push({ key: 'energy', pct: round1(eFeePct), src: 'U' });
+        if (eBase > 0) fixedItems.push({ key: m.itemKey, fen: fenOf(eBase) });
       } else if (energy + gas > 0) {
         fixedItems.push({ key: m.itemKey, fen: fenOf(energy + gas) });
+      } else if (eBase > 0) {
+        fixedItems.push({ key: m.itemKey, fen: fenOf(eBase) });
       } else if (m.derivedFrom === 'rent_rate') {
         // 🔴 R944：矩阵找铺面改走「业态×面积档 基数」后，空值不再按房租比例兜底
         //   （R557 审计实测该派生高估 28%~113%）。in_.noEnergyRentFallback === true 时跳过派生。

@@ -162,9 +162,9 @@ const NOODLE = () => ({
   }));
   await reg.onGenerate();
   const rs = reg.data.result.rows;
-  // 🔴 R944：能耗从「房租×比例」改为「业态×面积档 参考基数」（40㎡ 快餐 1,200/月固定）⇒ 基线更新
-  ok('B-⑦ 正常场景 10 行齐全且首行保本 = 审计基线 16639.34（R944 能耗口径）',
-    rs.length === 10 && Math.abs(rs[0].breakMonthly - 16639.34) < 0.01,
+  // 🔴 R944-2a：能耗改为半变动（行业参考底子 1,200/月 + 费率 2.0% 进保本公式）⇒ 基线更新
+  ok('B-⑦ 正常场景 10 行齐全且首行保本 = 审计基线 17203.39（R944-2a 半变动能耗）',
+    rs.length === 10 && Math.abs(rs[0].breakMonthly - 17203.39) < 0.01,
     `rows=${rs.length} be=${rs[0].breakMonthly}`);
 
   console.log(`\n===== M2 语义差分守卫结果：${pass} 通过 / ${failN} 失败 =====`);

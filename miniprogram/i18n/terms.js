@@ -4630,9 +4630,9 @@ const TERMS = {
     //   与诊断的「现金 ÷（净亏+月供）」同名不同义 ⇒ 标题点明「周转金」，免得两处被当成同一个数。
     // 🔴 R944：矩阵找铺面 · 能耗（水电燃气）一个格 —— 预填「业态×面积档」行业参考，可改；第②批加随营业额费率
     energyBillLabel: '水电燃气（每月合计）',
-    energyRefNote: '行业参考：{biz}{area}约 ¥{base}/月（可改；有账单就填账单合计）',
+    energyRefNote: '行业参考：{biz}{area}每月底子约 ¥{base}，另按营业额约 {rate}% 增（可改；有账单就填账单合计）',
     energySeedNote: '已按沙盘页的水电燃气账单带入，可改',
-    energyManualNote: '按你填的合计算',
+    energyManualNote: '按你填的每月合计算（不再另按营业额加）',
     energyRefTag: '行业参考',
     // 🔴 R944：看铺必查清单（不参与计算，纯提示）
     checklistTitle: '签合同前，这 7 项先查清',

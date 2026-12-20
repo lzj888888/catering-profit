@@ -877,6 +877,7 @@ Page({
       biz: cur.name,
       area: cur.area > 0 ? cur.area + '㎡' : '',
       base: cur.ref.baseYuan,
+      rate: cur.ref.ratePct,
     });
     this.setData({
       energyBillYuan: String(cur.ref.baseYuan),
@@ -1126,14 +1127,26 @@ Page({
     const coef = CITY_COEF[tiers[this.data.cityIdx] || 'tier23'] || CITY_COEF.tier23;
     const ltYuan = Number(this.data.global.laborTotalYuan);
 
-    const { fixedItems } = assembleItems(preset, {
+    // 🔴 R944-2a：固定费用构成必须按同一套能耗入参装配（否则与引擎 fixed_ex_amort 对不上 ⇒ 整块被隐掉）
+    const _eForBreak = { noEnergyRentFallback: true };
+    const _eBillForBreak = Number(this.data.energyBillYuan) || 0;
+    if (_eBillForBreak > 0) {
+      if (this.data.energySrc === 'ref') {
+        _eForBreak.energyBaseYuan = _eBillForBreak;
+        const _rE = this.energyRefNow().ref;
+        if (_rE && _rE.ratePct > 0) _eForBreak.energyFeePct = _rE.ratePct;
+      } else {
+        _eForBreak.energyYuan = _eBillForBreak;
+      }
+    }
+    const { fixedItems } = assembleItems(preset, Object.assign({
       area: Number(this.data.global.area) || 0,
       headcount: row.labor,
       rentYuan: row.rent,
       laborTotalYuan: this.laborTotalFor(row.labor),   // 🔴 R552：同 buildClean，按当前人均递增
       fixedYuan: { rent: row.rent, manage: this.data.global.manageYuan },
       buildItems: this.buildItems(),
-    }, coef);
+    }, _eForBreak), coef);
 
     let sumFen = 0;
     const byKey = {};
@@ -1184,7 +1197,17 @@ Page({
     //   随营业额的费率联动在第二批（终裁 A 案）—— 本批先止损：错误数据下线 + 行业参考预填可改。
     input.noEnergyRentFallback = true;
     const eBill = Number(this.data.energyBillYuan) || 0;
-    if (eBill > 0) input.energyYuan = eBill;
+    if (eBill > 0) {
+      // 🔴 R944-2a：行业参考来源走**半变动**（底子进固定 utility + 费率进 var energy，两者都进保本公式）；
+      //   老板手填/账单带入 = 实填每月合计 ⇒ 按固定额（不再另按营业额加，避免重复计）。
+      if (this.data.energySrc === 'ref') {
+        const refE = this.energyRefNow().ref;
+        input.energyBaseYuan = eBill;
+        if (refE && refE.ratePct > 0) input.energyFeePct = refE.ratePct;
+      } else {
+        input.energyYuan = eBill;
+      }
+    }
     const { fixedItems, varItems } = assembleItems(preset, input, coef);
     // 🔴 R525：其他杂支 % 覆盖（与 index 的 `buildPresetParam` 同一规则，逐字对齐）：
     //   0 ⇒ **剔除**该项（老板认为没这笔）；>0 ⇒ 用老板的值；非数字/负数 ⇒ 原样按预设走。
@@ -1232,12 +1255,16 @@ Page({
     add('franchise', g.buildFranchiseYuan, g.buildFranchiseYears);
     add('transfer', g.buildTransferYuan, g.buildTransferYears,
       g.buildTransferAmort ? undefined : 0);
-    if (it.length) return it;
     // 一项都没填 ⇒ 退回业态参考值（同 resolveBuild「两条路二选一」，**不叠加**；
     //   也不做「填了一项就替你补其他项」——那会让老板以为填的是全量）
     const pst = findPreset(this.data.presets[this.data.presetIdx].key);
     const ref = (pst && pst.buildRef) || [];
-    return ref.map((b) => ({ key: b.key, fen: Number(b.fen), years: Number(b.years) }));
+    const base = it.length ? it : ref.map((b) => ({ key: b.key, fen: Number(b.fen), years: Number(b.years) }));
+    // 🔴 R944-2a：资金卡的「开办/不可预见」也进建店一次性（引擎 BUILD_KEYS 已有 other）——
+    //   它原来只进现金总额，不进回本/摊销；接进来后回本线与「建店合计」才把这份钱算上。
+    const opFen = api.yuanToFen(this.data.openingYuan);
+    if (opFen > 0) base.push({ key: 'other', fen: opFen, years: BUILD_DEFAULT_YEARS.other || 3 });
+    return base;
   },
 
   // 合计 + 每月摊销 的展示文本（纯派生，直接读 buildItems 同一份结果，不另算一套）
@@ -1489,6 +1516,7 @@ Page({
     const leverYuan = null;
     // 🔴 R944：能耗/月 = 本页填的每月合计（不再按费率乘保本营收）；每天约 N 位（按客单价、30 天粗算）
     const eBillForRow = Number(this.data.energyBillYuan) || 0;
+    const eRateForRow = (this.data.energySrc === 'ref') ? (this.energyRefNow().ref.ratePct || 0) : 0;
     const avgForRow = Number(this.data.avgPriceYuan) || 0;
     //   ② 淡季安全垫：目标营收相对保本线的缓冲百分比（营收可跌这么多才到保本；
     //      目标利润=0 即保本线本身 ⇒ 缓冲为 0，前端标「保本线」而非 0%）
@@ -1509,7 +1537,9 @@ Page({
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
       //   面积是已有输入 ⇒ 一个除法，零新增填写负担。
-      energyYuan: eBillForRow > 0 ? Math.round(eBillForRow) : null,
+      // 🔴 R944-2a：该行「水电气/月」= 底子 + 费率 × 该行保本营收（行业参考来源）；手填/账单带入 = 固定合计
+      energyYuan: eBillForRow > 0
+        ? Math.round(eBillForRow + (breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0)) : null,
       guestsText: (avgForRow > 0 && breakMonthlyMain != null && breakMonthlyMain > 0)
         ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(breakMonthlyMain / avgForRow / 30) }) : '',
       rentPerM2: (Number(this.data.global.area) > 0)
