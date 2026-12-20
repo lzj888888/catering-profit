@@ -80,7 +80,7 @@ const BIZ_PRESETS = [
     // 🔴 R293：毛利率 55%（BP 实测）落在 BANDS.fastfood.grossMargin [58,68] **带外**
     //   ⇒ 老板一进来就被判「毛利率偏低」（误判），且保本按偏低的毛利算。**按库指数走** ⇒ 取带中值 63%。
     //   ⚠️ 若李老师更信 [P] 小面 BP 实测 55%，改回即可（代价：仍会被参考带判 warn）。
-    params: { grossMarginPct: { v: 63, src: 'B' }, laborUnitYuan: { v: 4500, src: 'S' },
+    params: { grossMarginPct: { v: 60, src: 'B' }, laborUnitYuan: { v: 4500, src: 'S' },
       avgPriceYuan: { v: 12, src: 'P' }, openDays: { v: 30, src: 'P' } },
     costMeta: [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
@@ -88,7 +88,7 @@ const BIZ_PRESETS = [
       // R293：rentPct **一律取 BANDS 指数中值**（推导见 RATE_COST_FLOOR 处，禁自定）：
       //   utility 3%（BANDS.energy[2,4] 中值）÷ 房租 11.5%（BANDS.rent[8,15] 中值）= 26%
       //   manage 6%（BANDS.manage[4,8] 中值）÷ 11.5% = 52%
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 26, src: 'B' },
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 48, src: 'B' },
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 52, src: 'B' },
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'P', labelKey: 'costLoss' },
     ],
@@ -112,7 +112,7 @@ const BIZ_PRESETS = [
       //   为什么改：人数每店都不同（麻辣烫 8 人也有 3 人），写死一个总额就没法推演「多请一个人」；
       //   人均取 5000（= BP 25000 ÷ 5 人），默认 5 人 ⇒ 仍是 25000，口径不漂。
       { itemKey: 'labor', form: 'labor_total', src: 'P' },
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 43, src: 'B' },  // 火锅业态能耗：房租×占比反推（找店兜底）
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 57, src: 'B' },  // 火锅业态能耗：房租×占比反推（找店兜底）
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'P', labelKey: 'costLoss' },    // 🔴 P1-② fixed→var：使 mkt 非 0（与全局 other 口径一致）
       // R293：manage 6%（BANDS.manage[4,8] 中值）÷ 11.5%房租 = 52%
       //   （utility 保持下方 BP 实测绝对额 7500，不折算）
@@ -142,7 +142,7 @@ const BIZ_PRESETS = [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
       { itemKey: 'labor', form: 'labor_total', src: 'U' },
       // R293：utility 5%（BANDS.energy[4,6] 中值）÷ 11.5%房租 = 43%；manage 6% ÷ 11.5% = 52%
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 43, src: 'B' },
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 57, src: 'B' },
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 52, src: 'B' },
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'S', labelKey: 'costLoss' },
     ],
@@ -160,7 +160,7 @@ const BIZ_PRESETS = [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
       { itemKey: 'labor', form: 'labor_total', src: 'U' },
       // R293：utility 4%（BANDS.energy[3,5] 中值）÷ 12%房租（A16：rent[9,15] 中值）= 33%；manage 6% ÷ 12% = 50%
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 33, src: 'B' },
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 46, src: 'B' },
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 50, src: 'B' },
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'S', labelKey: 'costLoss' },
     ],
@@ -173,7 +173,7 @@ const BIZ_PRESETS = [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
       { itemKey: 'labor', form: 'labor_total', src: 'U' },
       // R293：utility 4%（BANDS.energy[3,5] 中值）÷ 12%房租（A16：rent[9,15] 中值）= 33%；manage 6% ÷ 12% = 50%
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 33, src: 'B' },
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 46, src: 'B' },
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 50, src: 'B' },
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'S', labelKey: 'costLoss' },
     ],
@@ -186,7 +186,7 @@ const BIZ_PRESETS = [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
       { itemKey: 'labor', form: 'labor_total', src: 'U' },
       // R293：utility 4%（BANDS.energy[3,5] 中值）÷ 12%房租（A16：rent[9,15] 中值）= 33%；manage 6% ÷ 12% = 50%
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 33, src: 'B' },
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 46, src: 'B' },
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 50, src: 'B' },
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'S', labelKey: 'costLoss' },
     ],
@@ -199,7 +199,7 @@ const BIZ_PRESETS = [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
       { itemKey: 'labor', form: 'labor_total', src: 'U' },
       // R293：utility 4%（BANDS.energy[3,5] 中值）÷ 12%房租（A16：rent[9,15] 中值）= 33%；manage 6% ÷ 12% = 50%
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 33, src: 'B' },
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 46, src: 'B' },
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 50, src: 'B' },
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'S', labelKey: 'costLoss' },
     ],
@@ -212,13 +212,13 @@ const BIZ_PRESETS = [
   },
   {
     presetKey: 'cafe_tea', bizKey: 'cafe', paybackView: 'invest',
-    params: { grossMarginPct: { v: 67, src: 'D1' }, laborUnitYuan: { v: 4500, src: 'S' }, openDays: { v: 30, src: 'P' } },
+    params: { grossMarginPct: { v: 64, src: 'D1' }, laborUnitYuan: { v: 4500, src: 'S' }, openDays: { v: 30, src: 'P' } },
     costMeta: [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
       { itemKey: 'labor', form: 'labor_total', src: 'U' },
       // R293：utility 2%（BANDS.energy[1,3] 中值）÷ 13.5%房租 = 15%；manage 6% ÷ 13.5% = 44%
       // 🔴 R777：rent 带上沿 18→22（对齐诊断健康线）⇒ 房租中值 13.5→15.5 ⇒ utility 13% / manage 39%
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 13, src: 'B' },
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 26, src: 'B' },
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 39, src: 'B' },
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'S', labelKey: 'costLoss' },
     ],
@@ -238,7 +238,7 @@ const BIZ_PRESETS = [
     costMeta: [
       { itemKey: 'rent', form: 'fixed', src: 'U' },
       { itemKey: 'labor', form: 'labor_total', src: 'U' },
-      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 23, src: 'B' },  // 3.5%（energy[1,6] 中值）÷ 15%（R777：rent[8,22] 中值）= 23%
+      { itemKey: 'utility', form: 'energy_split', derivedFrom: 'rent_rate', rentPct: 37, src: 'B' },  // 3.5%（energy[1,6] 中值）÷ 15%（R777：rent[8,22] 中值）= 23%
       { itemKey: 'manage', form: 'fixed_opt', derivedFrom: 'rent_rate', rentPct: 40, src: 'B' },   // 6%（manage[4,8] 中值）÷ 15% = 40%
       { itemKey: 'other', form: 'revenue_rate', pct: 2, src: 'S', labelKey: 'costLoss' },
     ],
@@ -636,21 +636,34 @@ function findPreset(key) {
 //     ③ 反算值超出业态带时**保留原值的提示义务**（页面负责说"高于同业态中值，已按你的实际值算"）。
 // ⚠️ 本表的数字必须与 `cloudfunctions/common/indicatorRef.js::BANDS[*].energy` 完全一致，
 //    由 `tools/check_m2_matrix.js` 的 R558 断言比对（防两处漂移）。
+// 🔴 R947：与 indicatorRef.BANDS[*].energy 同步（勇哥样本校准：3~8 / 3~8 / 4~9 / 2~6 / 2~9）
 const ENERGY_BAND = {
-  fastfood: [2, 4], dining: [3, 5], hotpot: [4, 6], cafe: [1, 3], other: [1, 6],
+  fastfood: [3, 8], dining: [3, 8], hotpot: [4, 9], cafe: [2, 6], other: [2, 9],
 };
-const ENERGY_FALLBACK = 4;   // 无业态无账单时的兜底（全业态中位）
+const ENERGY_FALLBACK = 3.5;   // 无业态无账单时的兜底（纯能耗费率初值）
 
 // 🔴 R944（找铺面能耗·第一批）：按「业态×面积档」的每月底子（元/月）+ 随营业额费率（%）。
 //   来源：R944 三司终裁（豆包终表，R557 DeepSeek 修正表 + 上市餐企年报/协会值交叉校验）。
 //   口径：没有账单时的**预填参考**，老板可改；档位边界「含下不含上」（60㎡ 归 ≤60）。
 //   ⚠️ 本批只把「每月底子」作为固定金额进计算（fixed.utility）；费率部分第二批进 engine。
+// 🔴 R947（勇哥样本 2026-12-20 校准）：原按业态分档的基数/费率（1200/2200/3700 + 2.0% 等）明显偏低
+//   （60㎡ 快餐 6 万月营收只算 2,400，样本同类店 3,500~5,000）。
+//   样本事实：B 类 157 条回归 1,976 + 4.55%×月营业额（含物业；纯能耗约 3.5%）；A 类面积档中位
+//   ≤30㎡ 1,500 / 30–60㎡ 4,000 / 60–150㎡ 5,000 / 150–300㎡ 10,000 / >300㎡ 10,000。
+//   样本**没有业态字段** ⇒ 暂按全业态统一：5 档面积基数 + 3.5% 费率（待带业态样本再细分）。
+const ENERGY_AREA_ROWS = [
+  [30, 1500, 3.5],
+  [60, 2000, 3.5],
+  [150, 3500, 3.5],
+  [300, 6000, 3.5],
+  [Infinity, 8000, 3.5],
+];
 const ENERGY_BASE_REF = {
-  fastfood: [[60, 1200, 2.0], [150, 2200, 2.0], [Infinity, 3700, 2.0]],
-  dining: [[60, 1500, 2.2], [150, 2600, 2.2], [Infinity, 4200, 2.2]],
-  hotpot: [[100, 2300, 2.5], [300, 3900, 2.5], [Infinity, 6200, 2.5]],
-  cafe: [[30, 800, 1.5], [60, 1600, 1.5], [Infinity, 2500, 1.5]],
-  other: [[60, 1500, 2.2], [150, 2600, 2.2], [Infinity, 4200, 2.2]],
+  fastfood: ENERGY_AREA_ROWS,
+  dining: ENERGY_AREA_ROWS,
+  hotpot: ENERGY_AREA_ROWS,
+  cafe: ENERGY_AREA_ROWS,
+  other: ENERGY_AREA_ROWS,
 };
 
 /**

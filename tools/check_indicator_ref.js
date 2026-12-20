@@ -393,10 +393,9 @@ for (const ind of ['rent', 'labor']) {
   const got = code.suggestAmounts('dining', 'tier23', REV);
   const by = {};
   got.forEach((x) => { by[x.key] = x; });
-  // 手算（A16 后）：房租 [9,15]→12% ⇒ 1200000；人工 [17,22]→19.5% ⇒ 1950000；
-  //       能耗 [3,5]→4% ⇒ 400000；管理 [4,8]→6% ⇒ 600000（R296：manage 5,10→4,8）
-  // 🔴 R944-2b：新增 promo（正餐 [5,10] 中值 7.5% ⇒ 750000）
-  const wantFen = { rent: 1200000, labor: 1950000, utility: 400000, manage: 600000, promo: 750000 };
+  // 手算（R947 后）：房租 [9,15]→12% ⇒ 1200000；人工 [17,22]→19.5% ⇒ 1950000；
+  //       能耗 [3,8]→5.5% ⇒ 550000；管理 [4,8]→6% ⇒ 600000；promo [5,10]→7.5% ⇒ 750000
+  const wantFen = { rent: 1200000, labor: 1950000, utility: 550000, manage: 600000, promo: 750000 };
   const bad = Object.keys(wantFen).filter((k) => !by[k] || by[k].fen !== wantFen[k]);
   check('C-⑬ 🔴 参考金额正样本：正餐·二三线·10万 ⇒ 5 项且金额 = 营业额 × 中值%',
     got.length === 5 && bad.length === 0,

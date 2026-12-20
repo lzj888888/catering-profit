@@ -85,16 +85,15 @@ check('D6 人工占比 = 9.2%（7,000 ÷ 76,000）', ilabor.pct === 9.2, `=${ila
 check('D7 人工低于参考带下限 ⇒ level=good', ilabor.level === 'good', `=${ilabor.level}`);
 check('D8 人工未命中警戒线 20%', ilabor.redlineHit === false, `命中=${ilabor.redlineHit}`);
 check('D9 菜品毛利率 = 65%（**用户直填值直接对照** —— round111 起不再换算成成本率）', igm.pct === 65, `=${igm.pct}%`);
-// ⚠️ A16 后正餐毛利率带是 [60,66]：65% 落在**带内** ⇒ ok（不再是 good）。
-//   本条同时钉住"带内不判优秀"这层语义 —— 若谁把 levelOf 改成"带内也 good"，整张对照表就失去区分力。
-check('D10 毛利率 65% 落在正餐带 60~66 内 ⇒ level=ok（达上限 66 才是 good）', igm.level === 'ok', `=${igm.level}`);
+// ⚠️ R947 后正餐毛利率带是 [50,62]：65% **高于带上限** ⇒ good（gain 方向越高越好）。
+check('D10 毛利率 65% 高于正餐带 50~62 ⇒ level=good（R947 样本校准后带值）', igm.level === 'good', `=${igm.level}`);
 check('D11 毛利率未命中 M1.6 警戒线 55%（gain 方向判"低于"才命中 ⇒ 65 不命中）', igm.redline === 55 && igm.redlineHit === false, `警戒线=${igm.redline} 命中=${igm.redlineHit}`);
 check('D12 平台费率 = 15% 超参考带上限 10% ⇒ level=bad', imkt.pct === 15 && imkt.level === 'bad', `=${imkt.pct}% / ${imkt.level}`);
 check('D13 未填的能耗项占比 = null（未填 ≠ 0 元，前端渲染「—」而不编造 0%）', ienergy.pct === null, `=${ienergy.pct}`);
 // ---- round111 新增：口径统一到毛利率 + [D5] 行业校准（钉死，防被"优化"回去）----
-check('D14 🔴 方向分区：毛利率 55%（正餐带 60~66）⇒ warn，**不是 good**（A16 后带值 60~66）',
-  indicatorRef.levelOf(55, 60, 66, 'gain') === 'warn' && indicatorRef.levelOf(66, 60, 66, 'gain') === 'good',
-  `55⇒${indicatorRef.levelOf(55, 60, 66, 'gain')} / 66⇒${indicatorRef.levelOf(66, 60, 66, 'gain')}`);
+check('D14 🔴 方向分区：毛利率 45%（正餐带 50~62）⇒ warn，**不是 good**（R947 带值 50~62）',
+  indicatorRef.levelOf(45, 50, 62, 'gain') === 'warn' && indicatorRef.levelOf(62, 50, 62, 'gain') === 'good',
+  `45⇒${indicatorRef.levelOf(45, 50, 62, 'gain')} / 62⇒${indicatorRef.levelOf(62, 50, 62, 'gain')}`);
 // ---- round113（2026-09-24）：labor 四业态带按 [D4] 警戒线重定（hi=警戒 / lo=floor(警戒×0.8)）----
 // ⚠️ 本条**替换**了 round111 的 D15（原钉 hotpot [18,24]）—— 那组值自身有真错：lo(18) 恰等于警戒线(18)，
 //    零余量，"优秀线 == 警戒线"语义不成立；且 dining/cafe 的 lo 更是**高于**警戒线。见 indicatorRef 注。
@@ -107,13 +106,13 @@ check('D15 🔴 人工带四业态 = 快餐16~20 / 正餐17~22 / 火锅15~18 / �
 check('D17 🔴 labor 的 lo ≤ 本仓警戒线 20%（否则"优秀"与"命中警戒"会同时成立）',
   Object.keys(indicatorRef.BANDS).every((b) => indicatorRef.BANDS[b].labor[0] <= indicatorRef.REDLINE.labor),
   Object.keys(indicatorRef.BANDS).map((b) => b + ':lo' + indicatorRef.BANDS[b].labor[0]).join(' '));
-// 🔴 R944-2b：茶饮上沿 70→68；通用并集同步 55~68
-check('四业态毛利率带（快餐60~66 / 正餐60~66 / 火锅55~65 / 茶饮62~68 / 通用55~68 · R944-2b）',
-  JSON.stringify(indicatorRef.BANDS.fastfood.grossMargin) === '[60,66]'
-  && JSON.stringify(indicatorRef.BANDS.dining.grossMargin) === '[60,66]'
-  && JSON.stringify(indicatorRef.BANDS.hotpot.grossMargin) === '[55,65]'
-  && JSON.stringify(indicatorRef.BANDS.cafe.grossMargin) === '[62,68]'
-  && JSON.stringify(indicatorRef.BANDS.other.grossMargin) === '[55,68]',
+// 🔴 R947：勇哥样本校准（B 类毛利率中位 50% / A 类计划中位 55%）⇒ 带值整体下移
+check('四业态毛利率带（快餐50~62 / 正餐50~62 / 火锅48~60 / 茶饮55~66 / 通用48~62 · R947）',
+  JSON.stringify(indicatorRef.BANDS.fastfood.grossMargin) === '[50,62]'
+  && JSON.stringify(indicatorRef.BANDS.dining.grossMargin) === '[50,62]'
+  && JSON.stringify(indicatorRef.BANDS.hotpot.grossMargin) === '[48,60]'
+  && JSON.stringify(indicatorRef.BANDS.cafe.grossMargin) === '[55,66]'
+  && JSON.stringify(indicatorRef.BANDS.other.grossMargin) === '[48,62]',
   Object.keys(indicatorRef.BANDS).map((b) => b + ':' + indicatorRef.BANDS[b].grossMargin.join('~')).join(' '));
 
 console.log('\n===== E 城市层级只调「有据可依」的项 =====');
@@ -121,7 +120,7 @@ const g = (biz, ind, city) => indicatorRef.bandOf(biz, ind, city);
 check('E1 正餐·一线 房租带 = 10.8%~18%（[9,15]×1.2 · A16 后）', g('dining', 'rent', 'tier1').lo === 10.8 && g('dining', 'rent', 'tier1').hi === 18, JSON.stringify(g('dining', 'rent', 'tier1')));
 check('E2 正餐·县城 房租带 = 6.8%~11.3%（[9,15]×0.75 · A16 后）', g('dining', 'rent', 'county').lo === 6.8 && g('dining', 'rent', 'county').hi === 11.3, JSON.stringify(g('dining', 'rent', 'county')));
 check('E3 正餐·一线 人工带 = 19.6%~25.3%（[17,22]×1.15 · 17×1.15 的浮点边界由 check_indicator_ref C-④ 钉死）', g('dining', 'labor', 'tier1').lo === 19.6 && g('dining', 'labor', 'tier1').hi === 25.3, JSON.stringify(g('dining', 'labor', 'tier1')));
-check('E4 毛利率带**不随城市变**（一线采购贵但售价同步高）', g('dining', 'grossMargin', 'tier1').hi === g('dining', 'grossMargin', 'county').hi && g('dining', 'grossMargin', 'tier1').hi === 66, `一线 ${g('dining', 'grossMargin', 'tier1').hi} / 县城 ${g('dining', 'grossMargin', 'county').hi}`);
+check('E4 毛利率带**不随城市变**（一线采购贵但售价同步高）', g('dining', 'grossMargin', 'tier1').hi === g('dining', 'grossMargin', 'county').hi && g('dining', 'grossMargin', 'tier1').hi === 62, `一线 ${g('dining', 'grossMargin', 'tier1').hi} / 县城 ${g('dining', 'grossMargin', 'county').hi}`);
 
 console.log('\n===== F 红警与边界（不编造数据）=====');
 const red = calcSandbox({ ...base, grossMarginPct: 10, varItems: [{ key: 'takeawayComm', pct: 95 }] });
@@ -159,7 +158,7 @@ check('G6 空入参也给默认业态（dining）的参考带，不崩',
 console.log('\n===== H 参考金额反算（round114 · 预计月营业额锚点）=====');
 // 正餐 · 二三线 · 预计月营业额 100,000 元（10000000 分）：
 //   房租 带[8,15] 中值 11.5% ⇒ 11,500.00 元；人工 [17,22]→19.5% ⇒ 19,500.00 元
-//   能耗 [3,5]  →4%         ⇒  4,000.00 元；管理 [4,8]→6%   ⇒  6,000.00 元（R296：BANDS.manage 5,10→4,8）
+//   能耗 [3,8]  →5.5%       ⇒  5,500.00 元；管理 [4,8]→6%   ⇒  6,000.00 元（R947 能耗带 3~8）
 const withRev = calcSandbox(Object.assign({}, base, { expectedRevenueFen: 10000000 }));
 const am = withRev.amount_preview || [];
 const amOf = (k) => am.filter((x) => x.key === k)[0] || {};
@@ -167,8 +166,8 @@ check('H1 填了预计营业额 ⇒ 反算 5 项（房租/人工/水电气/管�
 // A16：dining.rent 中值 11.5% → 12% ⇒ 100,000 × 12% = 12,000（1200000 分）
 check('H2 房租参考金额 = 100,000 × 12% = 12,000（1200000分 · A16 后中值 12%）', amOf('rent').fen === 1200000, `=${amOf('rent').fen}分`);
 check('H3 人工参考金额 = 19,500（1950000分）', amOf('labor').fen === 1950000, `=${amOf('labor').fen}分`);
-check('H4 能耗/管理 = 4,000 / 6,000（固定项 key=utility，指标 indKey=energy —— 双键各归其位）',
-  amOf('utility').fen === 400000 && amOf('utility').indKey === 'energy' && amOf('manage').fen === 600000,
+check('H4 能耗/管理 = 5,500 / 6,000（固定项 key=utility，指标 indKey=energy —— 双键各归其位）',
+  amOf('utility').fen === 550000 && amOf('utility').indKey === 'energy' && amOf('manage').fen === 600000,
   `utility=${amOf('utility').fen}/${amOf('utility').indKey} manage=${amOf('manage').fen}`);
 check('H5 🔴 未填营业额（0）⇒ 空数组，不编造 0 元', (calcSandbox(base).amount_preview || []).length === 0);
 check('H6 🔴 pct 与 fen 自洽（fen == 营业额 × pct%，客户拿计算器可复算）',
