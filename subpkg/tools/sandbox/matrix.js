@@ -131,6 +131,7 @@ Page({
       addDim: M.addDim,
       delDim: M.delDim,
       buildLabel: M.buildLabel,
+      yuanUnit: TERMS.m2.yuanUnit,
       // 🔴 R529：原 `buildTotalLabel` / `buildYearsLabel` 两行已删 —— terms 全仓**没有这两个键**
       //   （`M.` 取出来恒 undefined），且 wxml/js 也从未引用 ⇒ 纯死映射，留着只会误导后来人
       //   以为"这个键是有的"。全仓 grep 只有这两行本身。
@@ -684,7 +685,6 @@ Page({
       realMonthYuan: this.data.realMonthYuan,
       cashRentYuan: c.rentYuan,
       cashBudgetYuan: c.budgetYuan,
-      cashEquipYuan: c.equipYuan,
       cashStockYuan: c.stockYuan,
       openingYuan: this.data.openingYuan,
       pivotFixRent: pf.rent,
@@ -722,7 +722,6 @@ Page({
       realMonthYuan: t.realMonthLabel,
       cashRentYuan: t.cashRentLabel,
       cashBudgetYuan: t.cashBudgetLabel,
-      cashEquipYuan: t.cashEquipLabel,
       cashStockYuan: t.cashStockLabel,
       openingYuan: t.cashOpeningLabel,
       pivotFixRent: t.pivotFixRent,
@@ -1002,24 +1001,28 @@ Page({
     const manageYuan = Number(g.manageYuan) || 0;
     const reserveBaseYuan = rentYuan + laborYuan + energyYuan + manageYuan;
     const reserveFen = rm > 0 ? Math.round(y2f(Math.round(reserveBaseYuan * rm))) : 0;
+    // 🔴 R946：建店成本（装修/设备/加盟/转让）统一从上方「建店成本」卡取，现金卡不再重复问设备；
+    //   加盟费、转让费虽然不进月度摊销（转让默认不摊），但签约时要真金白银付 ⇒ 必须算进「要准备多少钱」。
+    const franchiseFen = Math.round(y2f(g.buildFranchiseYuan));
+    const transferFen = Math.round(y2f(g.buildTransferYuan));
     const r = OpenCash.estimateOpenCash({
       areaM2: area,
-      // 🔴 R615 审计 P9：老板在「开店要投多少」里填过装修 ⇒ 现金卡必须用这笔钱，
+      // 🔴 R615 审计 P9：老板在「建店成本」里填过装修 ⇒ 现金卡必须用这笔钱，
       //   不能再按 面积×900 元/㎡ 另估一个（同屏同一笔钱两个数）。留空才回落估算。
       decorFen: y2f(g.buildDecorYuan),
       rentFen: y2f(rentYuan),
       depositMonths: dm,
       prepayMonths: pm,
       budgetFen: y2f(budgetYuan),
-      equipFen: y2f(c.equipYuan),
+      equipFen: y2f(g.buildEquipYuan),
       stockFen: y2f(c.stockYuan),
       fixedMonthlyFen: y2f(fixedMonthly),
     });
 
     if (!r.ok) { this.setData({ cashRes: null }); return; }
 
-    // 🔴 R944：总额 = 签约到开业要拿（装修+押金+预付+设备+首批）+ 开办/其他 + 备用金；对照「手上现金」
-    const totalFen = r.cashNeedFen + openingFen + reserveFen;
+    // 🔴 R946：总额 = 建店成本（装修+设备+加盟+转让）+ 押金+预付+首批 + 开办/其他 + 备用金；对照「手上现金」
+    const totalFen = r.cashNeedFen + franchiseFen + transferFen + openingFen + reserveFen;
     const remainFen = r.budgetFen > 0 ? r.budgetFen - totalFen : null;
     const burnFen = y2f(Math.round(reserveBaseYuan));
     const runwayMonths = (remainFen != null && remainFen >= 0 && burnFen > 0)
@@ -1027,9 +1030,11 @@ Page({
 
     const partsText = fill(T.cashPartsText, {
       decor: money(r.decorFen),
+      equip: r.equipMissing ? T.cashEquipMissing : money(r.equipFen),
+      franchise: money(franchiseFen),
+      transfer: money(transferFen),
       deposit: money(r.depositFen),
       prepay: money(r.prepayFen),
-      equip: r.equipMissing ? T.cashEquipMissing : money(r.equipFen),
       stock: r.stockMissing ? T.cashStockMissing : money(r.stockFen),
       open: money(openingFen),
       reserve: money(reserveFen),

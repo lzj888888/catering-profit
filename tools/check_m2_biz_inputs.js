@@ -645,9 +645,13 @@ const gLegacyHint = /legacyScopeHint/.test(jsRaw) && /legacyScopeHint/.test(wxml
 check('W-⑤ 不再 push 渠道三项；旧草稿/旧口径走 legacyScopeHint 提示核对',
   gNoPushComm && gLegacyHint,
   gNoPushComm ? (gLegacyHint ? '无渠道三项 + 有提示' : '旧草稿提示缺失') : '仍在 push 渠道抽成项');
-check('W-⑥ 毛利率文案已统一为「到手/实际到手」口径（术语双副本一致）',
-  /到手/.test(String(gNote)) && /全店实际到手毛利率/.test(String(gNote)),
-  /到手/.test(String(gNote)) ? '口径词在' : '文案未改口径');
+// 🔴 R946（李老师纠正）：毛利率只扣食材成本，平台抽成不是毛利率 ⇒ 文案改为严格口径：
+//   毛利率=营业额−食材成本；平台抽成按营业额 % 填「其他杂支」（不再叫「到手毛利率」）。
+const gStrict = /菜品毛利率/.test(gNote) && /食材成本/.test(gNote)
+  && /平台抽成/.test(gNote) && /其他杂支/.test(gNote);
+check('W-⑥ 毛利率文案按「只扣食材成本」口径写清（平台抽成不算毛利率 → 其他杂支）',
+  gStrict,
+  gStrict ? '口径词在（菜品毛利率/食材成本/平台抽成/其他杂支）' : '文案未按严格口径改');
 
 // ============ E 下界 ============
 sec('E 下界：断言数不得被悄悄删掉');

@@ -318,8 +318,9 @@ for (const rel of Object.keys(CJK_BASELINE)) {
   chk(/if\s*\(\s*!r\.budgetFen\s*\)\s*\{[\s\S]{0,120}?cashNeedBudget/.test(mtxJs),
     'matrix.js 未填现金时仍可能给出「够/不够」（R325：没有预算就没有结论）');
   // ⑤ 页面必须 4 个输入 + 真渲染判定句
-  chk((mtxWxml.match(/bindinput="onCashInput"/g) || []).length === 4,
-    'matrix.wxml 现金卡输入框不是 4 个（R325：租金/现金/设备/首批货款）');
+  // 🔴 R946：设备已归上方「建店成本」卡（原来两处都能填 ⇒ 两个数）；现金卡输入剩 3 个（租金/现金/首批货款）
+  chk((mtxWxml.match(/bindinput="onCashInput"/g) || []).length === 3,
+    'matrix.wxml 现金卡输入框不是 3 个（R325/R946：租金/现金/首批货款；设备在上方建店成本卡填）');
   chk(/cashRes\.levelCls/.test(mtxWxml) && /cashRes\.verdictText/.test(mtxWxml),
     'matrix.wxml 未渲染判定句（R325：算了不给结论等于没做）');
   // ⑥ 反恒真：写反的乘法顺序必须判不通过

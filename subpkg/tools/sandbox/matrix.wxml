@@ -38,29 +38,47 @@
     <view class="card-title">{{t.buildLabel}}</view>
     <!-- 🔴 R336：拆 4 项、各自年限。原来「一个总额 + 一个年限」把 5 年摊的设备压成 3 年
          ⇒ 月摊销虚高 11~20% ⇒ 保本线连锁虚高；老板也看不出这笔钱花在哪。 -->
-    <view class="mfield">
-      <text class="mlabel">{{t.buildDecorLabel}}</text>
-      <input class="minp bd-inp" type="digit" value="{{global.buildDecorYuan}}" data-key="buildDecorYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
-      <input class="minp yr-inp" type="digit" value="{{global.buildDecorYears}}" data-key="buildDecorYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
-      <text class="yr-lb">{{t.buildYearsUnit}}</text>
+    <!-- 🔴 R946：建店 4 项改「标签一行 + 输入一行」两段式布局 —— 原来四个元素挤一行，加盟费/转让费
+         label 较长 ⇒ 年限输入框被挤到第二行，看着乱。现在金额占满剩余宽度、年限固定窄格，永不换行。 -->
+    <view class="brow">
+      <text class="blabel">{{t.buildDecorLabel}}</text>
+      <view class="brow-in">
+        <input class="minp bd-inp" type="digit" value="{{global.buildDecorYuan}}" data-key="buildDecorYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
+        <text class="bunit">{{t.yuanUnit}}</text>
+        <text class="bsep">÷</text>
+        <input class="minp yr-inp" type="digit" value="{{global.buildDecorYears}}" data-key="buildDecorYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
+        <text class="bunit">{{t.buildYearsUnit}}</text>
+      </view>
     </view>
-    <view class="mfield">
-      <text class="mlabel">{{t.buildEquipLabel}}</text>
-      <input class="minp bd-inp" type="digit" value="{{global.buildEquipYuan}}" data-key="buildEquipYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
-      <input class="minp yr-inp" type="digit" value="{{global.buildEquipYears}}" data-key="buildEquipYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
-      <text class="yr-lb">{{t.buildYearsUnit}}</text>
+    <view class="brow">
+      <text class="blabel">{{t.buildEquipLabel}}</text>
+      <view class="brow-in">
+        <input class="minp bd-inp" type="digit" value="{{global.buildEquipYuan}}" data-key="buildEquipYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
+        <text class="bunit">{{t.yuanUnit}}</text>
+        <text class="bsep">÷</text>
+        <input class="minp yr-inp" type="digit" value="{{global.buildEquipYears}}" data-key="buildEquipYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
+        <text class="bunit">{{t.buildYearsUnit}}</text>
+      </view>
     </view>
-    <view class="mfield">
-      <text class="mlabel">{{t.buildFranchiseLabel}}</text>
-      <input class="minp bd-inp" type="digit" value="{{global.buildFranchiseYuan}}" data-key="buildFranchiseYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
-      <input class="minp yr-inp" type="digit" value="{{global.buildFranchiseYears}}" data-key="buildFranchiseYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
-      <text class="yr-lb">{{t.buildYearsUnit}}</text>
+    <view class="brow">
+      <text class="blabel">{{t.buildFranchiseLabel}}</text>
+      <view class="brow-in">
+        <input class="minp bd-inp" type="digit" value="{{global.buildFranchiseYuan}}" data-key="buildFranchiseYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
+        <text class="bunit">{{t.yuanUnit}}</text>
+        <text class="bsep">÷</text>
+        <input class="minp yr-inp" type="digit" value="{{global.buildFranchiseYears}}" data-key="buildFranchiseYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
+        <text class="bunit">{{t.buildYearsUnit}}</text>
+      </view>
     </view>
-    <view class="mfield">
-      <text class="mlabel">{{t.buildTransferLabel}}</text>
-      <input class="minp bd-inp" type="digit" value="{{global.buildTransferYuan}}" data-key="buildTransferYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
-      <input class="minp yr-inp" type="digit" value="{{global.buildTransferYears}}" data-key="buildTransferYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
-      <text class="yr-lb">{{t.buildYearsUnit}}</text>
+    <view class="brow">
+      <text class="blabel">{{t.buildTransferLabel}}</text>
+      <view class="brow-in">
+        <input class="minp bd-inp" type="digit" value="{{global.buildTransferYuan}}" data-key="buildTransferYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.yuan}}" />
+        <text class="bunit">{{t.yuanUnit}}</text>
+        <text class="bsep">÷</text>
+        <input class="minp yr-inp" type="digit" value="{{global.buildTransferYears}}" data-key="buildTransferYears" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.buildYearPh}}" />
+        <text class="bunit">{{t.buildYearsUnit}}</text>
+      </view>
     </view>
     <!-- 🔴 R336：转让费是买位置、不是可摊资产 ⇒ 默认不摊，勾上才摊 -->
     <view class="mfield amort-row">
@@ -252,10 +270,7 @@
           <text class="cash-lb">{{t.cashBudgetLabel}}</text>
           <input class="cash-inp" type="digit" value="{{cash.budgetYuan}}" data-key="budgetYuan" bindinput="onCashInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
         </view>
-        <view class="cash-row">
-          <text class="cash-lb">{{t.cashEquipLabel}}</text>
-          <input class="cash-inp" type="digit" value="{{cash.equipYuan}}" data-key="equipYuan" bindinput="onCashInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
-        </view>
+        <!-- 🔴 R946：设备已在上方「建店成本」卡填一次（原来现金卡再填一遍，两处可填出两个数）⇒ 这里不再重复 -->
         <view class="cash-row">
           <text class="cash-lb">{{t.cashStockLabel}}</text>
           <input class="cash-inp" type="digit" value="{{cash.stockYuan}}" data-key="stockYuan" bindinput="onCashInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
