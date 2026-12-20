@@ -558,17 +558,39 @@ Page({
         set['t.subtitle'] = String(M.subtitleFwdLocked || '').replace('{rent}', String(d.rent[0]));
       }
       if (seed.expect !== undefined) set.realMonthYuan = String(Math.round(Number(seed.expect)));
-      // 🔴 R944：种子里的水电燃气账单 ⇒ 直接当「每月合计」带入（标来源=账单带入，可改）
-      //   不再按费率反算（费率联动放第二批；本批固定按合计金额进计算）。
+      // R947b（M2 全链路审计发现）：种子带账单+预计营收 ⇒ 与单页同口径走 energyFeeRate 反算费率（var energy），
+      //   不能按固定金额带入（单页按费率、矩阵按固定额 ⇒ 同店两页保本额不一致）。
+      //   无预计营收时反算不出 ⇒ 才回落「每月合计」固定额（与单页无营收时的行为一致）。
       const eSeed = Number(seed.energy) || 0;
-      if (eSeed > 0) {
-        set.energyBillYuan = String(Math.round(eSeed));
-        set.energyManual = true;
-        set.energySrc = 'seed';
-        set.energyNoteText = M.energySeedNote;
-      }
       set.energyHint = '';
       set.energyClampedText = '';
+      set.energyNoteText = '';
+      if (eSeed > 0) {
+        const bkSeed = this.data.presets[this.data.presetIdx]
+          ? bizKeyOfPreset(this.data.presets[this.data.presetIdx].key) : 'other';
+        const erSeed = energyFeeRate(eSeed, seed.expect, bkSeed || 'other');
+        if (erSeed.src === 'bill') {
+          set.energyBillYuan = String(Math.round(eSeed));
+          set.energyRate = erSeed.rate;
+          set.energyRaw = erSeed.raw;
+          set.energySrc = 'bill';
+          set.energyManual = false;
+          set.energyClamped = !!erSeed.clamped;
+          set.energyClampedText = erSeed.clamped ? fmt(M.energyClampedHint, { raw: erSeed.raw }) : '';
+          set.energyHint = fmt(M.energyRateHint, { rate: erSeed.rate, src: M.energySrcBill });
+        } else {
+          set.energyBillYuan = String(Math.round(eSeed));
+          set.energyManual = true;
+          set.energySrc = 'seed';
+          set.energyNoteText = M.energySeedNote;
+        }
+      }
+      // R947b：种子带推广/广告费 ⇒ 矩阵 forward 同步（否则少算 promo）
+      if (seed.promo !== undefined && seed.promo !== null && isFinite(Number(seed.promo)) && Number(seed.promo) >= 0) {
+        set.promoYuan = String(Math.round(Number(seed.promo)));
+      }
+      // R947b：沙盘页的转让费是按年限摊的（无勾选开关）；种子带入时矩阵也按摊算（否则账面保本两页不一致）
+      if (Number(seed.tfY) > 0 && Number(seed.tfN) >= 1) set['global.buildTransferAmort'] = true;
       // 🔴 R557：首页填的「其他杂费」要成为**默认档位的初值**，否则老板填 3%、矩阵还是按 2% 算（双口径）。
       // R926an：「其他杂支%」不再做矩阵档位；单页带来的值只作为全局费率进入每一行（同源）
       if (seed.other !== undefined && seed.other !== null && isFinite(Number(seed.other)) && Number(seed.other) >= 0) {
@@ -881,7 +903,8 @@ Page({
     return { bk: bk, ref: energyBaseRef(bk, area), area: area, name: (p && p.name) || '' };
   },
   refreshEnergyRef() {
-    if (this.data.energyManual) return;
+    // R947b：账单反算（bill）来源也不被面积/业态变化覆盖（与单页同口径）
+    if (this.data.energyManual || this.data.energySrc === 'bill') return;
     const cur = this.energyRefNow();
     const note = fmt(M.energyRefNote, {
       biz: cur.name,
@@ -1151,6 +1174,8 @@ Page({
         _eForBreak.energyBaseYuan = _eBillForBreak;
         const _rE = this.energyRefNow().ref;
         if (_rE && _rE.ratePct > 0) _eForBreak.energyFeePct = _rE.ratePct;
+      } else if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
+        _eForBreak.energyFeePct = Number(this.data.energyRate);
       } else {
         _eForBreak.energyYuan = _eBillForBreak;
       }
@@ -1216,12 +1241,15 @@ Page({
     input.noEnergyRentFallback = true;
     const eBill = Number(this.data.energyBillYuan) || 0;
     if (eBill > 0) {
-      // 🔴 R944-2a：行业参考来源走**半变动**（底子进固定 utility + 费率进 var energy，两者都进保本公式）；
-      //   老板手填/账单带入 = 实填每月合计 ⇒ 按固定额（不再另按营业额加，避免重复计）。
+      // R944-2a：行业参考来源走半变动（底子进固定 utility + 费率进 var energy，两者都进保本公式）；
+      //   老板手填 = 实填每月合计 ⇒ 按固定额（不再另按营业额加，避免重复计）。
+      // R947b：账单反算（bill，来自沙盘种子）⇒ 与单页同口径：只传 energyFeePct（var），不进固定 utility。
       if (this.data.energySrc === 'ref') {
         const refE = this.energyRefNow().ref;
         input.energyBaseYuan = eBill;
         if (refE && refE.ratePct > 0) input.energyFeePct = refE.ratePct;
+      } else if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
+        input.energyFeePct = Number(this.data.energyRate);
       } else {
         input.energyYuan = eBill;
       }
@@ -1537,7 +1565,9 @@ Page({
     const leverYuan = null;
     // 🔴 R944：能耗/月 = 本页填的每月合计（不再按费率乘保本营收）；每天约 N 位（按客单价、30 天粗算）
     const eBillForRow = Number(this.data.energyBillYuan) || 0;
-    const eRateForRow = (this.data.energySrc === 'ref') ? (this.energyRefNow().ref.ratePct || 0) : 0;
+    const _eSrcRow = this.data.energySrc;
+    const eRateForRow = _eSrcRow === 'ref' ? (this.energyRefNow().ref.ratePct || 0)
+      : (_eSrcRow === 'bill' ? (Number(this.data.energyRate) || 0) : 0);
     const avgForRow = Number(this.data.avgPriceYuan) || 0;
     //   ② 淡季安全垫：目标营收相对保本线的缓冲百分比（营收可跌这么多才到保本；
     //      目标利润=0 即保本线本身 ⇒ 缓冲为 0，前端标「保本线」而非 0%）
@@ -1558,9 +1588,14 @@ Page({
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
       //   面积是已有输入 ⇒ 一个除法，零新增填写负担。
-      // 🔴 R944-2a：该行「水电气/月」= 底子 + 费率 × 该行保本营收（行业参考来源）；手填/账单带入 = 固定合计
+      // R947b：行「水电气/月」按来源：ref = 底子 + 费率×保本营收；bill = 费率×保本营收；manual/seed = 固定合计
       energyYuan: eBillForRow > 0
-        ? Math.round(eBillForRow + (breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0)) : null,
+        ? (_eSrcRow === 'ref'
+          ? Math.round(eBillForRow + (breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
+          : (_eSrcRow === 'bill'
+            ? Math.round((breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
+            : Math.round(eBillForRow)))
+        : null,
       guestsText: (avgForRow > 0 && breakMonthlyMain != null && breakMonthlyMain > 0)
         ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(breakMonthlyMain / avgForRow / 30) }) : '',
       rentPerM2: (Number(this.data.global.area) > 0)

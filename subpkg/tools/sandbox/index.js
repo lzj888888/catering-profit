@@ -61,6 +61,8 @@ function writeSeed(d) {
   put('lu', d.laborUnitYuan);
   put('lt', d.laborTotalYuan);
   put('mg', d.manageYuan);
+  // R947b（M2 全链路审计发现）：推广/广告费也要带 —— 否则矩阵 forward 少算 promo（同店两页保本额不一致）
+  put('promo', d.promoYuan);
   // 🔴 R549：毛利率口径也要带 —— 否则矩阵页按默认 dish 重算，与单页口径不一致（双轨）
   // 🔴 R725：种子里装的是本店房租/装修/加盟/面积/工资 —— 必须按店各占一格，
   //   否则切店后矩阵页会静默沿用上一家店的投入（详见 utils/matrixSeed.js::seedKey）。
