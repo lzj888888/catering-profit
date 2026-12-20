@@ -209,7 +209,8 @@ const TIERS = code.CITY_KEYS;
 
 // C-① 不随城市调整的四项：三档同值（且 = 参考带原值）
 const INSENSITIVE = code.INDICATORS.filter((i) => !i.citySensitive).map((i) => i.key);
-check('C-① 不敏感项恰为 grossMargin/energy/manage/mkt 四项', INSENSITIVE.slice().sort().join('/') === 'energy/grossMargin/manage/mkt',
+// 🔴 R944-2b：新增 promo（推广/广告费占比，fixed:promo）⇒ 不敏感项 4→5
+check('C-① 不敏感项恰为 grossMargin/energy/manage/mkt/promo 五项', INSENSITIVE.slice().sort().join('/') === 'energy/grossMargin/manage/mkt/promo',
   INSENSITIVE.join('/'));
 for (const biz of code.BIZ_KEYS) {
   let bad = [];
@@ -394,10 +395,11 @@ for (const ind of ['rent', 'labor']) {
   got.forEach((x) => { by[x.key] = x; });
   // 手算（A16 后）：房租 [9,15]→12% ⇒ 1200000；人工 [17,22]→19.5% ⇒ 1950000；
   //       能耗 [3,5]→4% ⇒ 400000；管理 [4,8]→6% ⇒ 600000（R296：manage 5,10→4,8）
-  const wantFen = { rent: 1200000, labor: 1950000, utility: 400000, manage: 600000 };
+  // 🔴 R944-2b：新增 promo（正餐 [5,10] 中值 7.5% ⇒ 750000）
+  const wantFen = { rent: 1200000, labor: 1950000, utility: 400000, manage: 600000, promo: 750000 };
   const bad = Object.keys(wantFen).filter((k) => !by[k] || by[k].fen !== wantFen[k]);
-  check('C-⑬ 🔴 参考金额正样本：正餐·二三线·10万 ⇒ 4 项且金额 = 营业额 × 中值%',
-    got.length === 4 && bad.length === 0,
+  check('C-⑬ 🔴 参考金额正样本：正餐·二三线·10万 ⇒ 5 项且金额 = 营业额 × 中值%',
+    got.length === 5 && bad.length === 0,
     bad.length ? bad.map((k) => `${k}=${by[k] ? by[k].fen : 'null'}（应 ${wantFen[k]}）`).join('，')
       : `4/4 全中 ${got.map((x) => x.key + '=' + x.fen).join(' ')}`);
   // key（固定项）与 indKey（指标）必须各自归位：前者供**输入行**匹配、后者供**区间卡**匹配。

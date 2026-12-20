@@ -233,6 +233,8 @@ Page({
       //   文案取自 m2 区块（单源，不复制键）。
       manageOptLabel: TERMS.m2.manageOptLabel,
       manageOptNote: TERMS.m2.manageOptNote,
+      promoFeeLabel: TERMS.m2.promoFeeLabel,
+      promoFeeNote: TERMS.m2.promoFeeNote,
       fixedBreakTitle: M.fixedBreakTitle,
       fixedBreakNote: M.fixedBreakNote,
       fixedBreakRent: M.fixedBreakRent,
@@ -326,6 +328,7 @@ Page({
     energyHint: '',
     energyClampedText: '',
     // 🔴 R944：找铺面能耗 —— 一个格「水电燃气每月合计」；预填按 业态×面积档 行业参考（可改）
+    promoYuan: '',           // 🔴 R944-2b：推广/广告费（每月，元）—— 固定项 key=promo
     energyBillYuan: '',
     energyManual: false,
     energySrc: 'ref',        // 'ref' 行业参考 / 'manual' 我填的 / 'seed' 账单带入
@@ -676,6 +679,7 @@ Page({
       laborUnitYuan: g.laborUnitYuan,
       laborTotalYuan: g.laborTotalYuan,
       manageYuan: g.manageYuan,
+      promoYuan: this.data.promoYuan,
       realMonthYuan: this.data.realMonthYuan,
       cashRentYuan: c.rentYuan,
       cashBudgetYuan: c.budgetYuan,
@@ -713,6 +717,7 @@ Page({
       laborUnitYuan: t.laborUnitLabel,
       laborTotalYuan: t.laborTotalLabel2,
       manageYuan: t.manageOptLabel,
+      promoYuan: t.promoFeeLabel,
       realMonthYuan: t.realMonthLabel,
       cashRentYuan: t.cashRentLabel,
       cashBudgetYuan: t.cashBudgetLabel,
@@ -861,6 +866,11 @@ Page({
     // ⚠️ 这条原来是「已按你填的总额算，人数只影响人效」—— 现在人数真的会算加人了，
     //   旧文案会让人以为改人数没用。改成直说每加一人加多少钱。
     return fmt(T.laborStepHint, { a: MoneyFmt.formatYuan(lt), b: MoneyFmt.formatYuan(unit) });
+  },
+
+  // 🔴 R944-2b：推广/广告费（每月，元）—— 进固定项 key=promo（与单页同一口径）
+  onPromoInput(e) {
+    this.setData({ promoYuan: e.detail.value }, () => { this.checkAmounts(); this.buildCash(); });
   },
 
   // ===== 🔴 R944：找铺面能耗（水电燃气每月合计）—— 预填「业态×面积档」行业参考，可改 =====
@@ -1147,6 +1157,8 @@ Page({
       fixedYuan: { rent: row.rent, manage: this.data.global.manageYuan },
       buildItems: this.buildItems(),
     }, _eForBreak), coef);
+    const _pFen = api.yuanToFen(this.data.promoYuan);
+    if (_pFen > 0) fixedItems.push({ key: 'promo', fen: _pFen });
 
     let sumFen = 0;
     const byKey = {};
@@ -1209,6 +1221,9 @@ Page({
       }
     }
     const { fixedItems, varItems } = assembleItems(preset, input, coef);
+    // 🔴 R944-2b：推广/广告费（每月金额）→ 固定项 key=promo
+    const promoFen = api.yuanToFen(this.data.promoYuan);
+    if (promoFen > 0) fixedItems.push({ key: 'promo', fen: promoFen });
     // 🔴 R525：其他杂支 % 覆盖（与 index 的 `buildPresetParam` 同一规则，逐字对齐）：
     //   0 ⇒ **剔除**该项（老板认为没这笔）；>0 ⇒ 用老板的值；非数字/负数 ⇒ 原样按预设走。
     //   不做这层，单页改成 0 后矩阵仍扣 2% ⇒ 两页保本额不一致且零报错。

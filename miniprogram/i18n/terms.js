@@ -1315,7 +1315,7 @@ const TERMS = {
     yearsSuffix: '年',
     buildTotal: '开店共投入',
     amortMonthly: '折算到每月',
-    fixedItems: { rent: '房租', labor: '人工', utility: '水电气', manage: '管理费', other: '其他固定' },
+    fixedItems: { rent: '房租', labor: '人工', utility: '水电气', manage: '管理费', other: '其他固定', promo: '推广/广告费' },
     // 🔴 D5（2026-10-27 拍板）：原来输入区与结果区共用同一标签但数字不同（一个不含摊销、一个含摊销），
     //   老板以为系统算错。拆成两个标签，口径各自说清。
     fixedTotalNoAmort: '每月要付的固定支出（不含装修设备摊销）',
@@ -1398,6 +1398,26 @@ const TERMS = {
     m3EntryBtn: '去菜品成本毛利核算 ›',
     // 🔴 R944：老草稿曾用过渠道抽成/口径二选一 ⇒ 提示核对（不静默改老板的数）
     legacyScopeHint: '上次草稿里填过外卖/团购抽成或「已扣平台抽成」——现在统一填「到手毛利率」，记得把平台抽成扣进去再算。',
+    // 🔴 R944-2b：新毛利率试算卡（带内 4 档 · 仅预览 · 点「用这档重新算」才写回）
+    sens2Title: '毛利率换一档，看差多少',
+    sens2PreviewTag: '仅预览，不改上面填的数',
+    sens2Apply: '用这档重新算',
+    sens2ChipCur: '你现在填的',
+    sens2ChipLow: '偏保守',
+    sens2ChipMid: '多数店常见',
+    sens2ChipHigh: '偏理想',
+    sens2ProfitPos: '按你预估的 {rev} 月营收，每月约赚 {amt}',
+    sens2ProfitNeg: '按你预估的 {rev} 月营收，每月约亏 {amt}',
+    sens2BreakTpl: '保本月营业额约 {be}',
+    sens2GuestsTpl: '≈ 每天 {n} 位（按客单 {p}）',
+    sens2PaybackTpl: '预计 {m} 个月回本',
+    sens2DeltaProfitUp: '比现在每月多赚 {amt}',
+    sens2DeltaProfitDown: '比现在每月少赚 {amt}',
+    sens2DeltaBreakUp: '保本营业额比现在多 {amt}',
+    sens2DeltaBreakDown: '保本营业额比现在少 {amt}',
+    sens2DeltaSame: '和现在一样',
+    sens2Loading: '正在试算各档…',
+    sens2Empty: '填了房租和人工后，这里能换档看差多少',
     // 🔴 R549 毛利率口径二选一（本轮核心）：引擎=固定成本÷(毛利率−渠道费率−杂支) ⇒ 毛利率必须不含抽成。
     //   老板常"到手多少填多少"（55 被扣到 35），下面 ④ 再扣一遍 ⇒ 实测保本虚高 51%。让他自己声明，不替他猜。
     marginScopeLabel: '这个毛利率是怎么算的？',
@@ -1430,6 +1450,9 @@ const TERMS = {
     //   ⇒ 摆出来可改：认同就留 2%，不认同填 0 / 留空 = 不算这项。
     //   ⚠️ 用「杂支」不用「损耗」：损耗在 M3 指食材损耗，这里容易被读串。
     otherVarLabel: '其他杂支（按营业额 %）',
+    // 🔴 R944-2b：新增固定项「推广/广告费（每月）」—— 引擎 key=promo，新指标 promo（旧 mkt 不改义）
+    promoFeeLabel: '推广/广告费（每月）',
+    promoFeeNote: '线上推广、达人探店、发传单等每月持续花的钱；开业活动一次性花的钱填到「开办」里',
     // 2026-11-05 口径修正：原文案只提「垃圾袋、清洁用品」，漏掉了真正的大头
     //   —— 打包盒 / 餐巾纸 / 一次性餐具。实证（中国饭店协会口径 + 豆包盲测交叉验证）：
     //     纯堂食 0.5~1.5%、外卖占 30% 以上 3~8%，差 5 倍以上，原因就是每单刚性消耗一套打包耗材。
@@ -1533,7 +1556,7 @@ const TERMS = {
     //   理由：「占比」是个**没有宾语**的词 —— 占什么的比？餐饮人嘴里说的是「房租占营业额多少」。
     //   ⚠️ 本表项是**表格列名**（列宽有限），故用 6 字短版；
     //      长句版「房租吃掉你营业额的多少」用在主结论卡（`verdictRentLabel`）。
-    indNames: { grossMargin: '菜品毛利率', rent: '房租占营业额', labor: '人工占比', energy: '能耗占比', manage: '管理费占比', mkt: '平台推广费' },
+    indNames: { grossMargin: '菜品毛利率', rent: '房租占营业额', labor: '人工占比', energy: '能耗占比', manage: '管理费占比', mkt: '平台推广费', promo: '推广费占比' },
     // 🔴 必须**两张**评级表：成本类"高"是坏，毛利率"低"才是坏。
     //    用一张表会把"毛利率偏低"渲染成「偏高」—— 方向相反，客户会读反。
     indLevels: { good: '优秀', ok: '合理', warn: '偏高', bad: '过高', na: '未填' },

@@ -94,6 +94,12 @@
       <input class="minp" type="digit" value="{{global.manageYuan}}" data-key="manageYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
     </view>
     <view class="hint">{{t.manageOptNote}}</view>
+    <!-- 🔴 R944-2b：推广/广告费（每月）—— 与单页同一口径（固定项 key=promo） -->
+    <view class="mfield">
+      <text class="mlabel">{{t.promoFeeLabel}}</text>
+      <input class="minp" type="digit" value="{{promoYuan}}" bindinput="onPromoInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
+    </view>
+    <view class="hint">{{t.promoFeeNote}}</view>
     <!-- 🔴 R944：水电燃气（每月合计）一个格 —— 预填「业态×面积档」行业参考，可改；房租比例派生已废 -->
     <view class="mfield">
       <text class="mlabel">{{t.energyBillLabel}}</text>

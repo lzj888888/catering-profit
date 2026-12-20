@@ -181,6 +181,15 @@
         </view>
       </view>
       <view class="row-note">{{t.manageOptNote}}</view>
+      <!-- 🔴 R944-2b：推广/广告费（每月）—— 引擎固定项 key=promo（新指标「推广费占比」） -->
+      <view class="row">
+        <text class="row-name">{{t.promoFeeLabel}}</text>
+        <view class="row-in-wrap">
+          <input class="row-in" type="digit" value="{{promoYuan}}" bindinput="onPromo" adjust-position="{{true}}" cursor-spacing="20" />
+          <text class="row-unit">{{t.yuanUnit}}</text>
+        </view>
+      </view>
+      <view class="row-note">{{t.promoFeeNote}}</view>
       <!-- 🔴 R525（方案 B，李老师拍板）：2% 其他杂支**摆出来可改**。
            原来它藏在业态参数包里、老板改不了，只在页顶一行小字提过 —— 已有店铺填了真实水电/管理费
            再被额外扣 2% 从没填过的钱 = 重复扣，且他看不见。现在默认 2%（行业参考），
@@ -337,6 +346,24 @@
   <view class="card2 m3-entry" wx:if="{{mode === 'forward' && result && !result.red_alert}}">
     <view class="m3-entry-text">{{t.m3EntryTitle}}</view>
     <button class="btn ghost m3-entry-btn" bindtap="onGoM3">{{t.m3EntryBtn}}</button>
+  </view>
+
+  <!-- 🔴 R944-2b：毛利率试算卡（带内 4 档 · 仅预览 · 点「用这档重新算」才写回） -->
+  <view class="card2 sens-card" wx:if="{{mode === 'forward' && sensCard && sensCard.ready}}">
+    <view class="sec">{{t.sens2Title}}</view>
+    <view class="sens-tag">{{t.sens2PreviewTag}}</view>
+    <view class="sens-chips">
+      <view class="sens-chip {{c.on ? 'on' : ''}} {{c.cur ? 'cur' : ''}}" wx:for="{{sensCard.chips}}" wx:for-item="c" wx:key="m" data-m="{{c.m}}" bindtap="onSensPick">
+        <text class="sens-chip-lb">{{c.label}}</text>
+      </view>
+    </view>
+    <block wx:if="{{sensCard.view}}">
+      <view class="sens-line sens-main" wx:if="{{sensCard.view.profitText}}">{{sensCard.view.profitText}}</view>
+      <view class="sens-line" wx:if="{{sensCard.view.beText}}">{{sensCard.view.beText}}<text wx:if="{{sensCard.view.guestsText}}"> {{sensCard.view.guestsText}}</text></view>
+      <view class="sens-line" wx:if="{{sensCard.view.paybackText}}">{{sensCard.view.paybackText}}</view>
+      <view class="sens-line sens-delta">{{sensCard.view.deltaText}}</view>
+    </block>
+    <button class="btn ghost sens-apply-btn" bindtap="onSensApply">{{t.sens2Apply}}</button>
   </view>
 
   <!-- 🔴 #100（R576）：缺口卡 —— 用**你自己的固定成本**算出的保本额，对上**你自己**做到的营业额。

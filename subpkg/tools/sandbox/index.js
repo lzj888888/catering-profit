@@ -355,6 +355,27 @@ Page({
       m3EntryTitle: M.m3EntryTitle,
       m3EntryBtn: M.m3EntryBtn,
       legacyScopeHint: M.legacyScopeHint,
+      promoFeeLabel: M.promoFeeLabel,
+      promoFeeNote: M.promoFeeNote,
+      profitWan: M.profitWan,
+      profitYuan: M.profitYuan,
+      sens2Title: M.sens2Title,
+      sens2PreviewTag: M.sens2PreviewTag,
+      sens2Apply: M.sens2Apply,
+      sens2ChipCur: M.sens2ChipCur,
+      sens2ChipLow: M.sens2ChipLow,
+      sens2ChipMid: M.sens2ChipMid,
+      sens2ChipHigh: M.sens2ChipHigh,
+      sens2ProfitPos: M.sens2ProfitPos,
+      sens2ProfitNeg: M.sens2ProfitNeg,
+      sens2BreakTpl: M.sens2BreakTpl,
+      sens2GuestsTpl: M.sens2GuestsTpl,
+      sens2PaybackTpl: M.sens2PaybackTpl,
+      sens2DeltaProfitUp: M.sens2DeltaProfitUp,
+      sens2DeltaProfitDown: M.sens2DeltaProfitDown,
+      sens2DeltaBreakUp: M.sens2DeltaBreakUp,
+      sens2DeltaBreakDown: M.sens2DeltaBreakDown,
+      sens2DeltaSame: M.sens2DeltaSame,
       savePlanBtn: M.savePlanBtn,
       savePlanModalTitle: M.savePlanModalTitle,
       planNameLabel: M.planNameLabel,
@@ -603,6 +624,8 @@ Page({
     //   为什么从预设里"抬"到界面上：原来它藏在参数包里、老板改不了 ⇒ 已有店铺填了真实水电/管理费
     //   再被额外扣 2% 未填过的钱 = 重复扣；摆出来可改才是"不替老板假设"。
     otherPctNum: '2',        // 其他杂支（占营业额 %）
+    promoYuan: '',           // 🔴 R944-2b：推广/广告费（每月，元）—— 引擎固定项 key=promo
+    sensCard: null,          // 🔴 R944-2b：毛利率试算卡（带内 4 档 · 仅预览）
     // 🔴 R234-实测修复：`pixelEffYuan`（坪效）/ `turnNum`（翻台率）**已从输入区移除**。
     //   依据李老师原话「这些本身是咱们计算出来的，不是让客户自己填出来的」。
     //   实测坐实的两个事实（见 review/evidence/r234_m2_v14/probe_engine.js）：
@@ -825,6 +848,7 @@ Page({
         // 🔴 R525：其他杂支 % 也要进草稿 —— 老板改成 0（不扣这项）后退出重进，不能被默认 2% 顶回来。
         otherPctNum: this.data.otherPctNum,
         avgPriceYuan: this.data.avgPriceYuan,
+        promoYuan: this.data.promoYuan,
         initialInvestYuan: this.data.initialInvestYuan,
         // R926ak：开店要投多少相关输入（押金/预付/备用金月数、首批货款、开办/不可预见）
         depositMonthIdx: this.data.depositMonthIdx,
@@ -881,6 +905,7 @@ Page({
       otherPctNum: d.otherPctNum !== undefined ? d.otherPctNum : this.data.otherPctNum,
       'fieldTouched.otherPct': d.otherPctNum !== undefined ? true : this.data.fieldTouched.otherPct,
       avgPriceYuan: d.avgPriceYuan !== undefined ? d.avgPriceYuan : this.data.avgPriceYuan,
+      promoYuan: d.promoYuan !== undefined ? d.promoYuan : this.data.promoYuan,
       initialInvestYuan: d.initialInvestYuan !== undefined ? d.initialInvestYuan : this.data.initialInvestYuan,
       // R926ak：开店要投多少字段（老草稿没有 → 用当前默认）
       depositMonthIdx: d.depositMonthIdx !== undefined ? d.depositMonthIdx : this.data.depositMonthIdx,
@@ -1047,6 +1072,9 @@ Page({
     this.scheduleCalc();
   },
 
+  // 🔴 R944-2b：推广/广告费（每月，元）—— 进固定项 key=promo（新指标 promo；旧 mkt 不改义）
+  onPromo(e) { this.setData({ promoYuan: e.detail.value }); this.scheduleCalc(); },
+
   // ===== 自动重算（防抖；AD-6/AD-7 折中）=====
   scheduleCalc() {
     // R926ak：dirty 已是 true 就不再重复 setData（每次按键都整页重渲染会放大输入抖动）
@@ -1072,7 +1100,7 @@ Page({
    */
   checkAmountInputs() {
     const KEYS = ['rentYuan', 'laborTotalYuan', 'waterYuan', 'electricYuan', 'energyYuan', 'gasYuan',
-      'manageYuan', 'targetYuan', 'expectYuan', 'avgPriceYuan', 'initialInvestYuan',
+      'manageYuan', 'promoYuan', 'targetYuan', 'expectYuan', 'avgPriceYuan', 'initialInvestYuan',
       // R926ak：开店要投多少的两个手填金额也纳入体检
       'stockYuan', 'openingYuan'];
     const fields = {};
@@ -1816,7 +1844,7 @@ Page({
   //   边界：**只做展示**、不参与任何计算（口径单源仍是 buildPresetParam）；任一栏读不成数字
   //   ⇒ **不显示**（宁可不显示，也不显示一个少算的数；原因由金额提示那行说明）。
   refreshFixedPreview() {
-    const KEYS = ['rentYuan', 'laborTotalYuan', 'waterYuan', 'electricYuan', 'energyYuan', 'gasYuan', 'manageYuan'];
+    const KEYS = ['rentYuan', 'laborTotalYuan', 'waterYuan', 'electricYuan', 'energyYuan', 'gasYuan', 'manageYuan', 'promoYuan'];
     let sum = 0;
     for (const k of KEYS) {
       const v = this.data[k];
@@ -1856,6 +1884,133 @@ Page({
   // R234/J4：**通用「行内提示折叠」开关**（与月录入页 `subpkg/biz/month/input.js` 同一实现，
   //   保持仓内单一形态 —— 两页若各写一套，将来改判据要改两处）。
   //   一个 handler 服务本页 8 处，折叠态集中在 `hintFold` 一个 map 里，新增位置只是加一个键。
+  // ===== 🔴 R944-2b：毛利率试算卡（带内 4 档 · 仅预览 · 点「用这档重新算」才写回）=====
+  //   数据：一次免费 matrix 批量（clean_array）算 4 档；点选只切已有结果，不写回输入。
+  sensCleanOf(marginPct) {
+    const p = this.buildPresetParam('forward');
+    return {
+      cityTier: p.city_tier, bizType: p.biz_type, buildItems: p.build_items,
+      fixedItems: p.fixed_items, varItems: p.var_items,
+      grossMarginPct: Number(marginPct), targetProfitFen: p.target_profit_fen,
+      expectedRevenueFen: p.expected_revenue_fen, validDays: p.valid_days,
+      revPriceFen: p.rev_price_fen, seats: p.seats, openDays: p.open_days,
+      targetRentRate: p.target_rent_rate, pixelEffFen: p.pixel_eff_fen,
+    };
+  },
+  sensCardOf(margins, by, cur, sel, t) {
+    const money = (yuan) => MoneyFmt.formatYuan(yuan, { wanUnit: t.profitWan, yuanUnit: t.profitYuan });
+    const fill = (tpl, map) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (map[k] != null ? map[k] : m));
+    const expYuan = Number(String(this.data.expectYuan == null ? '' : this.data.expectYuan).replace(/[^\d.]/g, ''));
+    const price = Number(this.data.avgPriceYuan);
+    const beOf = (r) => {
+      if (!r) return null;
+      const f = r.cash_break_even_monthly_fen != null ? r.cash_break_even_monthly_fen : r.break_even_monthly_fen;
+      return f == null ? null : Number(f) / 100;
+    };
+    const profitOf = (r) => {
+      if (!r) return null;
+      // matrix 批量返回的是引擎原始出参：margin_rate_ratio(0~1) + cash_fixed_total_fen(分)
+      const mr = r.margin_rate_ratio != null
+        ? Number(r.margin_rate_ratio)
+        : (Number(String(r.margin_rate).replace(/,/g, '')) / 100);
+      const fixedYuan = r.cash_fixed_total_fen != null
+        ? Number(r.cash_fixed_total_fen) / 100
+        : Number(String(r.fixed_cash != null ? r.fixed_cash : r.fixed_total).replace(/,/g, ''));
+      if (!(expYuan > 0) || !isFinite(mr) || !isFinite(fixedYuan)) return null;
+      return Math.round(expYuan * mr - fixedYuan);
+    };
+    const paybackOf = (r) => {
+      if (!r) return null;
+      const v = r.cash_payback_months != null ? r.cash_payback_months : r.payback_months;
+      return v == null ? null : v;
+    };
+    const baseBe = beOf(by[cur]);
+    const baseProfit = profitOf(by[cur]);
+    const views = {};
+    margins.forEach((m) => {
+      const r = by[m];
+      const be = beOf(r);
+      const pft = profitOf(r);
+      const pb = paybackOf(r);
+      let profitText = '';
+      if (expYuan > 0 && pft != null) {
+        profitText = pft >= 0
+          ? fill(t.sens2ProfitPos, { rev: money(expYuan), amt: money(pft) })
+          : fill(t.sens2ProfitNeg, { rev: money(expYuan), amt: money(-pft) });
+      }
+      const beText = be != null ? fill(t.sens2BreakTpl, { be: money(be) }) : '';
+      const guestsText = (be != null && price > 0)
+        ? fill(t.sens2GuestsTpl, { n: String(Math.round(be / price / 30)), p: money(price) }) : '';
+      const paybackText = pb != null ? fill(t.sens2PaybackTpl, { m: String(pb) }) : '';
+      let deltaText = t.sens2DeltaSame;
+      if (m !== cur) {
+        if (expYuan > 0 && pft != null && baseProfit != null) {
+          const d = pft - baseProfit;
+          deltaText = d > 0 ? fill(t.sens2DeltaProfitUp, { amt: money(d) })
+            : (d < 0 ? fill(t.sens2DeltaProfitDown, { amt: money(-d) }) : t.sens2DeltaSame);
+        } else if (be != null && baseBe != null) {
+          const d = be - baseBe;
+          deltaText = d > 0 ? fill(t.sens2DeltaBreakUp, { amt: money(d) })
+            : (d < 0 ? fill(t.sens2DeltaBreakDown, { amt: money(-d) }) : t.sens2DeltaSame);
+        }
+      }
+      views[m] = { beText: beText, profitText: profitText, guestsText: guestsText, paybackText: paybackText, deltaText: deltaText };
+    });
+    const lo = margins[0]; const hi = margins[margins.length - 1];
+    const chips = margins.map((m) => ({
+      m: m,
+      cur: m === cur,
+      on: m === sel,
+      label: (m === cur ? t.sens2ChipCur : (m === lo ? t.sens2ChipLow : (m === hi ? t.sens2ChipHigh : t.sens2ChipMid))) + ' ' + m + '%',
+    }));
+    return { ready: true, margins: margins, sel: sel, view: views[sel] || null, chips: chips };
+  },
+  async refreshSensCard() {
+    const t = this.data.t || {};
+    const band = (this.data.bandsRaw || []).filter((x) => x && x.key === 'grossMargin')[0];
+    if (!band || band.lo == null) { this.setData({ sensCard: null }); return; }
+    const cur = Math.round(Number(this.data.marginPct));
+    const lo = Math.round(Number(band.lo));
+    const hi = Math.round(Number(band.hi));
+    const mid = Math.round((lo + hi) / 2);
+    const margins = [];
+    [lo, mid, cur, hi].forEach((m) => {
+      if (isFinite(m) && m >= 1 && m <= 99 && margins.indexOf(m) < 0) margins.push(m);
+    });
+    if (!margins.length) { this.setData({ sensCard: null }); return; }
+    const seq = (this._sensSeq = (this._sensSeq || 0) + 1);
+    try {
+      const res = await api.call('calcSandbox', { action: 'matrix', clean_array: margins.map((m) => this.sensCleanOf(m)) });
+      if (seq !== this._sensSeq) return;
+      const rows = res.rows || [];
+      const by = {};
+      margins.forEach((m, i) => { by[m] = rows[i] || null; });
+      this._sensBy = by;
+      this.setData({ sensCard: this.sensCardOf(margins, by, cur, cur, t) });
+    } catch (e) {
+      this.setData({ sensCard: null });
+    }
+  },
+  onSensPick(e) {
+    const c = this.data.sensCard;
+    if (!c || !c.ready) return;
+    const m = Number(e.currentTarget.dataset.m);
+    if (!isFinite(m) || c.margins.indexOf(m) < 0) return;
+    const curChip = c.chips.filter((x) => x.cur)[0];
+    const curM = curChip ? curChip.m : c.sel;
+    const t = this.data.t || {};
+    if (this._sensBy) {
+      this.setData({ sensCard: this.sensCardOf(c.margins, this._sensBy, curM, m, t) });
+    }
+  },
+  onSensApply() {
+    const c = this.data.sensCard;
+    if (!c || !c.ready) return;
+    const m = Number(c.sel);
+    if (!isFinite(m)) return;
+    this.setData({ marginPct: m, 'fieldTouched.margin': true }, () => { this.scheduleCalc(); });
+  },
+
   onToggleHintFold(e) {
     const key = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.key) || '';
     if (!key) return;                       // 无 key ⇒ 静默返回（不误翻别人的状态）
@@ -1922,7 +2077,7 @@ Page({
     const engFen = Number(engineFen);
     // 容差 100 分 = 1 元：四舍五入到分的累积误差允许，但单位错（差 100 倍）必然判红
     if (!(engFen > 0) || Math.abs(sumFen - engFen) > 100) return null;
-    const order = ['rent', 'labor', 'utility', 'manage', 'other'];
+    const order = ['rent', 'labor', 'utility', 'manage', 'other', 'promo'];
     const rows = [];
     let used = 0;
     const push = (k) => {
@@ -2008,6 +2163,11 @@ Page({
     const asm = assembleItems(preset, input, coef);
     // 第二道防线：装配产物里再滤一次（将来参数包长出别的形态也不会漏）
     const fixedItems = isReverse ? asm.fixedItems.filter((x) => x.key !== 'rent') : asm.fixedItems;
+    // 🔴 R944-2b：推广/广告费（每月金额）→ 固定项 key=promo（validate 白名单已加）
+    if (!isReverse) {
+      const promoFen = api.yuanToFen(this.data.promoYuan);
+      if (promoFen > 0) fixedItems.push({ key: 'promo', fen: promoFen });
+    }
     const fo = this.data.feeOverrides || {};
     // 🔴 R525（方案 B）：覆盖值允许 0（= 老板明确「这项不算」）⇒ 0 直接从入参里剔除，
     //   不留一条 `pct:0` 的噪声项；非数字/负数一律按原预设走（不静默改口径）。
@@ -2225,14 +2385,17 @@ Page({
         // 🔴 R296：通用兜底业态标记 + 吸底条刷新 —— 原「未选预设」legacy 分支有、本分支曾漏；
         //   统一走 buildPresetParam 后在此补齐（否则选「其他/通用餐饮」不显示"未细分"提示、吸底条不更新）。
         bizIsOther: this.bizKeyNow() === 'other',
+        // 🔴 R944-2b：每次出新结果都重置试算卡，再异步拉 4 档（免费 matrix 批量）
+        sensCard: null,
         loading: false,
         dirty: false,
       });
       this.refreshStick();
+      if (hasFixed && presetResultObj && !presetResultObj.red_alert) this.refreshSensCard();
     } catch (e) {
       if (seq !== this._seq) return;
       if (e.code === 'M2_RED_ALERT') {
-        this.setData({ loading: false, result: { red_alert: true }, calcError: '', shareFacts: null, netMarginView: null });
+        this.setData({ loading: false, result: { red_alert: true }, calcError: '', shareFacts: null, netMarginView: null, sensCard: null });
         return;
       }
       // 🔴 R359（与 R358 同族）：本次**没算出来** ⇒ 必须把上一次的结果整套清掉。
@@ -2245,6 +2408,7 @@ Page({
         loading: false,
         calcError: e.msg || '',
         result: null,
+        sensCard: null,
         // 🔴 R395：分享取数必须跟着清 —— 否则「保本数已经没了，分享出去还在说旧保本线」（静默错账同族）
         shareFacts: null,
         // 2026-11-05：净利率提示同理 —— 结果没了还留着"你的预期偏高"就是一封空口指控

@@ -72,7 +72,8 @@ check('C5 回本周期 = 660,000 ÷ 15,000 = 44 月', r.payback_months === 44, `
 
 console.log('\n===== D 餐饮指标对照（分母=保本营业额 76,000）=====');
 const ib = r.indicators_at_breakeven;
-check('D1 指标条数 = 6（毛利率/房租/人工/能耗/管理/平台）', ib.length === 6, `=${ib.length}`);
+// 🔴 R944-2b：新增 promo（推广/广告费占比）⇒ 指标 6→7 条
+check('D1 指标条数 = 7（毛利率/房租/人工/能耗/管理/平台/推广）', ib.length === 7, `=${ib.length}`);
 const pick = (k) => ib.filter((x) => x.key === k)[0] || {};
 const irent = pick('rent'), ilabor = pick('labor'), igm = pick('grossMargin'), imkt = pick('mkt'), ienergy = pick('energy');
 check('D2 房租占比 = 12,000 ÷ 76,000 = 15.8%', irent.pct === 15.8, `=${irent.pct}%`);
@@ -106,11 +107,13 @@ check('D15 🔴 人工带四业态 = 快餐16~20 / 正餐17~22 / 火锅15~18 / �
 check('D17 🔴 labor 的 lo ≤ 本仓警戒线 20%（否则"优秀"与"命中警戒"会同时成立）',
   Object.keys(indicatorRef.BANDS).every((b) => indicatorRef.BANDS[b].labor[0] <= indicatorRef.REDLINE.labor),
   Object.keys(indicatorRef.BANDS).map((b) => b + ':lo' + indicatorRef.BANDS[b].labor[0]).join(' '));
-check('D16 四业态毛利率带（快餐60~66 / 正餐60~66 / 火锅55~65 / 茶饮62~70 · A16 校准）',
+// 🔴 R944-2b：茶饮上沿 70→68；通用并集同步 55~68
+check('四业态毛利率带（快餐60~66 / 正餐60~66 / 火锅55~65 / 茶饮62~68 / 通用55~68 · R944-2b）',
   JSON.stringify(indicatorRef.BANDS.fastfood.grossMargin) === '[60,66]'
   && JSON.stringify(indicatorRef.BANDS.dining.grossMargin) === '[60,66]'
   && JSON.stringify(indicatorRef.BANDS.hotpot.grossMargin) === '[55,65]'
-  && JSON.stringify(indicatorRef.BANDS.cafe.grossMargin) === '[62,70]',
+  && JSON.stringify(indicatorRef.BANDS.cafe.grossMargin) === '[62,68]'
+  && JSON.stringify(indicatorRef.BANDS.other.grossMargin) === '[55,68]',
   Object.keys(indicatorRef.BANDS).map((b) => b + ':' + indicatorRef.BANDS[b].grossMargin.join('~')).join(' '));
 
 console.log('\n===== E 城市层级只调「有据可依」的项 =====');
@@ -134,7 +137,7 @@ check('F7 无建店投入 ⇒ 月摊销 = 0、固定合计 = 21,000', noBuild.bu
 check('F8 空入参不崩且全零', (() => { const z = calcSandbox({}); return z.fixed_total_fen === 0 && z.build_total_fen === 0; })());
 
 console.log('\n===== G 参考带预览 bands_preview（round113：填表页"行业参考"的数据源）=====');
-check('G1 标准工况返回 6 项参考带（与用户填了什么无关）', r.bands_preview.length === 6, `=${r.bands_preview.length} 项`);
+check('G1 标准工况返回 7 项参考带（与用户填了什么无关）', r.bands_preview.length === 7, `=${r.bands_preview.length} 项`);
 const pv = {};
 r.bands_preview.forEach((x) => { pv[x.key] = x; });
 check('G2 预览带 ≡ indicators 的带（同一 bandOf 单源，不允许两套数）',
@@ -148,10 +151,10 @@ check('G4 预览带带出警戒线（与 M1.6 并列展示，不互覆盖）',
   pv.rent.redline === 15 && pv.labor.redline === 20 && pv.grossMargin.redline === 55,
   `rent=${pv.rent.redline} labor=${pv.labor.redline} gm=${pv.grossMargin.redline}`);
 check('G5 🔴 红警时预览带仍在（红警=算不出保本点，不等于"没有行业参考"）',
-  !!red.bands_preview && red.bands_preview.length === 6,
+  !!red.bands_preview && red.bands_preview.length === 7,
   red.bands_preview ? `${red.bands_preview.length} 项` : 'null（缺失 ⚠️）');
 check('G6 空入参也给默认业态（dining）的参考带，不崩',
-  (() => { const z = calcSandbox({}); return Array.isArray(z.bands_preview) && z.bands_preview.length === 6; })());
+  (() => { const z = calcSandbox({}); return Array.isArray(z.bands_preview) && z.bands_preview.length === 7; })());
 
 console.log('\n===== H 参考金额反算（round114 · 预计月营业额锚点）=====');
 // 正餐 · 二三线 · 预计月营业额 100,000 元（10000000 分）：
@@ -160,7 +163,7 @@ console.log('\n===== H 参考金额反算（round114 · 预计月营业额锚点
 const withRev = calcSandbox(Object.assign({}, base, { expectedRevenueFen: 10000000 }));
 const am = withRev.amount_preview || [];
 const amOf = (k) => am.filter((x) => x.key === k)[0] || {};
-check('H1 填了预计营业额 ⇒ 反算 4 项（房租/人工/水电气/管理费）', am.length === 4, `=${am.length} 项`);
+check('H1 填了预计营业额 ⇒ 反算 5 项（房租/人工/水电气/管理费/推广费）', am.length === 5, `=${am.length} 项`);
 // A16：dining.rent 中值 11.5% → 12% ⇒ 100,000 × 12% = 12,000（1200000 分）
 check('H2 房租参考金额 = 100,000 × 12% = 12,000（1200000分 · A16 后中值 12%）', amOf('rent').fen === 1200000, `=${amOf('rent').fen}分`);
 check('H3 人工参考金额 = 19,500（1950000分）', amOf('labor').fen === 1950000, `=${amOf('labor').fen}分`);
@@ -169,7 +172,7 @@ check('H4 能耗/管理 = 4,000 / 6,000（固定项 key=utility，指标 indKey=
   `utility=${amOf('utility').fen}/${amOf('utility').indKey} manage=${amOf('manage').fen}`);
 check('H5 🔴 未填营业额（0）⇒ 空数组，不编造 0 元', (calcSandbox(base).amount_preview || []).length === 0);
 check('H6 🔴 pct 与 fen 自洽（fen == 营业额 × pct%，客户拿计算器可复算）',
-  am.length === 4 && am.every((x) => x.fen === Math.round(10000000 * x.pct / 100)),
+  am.length === 5 && am.every((x) => x.fen === Math.round(10000000 * x.pct / 100)),
   am.map((x) => `${x.key}:${x.pct}%→${x.fen}`).join(' '));
 check('H7 城市系数生效：一线人工 22.5% ⇒ 2,250,000 分（22.45% 先定标再算金额）',
   (() => {
@@ -183,7 +186,7 @@ check('H8 🔴 红警时参考金额仍在（红警=算不出保本点，不等�
       cityTier: 'tier23', bizType: 'dining', grossMarginPct: 5,
       varItems: [{ key: 'takeawayComm', pct: 96 }], expectedRevenueFen: 10000000,
     });
-    return r2.red_alert === true && (r2.amount_preview || []).length === 4;
+    return r2.red_alert === true && (r2.amount_preview || []).length === 5;
   })());
 
 console.log('\n===== I 入参契约（round114 · 补测：此前 validate 零自测覆盖）=====');
@@ -199,7 +202,7 @@ check('I1 🔴 空 fixed_items 必须放行（否则"没填就先看行业参考
 check('I2 空表单的 clean 可跑 service 且不崩（参考区间照常下发）',
   !vEmpty.error && (() => {
     const z = calcSandbox(vEmpty.clean);
-    return z.fixed_total_fen === 0 && Array.isArray(z.bands_preview) && z.bands_preview.length === 6;
+    return z.fixed_total_fen === 0 && Array.isArray(z.bands_preview) && z.bands_preview.length === 7;
   })());
 check('I3 预计月营业额缺省 = 0（选填；前端不传也不报错）',
   !vEmpty.error && vEmpty.clean.expectedRevenueFen === 0);

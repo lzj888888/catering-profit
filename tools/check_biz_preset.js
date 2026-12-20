@@ -263,8 +263,9 @@ sec('G · R293 预设占比 ≡ BANDS 指数派生（禁自定）');
     }
   }
   const bandKeys = Object.keys(BANDS);
-  check('G-① 从 indicatorRef.js 解析出 BANDS（5 业态 × 6 指标；解析不到即红，防"扫空恒绿"）',
-    bandKeys.length === 5 && bandKeys.every((k) => Object.keys(BANDS[k]).length === 6),
+  // 🔴 R944-2b：新增 promo 带 ⇒ 每业态 6→7 项
+  check('G-① 从 indicatorRef.js 解析出 BANDS（5 业态 × 7 指标；解析不到即红，防"扫空恒绿"）',
+    bandKeys.length === 5 && bandKeys.every((k) => Object.keys(BANDS[k]).length === 7),
     bandKeys.length ? bandKeys.map((k) => k + '(' + Object.keys(BANDS[k]).length + ')').join(' ') : '解析不到 ⇒ fail-closed');
 
   if (bandKeys.length === 5 && Array.isArray(BIZ_PRESETS)) {

@@ -393,3 +393,16 @@
 .m3-entry-text { flex: 1; font-size: 28rpx; color: #6B6157; line-height: 1.5; }
 .m3-entry-btn { flex: none; margin: 0; padding: 14rpx 22rpx; font-size: 28rpx; }
 .entry-links { display: flex; justify-content: center; gap: 40rpx; margin: 8rpx 0 12rpx; }
+
+/* 🔴 R944-2b：毛利率试算卡（带内 4 档） */
+.sens-card { display: block; }
+.sens-tag { display: inline-block; font-size: 24rpx; color: #776C5E; background: #f6f8fb; border-radius: 8rpx; padding: 4rpx 12rpx; margin: 6rpx 0 12rpx; }
+.sens-chips { display: flex; flex-wrap: wrap; gap: 12rpx; margin-bottom: 12rpx; }
+.sens-chip { padding: 10rpx 18rpx; border: 2rpx solid #d8cfc2; border-radius: 10rpx; font-size: 26rpx; color: #4a4137; }
+.sens-chip.cur { border-color: #1e3a5f; color: #1e3a5f; font-weight: 600; }
+.sens-chip.on { background: #1e3a5f; color: #fff; border-color: #1e3a5f; }
+.sens-chip-lb { font-size: 26rpx; }
+.sens-line { font-size: 28rpx; color: #4a4137; line-height: 1.6; }
+.sens-main { font-size: 30rpx; font-weight: 600; color: #1e3a5f; }
+.sens-delta { color: #776C5E; }
+.sens-apply-btn { margin-top: 14rpx; }

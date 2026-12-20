@@ -147,6 +147,8 @@ const ALLOW_INPUTS = {
   waterYuan: '（已并入 energyYuan 水电合计，仅装配层向后兼容；无输入框）',
   electricYuan: '（已并入 energyYuan 水电合计，仅装配层向后兼容；无输入框）',
   manageYuan: '管理费(元/月，选填) → manage 固定项；非加盟店留空 = 不评',
+  // 🔴 R944-2b：推广/广告费（每月）—— 新固定项 key=promo + 新指标「推广费占比」；老板从平台/推广后台看得到
+  promoYuan: '推广/广告费(元/月，选填) → promo 固定项（新指标 promo）；线上推广/探店/传单等每月持续花的钱',
   marginPct: '菜品毛利率 → gross_margin_pct（核心口径，由菜品成本推出或选填）',
   openDaysNum: '每月开门天数 → 正向 valid_days / 反向 open_days（同一份用户输入，两个 Tab 共用）；老板自己定',
   planName: '方案名（快照用，非测算入参）',
