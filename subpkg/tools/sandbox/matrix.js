@@ -16,7 +16,7 @@ const {
   // R297：全局开店投入的年限兜底（与云端 indicatorRef 同口径，不再硬写 1）
   BUILD_DEFAULT_YEARS, buildYearsOf, cashBreakeven,
   // 🔴 R558：水电费率推导（反算 + clamp 到业态带）唯一入口
-  energyFeeRate } = require('../../../utils/bizPreset.js');
+  energyFeeRate, energyBaseRef } = require('../../../utils/bizPreset.js');
 const { deliver } = require('../../../utils/exportFile.js');
 // 🔴 R325：开店现金需求（装修/押金/预付/设备/货款）+ 周转金能撑几个月
 const OpenCash = require('../../../utils/openCash.js');
@@ -178,6 +178,26 @@ Page({
       cushionBreakEven: M.cushionBreakEven,
       cashTitle: M.cashTitle,
       cashLead: M.cashLead,
+      // 🔴 R944：找铺面 · 能耗单格 / 看铺清单 / 客单价 / 资金卡（押金·预付·备用金可选）
+      energyBillLabel: M.energyBillLabel,
+      checklistTitle: M.checklistTitle,
+      checklistNote: M.checklistNote,
+      avgPriceLabelRev: M.avgPriceLabelRev,
+      avgPriceHintRev: M.avgPriceHintRev,
+      cashDepositMonths: M.cashDepositMonths,
+      cashPrepayMonths: M.cashPrepayMonths,
+      cashReserveMonths: M.cashReserveMonths,
+      cashMonthUnit: M.cashMonthUnit,
+      cashOpeningLabel: M.cashOpeningLabel,
+      cashReserveNote: M.cashReserveNote,
+      rowGuestsTpl: M.rowGuestsTpl,
+      checkSmoke: M.checkSmoke,
+      checkGas: M.checkGas,
+      checkWater: M.checkWater,
+      checkPower: M.checkPower,
+      checkLicense: M.checkLicense,
+      checkLease: M.checkLease,
+      checkTransfer: M.checkTransfer,
       cashRentLabel: M.cashRentLabel,
       cashBudgetLabel: M.cashBudgetLabel,
       cashEquipLabel: M.cashEquipLabel,
@@ -305,6 +325,22 @@ Page({
     energyRaw: null,
     energyHint: '',
     energyClampedText: '',
+    // 🔴 R944：找铺面能耗 —— 一个格「水电燃气每月合计」；预填按 业态×面积档 行业参考（可改）
+    energyBillYuan: '',
+    energyManual: false,
+    energySrc: 'ref',        // 'ref' 行业参考 / 'manual' 我填的 / 'seed' 账单带入
+    energyNoteText: '',
+    // 🔴 R944：客单价（选填）→ 每天约 N 位；看铺必查清单（勾选，不参与计算）
+    avgPriceYuan: '',
+    checklist: [],
+    // 🔴 R944：资金卡（原「开店要投多少」搬家）—— 押金/预付/备用金月数可选
+    depositMonthIdx: 0,
+    prepayMonthIdx: 1,
+    reserveMonthIdx: 1,
+    depositMonthOptions: [1, 2, 3],
+    prepayMonthOptions: [1, 3, 6],
+    reserveMonthOptions: [0, 3, 6],
+    openingYuan: '',
     narrow: false,   // R378：窄屏才显示横滑提示（width < 400）
     // 🔴 R325：现金卡输入。租金默认跟透视表的固定租金走（老板已在页面上填过），只需再给一个「手上现金」
     cash: { rentYuan: 5000, budgetYuan: '', equipYuan: '', stockYuan: '' },
@@ -379,6 +415,21 @@ Page({
     // 🔴 R550：进页自动读种子（李老师要的"读取我填的数据"默认就生效；按钮只是可以**再读一次**）
     const seed = this.readSeed();
     if (seed && seed.mode === mode) this.applySeed(seed, true);
+    // 🔴 R944：看铺必查清单 + 能耗参考底子预填（种子有账单时 applySeed 会覆盖为「账单带入」）
+    this.setData({ checklist: this.checklistFromTerms() });
+    if (!(seed && seed.mode === mode)) this.refreshEnergyRef();
+  },
+
+  // 🔴 R944：看铺必查清单（7 项，纯提示、不参与计算）
+  checklistFromTerms() {
+    const T = this.data.t;
+    return [T.checkSmoke, T.checkGas, T.checkWater, T.checkPower, T.checkLicense, T.checkLease, T.checkTransfer]
+      .map((label, i) => ({ key: 'c' + i, label: label, on: false }));
+  },
+  onChecklistTap(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    const list = (this.data.checklist || []).map((x, i) => (i === idx ? Object.assign({}, x, { on: !x.on }) : x));
+    this.setData({ checklist: list });
   },
 
   // 切换业态预设时，把「开店一次性投入」默认值带出来（有 buildRef 才带，否则留空让用户填）
@@ -437,7 +488,7 @@ Page({
     }
     const u = p && p.params && p.params.laborUnitYuan ? Number(p.params.laborUnitYuan.v) : 0;
     if (u > 0 && !this.data.fieldTouched.unit) patch.global = Object.assign({}, this.data.global, { laborUnitYuan: String(u) });
-    this.setData(patch, () => { this.syncBuildDefault(); this.setData({ laborHint: this.laborHintOf() }); });
+    this.setData(patch, () => { this.syncBuildDefault(); this.setData({ laborHint: this.laborHintOf() }); this.refreshEnergyRef(); });
   },
   onCityChange(e) {
     const idx = Number(e.detail.value);
@@ -502,21 +553,17 @@ Page({
         set['t.subtitle'] = String(M.subtitleFwdLocked || '').replace('{rent}', String(d.rent[0]));
       }
       if (seed.expect !== undefined) set.realMonthYuan = String(Math.round(Number(seed.expect)));
-      // 🔴 R558：水电费率 —— 账单（种子 energy）+ 实际月营收（种子 expect）反算，夹业态带
-      const bkForEnergy = this.data.presets[this.data.presetIdx]
-        ? bizKeyOfPreset(this.data.presets[this.data.presetIdx].key) : 'other';
-      const er = energyFeeRate(seed.energy, seed.expect, bkForEnergy);
-      set.energyRate = er.rate;
-      set.energySrc = er.src;
-      set.energyClamped = !!er.clamped;
-      set.energyRaw = er.raw;
-      // 🔴 R559：存一份原始账单金额，供「非 bill 源（band/fallback）」时回落金额口径（与单页一致，不静默用假设费率）。
-      set.energyBillYuan = Number(seed.energy) || 0;
-      set.energyClampedText = er.clamped ? fmt(M.energyClampedHint, { raw: er.raw }) : '';
-      set.energyHint = fmt(M.energyRateHint, {
-        rate: er.rate,
-        src: er.src === 'bill' ? M.energySrcBill : (er.src === 'band' ? M.energySrcBand : M.energySrcFallback),
-      });
+      // 🔴 R944：种子里的水电燃气账单 ⇒ 直接当「每月合计」带入（标来源=账单带入，可改）
+      //   不再按费率反算（费率联动放第二批；本批固定按合计金额进计算）。
+      const eSeed = Number(seed.energy) || 0;
+      if (eSeed > 0) {
+        set.energyBillYuan = String(Math.round(eSeed));
+        set.energyManual = true;
+        set.energySrc = 'seed';
+        set.energyNoteText = M.energySeedNote;
+      }
+      set.energyHint = '';
+      set.energyClampedText = '';
       // 🔴 R557：首页填的「其他杂费」要成为**默认档位的初值**，否则老板填 3%、矩阵还是按 2% 算（双口径）。
       // R926an：「其他杂支%」不再做矩阵档位；单页带来的值只作为全局费率进入每一行（同源）
       if (seed.other !== undefined && seed.other !== null && isFinite(Number(seed.other)) && Number(seed.other) >= 0) {
@@ -530,6 +577,7 @@ Page({
       this.setData(set, () => {
         // 汇总行依赖 global 的最终值 ⇒ 必须**写完种子之后**再算一次（syncBuildDefault 里那次算早了）
         this.setData({ buildSumText: this.buildSumOf() });
+        this.refreshEnergyRef();   // 🔴 R944：种子无账单 ⇒ 预填行业参考底子
         if (!silent) wx.showToast({ title: M.seedRead, icon: 'none' });
       });
     });
@@ -633,6 +681,7 @@ Page({
       cashBudgetYuan: c.budgetYuan,
       cashEquipYuan: c.equipYuan,
       cashStockYuan: c.stockYuan,
+      openingYuan: this.data.openingYuan,
       pivotFixRent: pf.rent,
     };
     // 维度档位是数组：rent/target 是「元」，margin/other 是「%」，labor 是人数 ——
@@ -669,6 +718,7 @@ Page({
       cashBudgetYuan: t.cashBudgetLabel,
       cashEquipYuan: t.cashEquipLabel,
       cashStockYuan: t.cashStockLabel,
+      openingYuan: t.cashOpeningLabel,
       pivotFixRent: t.pivotFixRent,
     };
     const m = /^(rent|target|margin|labor)(\d+)$/.exec(String(key));
@@ -724,6 +774,8 @@ Page({
     this.setData(patch, () => {
       // 🔴 R336：投入 4 项任一项或年限变了 ⇒ 合计/月摊销必须跟着变（否则显示旧数）
       if (String(key).indexOf('build') === 0) this.setData({ buildSumText: this.buildSumOf() });
+      // 🔴 R944：面积变了 ⇒ 能耗参考底子跟着换档（老板手改过能耗就不动）
+      if (key === 'area') this.refreshEnergyRef();
       this.checkAmounts(); // 🔴 R595：改金额即体检
     });
   },
@@ -811,7 +863,59 @@ Page({
     return fmt(T.laborStepHint, { a: MoneyFmt.formatYuan(lt), b: MoneyFmt.formatYuan(unit) });
   },
 
-  // ===== 🔴 R325：钱够不够开 · 能撑几个月 =====
+  // ===== 🔴 R944：找铺面能耗（水电燃气每月合计）—— 预填「业态×面积档」行业参考，可改 =====
+  energyRefNow() {
+    const p = (this.data.presets || [])[this.data.presetIdx];
+    const bk = p ? (bizKeyOfPreset(p.key) || 'other') : 'other';
+    const area = Number(this.data.global && this.data.global.area) || 0;
+    return { bk: bk, ref: energyBaseRef(bk, area), area: area, name: (p && p.name) || '' };
+  },
+  refreshEnergyRef() {
+    if (this.data.energyManual) return;
+    const cur = this.energyRefNow();
+    const note = fmt(M.energyRefNote, {
+      biz: cur.name,
+      area: cur.area > 0 ? cur.area + '㎡' : '',
+      base: cur.ref.baseYuan,
+    });
+    this.setData({
+      energyBillYuan: String(cur.ref.baseYuan),
+      energySrc: 'ref',
+      energyNoteText: note,
+    }, () => this.buildCash());
+  },
+  onEnergyBill(e) {
+    // 老板手改过 ⇒ 以后改面积/业态不再覆盖（改面积时提示要问一下要不要用参考重填）
+    this.setData({
+      energyBillYuan: e.detail.value,
+      energyManual: true,
+      energySrc: 'manual',
+      energyNoteText: M.energyManualNote,
+    }, () => { this.checkAmounts(); this.buildCash(); });
+  },
+  onAvgPrice(e) {
+    this.setData({ avgPriceYuan: e.detail.value }, () => this.refreshGuests());
+  },
+  // 客单价变了：按已有结果的每行保本月营收，重算「每天约 N 位」
+  refreshGuests() {
+    const r = this.data.result;
+    if (!r || !r.rows) return;
+    const avg = Number(this.data.avgPriceYuan);
+    const T = this.data.t;
+    const rows = r.rows.map((x) => Object.assign({}, x, {
+      guestsText: (avg > 0 && x.breakMonthly != null && x.breakMonthly > 0)
+        ? fmt(T.rowGuestsTpl, { n: Math.round(x.breakMonthly / avg / 30) }) : '',
+    }));
+    this.setData({ 'result.rows': rows });
+  },
+  onOpeningInput(e) {
+    this.setData({ openingYuan: e.detail.value }, () => { this.checkAmounts(); this.buildCash(); });
+  },
+  onDepositMonth(e) { this.setData({ depositMonthIdx: Number(e.detail.value) || 0 }, () => this.buildCash()); },
+  onPrepayMonth(e) { this.setData({ prepayMonthIdx: Number(e.detail.value) || 0 }, () => this.buildCash()); },
+  onReserveMonth(e) { this.setData({ reserveMonthIdx: Number(e.detail.value) || 0 }, () => this.buildCash()); },
+
+  // ===== 🔴 R325：钱够不够开 · 能撑几个月（R944 升级为「开店要投多少」）=====
   //   定位：矩阵答「稳态能不能赚钱」（要卖多少才保本），这块答「有没有命等到稳态」。
   //   老板自己会算够不够，但他系统性漏算四笔：押金 / 预付租金 / 首批货款 / 开业前爬坡期。
   onCashInput(e) {
@@ -872,12 +976,28 @@ Page({
     const fill = (tpl, map) => fmt(tpl, map);
 
     const fixedMonthly = this.fixedMonthlyYuan(rentYuan);
+    // 🔴 R944：押金/预付月数可选（原「押1付3」写死）；备用金 = 每月固定开销（含房租）× 月数（可选 0/3/6，默认 3）
+    //   口径：押金可退、不算花掉；预付租金不与月度房租重复计；备用金是留着补亏损的活钱。
+    const dm = Number((this.data.depositMonthOptions || [1])[this.data.depositMonthIdx]) || 1;
+    const pm = Number((this.data.prepayMonthOptions || [3])[this.data.prepayMonthIdx]) || 3;
+    const rmRaw = Number((this.data.reserveMonthOptions || [0, 3, 6])[this.data.reserveMonthIdx]);
+    const rm = isFinite(rmRaw) && rmRaw >= 0 ? rmRaw : 3;
+    const openingFen = Math.round(y2f(this.data.openingYuan));
+    const presetNow = (this.data.presets && this.data.presets[this.data.presetIdx])
+      ? findPreset(this.data.presets[this.data.presetIdx].key) : null;
+    const laborYuan = Number(this.laborEffYuan(presetNow)) || 0;
+    const energyYuan = Number(this.data.energyBillYuan) || 0;
+    const manageYuan = Number(g.manageYuan) || 0;
+    const reserveBaseYuan = rentYuan + laborYuan + energyYuan + manageYuan;
+    const reserveFen = rm > 0 ? Math.round(y2f(Math.round(reserveBaseYuan * rm))) : 0;
     const r = OpenCash.estimateOpenCash({
       areaM2: area,
       // 🔴 R615 审计 P9：老板在「开店要投多少」里填过装修 ⇒ 现金卡必须用这笔钱，
       //   不能再按 面积×900 元/㎡ 另估一个（同屏同一笔钱两个数）。留空才回落估算。
       decorFen: y2f(g.buildDecorYuan),
       rentFen: y2f(rentYuan),
+      depositMonths: dm,
+      prepayMonths: pm,
       budgetFen: y2f(budgetYuan),
       equipFen: y2f(c.equipYuan),
       stockFen: y2f(c.stockYuan),
@@ -886,12 +1006,21 @@ Page({
 
     if (!r.ok) { this.setData({ cashRes: null }); return; }
 
+    // 🔴 R944：总额 = 签约到开业要拿（装修+押金+预付+设备+首批）+ 开办/其他 + 备用金；对照「手上现金」
+    const totalFen = r.cashNeedFen + openingFen + reserveFen;
+    const remainFen = r.budgetFen > 0 ? r.budgetFen - totalFen : null;
+    const burnFen = y2f(Math.round(reserveBaseYuan));
+    const runwayMonths = (remainFen != null && remainFen >= 0 && burnFen > 0)
+      ? Math.round((remainFen / burnFen) * 10) / 10 : null;
+
     const partsText = fill(T.cashPartsText, {
       decor: money(r.decorFen),
       deposit: money(r.depositFen),
       prepay: money(r.prepayFen),
       equip: r.equipMissing ? T.cashEquipMissing : money(r.equipFen),
       stock: r.stockMissing ? T.cashStockMissing : money(r.stockFen),
+      open: money(openingFen),
+      reserve: money(reserveFen),
     });
 
     // 🔴 缺设备/货款 ⇒ 上面的现金需求只是**下限**，此时不给「够/能撑几个月」的结论。
@@ -903,31 +1032,27 @@ Page({
     let levelCls = '';
     if (!r.budgetFen) {
       verdictText = T.cashNeedBudget;
-    } else if (r.level === 'short') {
-      verdictText = fill(T.cashLevelShort, { gap: money(-r.remainFen) });
-      levelCls = 'warn';
-    } else if (r.level === 'danger') {
-      verdictText = fill(T.cashLevelDanger, { remain: money(r.remainFen) });
+    } else if (remainFen < 0) {
+      verdictText = fill(T.cashLevelShort, { gap: money(-remainFen) });
       levelCls = 'warn';
     } else if (incomplete) {
       verdictText = T.cashIncompleteNote;
-    } else if (r.level === 'tight') {
-      verdictText = fill(T.cashLevelTight, { m: String(r.runwayMonths) });
-      levelCls = 'warn';
-    } else if (r.level === 'safe') {
-      verdictText = fill(T.cashLevelSafe, { m: String(r.runwayMonths) });
+    } else if (runwayMonths == null) {
+      verdictText = fill(T.cashRemainText, { remain: money(remainFen) });
+    } else if (runwayMonths >= 3) {
+      verdictText = fill(T.cashLevelSafe, { m: String(runwayMonths) });
       levelCls = 'ok';
+    } else if (runwayMonths >= 1) {
+      verdictText = fill(T.cashLevelTight, { m: String(runwayMonths) });
+      levelCls = 'warn';
     } else {
-      // 有剩余但算不出月固定支出（该档位无有效保本行）—— 只说剩多少，不编月数
-      verdictText = r.remainFen >= 0
-        ? fill(T.cashRemainText, { remain: money(r.remainFen) })
-        : fill(T.cashLevelShort, { gap: money(-r.remainFen) });
-      levelCls = r.remainFen >= 0 ? '' : 'warn';
+      verdictText = fill(T.cashLevelDanger, { remain: money(remainFen) });
+      levelCls = 'warn';
     }
 
     this.setData({
       cashRes: {
-        needText: fill(T.cashNeedText, { need: money(r.cashNeedFen) }),
+        needText: fill(T.cashNeedText, { need: money(totalFen) }),
         partsText,
         // 🔴 未填设备/货款 ⇒ 明确说「实际更多」，绝不让下限当成完整数（R324 的 equipMissing/stockMissing）
         noteText: '',
@@ -1055,14 +1180,11 @@ Page({
       fixedYuan: { rent: rentYuan, manage: this.data.global.manageYuan },
       buildItems,
     };
-    // 🔴 R559：矩阵与单页**统一**走 assembleItems 的 energyFeePct 分支（不再自己 push var）。
-    //   判据与单页 buildPresetParam 逐字对齐：energyFeeRate 反算成功（src==='bill'，即「账单+营收」都有）
-    //   ⇒ 费率口径；否则回落「账单金额」口径（合并态）。⇒ 两页在任意路径上产出完全相同的 energy 项。
-    if (this.data.energySrc === 'bill') {
-      input.energyFeePct = this.data.energyRate;
-    } else if (Number(this.data.energyBillYuan) > 0) {
-      input.energyYuan = Number(this.data.energyBillYuan);
-    }
+    // 🔴 R944：水电燃气按「每月合计」金额进固定成本（基数），并禁止回落「房租×比例」派生（R557 审计高估 28%~113%）。
+    //   随营业额的费率联动在第二批（终裁 A 案）—— 本批先止损：错误数据下线 + 行业参考预填可改。
+    input.noEnergyRentFallback = true;
+    const eBill = Number(this.data.energyBillYuan) || 0;
+    if (eBill > 0) input.energyYuan = eBill;
     const { fixedItems, varItems } = assembleItems(preset, input, coef);
     // 🔴 R525：其他杂支 % 覆盖（与 index 的 `buildPresetParam` 同一规则，逐字对齐）：
     //   0 ⇒ **剔除**该项（老板认为没这笔）；>0 ⇒ 用老板的值；非数字/负数 ⇒ 原样按预设走。
@@ -1365,6 +1487,9 @@ Page({
     //   真值由 applyLeverByDiff(rows) 在整批结果上用相邻档差分回填；
     //   这里先占位 null ⇒ 单档 / 算不出来的行 fail-closed 不给数。
     const leverYuan = null;
+    // 🔴 R944：能耗/月 = 本页填的每月合计（不再按费率乘保本营收）；每天约 N 位（按客单价、30 天粗算）
+    const eBillForRow = Number(this.data.energyBillYuan) || 0;
+    const avgForRow = Number(this.data.avgPriceYuan) || 0;
     //   ② 淡季安全垫：目标营收相对保本线的缓冲百分比（营收可跌这么多才到保本；
     //      目标利润=0 即保本线本身 ⇒ 缓冲为 0，前端标「保本线」而非 0%）
     let cushionPct = null;
@@ -1384,8 +1509,9 @@ Page({
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
       //   面积是已有输入 ⇒ 一个除法，零新增填写负担。
-      energyYuan: (breakMonthlyMain != null && isFinite(Number(this.data.energyRate)))
-        ? Math.round(breakMonthlyMain * Number(this.data.energyRate) / 100) : null,
+      energyYuan: eBillForRow > 0 ? Math.round(eBillForRow) : null,
+      guestsText: (avgForRow > 0 && breakMonthlyMain != null && breakMonthlyMain > 0)
+        ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(breakMonthlyMain / avgForRow / 30) }) : '',
       rentPerM2: (Number(this.data.global.area) > 0)
         ? Math.round(meta.rent / Number(this.data.global.area) * 10) / 10 : null,
       // 房租占目标营收的三色档（≤10 健康 / 10~15 预警 / ≥15 高压 —— 房租越高越差）

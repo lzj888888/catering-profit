@@ -471,10 +471,14 @@ function assembleItems(preset, input, coef) {
       } else if (energy + gas > 0) {
         fixedItems.push({ key: m.itemKey, fen: fenOf(energy + gas) });
       } else if (m.derivedFrom === 'rent_rate') {
-        const base = rentFenRaw > 0 ? rentFenRaw
-          : Math.round(fenOf(RATE_COST_FLOOR[bizKey] || 10000) * (co.rent || 1));
-        const fen = Math.round(base * (Number(m.rentPct) || 0) / 100);
-        if (fen > 0) fixedItems.push({ key: m.itemKey, fen });
+        // 🔴 R944：矩阵找铺面改走「业态×面积档 基数」后，空值不再按房租比例兜底
+        //   （R557 审计实测该派生高估 28%~113%）。in_.noEnergyRentFallback === true 时跳过派生。
+        if (in_.noEnergyRentFallback !== true) {
+          const base = rentFenRaw > 0 ? rentFenRaw
+            : Math.round(fenOf(RATE_COST_FLOOR[bizKey] || 10000) * (co.rent || 1));
+          const fen = Math.round(base * (Number(m.rentPct) || 0) / 100);
+          if (fen > 0) fixedItems.push({ key: m.itemKey, fen });
+        }
       }
     } else if (form === 'fixed_opt') {
       // 🔴 拍2（李老师 2026-10）：管理费这类「有的店有、有的店没有」的项 —— 可选填。
@@ -631,6 +635,35 @@ const ENERGY_BAND = {
 };
 const ENERGY_FALLBACK = 4;   // 无业态无账单时的兜底（全业态中位）
 
+// 🔴 R944（找铺面能耗·第一批）：按「业态×面积档」的每月底子（元/月）+ 随营业额费率（%）。
+//   来源：R944 三司终裁（豆包终表，R557 DeepSeek 修正表 + 上市餐企年报/协会值交叉校验）。
+//   口径：没有账单时的**预填参考**，老板可改；档位边界「含下不含上」（60㎡ 归 ≤60）。
+//   ⚠️ 本批只把「每月底子」作为固定金额进计算（fixed.utility）；费率部分第二批进 engine。
+const ENERGY_BASE_REF = {
+  fastfood: [[60, 1200, 2.0], [150, 2200, 2.0], [Infinity, 3700, 2.0]],
+  dining: [[60, 1500, 2.2], [150, 2600, 2.2], [Infinity, 4200, 2.2]],
+  hotpot: [[100, 2300, 2.5], [300, 3900, 2.5], [Infinity, 6200, 2.5]],
+  cafe: [[30, 800, 1.5], [60, 1600, 1.5], [Infinity, 2500, 1.5]],
+  other: [[60, 1500, 2.2], [150, 2600, 2.2], [Infinity, 4200, 2.2]],
+};
+
+/**
+ * 找铺面能耗参考底子（元/月，纯前端预填用）。
+ * @param {string} bizKey 业态键（fastfood/dining/hotpot/cafe/other）
+ * @param {number} areaM2 面积（㎡；≤0 时按第一档）
+ * @returns {{baseYuan:number, ratePct:number, bandMax:number|null}}
+ */
+function energyBaseRef(bizKey, areaM2) {
+  const rows = ENERGY_BASE_REF[bizKey] || ENERGY_BASE_REF.other;
+  const a = Number(areaM2);
+  const area = isFinite(a) && a > 0 ? a : 0;
+  for (let i = 0; i < rows.length; i++) {
+    if (area <= rows[i][0]) return { baseYuan: rows[i][1], ratePct: rows[i][2], bandMax: rows[i][0] };
+  }
+  const last = rows[rows.length - 1];
+  return { baseYuan: last[1], ratePct: last[2], bandMax: null };
+}
+
 /**
  * 水电燃气费率（%）。
  * @param {number} billYuan 月账单合计（元；水+电+燃气）
@@ -712,6 +745,8 @@ module.exports = {
   turnLevelOfBiz,
   // R558：水电燃气费率（反算 + clamp 到业态带）与业态能耗带（单源，守卫比对 indicatorRef）
   ENERGY_BAND, ENERGY_FALLBACK, energyFeeRate,
+  // 🔴 R944：找铺面能耗参考底子（业态×面积档 → 元/月 + 费率%）
+  ENERGY_BASE_REF, energyBaseRef,
   // M2 净利率参考（复刻云端 indicatorRef.NET_MARGIN_REF，守卫逐业态 + 逐行为比对）
   NET_MARGIN_REF, netMarginRefOf,
 };

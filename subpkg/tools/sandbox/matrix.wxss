@@ -157,3 +157,10 @@
 .partial-note { font-size: 28rpx; color: #92610a; background: #fdf3d8;
   border-left: 8rpx solid #e8a33d; border-radius: 0 12rpx 12rpx 0;
   padding: 16rpx 20rpx; margin: 12rpx 0; line-height: 1.6; }
+
+/* 🔴 R944：看铺必查清单 + 资金卡月数选择器 */
+.chk-row { display: flex; align-items: flex-start; gap: 14rpx; padding: 12rpx 0; }
+.chk-box { flex: none; width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center; border: 2rpx solid #c9bdae; border-radius: 8rpx; color: #fff; font-size: 24rpx; margin-top: 4rpx; }
+.chk-box.on { background: #1e3a5f; border-color: #1e3a5f; }
+.chk-tx { flex: 1; font-size: 28rpx; color: #4a4137; line-height: 1.5; }
+.cash-pick { font-size: 28rpx; color: #1e3a5f; padding: 8rpx 12rpx; }

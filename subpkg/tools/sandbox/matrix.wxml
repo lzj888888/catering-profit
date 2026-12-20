@@ -94,6 +94,28 @@
       <input class="minp" type="digit" value="{{global.manageYuan}}" data-key="manageYuan" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
     </view>
     <view class="hint">{{t.manageOptNote}}</view>
+    <!-- 🔴 R944：水电燃气（每月合计）一个格 —— 预填「业态×面积档」行业参考，可改；房租比例派生已废 -->
+    <view class="mfield">
+      <text class="mlabel">{{t.energyBillLabel}}</text>
+      <input class="minp" type="digit" value="{{energyBillYuan}}" bindinput="onEnergyBill" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
+    </view>
+    <view class="hint" wx:if="{{energyNoteText}}">{{energyNoteText}}</view>
+    <!-- 🔴 R944：客单价（选填）→ 把保本月营收费翻译成「每天约 N 位」 -->
+    <view class="mfield">
+      <text class="mlabel">{{t.avgPriceLabelRev}}</text>
+      <input class="minp" type="digit" value="{{avgPriceYuan}}" bindinput="onAvgPrice" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
+    </view>
+    <view class="hint">{{t.avgPriceHintRev}}</view>
+  </view>
+
+  <!-- 🔴 R944：看铺必查清单（找铺面 · 勾选提示，不参与计算） -->
+  <view class="mcard" wx:if="{{mode === 'reverse'}}">
+    <view class="card-title">{{t.checklistTitle}}</view>
+    <view class="hint">{{t.checklistNote}}</view>
+    <view class="chk-row" wx:for="{{checklist}}" wx:key="key" data-idx="{{index}}" bindtap="onChecklistTap">
+      <view class="chk-box {{item.on ? 'on' : ''}}">{{item.on ? '✓' : ''}}</view>
+      <text class="chk-tx">{{item.label}}</text>
+    </view>
   </view>
 
   <!-- 维度编辑器 -->
@@ -206,6 +228,19 @@
           <text class="cash-lb">{{t.cashRentLabel}}</text>
           <input class="cash-inp" type="digit" value="{{cash.rentYuan}}" data-key="rentYuan" bindinput="onCashInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
         </view>
+        <!-- 🔴 R944：押金/预付月数可选（原押1付3写死） -->
+        <view class="cash-row">
+          <text class="cash-lb">{{t.cashDepositMonths}}</text>
+          <picker range="{{depositMonthOptions}}" value="{{depositMonthIdx}}" bindchange="onDepositMonth">
+            <view class="cash-pick">{{depositMonthOptions[depositMonthIdx]}}{{t.cashMonthUnit}} ▾</view>
+          </picker>
+        </view>
+        <view class="cash-row">
+          <text class="cash-lb">{{t.cashPrepayMonths}}</text>
+          <picker range="{{prepayMonthOptions}}" value="{{prepayMonthIdx}}" bindchange="onPrepayMonth">
+            <view class="cash-pick">{{prepayMonthOptions[prepayMonthIdx]}}{{t.cashMonthUnit}} ▾</view>
+          </picker>
+        </view>
         <view class="cash-row">
           <text class="cash-lb">{{t.cashBudgetLabel}}</text>
           <input class="cash-inp" type="digit" value="{{cash.budgetYuan}}" data-key="budgetYuan" bindinput="onCashInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
@@ -218,11 +253,23 @@
           <text class="cash-lb">{{t.cashStockLabel}}</text>
           <input class="cash-inp" type="digit" value="{{cash.stockYuan}}" data-key="stockYuan" bindinput="onCashInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
         </view>
+        <view class="cash-row">
+          <text class="cash-lb">{{t.cashOpeningLabel}}</text>
+          <input class="cash-inp" type="digit" value="{{openingYuan}}" bindinput="onOpeningInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
+        </view>
+        <!-- 🔴 R944：备用金月数（0/3/6，默认 3）= 每月固定开销（含房租）× 月数 -->
+        <view class="cash-row">
+          <text class="cash-lb">{{t.cashReserveMonths}}</text>
+          <picker range="{{reserveMonthOptions}}" value="{{reserveMonthIdx}}" bindchange="onReserveMonth">
+            <view class="cash-pick">{{reserveMonthOptions[reserveMonthIdx]}}{{t.cashMonthUnit}} ▾</view>
+          </picker>
+        </view>
         <block wx:if="{{cashRes}}">
           <view class="cash-need">{{cashRes.needText}}</view>
           <view class="cash-parts">{{cashRes.partsText}}</view>
           <view class="cash-verdict {{cashRes.levelCls}}">{{cashRes.verdictText}}</view>
         </block>
+        <view class="cash-note">{{t.cashReserveNote}}</view>
         <view class="cash-note">{{t.cashDepositNote}}</view>
       </view>
 
@@ -271,7 +318,7 @@
             <text class="td">{{item.labor}}{{t.person}}</text>
             <text class="td" wx:if="{{colsOpen || mode === 'forward'}}">{{item.laborYuan!=null?item.laborYuan:'—'}}</text>
             <text class="td">{{item.energyYuan!=null?item.energyYuan:'—'}}</text>
-            <text class="td">{{item.breakMonthly!=null?item.breakMonthly:'—'}}</text>
+            <text class="td"><text class="td-l1">{{item.breakMonthly!=null?item.breakMonthly:'—'}}</text><text class="td-l2" wx:if="{{item.guestsText}}">{{item.guestsText}}</text></text>
             <text class="td">{{item.targetMonthly!=null?item.targetMonthly:'—'}}</text>
             <text class="td" wx:if="{{colsOpen || mode === 'forward'}}">{{item.cushionPct!=null?item.cushionPct+t.pct:t.cushionBreakEven}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.targetYuan}}{{t.yuan}}</text>

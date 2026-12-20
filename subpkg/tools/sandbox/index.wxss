@@ -386,3 +386,10 @@
    灰掉是刻意的：它表示「不是算不出来，是缺你一个数」，比整块消失诚实。 */
 .eff-need .val.muted { color: #776C5E; }
 .eff-need .hint { color: #6b7280; }
+
+/* 🔴 R944：毛利率下小字文字链 / 结果区 M3 入口 / 页尾次级入口链 */
+.margin-src-link { display: block; margin-top: 10rpx; font-size: 28rpx; color: #1e3a5f; font-weight: 600; }
+.m3-entry { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.m3-entry-text { flex: 1; font-size: 28rpx; color: #6B6157; line-height: 1.5; }
+.m3-entry-btn { flex: none; margin: 0; padding: 14rpx 22rpx; font-size: 28rpx; }
+.entry-links { display: flex; justify-content: center; gap: 40rpx; margin: 8rpx 0 12rpx; }

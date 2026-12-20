@@ -62,7 +62,6 @@ function writeSeed(d) {
   put('lt', d.laborTotalYuan);
   put('mg', d.manageYuan);
   // 🔴 R549：毛利率口径也要带 —— 否则矩阵页按默认 dish 重算，与单页口径不一致（双轨）
-  if (d.marginScope === 'net' || d.marginScope === 'dish') seed.marginScope = d.marginScope;
   // 🔴 R725：种子里装的是本店房租/装修/加盟/面积/工资 —— 必须按店各占一格，
   //   否则切店后矩阵页会静默沿用上一家店的投入（详见 utils/matrixSeed.js::seedKey）。
   try { wx.setStorageSync(matrixSeed.seedKey(), seed); } catch (e) { /* 存储失败不阻断跳转：矩阵页会回落默认 */ }
@@ -348,6 +347,14 @@ Page({
       // 🔴 R237：`revWarnTurnHigh` 映射**已删除** —— 红警同时从引擎（`warn_keys` 恒空数组）与页面移除。
       // M2v1.2（多方案存储 · 第二期）
       savePlanEntry: M.savePlanEntry,
+      savePlanValueNote: M.savePlanValueNote,
+      matrixEntryBtn: M.matrixEntryBtn,
+      compareEntryBtn: M.compareEntryBtn,
+      myPlansLink: M.myPlansLink,
+      marginGoM3: M.marginGoM3,
+      m3EntryTitle: M.m3EntryTitle,
+      m3EntryBtn: M.m3EntryBtn,
+      legacyScopeHint: M.legacyScopeHint,
       savePlanBtn: M.savePlanBtn,
       savePlanModalTitle: M.savePlanModalTitle,
       planNameLabel: M.planNameLabel,
@@ -358,9 +365,9 @@ Page({
       planNamePh: M.planNamePh,
       cancel: TERMS.buttons.cancel,
       // M2 G1/G2（2026-10-11 改造）：入口文案（来自 TERMS.matrix / TERMS.m2Plan 单源）
-      matrixEntry: TERMS.matrix.title,
+      matrixEntry: M.matrixEntryBtn || TERMS.matrix.title,
       matrixEntryNote: M.matrixEntryNote,
-      compareEntry: TERMS.m2Plan.compare,
+      compareEntry: M.compareEntryBtn || TERMS.m2Plan.compare,
       // M2v1.3（业态参数包 + 回本卡）
       presetLabel: M.presetLabel,
       m2NavLine: M.m2NavLine,
@@ -495,7 +502,9 @@ Page({
     // 🔴 R549 毛利率口径：'dish'=只算菜品（④ 照常扣，默认零回归）/ 'net'=已扣平台抽成
     //   （④ 收起且**不再进 var_items**）。引擎=固定成本÷(毛利率−渠道费率−杂支)，毛利率必须不含抽成；
     //   老板把到手毛利填进来又扣一遍 ⇒ 实测保本额虚高 51%。
+    // 🔴 R944：渠道抽成卡与口径二选一已删（全站统一「到手毛利率」）；旧草稿曾用 ⇒ 提示核对
     marginScope: 'dish',
+    legacyScopeHint: '',
     // 🔴 R549 派生：netMarginPct = 菜品 − 渠道费率（分步口径下的综合毛利率）；marginLowWarn 见 syncScopeDerived
     netMarginPct: 0,
     marginLowWarn: false,
@@ -824,21 +833,6 @@ Page({
         stockYuan: this.data.stockYuan,
         openingYuan: this.data.openingYuan,
         areaNum: this.data.areaNum,
-        // 🔴 R546：渠道参数进草稿 —— 原来 `channel` **整块不存**，老板填了抽成/折扣、
-        //   退出重进全丢、静默回默认值（与 R443 修过的「半份草稿」同族病）。
-        //   只存 8 个输入项，派生值（takeawayComm 等）不存 —— 回来重算，绝不存中间量。
-        // 🔴 R549：口径必须进草稿，否则重进回默认「只算菜品」⇒ 悄悄扣两遍（R443 半份草稿同族）。
-        marginScope: this.data.marginScope,
-        channel: {
-          on: this.data.channel.on,
-          takeawayRatio: this.data.channel.takeawayRatio,
-          platformRate: this.data.channel.platformRate,
-          packRate: this.data.channel.packRate,
-          groupRatio: this.data.channel.groupRatio,
-          groupPlatformRate: this.data.channel.groupPlatformRate,
-          discountRate: this.data.channel.discountRate,
-          cardRate: this.data.channel.cardRate,
-        },
       });
     } catch (e) { /* 写盘失败不影响测算：草稿只是锦上添花，不打扰用户 */ }
   },
@@ -895,30 +889,10 @@ Page({
       stockYuan: d.stockYuan !== undefined ? d.stockYuan : this.data.stockYuan,
       openingYuan: d.openingYuan !== undefined ? d.openingYuan : this.data.openingYuan,
       areaNum: d.areaNum !== undefined ? d.areaNum : this.data.areaNum,
-      // 🔴 R549：老草稿没这字段 ⇒ 默认 'dish'（既有行为，老数据不受影响）
-      marginScope: d.marginScope === 'net' ? 'net' : 'dish',
+      // 🔴 R944：旧草稿曾用渠道口径 ⇒ 提示核对（不静默改数）；不再恢复 channel/marginScope
+      legacyScopeHint: (d.marginScope === 'net' || (d.channel && d.channel.on)) ? M.legacyScopeHint : '',
       draftRestored: true,
     });
-    // 🔴 R546：回填渠道参数。老草稿没有 `channel` 字段 ⇒ 保留当前默认（不硬塞一个 0）；
-    //   回填后**立刻重算派生值** —— 否则 on=true 但 takeawayComm 还是 0 ⇒ 渠道费率当 0 用，保本偏低。
-    const dc = d.channel;
-    if (dc && typeof dc === 'object') {
-      const keep = (v, dflt) => (v !== undefined ? v : dflt);
-      const cur = this.data.channel;
-      this.setData({
-        channel: Object.assign({}, cur, {
-          on: !!dc.on,
-          takeawayRatio: keep(dc.takeawayRatio, cur.takeawayRatio),
-          platformRate: keep(dc.platformRate, cur.platformRate),
-          packRate: keep(dc.packRate, cur.packRate),
-          groupRatio: keep(dc.groupRatio, cur.groupRatio),
-          groupPlatformRate: keep(dc.groupPlatformRate, cur.groupPlatformRate),
-          discountRate: keep(dc.discountRate, cur.discountRate),
-          cardRate: keep(dc.cardRate, cur.cardRate),
-        }),
-      });
-      this.recomputeChannel();
-    }
     this.syncPresetOptions();   // 🔴 D：用回存的 presetKey 重建预设选择器显示（presetName/presetPicked 与计算口径对齐）
     return true;
   },
@@ -981,11 +955,6 @@ Page({
   },
 
   // ===== R926ak · 开店要投多少（押金/预付/首批/开办/备用金） =====
-  onDepositMonth(e) { this.setData({ depositMonthIdx: Number(e.detail.value) || 0 }); this.scheduleCalc(); },
-  onPrepayMonth(e) { this.setData({ prepayMonthIdx: Number(e.detail.value) || 0 }); this.scheduleCalc(); },
-  onReserveMonth(e) { this.setData({ reserveMonthIdx: Number(e.detail.value) || 0 }); this.scheduleCalc(); },
-  onStock(e) { this.setData({ stockYuan: e.detail.value }); this.scheduleCalc(); },
-  onOpening(e) { this.setData({ openingYuan: e.detail.value }); this.scheduleCalc(); },
 
   // ===== 每月固定 =====
   // 🔴 R296 拍1：`onFixedYuan` / `onAddFixed` / `onDelFixed` 三 handler **随明细表一并删除**
@@ -998,13 +967,9 @@ Page({
   //    对外不出现"食材成本率"（客户看不懂）。成本率只在云函数内部参与计算。
   onMarginChanging(e) {
     this.setData({ marginPct: Number(e.detail.value) });
-    // 🔴 R549：拖动时同步"综合毛利率"（纯展示，不重算引擎）
-    this.syncScopeDerived();
   },
   onMarginChange(e) {
     this.setData({ marginPct: Number(e.detail.value), 'fieldTouched.margin': true });
-    if (this.data.channel.on) this.recomputeChannel();
-    else this.syncScopeDerived();
     this.scheduleCalc();
   },
 
@@ -1082,172 +1047,6 @@ Page({
     this.scheduleCalc();
   },
 
-  // ===== 🔴 round279c · #10 敏感度（前端派生，引擎零改）=====
-  // 🔴 R296：入参统一走 `buildPresetParam`（单一装配器）—— 只覆盖毛利率，不新写计算逻辑、不碰引擎。
-  buildForwardPayload(marginPct) {
-    const p = this.buildPresetParam('forward');
-    return {
-      mode: 'forward',
-      city_tier: p.city_tier, biz_type: p.biz_type,
-      build_items: p.build_items, fixed_items: p.fixed_items, var_items: p.var_items,
-      gross_margin_pct: Number(marginPct),
-      target_profit_fen: p.target_profit_fen,
-      expected_revenue_fen: p.expected_revenue_fen,
-      rev_price_fen: p.rev_price_fen, seats: p.seats, open_days: p.open_days,
-      target_rent_rate: p.target_rent_rate, pixel_eff_fen: p.pixel_eff_fen,
-      valid_days: p.valid_days,
-      client_request_id: 'sb_sens_' + Date.now() + '_' + Math.round(marginPct * 100),
-    };
-  },
-
-  async buildSensitivity() {
-    const base = Number(this.data.marginPct) || 0;   // R296b：毛利率不再被渠道折算（佣金走 var_items）
-    const deltas = [-5, 0, 5];
-    const hasFixed = this.buildForwardPayload(base).fixed_items.length > 0;
-    if (!hasFixed) {
-      this.setData({ 'sens.disabled': true, 'sens.loading': false, 'sens.rows': null });
-      return;
-    }
-    this.setData({ 'sens.loading': true, 'sens.disabled': false });
-    try {
-      const calls = deltas.map((d) => {
-        const m = Math.min(99, Math.max(1, base + d));
-        return api.call('calcSandbox', this.buildForwardPayload(m)).then((res) => ({
-          delta: d,
-          margin: m,
-          // R926an：保本主口径切现金（不扣摊销）；旧响应无 cash_* 时回落旧字段
-          breakMonthly: (res.cash_break_even_monthly_fen != null ? res.cash_break_even_monthly_fen : res.break_even_monthly_fen) != null ? api.fenToYuan((res.cash_break_even_monthly_fen != null ? res.cash_break_even_monthly_fen : res.break_even_monthly_fen), 0) : null,
-        }));
-      });
-      const res = await Promise.all(calls);
-      const baseBreak = (res.find((r) => r.delta === 0) || {}).breakMonthly;
-      const rows = res.map((r) => {
-        const deltaPct = baseBreak > 0 && r.breakMonthly != null
-          ? Math.round((r.breakMonthly - baseBreak) / baseBreak * 100) : 0;
-        return {
-          key: 'd' + r.delta,
-          label: r.delta === 0 ? this.data.t.sensBase : (r.delta < 0 ? this.data.t.sensMarginDown : this.data.t.sensMarginUp),
-          breakMonthly: r.breakMonthly,
-          deltaPct,
-          deltaText: r.delta === 0 ? this.data.t.sensBaseTag : ((deltaPct >= 0 ? '+' : '') + deltaPct + '%'),
-        };
-      });
-      this.setData({ 'sens.rows': rows, 'sens.loading': false });
-    } catch (e) {
-      this.setData({ 'sens.loading': false });
-      api.toastError(e);
-    }
-  },
-
-  onToggleSens() {
-    const open = !this.data.sens.open;
-    // 每次展开都重算（输入可能已变，避免拿旧数）
-    if (open) {
-      this.setData({ 'sens.open': true, 'sens.rows': null, 'sens.loading': false, 'sens.disabled': false },
-        () => this.buildSensitivity());
-    } else {
-      this.setData({ 'sens.open': false });
-    }
-  },
-
-  // ===== R296b · 渠道佣金（原 #12「多渠道毛利率」改造 · 豆包评审定案）=====
-  // 🔴 口径：佣金**进挂钩费率（var_items）**，**绝不揉进毛利率**（老板认知里毛利率=菜赚不赚钱）。
-  //   老板填「各渠道占比 + 抽点」（他知道的数），系统算**加权挂钩费率**（占**总流水**%）。
-  //   ⚠️「占比」是关键：老板嘴里的"抽点"是**该渠道收入**的百分比，直接乘总流水会高估 ⇒ 必须加权。
-  recomputeChannel() {
-    const c = this.data.channel;
-    const rt = Number(c.takeawayRatio) || 0;
-    const rg = Number(c.groupRatio) || 0;
-    const off = !c.on;
-    const r2 = (x) => Math.round(x * 100 + 1e-9) / 100;
-    // 🔴 R546：三态取值 —— 空 / 读不成 / 负数 ⇒ 按行业参考值算并记 ※；填数 ⇒ 按他填的（含 0）。
-    //   为什么不沿用 `Number(v) || 0`：那个写法把「空」和「0」混成同一个 0，
-    //   正是旧病根源（老板没填 ≠ 老板说没有）。
-    const take = (v, ref) => {
-      if (v === '' || v === null || v === undefined) return { v: ref, useRef: 1 };
-      const n = Number(v);
-      if (!isFinite(n) || n < 0) return { v: ref, useRef: 1 };
-      return { v: n, useRef: 0 };
-    };
-    const pr = take(c.platformRate, CHANNEL_REF.platformRate);
-    const pk = take(c.packRate, CHANNEL_REF.packRate);
-    const gp = take(c.groupPlatformRate, CHANNEL_REF.groupPlatformRate);
-    const dc = take(c.discountRate, CHANNEL_REF.discountRate);
-    const cf = take(c.cardRate, CHANNEL_REF.cardRate);
-    const refs = {
-      platformRate: pr.useRef, packRate: pk.useRef,
-      groupPlatformRate: gp.useRef, discountRate: dc.useRef, cardRate: cf.useRef,
-    };
-    const anyRef = off ? false : !!(pr.useRef || pk.useRef || gp.useRef || dc.useRef || cf.useRef);
-    const takeawayComm = off ? 0 : r2(rt * (pr.v + pk.v) / 100);
-    // 🔴 R544 定案（见 review/NOTE_2026-10-27_R544）：团购渠道费率 = 折扣 + 抽成 − 折扣×抽成。
-    //   依据 `utils/grouponDerive.js` 红线③：**佣金基数 = 顾客实付的团购价**，
-    //   所以折扣与抽成在 d·c 那一小块上**交叠**，直减会重复扣（7 折+5% 时多扣 1.5 个点，保本虚高约 2.9%）。
-    const gRatePct = dc.v + gp.v - (dc.v * gp.v) / 100;
-    const grouponComm = off ? 0 : r2(rg * gRatePct / 100);
-    const cardFee = off ? 0 : r2(cf.v);
-    // 🔴 R412：占比合计 > 100% 时**必须提示**。老板填「外卖 60% + 团购 60%」时，
-    //   上面两行佣金等于按 120% 的流水扣 ⇒ 挂钩费率虚高 ⇒ 保本额虚高，而全程零报错。
-    //   为什么不静默钳到 100%：钳制会掩盖输入错误（钳完的数同样是错的，老板看不出自己填错）。
-    //   关掉渠道时（off）不给提示：此时占比不参与计算，提示只会误导。
-    const over100 = !off && ChannelRule.isChannelRatioOver100(rt, rg);
-    this.setData({
-      'channel.takeawayComm': takeawayComm,
-      'channel.grouponComm': grouponComm,
-      'channel.cardFee': cardFee,
-      'channel.total': r2(takeawayComm + grouponComm + cardFee),
-      'channel.over100': over100,
-      'channel.refs': refs,
-      'channel.anyRef': anyRef,
-    });
-    this.syncScopeDerived();
-  },
-
-  // 🔴 R549：前者=分步口径"算出来的综合毛利率"（李老师原话"最后出的一个综合毛利率"），
-  //   不给出来老板还得自己拿 55% 减 11.15%；后者=比参考带下界低 8 点以上（留余量，别天天弹）。
-  syncScopeDerived() {
-    const m = Number(this.data.marginPct) || 0;
-    const c = this.data.channel || {};
-    const t = c.on ? (Number(c.total) || 0) : 0;
-    const net = Math.round((m - t) * 10 + 1e-9) / 10;
-    const band = (this.data.bandsRaw || []).filter((x) => x && x.key === 'grossMargin')[0];
-    const lo = band && band.lo != null ? Number(band.lo) : null;
-    const warn = (lo != null) && m > 0 && m < lo - 8;
-    const patch = {};
-    if (net !== this.data.netMarginPct) patch.netMarginPct = net;
-    if (warn !== this.data.marginLowWarn) patch.marginLowWarn = warn;
-    if (warn) {
-      const txt = String(M.marginLowHint || '').replace('{band}', lo + '%~' + band.hi + '%');
-      if (txt !== this.data.marginLowHintText) patch.marginLowHintText = txt;
-    }
-    if (Object.keys(patch).length) this.setData(patch);
-  },
-
-  // 🔴 R549：口径切换 —— 必须**清掉旧结果**，否则屏上留着上一个口径的保本额，老板以为切了没用。
-  onMarginScope(e) {
-    const v = e.currentTarget.dataset.scope === 'net' ? 'net' : 'dish';
-    if (v === this.data.marginScope) return;
-    this.setData({ marginScope: v, result: null, profitLadder: null, targetReverse: null, sandboxId: '', netMarginView: null }, () => {
-      this.syncScopeDerived();
-      this.scheduleCalc();
-    });
-  },
-
-  onToggleChannel() {
-    const on = !this.data.channel.on;
-    // 🔴 R296b：开/关**都要**重算 —— 关掉时把佣金归零（否则关了还留着上次的值 ⇒ 静默多扣）。
-    this.setData({ 'channel.on': on }, () => { this.recomputeChannel(); this.scheduleCalc(); });
-  },
-  // （R296b：原 `onToggleChannelParams` 随「默认参数」折叠区一并删除 —— 新卡无该折叠。）
-
-  onChannelInput(e) {
-    const field = e.currentTarget.dataset.field;
-    this.setData({ ['channel.' + field]: e.detail.value }, () => {
-      this.recomputeChannel();
-      this.scheduleCalc();
-    });
-  },
-
   // ===== 自动重算（防抖；AD-6/AD-7 折中）=====
   scheduleCalc() {
     // R926ak：dirty 已是 true 就不再重复 setData（每次按键都整页重渲染会放大输入抖动）
@@ -1257,8 +1056,6 @@ Page({
     this.refreshFeeAmt();
     // R443：输入区同步「每月固定支出合计」—— 老板边填边自查，不用滚到结果区
     this.refreshFixedPreview();
-    // R926ak：同步「开店要投多少」合计（不依赖固定支出是否填全，单独调一次）
-    this.refreshStartupSummary();
     // R443：顶部「还差哪几格」—— 只提示三项影响最大的，全填完自动消失
     this.refreshMissing();
     // R414（队列 #25）：先体检金额框，再走防抖计算（体检本身零成本，不触发云端）
@@ -1295,7 +1092,6 @@ Page({
    */
   async onCalc(isFirst) {
     if (this._timer) { clearTimeout(this._timer); this._timer = null; }
-    this.refreshStartupSummary();
     // 🔴 R296：**统一走 `buildPresetParam` 装配器**（预设态与"未选预设"共用同一套 L1/L2/L3 输入）。
     //   为什么删掉原「未选预设」的 legacy 分支（它直接读被删的 `fixedRows`）：两条路装配口径不一；
     //   `buildPresetParam` 对空 presetKey 内部回落 'other' 通用预设 ⇒ 两条路合一，
@@ -1408,11 +1204,10 @@ Page({
 
   onPullDownRefresh() { this.bootstrap().then(() => wx.stopPullDownRefresh()); },
 
-  // ===== M2v1.2（多方案存储 · 第二期）：我的方案入口 + 保存沙盘 =====
+  // ===== M2v1.2（多方案存储 · 第二期）：保存沙盘（R944：入口从页顶挪到页尾，主按钮）=====
   onSaveEntry() {
     wx.navigateTo({ url: '/subpkg/tools/sandbox/list' });
   },
-
   onOpenSave() {
     // 每次打开弹窗生成一次 uuid；同一次点击重试必须复用（否则幂等失效）
     this.setData({
@@ -2030,51 +1825,12 @@ Page({
     }
     const txt = sum > 0 ? ('≈ ' + MoneyFmt.groupDigits(sum) + ' ' + (this.data.t.feeAmtUnit || '')) : '';
     if (txt !== this.data.fixedPreviewText) this.setData({ fixedPreviewText: txt });
-    this.refreshStartupSummary();
   },
 
   // R926ak：开店要投多少 —— 只做展示（不改引擎口径）：
   //   合计 = 建店投入(可摊) + 押金 + 预付租金 + 首批货款 + 开办/不可预见 + 备用金。
   //   押金/预付由月租金×月数（押一付三默认，可改）；备用金=月固定支出×月数（默认3，可改0/6）。
   //   回本月数仍由引擎按建店投入（不含押金/预付/备用金）算，不改动。
-  refreshStartupSummary() {
-    const d = this.data;
-    const num = (v) => {
-      const n = Number(String(v == null ? '' : v).replace(/,/g, '').trim());
-      return isFinite(n) && n > 0 ? n : 0;
-    };
-    let build = 0; let amort = 0;
-    (d.buildRows || []).forEach((r) => {
-      const v = num(r.yuan);
-      build += v;
-      const y = Number(r.years) || 0;
-      if (y > 0) amort += v / (y * 12);
-    });
-    const rent = num(d.rentYuan);
-    const depM = Number((d.depositMonthOptions || [1])[d.depositMonthIdx]) || 0;
-    const preM = Number((d.prepayMonthOptions || [3])[d.prepayMonthIdx]) || 0;
-    const resM = Number((d.reserveMonthOptions || [3])[d.reserveMonthIdx]) || 0;
-    const deposit = rent * depM;
-    const prepay = rent * preM;
-    const stock = num(d.stockYuan);
-    const opening = num(d.openingYuan);
-    const labor = num(d.laborTotalYuan);
-    const energy = d.energyMerged ? num(d.energyYuan) : (num(d.waterYuan) + num(d.electricYuan));
-    const gas = num(d.gasYuan);
-    const manage = num(d.manageYuan);
-    const fixed = rent + labor + energy + gas + manage;
-    const reserve = fixed * resM;
-    const total = build + deposit + prepay + stock + opening + reserve;
-    const fmt = (v) => MoneyFmt.groupDigits(Math.round(v));
-    const next = {
-      total: fmt(total), totalNum: total,
-      build: fmt(build), deposit: fmt(deposit), prepay: fmt(prepay),
-      stock: fmt(stock), opening: fmt(opening), reserve: fmt(reserve), amort: fmt(amort),
-      hasAny: total > 0,
-    };
-    if (JSON.stringify(next) !== JSON.stringify(d.startup || {})) this.setData({ startup: next });
-  },
-
   // 🔴 R443：顶部一行「还差哪几格」——只报对保本影响最大的三项（房租 / 人工 / 水电气），
   //   不铺成清单（页面已在做减法：R441 删 L3、R442 折叠四卡）。三项都填了 ⇒ 整行消失。
   //   边界：只提示、不拦计算（缺项仍能出数，改由结果区说明口径）。
@@ -2261,17 +2017,7 @@ Page({
       if (!isFinite(p) || p < 0) return v;
       return p > 0 ? { key: v.key, pct: p } : null;
     }).filter(Boolean);
-    // 🔴 R296b：**渠道佣金**并入挂钩费率（占**总流水**%）。老板只填「占比 × 抽点」，此处取加权结果。
-    //   ⚠️ 与 costMeta 的 var 项（如"其他=2%损耗"）**键不重叠**（此处只用 takeawayComm/grouponComm/cardFee）⇒ 不重复计。
-    const cm = this.data.channel || {};
-    // 🔴 R549 口径闸门：选「已扣平台抽成」⇒ 不再推进这三项（否则重复扣，保本虚高 51%）。
-    //   只挡渠道三项，otherPct（损耗/杂支）照常扣 —— 与平台无关。
-    if (cm.on && this.data.marginScope !== 'net') {
-      const addComm = (k, p) => { const n = Number(p) || 0; if (n > 0) varItemsFinal.push({ key: k, pct: n }); };
-      addComm('takeawayComm', cm.takeawayComm);
-      addComm('grouponComm', cm.grouponComm);
-      addComm('cardFee', cm.cardFee);
-    }
+    // 🔴 R944：渠道抽成卡已删 —— 全站统一「全店实际到手毛利率」，不再推 takeawayComm/grouponComm/cardFee 三项。
     const buildItems = resolveBuild(preset, input);
     const openDays = (this.data.openDaysNum && this.data.openDaysNum !== '') ? Number(this.data.openDaysNum)
       : (preset.params && preset.params.openDays ? preset.params.openDays.v : 30);
@@ -2353,12 +2099,8 @@ Page({
       const hasFixed = rentFen > 0 && laborFen > 0;
       // 回本卡（R926an 现金口径：建店投入 ÷ 目标月净现金流；引擎 cash_payback_months 优先）
       const invest = d.cash_payback_months != null ? d.cash_payback_months : d.payback_months;
-      // 「开店要投多少」总投入（含押金/预付/首批/开办/备用金）回收：只读展示，唯一除法仍走 paybackCash
-      const startupTotalYuan = Number(this.data.startup && this.data.startup.totalNum) || 0;
-      const startupTotalFen = startupTotalYuan > 0 ? api.yuanToFen(startupTotalYuan) : 0;
-      const cash = (startupTotalFen > 0 && startupTotalFen !== (Number(d.build_total_fen) || 0))
-        ? paybackCash(startupTotalFen, p._targetFen, d.build_amort_monthly_fen)
-        : null;
+      // 🔴 R944：「开店要投多少」整卡搬去矩阵页（找铺面）⇒ 已有铺面回本只按建店投入算（cash 不再派生）
+      const cash = null;
       // 🔴 round279e · A：初始总投入回本（纯前端派生，复用 paybackCash 唯一合法除法，引擎零改）。
       const investFen = api.yuanToFen(this.data.initialInvestYuan);
       const userPayback = investFen > 0 ? paybackCash(investFen, p._targetFen, d.build_amort_monthly_fen) : null;

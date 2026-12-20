@@ -9,11 +9,6 @@
 </view>
 <view class="container safe-bottom {{stickKpi ? 'has-stick' : ''}}" wx:if="{{!loading}}">
 
-  <!-- M2v1.2：我的方案入口（标题栏右侧常驻按钮） -->
-  <view class="entry-bar">
-    <text class="entry-link" bindtap="onSaveEntry">{{t.savePlanEntry}}</text>
-  </view>
-
   <!-- R926ak：删顶部总述行（李老师 2026-12-16：上面已有总述会让人不知道给谁看；
        保留两个 Tab 自己的副标题即可）。 -->
   <!-- 🔴 R443：还差哪几格（只列对保本影响最大的三项，不铺成清单） -->
@@ -36,50 +31,6 @@
   <view class="draft-bar" wx:if="{{draftRestored || dirty}}">
     <text class="draft-note">{{draftRestored ? t.draftRestored : ''}}</text>
     <button class="btn-small ghost draft-btn" bindtap="onClearDraft">{{t.clearDraft}}</button>
-  </view>
-
-  <!-- R926ak：开店要投多少（合计置顶；含押金/预付/首批/开办/备用金） -->
-  <view class="card2">
-    <view class="sec">{{t.startupTitle}}</view>
-    <view class="startup-total">{{t.cur}}{{startup.total}}</view>
-    <view class="row-note">{{t.startupSub}}</view>
-    <view class="row-note">{{t.startupBuild}} {{t.cur}}{{startup.build}} · {{t.startupDeposit}} {{t.cur}}{{startup.deposit}} · {{t.startupPrepay}} {{t.cur}}{{startup.prepay}}</view>
-    <view class="row-note">{{t.startupStock}} {{t.cur}}{{startup.stock}} · {{t.startupOpening}} {{t.cur}}{{startup.opening}} · {{t.startupReserve}} {{t.cur}}{{startup.reserve}}</view>
-    <view class="sel-row">
-      <text class="sel-lbl">{{t.startupDepositMonths}}</text>
-      <picker class="sel-pk" range="{{depositMonthOptions}}" value="{{depositMonthIdx}}" bindchange="onDepositMonth">
-        <view class="sel-val">{{depositMonthOptions[depositMonthIdx]}}{{t.startupMonthUnit}} ▾</view>
-      </picker>
-    </view>
-    <view class="sel-row">
-      <text class="sel-lbl">{{t.startupPrepayMonths}}</text>
-      <picker class="sel-pk" range="{{prepayMonthOptions}}" value="{{prepayMonthIdx}}" bindchange="onPrepayMonth">
-        <view class="sel-val">{{prepayMonthOptions[prepayMonthIdx]}}{{t.startupMonthUnit}} ▾</view>
-      </picker>
-    </view>
-    <view class="row">
-      <text class="row-name">{{t.startupStock}}</text>
-      <view class="row-in-wrap">
-        <input class="row-in" type="digit" value="{{stockYuan}}" bindinput="onStock" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.startupStockPh}}" />
-        <text class="row-unit">{{t.yuanUnit}}</text>
-      </view>
-    </view>
-    <view class="row">
-      <text class="row-name">{{t.startupOpening}}</text>
-      <view class="row-in-wrap">
-        <input class="row-in" type="digit" value="{{openingYuan}}" bindinput="onOpening" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.startupOpeningPh}}" />
-        <text class="row-unit">{{t.yuanUnit}}</text>
-      </view>
-    </view>
-    <view class="row-note">{{t.startupOpeningNote}}</view>
-    <view class="sel-row">
-      <text class="sel-lbl">{{t.startupReserveMonths}}</text>
-      <picker class="sel-pk" range="{{reserveMonthOptions}}" value="{{reserveMonthIdx}}" bindchange="onReserveMonth">
-        <view class="sel-val">{{reserveMonthOptions[reserveMonthIdx]}}{{t.startupMonthUnit}} ▾</view>
-      </picker>
-    </view>
-    <view class="row-note">{{t.startupReserveNote}}</view>
-    <view class="row-note">{{t.startupAmort}} {{t.cur}}{{startup.amort}} · {{t.startupNote}}</view>
   </view>
 
   <!-- ① 门店情况：我开什么店 / 多大 / 在哪 —— 这一组决定后面用的行业参考带 -->
@@ -267,19 +218,13 @@
     <!-- 🔴 R549 口径二选一：选「已扣平台抽成」⇒ ④ 不再重复扣渠道费率（引擎口径见 NOTE）。
          🔴 R554 收尾：**只在开了渠道时显示** —— 渠道关着时渠道费率恒 0，"算没算抽成"两种选择
          对结果**完全等价**，摆在这里只是让人多做一个无意义的决定（找铺面的人更不可能知道）。 -->
-    <view class="mscope" wx:if="{{channel.on}}">
-      <view class="mscope-q">{{t.marginScopeLabel}}</view>
-      <view class="mscope-row">
-        <view class="mscope-item {{marginScope==='dish'?'on':''}}" data-scope="dish" bindtap="onMarginScope">{{t.marginScopeDish}}</view>
-        <view class="mscope-item {{marginScope==='net'?'on':''}}" data-scope="net" bindtap="onMarginScope">{{t.marginScopeNet}}</view>
-      </view>
-      <view class="mscope-note">{{marginScope==='net' ? t.marginScopeNetNote : t.marginScopeDishNote}}</view>
-      <!-- 智能提醒：填的比本业态参考带下界还低很多 ⇒ 多半是口径填反了（不是他店真差这么多） -->
-      <view class="warn-note" wx:if="{{marginScope==='dish' && marginLowWarn}}">{{marginLowHintText}}</view>
-    </view>
     <view class="margin-src">
       <text class="margin-src-note">{{t.marginSrcNote}}</text>
+      <!-- 🔴 R944：这里只放小字文字链（不放按钮）—— 填表中段不打断；结果区另有明显入口 -->
+      <text class="margin-src-link" bindtap="onGoM3">{{t.marginGoM3}}</text>
     </view>
+    <!-- 🔴 R944：老草稿曾用「渠道抽成/已扣平台抽成」口径 ⇒ 提示核对到手毛利率 -->
+    <view class="warn-note" wx:if="{{legacyScopeHint}}">{{t.legacyScopeHint}}</view>
     <view class="hint-fold">
       <view class="hint-fold-head" data-key="sbMarginTip" bindtap="onToggleHintFold">
         <text class="hint-fold-guide">{{hintFold.sbMarginTip ? t.hintFoldHide : t.hintFoldShow}}</text>
@@ -288,101 +233,6 @@
     <view class="hint-fold-body" wx:if="{{hintFold.sbMarginTip}}">{{t.marginTip}}</view>
     </view>
     <view class="hint" wx:if="{{marginBand}}">{{t.marginBandLabel}} {{marginBand}}</view>
-  </view>
-
-  <!-- ④ 平台抽成（外卖 / 团购）：抽成直接吃掉每 100 元营业额 -->
-  <view class="card2">
-    <view class="sec">{{t.secDeduct}}</view>
-    <view class="switch-row">
-      <text class="switch-label">{{t.channelNote}}</text>
-      <switch checked="{{channel.on}}" bindchange="onToggleChannel" color="#1e3a5f" />
-    </view>
-    <block wx:if="{{channel.on}}">
-      <!-- 🔴 R549：「已扣平台抽成」时这两段指引也没用了 ⇒ 一并收起 -->
-      <block wx:if="{{marginScope !== 'net'}}">
-      <view class="hint">{{t.channelSample}}</view>
-      <!-- 🔴 R546（⑦ 平台抽成改造）：四项佣金「在哪看」——老板缺的不是公式，是**去哪儿抄这个数**。
-           放折叠里：填过的人不用每天看见，第一次填的人点开就有。 -->
-      <view class="hint-fold">
-        <view class="hint-fold-head" data-key="sbChannelRef" bindtap="onToggleHintFold">
-          <text class="hint-fold-guide">{{t.channelRefLabel}}</text>
-          <text class="hint-fold-arrow">{{hintFold.sbChannelRef ? '▾' : '▸'}}</text>
-        </view>
-        <view class="hint-fold-body" wx:if="{{hintFold.sbChannelRef}}">{{t.channelRefBody}}</view>
-      </view>
-      <!-- 🔴 R547b：老板手上有多家平台抽成却不会加权平均。不拆行（加权合并 ≡ 拆开再合，R544）。
-           ⚠️ 新折叠键登记在 check_hint_fold.js 的 PAGE_CASES，不是全局 EXPECT。 -->
-      <view class="hint-fold">
-        <view class="hint-fold-head" data-key="sbChannelMulti" bindtap="onToggleHintFold">
-          <text class="hint-fold-guide">{{t.channelMultiLabel}}</text>
-          <text class="hint-fold-arrow">{{hintFold.sbChannelMulti ? '▾' : '▸'}}</text>
-        </view>
-        <view class="hint-fold-body" wx:if="{{hintFold.sbChannelMulti}}">{{t.channelMultiBody}}</view>
-      </view>
-      </block>
-      <view class="rw">
-        <view class="row">
-          <text class="row-name">{{t.channelTakeawayRatio}}</text>
-          <view class="row-in-wrap">
-            <input class="ipt-num" type="digit" value="{{channel.takeawayRatio}}" data-field="takeawayRatio" bindinput="onChannelInput" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="unit">{{t.channelPct}}</text>
-          </view>
-        </view>
-        <!-- 🔴 R549：两个占比=生意结构，两种口径都要；五个费率只在「只算菜品」下需要。 -->
-        <view class="row">
-          <text class="row-name">{{t.channelGroupRatio}}</text>
-          <view class="row-in-wrap">
-            <input class="ipt-num" type="digit" value="{{channel.groupRatio}}" data-field="groupRatio" bindinput="onChannelInput" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="unit">{{t.channelPct}}</text>
-          </view>
-        </view>
-        <block wx:if="{{marginScope !== 'net'}}">
-        <view class="row">
-          <text class="row-name">{{t.channelPlatformRate}}{{channel.refs.platformRate ? ' ※' : ''}}</text>
-          <view class="row-in-wrap">
-            <input class="ipt-num" type="digit" value="{{channel.platformRate}}" placeholder="{{channel.phPlatformRate}}" data-field="platformRate" bindinput="onChannelInput" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="unit">{{t.channelPct}}</text>
-          </view>
-        </view>
-        <view class="row">
-          <text class="row-name">{{t.channelPackRate}}{{channel.refs.packRate ? ' ※' : ''}}</text>
-          <view class="row-in-wrap">
-            <input class="ipt-num" type="digit" value="{{channel.packRate}}" placeholder="{{channel.phPackRate}}" data-field="packRate" bindinput="onChannelInput" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="unit">{{t.channelPct}}</text>
-          </view>
-        </view>
-        <view class="row">
-          <text class="row-name">{{t.channelGroupPlatform}}{{channel.refs.groupPlatformRate ? ' ※' : ''}}</text>
-          <view class="row-in-wrap">
-            <input class="ipt-num" type="digit" value="{{channel.groupPlatformRate}}" placeholder="{{channel.phGroupPlatformRate}}" data-field="groupPlatformRate" bindinput="onChannelInput" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="unit">{{t.channelPct}}</text>
-          </view>
-        </view>
-        <view class="row">
-          <text class="row-name">{{t.channelDiscountRate}}{{channel.refs.discountRate ? ' ※' : ''}}</text>
-          <view class="row-in-wrap">
-            <input class="ipt-num" type="digit" value="{{channel.discountRate}}" placeholder="{{channel.phDiscountRate}}" data-field="discountRate" bindinput="onChannelInput" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="unit">{{t.channelPct}}</text>
-          </view>
-        </view>
-        <view class="row-note">{{t.channelDiscountHint}}</view>
-        <view class="row">
-          <text class="row-name">{{t.channelCardRate}}{{channel.refs.cardRate ? ' ※' : ''}}</text>
-          <view class="row-in-wrap">
-            <input class="ipt-num" type="digit" value="{{channel.cardRate}}" placeholder="{{channel.phCardRate}}" data-field="cardRate" bindinput="onChannelInput" adjust-position="{{true}}" cursor-spacing="20" />
-            <text class="unit">{{t.channelPct}}</text>
-          </view>
-        </view>
-        <view class="row row-strong"><text class="row-name">{{t.channelTotal}}</text><text class="row-val">{{channel.total}}{{t.channelPct}}</text></view>
-        <view class="row-note ref-legend" wx:if="{{channel.anyRef}}">{{t.channelRefNote}}</view>
-        </block>
-      </view>
-      <!-- R412（队列 #24）：超 100% 的显式提示。文案键 channelOver100 早就在 terms 里定义，
-           但此前 wxml 从不渲染、js 从不判定 ⇒ 是死文案。cost 很高：不提示则佣金按 >100% 流水扣。 -->
-      <view class="warn-note" wx:if="{{marginScope !== 'net' && channel.over100}}">{{t.channelOver100}}</view>
-      <!-- 🔴 R549：说清为什么收起这五个数（别让老板以为界面坏了） -->
-      <view class="hint">{{marginScope === 'net' ? t.channelNetNote : t.channelTotalNote}}</view>
-    </block>
   </view>
 
   <!-- ⑤ 开店投入（一次性）—— 按年限摊到每月 -->
@@ -481,6 +331,12 @@
     <view class="be-hint">{{t.beHeroHint}}</view>
     <view class="be-sub">{{t.resBreakDaily}}：{{t.cur}}{{result.break_even_daily}}</view>
     <view class="be-sub" wx:if="{{result.break_even_accounting}}">{{t.beBookLabel2}} {{t.cur}}{{result.break_even_accounting}}（{{t.beBookNote2}}）</view>
+  </view>
+
+  <!-- 🔴 R944：结果区 M3 可见入口（毛利率口径已统一为「到手毛利率」；算不准来这里算） -->
+  <view class="card2 m3-entry" wx:if="{{mode === 'forward' && result && !result.red_alert}}">
+    <view class="m3-entry-text">{{t.m3EntryTitle}}</view>
+    <button class="btn ghost m3-entry-btn" bindtap="onGoM3">{{t.m3EntryBtn}}</button>
   </view>
 
   <!-- 🔴 #100（R576）：缺口卡 —— 用**你自己的固定成本**算出的保本额，对上**你自己**做到的营业额。
@@ -708,23 +564,6 @@
   <!-- 🔴 #8（P1，round272）：全局测算边界免责声明 —— 与 paybackDisclaimer 互补，点明结果仅参考 -->
   <view class="hint m2-disclaimer" wx:if="{{mode === 'forward'}}">{{t.m2Disclaimer}}</view>
 
-  <!-- 🔴 round279c · #10 敏感度：毛利率 ±5% 看保本额变化（前端派生，引擎零改） -->
-  <view class="card2" wx:if="{{mode === 'forward'}}">
-    <view class="fold-toggle" bindtap="onToggleSens">{{t.sensTitle}}{{sens.open ? ' ▾' : ' ▸'}}</view>
-    <view wx:if="{{sens.open}}">
-      <view class="hint">{{t.sensSub}}</view>
-      <view class="hint" wx:if="{{sens.disabled}}">{{t.sensHint}}</view>
-      <view class="sens-loading" wx:elif="{{sens.loading}}">{{t.sensLoading}}</view>
-      <block wx:elif="{{sens.rows}}">
-        <view class="cell" wx:for="{{sens.rows}}" wx:key="key">
-          <text class="lbl">{{item.label}}</text>
-          <text class="val">{{item.breakMonthly != null ? item.breakMonthly + t.cur : '—'}}</text>
-          <text class="sens-delta {{item.deltaPct > 0 ? 'up' : (item.deltaPct < 0 ? 'down' : '')}}" wx:if="{{item.deltaText}}">{{item.deltaText}}</text>
-        </view>
-      </block>
-    </view>
-  </view>
-
   <!-- 餐饮指标对照 -->
   <view class="card2" wx:if="{{indicators.length}}">
     <view class="sec">{{t.secIndicators}}</view>
@@ -810,11 +649,16 @@
   <!-- M2 G1/G2（2026-10-11 改造）：场景矩阵生成器 / 多方案对比 入口 -->
   <!-- 🔴 R556（李老师："保存沙盘放在测算按钮下面是否适合"）：不适合。
        它不属于"测算"这一步，而是"这套方案接下来做什么" ⇒ 与「场景矩阵 / 多方案对比」并列在页尾。 -->
+  <!-- 🔴 R944：页尾三入口 —— 主按钮「保存这次测算」，矩阵/对比降为次级文字链 -->
   <view class="entry-row">
-    <button class="btn ghost entry-btn" bindtap="onOpenSave">{{t.savePlanBtn}}</button>
-    <button class="btn ghost entry-btn" bindtap="goMatrix">{{t.matrixEntry}}</button>
-    <button class="btn ghost entry-btn" bindtap="goCompare">{{t.compareEntry}}</button>
+    <button class="btn primary entry-btn" bindtap="onOpenSave">{{t.savePlanBtn}}</button>
   </view>
+  <view class="entry-links">
+    <text class="entry-link" bindtap="onSaveEntry">{{t.myPlansLink}}</text>
+    <text class="entry-link" bindtap="goMatrix">{{t.matrixEntryBtn}}</text>
+    <text class="entry-link" bindtap="goCompare">{{t.compareEntryBtn}}</text>
+  </view>
+  <view class="muted">{{t.savePlanValueNote}}</view>
   <view class="muted">{{t.matrixEntryNote}}</view>
 
   <view class="muted empty-tip" wx:if="{{!result}}">{{t.noCalc}}</view>

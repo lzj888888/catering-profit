@@ -626,23 +626,26 @@ check('W-③ 精准核算入口后置在结果页（按钮 + bindtap + 真跳转
   gExit,
   gExit ? '结果页出口在（payback-m3-btn + onGoM3 → switchTab）' : '结果页出口缺失 ⇒ 想算准的人没路了');
 
-// ============ W 组续：毛利率口径闸门（R549）============
-// 为什么守：引擎 = 固定成本 ÷（毛利率 − 渠道费率 − 杂支）⇒ 毛利率**必须不含**平台抽成。
-//   老板选了「已扣平台抽成」还把这三次 push 留在这儿 = **重复扣**，实测保本额虚高 51%，
-//   而且全程零报错（数字看着很正常，只是偏大）。这类"静默多扣一遍"只能靠判据守。
-sec('W 组续 · 毛利率口径闸门（R549）');
-const gScopeDefault = /marginScope:\s*'dish'/.test(jsRaw);
-const gGate = /cm\.on\s*&&\s*this\.data\.marginScope\s*!==\s*'net'/.test(jsRaw);
-check('W-④ 渠道佣金入参被口径闸门守住（默认 dish · net 时不 push 三项）',
-  gScopeDefault && gGate,
-  gScopeDefault ? (gGate ? '默认 dish + 闸门在' : '闸门丢了 ⇒ 选「已扣平台抽成」仍然重复扣') : '默认口径不是 dish');
-// 口径必须进草稿：不存的话退出重进回默认 dish ⇒ 选 net 的店被悄悄扣两遍（R443 半份草稿同族）
-const gDraftSave = /marginScope:\s*this\.data\.marginScope/.test(jsRaw);
-const gDraftRestore = /marginScope:\s*d\.marginScope\s*===\s*'net'\s*\?\s*'net'\s*:\s*'dish'/.test(jsRaw);
-check('W-⑤ 口径进草稿并回填（否则重进回默认 ⇒ 悄悄扣两遍）',
-  gDraftSave && gDraftRestore,
-  gDraftSave ? (gDraftRestore ? '存 + 回填都在' : '回填缺失（老草稿默认 dish，但 net 会丢）') : '草稿没存口径');
-
+// ============ W 组续：R944 —— 口径统一（渠道抽成卡 + 口径二选一已下线，不得回流）============
+// 三司终裁（R944）：全站唯一口径 = 「全店实际到手毛利率」（食材/打包/外卖团购抽成/折扣已扣完）。
+//   ⇒ 渠道抽成卡（⑦ 个输入）与「只算菜品/已扣平台抽成」二选一必须消失；
+//   ⇒ 不得再 push takeawayComm / grouponComm / cardFee 三项（否则重复扣/两页不一致）；
+//   ⇒ 老草稿曾用渠道口径 ⇒ 用 legacyScopeHint 提示核对，不静默改数。
+sec('W 组续 · R944 口径统一（渠道卡/二选一已删，旧草稿给提示）');
+const gNoChannelUi = !/secDeduct|onToggleChannel|onChannelInput|channel\.on/.test(wxmlRaw);
+const gNoScopeUi = !/mscope|marginScopeLabel|onMarginScope/.test(wxmlRaw);
+check('W-④ 渠道抽成卡与口径二选一已从页面删除（全站统一到手毛利率）',
+  gNoChannelUi && gNoScopeUi,
+  gNoChannelUi ? (gNoScopeUi ? '两处 UI 均无' : '口径二选一仍残留') : '渠道卡 UI 仍残留');
+const gNoPushComm = !/addComm\('takeawayComm'/.test(jsRaw)
+  && !/channel\.(takeawayComm|grouponComm|cardFee)/.test(jsRaw);
+const gLegacyHint = /legacyScopeHint/.test(jsRaw) && /legacyScopeHint/.test(wxmlRaw);
+check('W-⑤ 不再 push 渠道三项；旧草稿/旧口径走 legacyScopeHint 提示核对',
+  gNoPushComm && gLegacyHint,
+  gNoPushComm ? (gLegacyHint ? '无渠道三项 + 有提示' : '旧草稿提示缺失') : '仍在 push 渠道抽成项');
+check('W-⑥ 毛利率文案已统一为「到手/实际到手」口径（术语双副本一致）',
+  /到手/.test(String(gNote)) && /全店实际到手毛利率/.test(String(gNote)),
+  /到手/.test(String(gNote)) ? '口径词在' : '文案未改口径');
 
 // ============ E 下界 ============
 sec('E 下界：断言数不得被悄悄删掉');

@@ -53,9 +53,9 @@ const SEP = String.fromCharCode(92);   // 反斜杠（不写字面量，避免�
 const PCT_MARKS = ['>%<', 'Pct}}', 'Percent}}'];
 // 已知的百分比字段（下界锚点：少一个就说明判据扫漏了，必须 fail-closed 而不是静默放行）
 const PCT_ANCHORS = [
-  'channel.takeawayRatio', 'channel.platformRate', 'channel.packRate',
-  'channel.groupRatio', 'channel.groupPlatformRate', 'channel.discountRate',
-  'channel.cardRate', 'promoRealPct', 'promoCostPct',
+  // 🔴 R944：渠道抽成卡（channel.takeawayRatio/platformRate/packRate/groupRatio/groupPlatformRate/
+  //   discountRate/cardRate 七个百分比框）随 ④ 整卡删除 ⇒ 七个锚点一并移除，不留僵尸项。
+  'promoRealPct', 'promoCostPct',
   // 🔴 R525（方案 B）：新增「其他杂支（按营业额 %）」输入 —— 是百分比框，登记进锚点，
   //   否则 D0「百分比框合计 = 锚点数」会把它当成"判据过宽"的多余命中。
   'otherPctNum',

@@ -122,7 +122,8 @@ chk(/s\.reverse\s*&&\s*s\.reverse\.target_monthly_fen/.test(cmpJs),
 // --- B3：两条 payload 都带 valid_days ---
 {
   const n = (idxJs.match(/valid_days:\s*p\.valid_days/g) || []).length;
-  chk(n >= 2, 'index.js 只有 ' + n + ' 处 `valid_days: p.valid_days`（B3：主测算 payload 漏传 ⇒ 与敏感度/保存不同源，应为 2 处）');
+  // 🔴 R944：旧敏感度卡随卡删除 ⇒ 只剩主测算 payload 1 处
+  chk(n >= 1, 'index.js 只有 ' + n + ' 处 `valid_days: p.valid_days`（B3：主测算 payload 漏传 ⇒ 应为 1 处）');
 }
 
 // --- B4：结论文案走术语单源 ---
@@ -341,7 +342,8 @@ for (const rel of Object.keys(CJK_BASELINE)) {
 
   // ⑧ 缺设备/货款时必须**先**短路，不给「够/能撑几个月」——顺序写错（放到 safe 之后）等于没做。
   const iIncomplete = mtxJs.indexOf('} else if (incomplete) {');
-  const iSafe = mtxJs.indexOf("r.level === 'safe'");
+  // 🔴 R944：buildCash 改为按总额（含开办/备用金）算 runwayMonths，safe 锚点同步
+  const iSafe = mtxJs.indexOf('} else if (runwayMonths >= 3) {');
   chk(iIncomplete > 0 && iSafe > iIncomplete,
     'matrix.js 缺项分支不在 safe 之前（R325：会先报「够」，把下限当完整数）');
 }

@@ -298,9 +298,6 @@ const REGISTRY = {
     'PAREN|) * 100|#1': ['ratio', '真实占比：真值 ÷ 收入 → 百分数（分/分）'],
   },
   'subpkg/tools/sandbox/index.js': {
-    'IDENT|marginPct * 100|#1': ['token', '敏感度试算的 client_request_id 唯一串，非金额数值用途'],
-    'IDENT|baseBreak * 100|#1': ['ratio', '敏感度：保本额变动率 → 百分数'],
-    'IDENT|x * 100|#1': ['ratio', 'r2()：渠道佣金占比保留 2 位小数（值域 [0,100]）；⚠️ `+1e-9` 容差 >167773 失效'],
     // 🔴 R367：新增两处 `* 100`（目标反推），都在分母位置 ⇒ 翻台率那条从 #1 顺延成 #2。
     //   这不是"改判据求绿"：命中位点确实变了，登记必须跟着序号走，否则下一个人会误以为翻台率没了。
     // 🔴 R525：翻台率整条链已下线（`crowdOf` 不再产出 turn）⇒ 原 `#2` 那条**真实命中已消失**，
@@ -654,8 +651,10 @@ ok('C-④ kind=money 的每一处都是十进制安全形态', unsafeMoney.lengt
 
 ok('C-⑤ 防退化：money 类下界 ≥ ' + MIN_MONEY + '（防"批量改标成 ratio 绕过"）',
   kindCount.money >= MIN_MONEY, '实测 ' + kindCount.money);
-ok('C-⑥ 四类 kind 均非空（登记不许单调一类）',
-  KINDS.every((k) => kindCount[k] > 0),
+// 🔴 R944：唯一 token 类登记（旧敏感度卡 client_request_id 的 marginPct*100）随敏感度卡删除 ⇒
+//   token 类允许为 0；money / ratio / scaled_int 三类必须非空（防"单调一类"绕过照旧）。
+ok('C-⑥ 三类 kind 必非空（token 允许 0：R944 删旧敏感度后无 token 命中）',
+  ['money', 'ratio', 'scaled_int'].every((k) => kindCount[k] > 0),
   KINDS.map((k) => k + '=' + kindCount[k]).join(' / '));
 ok('C-⑦ 登记 kind 只准四值（防打字错）', badKind.length === 0,
   badKind.length ? badKind.slice(0, 4).join(' | ') : '全部合法');
