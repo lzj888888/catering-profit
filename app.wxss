@@ -102,7 +102,23 @@ input, textarea { min-height: 88rpx; line-height: 1.5; }
   border-color: #DDD5C6 !important;
   box-shadow: none !important;
 }
-.btn-small { min-height: 88rpx; padding: 0 24rpx; font-size: 28rpx; border-radius: 12rpx; }
+/* 🔴 R958（M3 按钮类走查）：`.btn-small` 有 28 处写成 `class="btn-small ghost"`（**不带 `.btn` 基类**），
+   而 `.ghost/.primary` 只定义在 `.btn.ghost/.btn.primary`（需同时带 .btn）⇒ 这些按钮一直落回
+   微信默认灰底按钮；同一「查看版本/同步/批量同步」在不同页出现「墨蓝描边」与「默认灰」两种长相。
+   ⇒ 让 `.btn-small` 自带完整形态（默认主色），`.ghost` 单独覆写成描边；禁用态沿用 R705 口径。
+   判据：tools/check_m3_style_b.js D 组（btn-small 必须自带 display/background/color 与 [disabled]）。 */
+.btn-small {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 88rpx; padding: 0 24rpx; font-size: 28rpx; border-radius: 12rpx;
+  font-weight: 600; line-height: 1.2;
+  background: linear-gradient(135deg, #2a4e7c 0%, #162c49 100%);
+  color: #fff; box-shadow: 0 6rpx 16rpx rgba(30, 58, 95, 0.18);
+}
+.btn-small.ghost { background: #FFFDF8; color: #1e3a5f; border: 2rpx solid #1e3a5f; box-shadow: none; }
+.btn-small[disabled], .btn-small.disabled {
+  background: #EDE7DB !important; color: #A6988A !important;
+  border-color: #DDD5C6 !important; box-shadow: none !important;
+}
 .cell { display: flex; justify-content: space-between; align-items: center; padding: 24rpx 0; border-bottom: 1rpx solid #EFE8DA; font-size: 30rpx; }
 .cell:last-child { border-bottom: none; }
 .cell .lbl { color: #5F564C; }

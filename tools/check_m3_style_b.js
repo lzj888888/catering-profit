@@ -173,6 +173,25 @@
   check('C-⑤ 成本卡页 wxss 被读到（防止路径写错导致该面恒空 ⇒ 未来加断言时恒绿）',
     cardWxssUsed, 'length=' + cardWxss.length);
 
+  // ===== D 组（R958 按钮走查）：btn-small 必须自带完整形态，不得依赖 .btn 基类 =====
+  //   背景：M3 28 处按钮写 `class="btn-small ghost"`（无 .btn），而 .ghost/.primary 只在 .btn.ghost
+  //   /.btn.primary（需同时带 .btn）下定义 ⇒ 它们一直落回微信默认灰底按钮。
+  const appCssSrc = stripCssComments(read(path.join(ROOT, 'app.wxss')));
+  const mSmall = appCssSrc.match(/\.btn-small\s*\{([\s\S]*?)\}/);
+  const smallBody = mSmall ? mSmall[1] : '';
+  check('D-① .btn-small 自带完整形态（display:flex / min-height:88rpx / background / color）',
+    /display:\s*flex/.test(smallBody) && /min-height:\s*88rpx/.test(smallBody)
+    && /background:/.test(smallBody) && /color:/.test(smallBody),
+    'seen=' + smallBody.replace(/\s+/g, ' ').slice(0, 90));
+  check('D-② .btn-small.ghost 独立描边样式存在（不依赖 .btn.ghost）',
+    /\.btn-small\.ghost\s*\{[^}]*background:/.test(appCssSrc) && /\.btn-small\.ghost\s*\{[^}]*border:/.test(appCssSrc));
+  check('D-③ .btn-small[disabled] 禁用态覆盖存在（同 R705 口径，防深底灰字）',
+    /\.btn-small\[disabled\][^{]*\{/.test(appCssSrc) && /\.btn-small\[disabled\][^{]*\{[^}]*!important/.test(appCssSrc));
+  check('D-④ M3 存在 `btn-small ghost` 无 .btn 基类写法（证明本条覆盖的是真存量，非假想）',
+    /class="btn-small ghost[ "']/.test(read(path.join(ROOT, 'subpkg/biz/card/index.wxml'))) || /class="btn-small ghost[ "']/.test(read(path.join(ROOT, 'subpkg/biz/material/index.wxml'))));
+  check('D-⑤ 触控红线：.ops-btn 与 .more 仍 ≥88rpx（本轮改动未回退前置守卫的口径）',
+    /\.ops-btn\s*\{[^}]*min-height:\s*88rpx/.test(appCssSrc) && /\.more\s*\{[^}]*min-height:\s*88rpx/.test(appCssSrc));
+
   console.log('\n===== M3 三页风格 B 外壳守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
   if (fail) bad.forEach(function (b) { console.log('   ❌ ' + b); });
   process.exit(fail === 0 ? 0 : 1);
