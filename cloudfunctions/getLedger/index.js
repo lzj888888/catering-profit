@@ -301,7 +301,8 @@ exports.main = async (event) => {
   });
   // 房租 ≈ 你 X 天营业额（占比 × 30，固定 30 天；仅展示，不参与判定）
   const _rentPct = pctOfInd('rent');
-  const rentDaysEquiv = (_rentPct != null) ? Math.round(_rentPct * 30 * 10 + 1e-9) / 10 : null;
+  // 🔴 R956（跑数发现）：pct 是百分数（房租 10% ⇒ 10），不是小数 ⇒ 必须 ÷100（10% ⇒ 3.0 天、12% ⇒ 3.6 天）
+  const rentDaysEquiv = (_rentPct != null) ? Math.round(_rentPct * 30 / 100 * 10 + 1e-9) / 10 : null;
   // 🔴 R952：毛利率退出硬判定 —— M1 指标对照里毛利率固定中性（不告警、不命中红线），保留数值/带
   const indicatorsOut = indicators.map((r) => (r && r.key === 'grossMargin')
     ? Object.assign({}, r, { level: 'neutral', redline: null, redlineHit: false })

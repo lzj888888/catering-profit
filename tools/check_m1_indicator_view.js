@@ -276,6 +276,9 @@ check('E-① 本守卫断言数 ≥ 28（删掉判据即转红）', pass + failN
 console.log('\n===== R952：固定三费 / 房租天数 / 毛利率中性 =====');
 check('R952-① getLedger 下发 fixed_fees 与 rent_days_equiv（并调 indicatorRef.fixedFeesOf）',
   /fixed_fees:/.test(glSrc) && /rent_days_equiv:/.test(glSrc) && /indicatorRef\.fixedFeesOf\(/.test(glSrc));
+// 🔴 R956（跑数发现）：pct 是百分数(10 不是 0.10) ⇒ 房租天数必须 ÷100（10% ⇒ 3.0 天、12% ⇒ 3.6 天；原式 ×30 会把 10% 算成 300 天）
+check('R952-①b getLedger 房租天数公式对百分数 ÷100（rentDaysEquiv 行含 / 100）',
+  /rentDaysEquiv[^;\n]*_rentPct \* 30 \/ 100/.test(glSrc));
 check('R952-② getLedger 把 grossMargin 置中性（level: neutral / redlineHit:false）',
   /key === 'grossMargin'/.test(glSrc) && /level: 'neutral'/.test(glSrc) && /redlineHit: false/.test(glSrc));
 check('R952-③ 结果页渲染固定三费卡与房租天数行（fixedFeesView / rentDaysText）',
