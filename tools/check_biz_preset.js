@@ -425,6 +425,75 @@ try {
   check('I-⓪ 加载/执行异常（本段未能完成校验）', false, (e && e.message) || String(e));
 }
 
+// ============ J 组：R953 M2 能耗半变动模型 + 面积曲线（R950 一致结论 §二）============
+//   判据来源：固定段 = max(面积×25, 1,200)；变动段 = 3.5%×预估营业额；
+//   无营业额退面积曲线（40/65/100/160/300/475/800㎡ → 80/58/44/33/28/24/20 元/㎡·月，线性插值去跳档）；
+//   账单反算夹带 [2%, 15%] 且超界必须回传 clamped。
+try {
+  const bp2 = require(BIZ_PRESET);
+
+  // J-① 曲线锚点齐全 + 分段线性插值连续（去跳档：79.5 与 80.5 的单价差远小于旧表跳变）
+  const u40 = bp2.energyCurveUnit(40), u65 = bp2.energyCurveUnit(65), u100 = bp2.energyCurveUnit(100);
+  const u160 = bp2.energyCurveUnit(160), u300 = bp2.energyCurveUnit(300);
+  const u475 = bp2.energyCurveUnit(475), u800 = bp2.energyCurveUnit(800);
+  check('J-① 面积曲线 7 锚点逐值正确（80/58/44/33/28/24/20）',
+    u40 === 80 && u65 === 58 && u100 === 44 && u160 === 33 && u300 === 28 && u475 === 24 && u800 === 20,
+    [u40, u65, u100, u160, u300, u475, u800].join('/'));
+  const uMid = bp2.energyCurveUnit(52.5);   // 40–65 中点 ⇒ 69
+  const uA = bp2.energyCurveUnit(79.5), uB = bp2.energyCurveUnit(80.5);
+  check('J-② 线性插值去跳档：中点=69，79.5↔80.5 单价差 ≤ 0.5 元/㎡（旧五档表此处跳 1,200 元）',
+    Math.abs(uMid - 69) < 0.01 && Math.abs(uA - uB) < 0.5 && uA > uB,
+    'mid=' + uMid.toFixed(2) + ' diff=' + Math.abs(uA - uB).toFixed(2));
+  check('J-③ 区间外取端点（<40 按 80、>800 按 20，不外推成 0/负数）',
+    bp2.energyCurveUnit(10) === 80 && bp2.energyCurveUnit(2000) === 20,
+    bp2.energyCurveUnit(10) + '/' + bp2.energyCurveUnit(2000));
+
+  // J-④ 半变动示例（R950 一致结论原文三例）：固定段 max(面积×25,1,200) + 3.5%×预估营业额
+  const c60 = bp2.energyRefOf(60, 60000);     // 1,500 + 2,100 = 3,600（6.0%）
+  const c100 = bp2.energyRefOf(100, 100000);  // 2,500 + 3,500 = 6,000（6.0%）
+  const c40 = bp2.energyRefOf(40, 30000);     // 1,200 + 1,050 = 2,250（7.5%，下限 1,200 生效）
+  check('J-④ 半变动三例：60㎡/6万=3,600 · 100㎡/10万=6,000 · 40㎡/3万=2,250（下限 1,200 生效）',
+    c60.mode === 'hv' && c60.yuan === 3600 && c60.baseYuan === 1500
+    && c100.yuan === 6000 && c100.baseYuan === 2500
+    && c40.yuan === 2250 && c40.baseYuan === 1200 && bp2.energyFixedBaseYuan(48) === 1200,
+    c60.yuan + '/' + c100.yuan + '/' + c40.yuan);
+
+  // J-⑤ 没填营业额 ⇒ 退面积曲线（mode='curve'，不套固定段+费率），60㎡ ≈ 60×62.4 = 3,744
+  const cv = bp2.energyRefOf(60, 0);
+  check('J-⑤ 无营业额退面积曲线：60㎡ mode=curve 且 yuan=3,744（不是半变动）',
+    cv && cv.mode === 'curve' && cv.baseYuan === null && cv.ratePct === null && cv.yuan === 3744,
+    cv && (cv.mode + ' ' + cv.yuan));
+
+  // J-⑥ 预填展示成区间：lo < yuan < hi，且按 50 元取整（±10%）
+  const rngOk = [c60, c100, c40, cv].every((x) => x.lo < x.yuan && x.yuan < x.hi
+    && x.lo % 50 === 0 && x.hi % 50 === 0);
+  check('J-⑥ 参考区间 lo<yuan<hi 且按 50 元取整（±10%）', rngOk,
+    [c60, cv].map((x) => x.lo + '-' + x.hi).join(' '));
+
+  // J-⑦ 面积缺失/非法 ⇒ null（不编数）
+  check('J-⑦ 面积缺失/≤0 ⇒ energyRefOf 返回 null（不按 0 补）',
+    bp2.energyRefOf(0, 60000) === null && bp2.energyRefOf('', 60000) === null,
+    String(bp2.energyRefOf(0, 60000)));
+
+  // J-⑧ 账单反算夹带 [2%, 15%]（两侧、含超界标记 clamped；不静默）
+  const low = bp2.energyFeeRate(100, 10000, 'fastfood');    // 1% → 夹到 2%
+  const high = bp2.energyFeeRate(2000, 10000, 'fastfood');  // 20% → 夹到 15%
+  const mid = bp2.energyFeeRate(500, 10000, 'fastfood');    // 5% → 原值
+  check('J-⑧ 账单反算夹带 [2%,15%]：1%→2%(clamped) · 20%→15%(clamped) · 5%→5%(不夹)',
+    low.rate === 2 && low.clamped === true && low.raw === 1
+    && high.rate === 15 && high.clamped === true && high.raw === 20
+    && mid.rate === 5 && mid.clamped === false && mid.raw === 5,
+    low.rate + '/' + high.rate + '/' + mid.rate);
+
+  // J-⑨ 旧 R947 五档表下线（防回流：导出面不得再有旧入口）
+  check('J-⑨ 旧五档基数表已下线（energyBaseRef/ENERGY_BASE_REF 不存在，曲线单源 ENERGY_CURVE）',
+    typeof bp2.energyBaseRef === 'undefined' && typeof bp2.ENERGY_BASE_REF === 'undefined'
+    && Array.isArray(bp2.ENERGY_CURVE) && bp2.ENERGY_CURVE.length === 7,
+    'curve=' + (bp2.ENERGY_CURVE || []).length);
+} catch (e) {
+  check('J-⓪ 加载/执行异常（本段未能完成校验）', false, (e && e.message) || String(e));
+}
+
 // 断言数下界（用于 check_suite_assert_counts 登记；file 末尾打印「N 通过 / M 失败」）
 console.log(`\n===== 业态参数包守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN === 0 ? 0 : 1);

@@ -15,8 +15,8 @@ const {
   BIZ_PRESETS, CITY_COEF, assembleItems, resolveBuild, findPreset, bizKeyOfPreset,
   // R297：全局开店投入的年限兜底（与云端 indicatorRef 同口径，不再硬写 1）
   BUILD_DEFAULT_YEARS, buildYearsOf, cashBreakeven,
-  // 🔴 R558：水电费率推导（反算 + clamp 到业态带）唯一入口
-  energyFeeRate, energyBaseRef } = require('../../../utils/bizPreset.js');
+  // 🔴 R558：水电费率推导（反算 + 夹带 [2,15]）唯一入口；🔴 R953：半变动预填/面积曲线单源
+  energyFeeRate, energyRefOf, energyFixedBaseYuan, ENERGY_VC_PCT } = require('../../../utils/bizPreset.js');
 const { deliver } = require('../../../utils/exportFile.js');
 // 🔴 R325：开店现金需求（装修/押金/预付/设备/货款）+ 周转金能撑几个月
 const OpenCash = require('../../../utils/openCash.js');
@@ -33,6 +33,11 @@ function round1Of(n) {
 
 function fmt(tpl, map) {
   return String(tpl).replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : ''));
+}
+// R953：能耗预填文案里的金额带千分位（3,900 而不是 3900）
+function commaOf(n) {
+  const v = Math.round(Number(n) || 0);
+  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 // 默认扫维度档位（照搬小面表 + 毛利率 4 档，即「升级」核心）
@@ -576,7 +581,7 @@ Page({
           set.energySrc = 'bill';
           set.energyManual = false;
           set.energyClamped = !!erSeed.clamped;
-          set.energyClampedText = erSeed.clamped ? fmt(M.energyClampedHint, { raw: erSeed.raw }) : '';
+          set.energyClampedText = erSeed.clamped ? fmt(M.energyClampedHint, { raw: erSeed.raw, rate: erSeed.rate }) : '';
           set.energyHint = fmt(M.energyRateHint, { rate: erSeed.rate, src: M.energySrcBill });
         } else {
           set.energyBillYuan = String(Math.round(eSeed));
@@ -829,6 +834,35 @@ Page({
         this.setData({ 'result.insight': this.buildInsight(this.data.result.rows) });
       }
       this.checkAmounts(); // 🔴 R595：改真实月营收即体检
+      // 🔴 R953：补填营业额后能耗预填会按「面积×25（下限1,200）+ 3.5%×营业额」重算 ——
+      //   必须**问一次**再改，不许静默改数（否则老板会觉得工具在偷偷动手脚）。
+      this.askEnergyRecalc();
+    });
+  },
+  askEnergyRecalc() {
+    if (this.data.energyManual || this.data.energySrc !== 'ref') return;
+    const cur = this.energyRefNow();
+    if (!cur.ref || cur.ref.mode !== 'hv') return;
+    const old = Number(this.data.energyBillYuan) || 0;
+    if (old > 0 && Math.abs(cur.ref.yuan - old) < 1) return;
+    const T = TERMS.matrix;
+    wx.showModal({
+      title: T.energyRecalcTitle,
+      content: fmt(T.energyRecalcAsk, { from: commaOf(old || cur.ref.yuan), to: commaOf(cur.ref.yuan) }),
+      confirmText: T.energyRecalcOk,
+      cancelText: T.energyRecalcCancel,
+      success: (r) => {
+        if (r.confirm) {
+          this.refreshEnergyRef();
+        } else {
+          // 老板说不用重算 ⇒ 按他保持的数走固定额，之后不再自动覆盖
+          this.setData({
+            energyManual: true,
+            energySrc: 'manual',
+            energyNoteText: M.energyManualNote,
+          });
+        }
+      },
     });
   },
 
@@ -895,25 +929,36 @@ Page({
     this.setData({ promoYuan: e.detail.value }, () => { this.checkAmounts(); this.buildCash(); });
   },
 
-  // ===== 🔴 R944：找铺面能耗（水电燃气每月合计）—— 预填「业态×面积档」行业参考，可改 =====
+  // ===== 🔴 R953：找铺面能耗「水电气+物业费」—— 半变动模型（R950 一致结论 §二）=====
+  //   有预估营业额：月额 = max(面积×25, 1,200) + 3.5%×预估营业额；
+  //   没填营业额：退回面积曲线（线性插值、去跳档）作可改的固定预填额；
+  //   预填展示成区间（估算值 ±10%）+ 「先按 X 填上」；有上月账单直接改账单数。
   energyRefNow() {
     const p = (this.data.presets || [])[this.data.presetIdx];
     const bk = p ? (bizKeyOfPreset(p.key) || 'other') : 'other';
     const area = Number(this.data.global && this.data.global.area) || 0;
-    return { bk: bk, ref: energyBaseRef(bk, area), area: area, name: (p && p.name) || '' };
+    const rev = Number(this.data.realMonthYuan) || 0;
+    return { bk: bk, ref: energyRefOf(area, rev), area: area, rev: rev, name: (p && p.name) || '' };
   },
   refreshEnergyRef() {
-    // R947b：账单反算（bill）来源也不被面积/业态变化覆盖（与单页同口径）
+    // 账单反算（bill）/老板手填（manual）来源不被面积/业态/营业额变化覆盖（与单页同口径）
     if (this.data.energyManual || this.data.energySrc === 'bill') return;
     const cur = this.energyRefNow();
-    const note = fmt(M.energyRefNote, {
-      biz: cur.name,
-      area: cur.area > 0 ? cur.area + '㎡' : '',
-      base: cur.ref.baseYuan,
-      rate: cur.ref.ratePct,
-    });
+    if (!cur.ref) {
+      this.setData({ energyBillYuan: '', energySrc: 'ref', energyNoteText: '' });
+      return;
+    }
+    const note = cur.ref.mode === 'hv'
+      ? fmt(M.energyRefNote, {
+        base: commaOf(cur.ref.baseYuan), rate: cur.ref.ratePct,
+        lo: commaOf(cur.ref.lo), hi: commaOf(cur.ref.hi), yuan: commaOf(cur.ref.yuan),
+      })
+      : fmt(M.energyRefCurveNote, {
+        area: cur.area, unit: cur.ref.unit,
+        lo: commaOf(cur.ref.lo), hi: commaOf(cur.ref.hi), yuan: commaOf(cur.ref.yuan),
+      });
     this.setData({
-      energyBillYuan: String(cur.ref.baseYuan),
+      energyBillYuan: String(cur.ref.yuan),
       energySrc: 'ref',
       energyNoteText: note,
     }, () => this.buildCash());
@@ -1171,9 +1216,10 @@ Page({
     const _eBillForBreak = Number(this.data.energyBillYuan) || 0;
     if (_eBillForBreak > 0) {
       if (this.data.energySrc === 'ref') {
-        _eForBreak.energyBaseYuan = _eBillForBreak;
-        const _rE = this.energyRefNow().ref;
-        if (_rE && _rE.ratePct > 0) _eForBreak.energyFeePct = _rE.ratePct;
+        // R953：半变动 = 固定段 max(面积×25,1,200)（进 fixed.utility）+ 3.5%×营业额（进 var.energy）
+        const _fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
+        if (_fb > 0) { _eForBreak.energyBaseYuan = _fb; _eForBreak.energyFeePct = ENERGY_VC_PCT; }
+        else _eForBreak.energyYuan = _eBillForBreak;
       } else if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
         _eForBreak.energyFeePct = Number(this.data.energyRate);
       } else {
@@ -1241,13 +1287,12 @@ Page({
     input.noEnergyRentFallback = true;
     const eBill = Number(this.data.energyBillYuan) || 0;
     if (eBill > 0) {
-      // R944-2a：行业参考来源走半变动（底子进固定 utility + 费率进 var energy，两者都进保本公式）；
-      //   老板手填 = 实填每月合计 ⇒ 按固定额（不再另按营业额加，避免重复计）。
-      // R947b：账单反算（bill，来自沙盘种子）⇒ 与单页同口径：只传 energyFeePct（var），不进固定 utility。
+      // R953：行业参考（ref）走半变动 —— 固定段 max(面积×25,1,200) + 3.5%×营业额（R950 一致结论 §二）；
+      //   老板手填 / 种子账单带入（bill）仍按「每月合计」固定额/反算费率，不重复计。
       if (this.data.energySrc === 'ref') {
-        const refE = this.energyRefNow().ref;
-        input.energyBaseYuan = eBill;
-        if (refE && refE.ratePct > 0) input.energyFeePct = refE.ratePct;
+        const fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
+        if (fb > 0) { input.energyBaseYuan = fb; input.energyFeePct = ENERGY_VC_PCT; }
+        else input.energyYuan = eBill;
       } else if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
         input.energyFeePct = Number(this.data.energyRate);
       } else {

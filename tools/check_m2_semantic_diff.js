@@ -163,8 +163,8 @@ const NOODLE = () => ({
   await reg.onGenerate();
   const rs = reg.data.result.rows;
   // 🔴 R947：能耗表按勇哥样本校准（统一 5 档面积基数 + 3.5% 费率）⇒ 40㎡ 快餐底子 2,000 + 3.5% ⇒ 基线更新
-  ok('B-⑦ 正常场景 10 行齐全且首行保本 = 审计基线 18521.74（R947 能耗样本校准）',
-    rs.length === 10 && Math.abs(rs[0].breakMonthly - 18521.74) < 0.01,
+  ok('B-⑦ 正常场景 10 行齐全且首行保本 = 审计基线 17130.43（R953 半变动能耗：40㎡ 固定段 max(40×25,1200)=1,200）',
+    rs.length === 10 && Math.abs(rs[0].breakMonthly - 17130.43) < 0.01,
     `rows=${rs.length} be=${rs[0].breakMonthly}`);
 
   console.log(`\n===== M2 语义差分守卫结果：${pass} 通过 / ${failN} 失败 =====`);

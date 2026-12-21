@@ -604,6 +604,7 @@ Page({
     energyMerged: false,     // 开关：false=分两栏（默认）/ true=水电合计单值
     energyYuan: '',          // 仅合并态使用
     gasYuan: '',
+    energyOddHint: '',       // 🔴 R953：账单反算占比越界（<2% 或 >15%）时的核对提示（不静默夹）
     // 🔴 R296 拍2：管理费（选填）—— 普通单店通常没有，留空 = 不评（不虚高）。
     manageYuan: '',
     // 🔴 R294-C：手填标记位。marginPct 初值非空（65），不能靠「空串」判断用户是否改过 ⇒ 用显式标记。
@@ -2148,9 +2149,12 @@ Page({
     const _eSum = this.data.energyMerged
       ? (Number(this.data.energyYuan) || 0)
       : ((Number(this.data.waterYuan) || 0) + (Number(this.data.electricYuan) || 0) + (Number(this.data.gasYuan) || 0));
+    this._energyOdd = null;
     if (_eSum > 0) {
       const _er = energyFeeRate(_eSum, this.data.expectYuan, bizKeyOfPreset(this.data.presetKey) || 'other');
       if (_er.src === 'bill') input.energyFeePct = _er.rate;   // 仅反算成功才切费率口径
+      // 🔴 R953：账单反算夹带 [2%,15%]；超界必须提示核对（不静默夹）
+      if (_er.clamped) this._energyOdd = { raw: _er.raw, rate: _er.rate };
     }
 
     // 🔴 R543：水电两套填法 → 一套入参。装配层（utils/bizPreset.js）零改动。
@@ -2371,6 +2375,12 @@ Page({
         fixedBreak: this.fixedBreakOf(p.fixed_items, d.fixed_ex_amort_fen),
         // 🔴 D8：派生项标注（水电气等按行业估算时明示来源，避免"系统悄悄改了老板填的数"）
         derivedNote: _derivedNote,
+        // 🔴 R953：账单反算占比越界（<2% 或 >15%）⇒ 提示核对（不静默夹住）
+        energyOddHint: this._energyOdd
+          ? String(TERMS.matrix.energyClampedHint)
+            .replace('{raw}', String(this._energyOdd.raw))
+            .replace('{rate}', String(this._energyOdd.rate))
+          : '',
         // 🔴 round273：A 区（已有铺面）补齐定案指标（每天来多少人 / 一天翻几台）—— 在新结果上派生
         crowd: presetResultObj ? this.crowdOf(presetResultObj) : null,
         // 2026-11-05：目标净利率合理性（只提示偏高，不改数、不参与任何计算）

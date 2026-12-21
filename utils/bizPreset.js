@@ -643,54 +643,81 @@ const ENERGY_BAND = {
 };
 const ENERGY_FALLBACK = 3.5;   // 无业态无账单时的兜底（纯能耗费率初值）
 
-// 🔴 R944（找铺面能耗·第一批）：按「业态×面积档」的每月底子（元/月）+ 随营业额费率（%）。
-//   来源：R944 三司终裁（豆包终表，R557 DeepSeek 修正表 + 上市餐企年报/协会值交叉校验）。
-//   口径：没有账单时的**预填参考**，老板可改；档位边界「含下不含上」（60㎡ 归 ≤60）。
-//   ⚠️ 本批只把「每月底子」作为固定金额进计算（fixed.utility）；费率部分第二批进 engine。
-// 🔴 R947（勇哥样本 2026-12-20 校准）：原按业态分档的基数/费率（1200/2200/3700 + 2.0% 等）明显偏低
-//   （60㎡ 快餐 6 万月营收只算 2,400，样本同类店 3,500~5,000）。
-//   样本事实：B 类 157 条回归 1,976 + 4.55%×月营业额（含物业；纯能耗约 3.5%）；A 类面积档中位
-//   ≤30㎡ 1,500 / 30–60㎡ 4,000 / 60–150㎡ 5,000 / 150–300㎡ 10,000 / >300㎡ 10,000。
-//   样本**没有业态字段** ⇒ 暂按全业态统一：5 档面积基数 + 3.5% 费率（待带业态样本再细分）。
-const ENERGY_AREA_ROWS = [
-  [30, 1500, 3.5],
-  [60, 2000, 3.5],
-  [150, 3500, 3.5],
-  [300, 6000, 3.5],
-  [Infinity, 8000, 3.5],
+// 🔴 R953（P3 · M2 能耗半变动模型 · R950 一致结论 §二 / R950b ①）：
+//   有预估营业额：月水电物业 = max(面积×25, 1,200) + 3.5% × 预估月营业额；
+//   没填营业额：退回面积曲线（锚点 40/65/100/160/300/475/800㎡ → 80/58/44/33/28/24/20 元/㎡·月，
+//     **线性插值去跳档**）作「可改的固定预填额」，不联动公式。
+//   预填展示成区间（估算值 ±10%，按 50 元取整）—— 老板对"标准答案"会直接接受，对"参考区间"才会修正。
+//   账单反算夹带 [2%, 15%]：<2% 基本是漏记物业、>15% 基本是异常月（押金/装修用电/补缴）；超界不静默夹、必须提示。
+//   🔴 R947 的 5 档基数表（1500/2000/3500/6000/8000 + 业态分档）在此下线：
+//     档位跳变本身是硬伤（79㎡→80㎡ 跳 1,200 元），且样本无业态字段。
+const ENERGY_FC_YUAN = 25;       // 固定段：元/㎡·月（含物业）
+const ENERGY_FC_MIN = 1200;      // 固定段下限：元/月
+const ENERGY_VC_PCT = 3.5;       // 变动段：占预估月营业额 %
+const ENERGY_BILL_CLAMP = [2, 15]; // 账单反算费率夹带（%）
+const ENERGY_CURVE = [
+  [40, 80], [65, 58], [100, 44], [160, 33], [300, 28], [475, 24], [800, 20],
 ];
-const ENERGY_BASE_REF = {
-  fastfood: ENERGY_AREA_ROWS,
-  dining: ENERGY_AREA_ROWS,
-  hotpot: ENERGY_AREA_ROWS,
-  cafe: ENERGY_AREA_ROWS,
-  other: ENERGY_AREA_ROWS,
-};
+
+// 面积曲线：分段线性插值（区间外取端点，不跳档）
+function energyCurveUnit(areaM2) {
+  const a = Number(areaM2);
+  if (!isFinite(a) || a <= 0) return 0;
+  const pts = ENERGY_CURVE;
+  if (a <= pts[0][0]) return pts[0][1];
+  const last = pts[pts.length - 1];
+  if (a >= last[0]) return last[1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const x0 = pts[i][0], y0 = pts[i][1], x1 = pts[i + 1][0], y1 = pts[i + 1][1];
+    if (a <= x1) return y0 + (y1 - y0) * (a - x0) / (x1 - x0);
+  }
+  return last[1];
+}
+
+// 半变动模型「固定段」= max(面积×25, 1,200)（元/月，含物业）
+function energyFixedBaseYuan(areaM2) {
+  const a = Number(areaM2);
+  if (!isFinite(a) || a <= 0) return 0;
+  return Math.max(Math.round(a * ENERGY_FC_YUAN), ENERGY_FC_MIN);
+}
+
+function round50(n) { return Math.round(n / 50) * 50; }
 
 /**
- * 找铺面能耗参考底子（元/月，纯前端预填用）。
- * @param {string} bizKey 业态键（fastfood/dining/hotpot/cafe/other）
- * @param {number} areaM2 面积（㎡；≤0 时按第一档）
- * @returns {{baseYuan:number, ratePct:number, bandMax:number|null}}
+ * 🔴 R953：找铺面能耗预填（元/月，含物业）。全业态统一（样本无业态字段）。
+ * @param {number} areaM2 面积（㎡）
+ * @param {number} [revenueYuan] 预估月营业额（元；没填 ⇒ 退面积曲线）
+ * @returns {null|{mode:'hv'|'curve', area:number, baseYuan:number|null, ratePct:number|null,
+ *   yuan:number, lo:number, hi:number, unit:number|null}}
+ *   yuan = 建议预填的每月合计；lo/hi = 参考区间（±10% 按 50 元取整）；面积缺失 ⇒ null（不编数）
  */
-function energyBaseRef(bizKey, areaM2) {
-  const rows = ENERGY_BASE_REF[bizKey] || ENERGY_BASE_REF.other;
+function energyRefOf(areaM2, revenueYuan) {
   const a = Number(areaM2);
-  const area = isFinite(a) && a > 0 ? a : 0;
-  for (let i = 0; i < rows.length; i++) {
-    if (area <= rows[i][0]) return { baseYuan: rows[i][1], ratePct: rows[i][2], bandMax: rows[i][0] };
+  if (!isFinite(a) || a <= 0) return null;
+  const rev = Number(revenueYuan);
+  if (isFinite(rev) && rev > 0) {
+    const baseYuan = energyFixedBaseYuan(a);
+    const yuan = Math.round(baseYuan + rev * ENERGY_VC_PCT / 100);
+    return {
+      mode: 'hv', area: a, baseYuan, ratePct: ENERGY_VC_PCT, yuan,
+      lo: round50(yuan * 0.9), hi: round50(yuan * 1.1), unit: null,
+    };
   }
-  const last = rows[rows.length - 1];
-  return { baseYuan: last[1], ratePct: last[2], bandMax: null };
+  const unit = energyCurveUnit(a);
+  const yuan = Math.round(a * unit);
+  return {
+    mode: 'curve', area: a, baseYuan: null, ratePct: null, yuan,
+    lo: round50(yuan * 0.9), hi: round50(yuan * 1.1), unit: Math.round(unit * 10) / 10,
+  };
 }
 
 /**
- * 水电燃气费率（%）。
- * @param {number} billYuan 月账单合计（元；水+电+燃气）
+ * 水电气+物业费费率（%）。
+ * @param {number} billYuan 月账单合计（元；水+电+燃气+物业）
  * @param {number} revenueYuan 实际月营业额（元）
  * @param {string} bizKey 业态键（fastfood/dining/hotpot/cafe/other）
  * @returns {{rate:number, src:'bill'|'band'|'fallback', clamped:boolean, raw:number|null}}
- *   src = 费率来源（页面必须显示出来）；clamped = 反算值是否被夹到带边界
+ *   src = 费率来源（页面必须显示出来）；clamped = 反算值超 [2%,15%] 被夹（页面必须提示核对账单）
  */
 function energyFeeRate(billYuan, revenueYuan, bizKey) {
   const band = ENERGY_BAND[bizKey] || null;
@@ -698,16 +725,14 @@ function energyFeeRate(billYuan, revenueYuan, bizKey) {
   const rev = Number(revenueYuan);
   if (isFinite(bill) && bill > 0 && isFinite(rev) && rev > 0) {
     const raw = (bill / rev) * 100;
-    // 🔴 R559 改：**只夹下界、不再夹上界**。
-    //   原来两侧都夹，会把"这家店真实能耗 6.7%"压成 4% ⇒ 保本营收被算**低**（乐观），违反我们
-    //   「宁可说紧不说松」的红线（审计实测：矩阵因此比单页低 3%~4.8%）。
-    //   ⇒ 现在：费率 = 反算值（下界仍兜住，防账单漏填导致过低）；超出业态带上界时只给**提示**（clamped=true 由页面说清）。
-    if (!band) return { rate: round1(raw), src: 'bill', clamped: false, raw: round1(raw) };
-    const lo = band[0], hi = band[1];
-    const rate = Math.max(lo, raw);
+    // 🔴 R953：夹带改 [2%, 15%] 两侧（R559 曾只兜下界）。
+    //   为什么两侧：<2% 基本是漏记物业、>15% 基本是异常月（押金/装修用电/补缴）—— 两头都不是真实经营能耗；
+    //   超界**不静默**：clamped=true + raw 回传，页面必须提示「占比异常…请核对是否当月」。
+    const lo = ENERGY_BILL_CLAMP[0], hi = ENERGY_BILL_CLAMP[1];
+    const rate = Math.min(hi, Math.max(lo, raw));
     return {
       rate: round1(rate), src: 'bill',
-      clamped: raw > hi + 0.05,
+      clamped: raw < lo - 0.05 || raw > hi + 0.05,
       raw: round1(raw),
     };
   }
@@ -765,8 +790,9 @@ module.exports = {
   turnLevelOfBiz,
   // R558：水电燃气费率（反算 + clamp 到业态带）与业态能耗带（单源，守卫比对 indicatorRef）
   ENERGY_BAND, ENERGY_FALLBACK, energyFeeRate,
-  // 🔴 R944：找铺面能耗参考底子（业态×面积档 → 元/月 + 费率%）
-  ENERGY_BASE_REF, energyBaseRef,
+  // 🔴 R953：找铺面能耗半变动模型 + 面积曲线（去跳档）；R947 五档表已下线
+  ENERGY_CURVE, ENERGY_FC_YUAN, ENERGY_FC_MIN, ENERGY_VC_PCT, ENERGY_BILL_CLAMP,
+  energyCurveUnit, energyFixedBaseYuan, energyRefOf,
   // M2 净利率参考（复刻云端 indicatorRef.NET_MARGIN_REF，守卫逐业态 + 逐行为比对）
   NET_MARGIN_REF, netMarginRefOf,
 };

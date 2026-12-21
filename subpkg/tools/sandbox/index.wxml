@@ -172,6 +172,8 @@
         </view>
       </view>
       <view class="row-note">{{t.utilitySplitNote}}</view>
+      <!-- 🔴 R953：账单反算占营收越界（<2% 或 >15%）→ 提示核对，不静默夹 -->
+      <view class="warn-note" wx:if="{{energyOddHint}}">{{energyOddHint}}</view>
       <!-- 🔴 R296 拍2（李老师 2026-10-14）：管理费**可选填** —— 普通单店通常没有，留空=不评（不虚高）。 -->
       <view class="row">
         <text class="row-name">{{t.manageOptLabel}}</text>
