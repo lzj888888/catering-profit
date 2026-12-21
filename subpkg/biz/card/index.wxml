@@ -15,6 +15,8 @@
        成本卡是版本模型（只 INSERT）⇒ 卡多/改得勤的店会先撞上限；截断时列表少卡且**无排序**，
        "丢哪张随机" ⇒ 用户会以为卡丢了。 -->
   <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
+  <!-- 🔴 R955：只读（超额）横幅 —— 到期超宽限期后，超额卡只读（冻结+标注截止日）；删到额度内或恢复权益即恢复 -->
+  <view class="muted warn-line" wx:if="{{accessNote}}">{{accessNote}}</view>
   <!-- R234/J4e：本句 ≥18 字 ⇒ 折叠（R234 完整清点口径：剥注释 + 含复合 class）。 -->
   <view class="hint-fold">
     <view class="hint-fold-head" data-key="ciHintAlways" bindtap="onToggleHintFold">
@@ -106,6 +108,8 @@
              为什么不逐行标：一个套餐含多个子卡，逐行标会满天飞（两家都反对）⇒ 卡级聚合，一个标签。
              为什么不点：重算会生成新版本，要先看差异；出口是列表顶部已可见的「批量同步」。 -->
         <text class="tag tag-stale" wx:if="{{item.combo_stale}}">{{t.comboStaleTag}}</text>
+        <!-- 🔴 R955：只读·超额（付费到期超宽限期）—— 冻结在最后保存版本，不再随原料改价变动 -->
+        <text class="tag" wx:if="{{item.read_only}}">{{t.readonlyTag}}</text>
       </view>
       <!-- 🔴 R192：此处**不再放「⋯」** —— 收纳过度被判「功能丢了」（李老师 2026-10-03）。
            高频操作下移到 ops-mini 行并**可见**；标题行只留名字 + 标签，扫读更干净。 -->
@@ -123,6 +127,8 @@
       <text class="dot">·</text>
       <text class="lbl">{{t.version}} {{item.version}}</text>
     </view>
+    <!-- 🔴 R955：只读卡标「数据截至 X 月 X 日」—— 冻结版本，不随原料改价同步 -->
+    <view class="muted" wx:if="{{item.frozenText}}">{{item.frozenText}}</view>
     <!-- 🔴 R896aa（李老师拍板）：**按当前原料价应该是多少** —— 只算给你看，不落库、不动数据。
          为什么必须有：标签只说「旧了」，但老板拿它做团购定价时，仍要自己点同步再回来看
            ⇒ 不顺畅、结果也不放心（李老师原话：「不可能拿半年前的成本去做这个价格」）。
@@ -138,7 +144,7 @@
          ⚠️ 尺寸一律 ≥88rpx（触控硬红线，绝不缩）。 -->
     <view class="ops-mini" wx:if="{{!selectMode}}">
       <button class="btn-small ghost ops-btn" catchtap="goVersion" data-code="{{item.card_code}}">{{t.viewVersion}}</button>
-      <button class="btn-small ghost ops-btn" catchtap="onSync" data-code="{{item.card_code}}">{{t.syncShort}}</button>
+      <button class="btn-small ghost ops-btn" wx:if="{{!item.read_only}}" catchtap="onSync" data-code="{{item.card_code}}">{{t.syncShort}}</button>
       <view class="more round" catchtap="onMore" data-code="{{item.card_code}}">⋯</view>
     </view>
   </view>

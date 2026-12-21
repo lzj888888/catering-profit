@@ -174,6 +174,7 @@ Page({
     // R299：本店成本卡读取是否被服务端标记「已达读取上限」（截断 ⇒ 列表可能少卡，
     //   且因列表无排序「丢哪张随机」）。为 true ⇒ 顶部显示可见降级提示。见 utils/dataHealth.js。
     truncated: false,
+    accessNote: '',          // 🔴 R955：只读（超额）横幅文案（无超额只读卡时为空）
     // 🔴 R564：亏本卖的卡数 + 对应提示语（0 道 ⇒ 空串，不占位）
     loseCount: 0,
     loseWarn: '',
@@ -291,6 +292,9 @@ Page({
           //   后端已算好（只算不落库）；没标记的卡这里是 null，wxml 据此不渲染。
           price_stale: !!c.price_stale,
           combo_stale: !!c.combo_stale,
+          // 🔴 R955：只读（超额）卡 —— 冻结在最后保存版本，标「数据截至 X 月 X 日」
+          read_only: !!c.read_only,
+          frozenText: (!!c.read_only && c.frozen_at) ? (() => { const dt = new Date(Number(c.frozen_at)); return String(TERMS.card.readonlyFrozen).replace('{m}', String(dt.getMonth() + 1)).replace('{d}', String(dt.getDate())); })() : '',
           current_cost_fen: (c.current_cost_fen == null) ? null : c.current_cost_fen,
           current_cost: (c.current_cost_fen == null) ? null : api.fenToYuan(c.current_cost_fen, 2),
           // 成本不可信时同样不给百分比（与上面 margin 同口径，绝不编数）
@@ -349,8 +353,16 @@ Page({
       if (this.data.tagFilter && !stillHasTag) {
         patch.tagFilter = ''; patch.tagLabel = '';
       }
+      // 🔴 R955：只读横幅（有超额只读卡时提示恢复方式）
+      let accessNote = '';
+      const acc = d.card_access;
+      if (acc && Number(acc.readonly_count) > 0) {
+        accessNote = String(TERMS.card.readonlyBanner)
+          .replace('{n}', String(acc.readonly_count))
+          .replace('{free}', String(acc.free_limit));
+      }
       this.setData(Object.assign({
-        all, categoryOptions, tagOptions, pinned, loading: false, truncated, shareFacts,
+        all, categoryOptions, tagOptions, pinned, loading: false, truncated, shareFacts, accessNote,
         loseCount: loseN,
         loseWarn: loseN > 0 ? TERMS.card.loseWarn(loseN) : '',
         unpricedCount: unpricedN,
