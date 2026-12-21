@@ -8,6 +8,8 @@
     <button class="btn ghost" bindtap="backToList">{{t.loadBack}}</button>
   </block>
   <block wx:else>
+    <!-- 🔴 R955：只读·超额卡（冻结在最后保存版本，不随原料改价变动） -->
+    <view class="warn-note" wx:if="{{readonlyNote}}">{{readonlyNote}}</view>
   <!-- R426（队列 #32）：金额栏读不成数字时的横幅。只提醒、不改数；点保存会被硬拦（edit.js::onSave）。 -->
   <view class="warn-note" wx:if="{{badAmountCount > 0}}">{{t.amountBadTip}}</view>
   <!-- R547（M8）：模式 B 没填「这批出多少份」⇒ 引擎按 1 份算（整批料钱当一道菜）。单独一条，免得改错格。 -->
@@ -580,7 +582,7 @@
   <view style="height:20rpx;"></view>
   <!-- 🔴 R708：补价模式只留**吸底条**那一个保存键 —— 精简态整页一屏内看得完，
        页面内再来一个「保存」与吸底按钮是同一个动作的两次出现。 -->
-  <button class="btn primary" style="margin-top:0;" bindtap="onSave" wx:if="{{!lean}}">{{t.save}}</button>
+  <button class="btn primary" style="margin-top:0;" bindtap="onSave" disabled="{{readOnly}}" wx:if="{{!lean}}">{{t.save}}</button>
 
   <!-- 🔴 R374：吸底动作条。改前保存按钮在**第三屏底部**（整页 1367px），
        改个菜名也要一路滚到底；而且没有成本/毛利时老板不知道自己填的对不对。
@@ -602,7 +604,7 @@
     <!-- 🔴 R651（李老师：「点完保存页面突然就空了，填东西时候没有一个反应过程」）：
          改前 `saving` 状态在 js 里有、**界面完全没用** ⇒ 点了按钮毫无变化，然后页面突然清空。
          现在按钮自己转圈 + 禁用（同时防连击生成两个版本）。 -->
-    <button class="btn primary sa-btn" bindtap="onSave" loading="{{saving}}" disabled="{{saving}}">{{saving ? t.savingNow : t.saveShort}}</button>
+    <button class="btn primary sa-btn" bindtap="onSave" loading="{{saving}}" disabled="{{saving || readOnly}}">{{saving ? t.savingNow : t.saveShort}}</button>
   </view>
   </block>
 </view>

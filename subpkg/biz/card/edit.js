@@ -425,6 +425,9 @@ Page({
     loading: true,
     // 🔴 R547（M5）：编辑态读不到卡 ⇒ 真（显式错误页；此时**禁止保存**，见 onSave）
     loadMissing: false,
+    // 🔴 R955：只读（超额）卡 —— 进页提示 + 保存硬拦（后端 saveCostCard 拒写兜底）
+    readOnly: false,
+    readonlyNote: '',
     // round156：连续录入 —— 顶部「已保存」横幅记录刚存下的菜名；非空即显示（含返回列表出口）
     savedName: '',
     quotaTip: '',
@@ -743,6 +746,14 @@ Page({
       if (this.data.isEdit) {
         const c = cardList.find((x) => x.card_code === this.data.card_code);
         if (c) {
+          // 🔴 R955：只读·超额卡（数据停在冻结版本）—— 进页就说明不能改，保存按钮置灰 + onSave 硬拦
+          if (c.read_only) {
+            const fdt = new Date(Number(c.frozen_at) || 0);
+            init.readOnly = true;
+            init.readonlyNote = String(TERMS.card.readonlyEditNote)
+              .replace('{m}', String(fdt.getMonth() + 1))
+              .replace('{d}', String(fdt.getDate()));
+          }
           init.name = c.name || '';
           init.lossRate = c.loss_rate || 0;
           init.auxYuan = api.fenToYuan(c.aux_fen, 2);
@@ -2266,6 +2277,8 @@ Page({
     //   按钮虽然已隐藏，但页面里还有别的入口可能回到保存路径（返回键/二次渲染/未来新增的入口），
     //   这条判据是最后一道闸：保住"空白表单不会被当成用户本意写进版本链"。
     if (this.data.loadMissing) { wx.showToast({ title: TERMS.card.loadMissingRetry, icon: 'none' }); return; }
+    // 🔴 R955：只读·超额卡不能保存（后端 saveCostCard 同样拒写 CARD_READONLY）
+    if (this.data.readOnly) { wx.showModal({ content: TERMS.card.readonlyEditBlock, showCancel: false }); return; }
     if (!this.data.name.trim()) { wx.showToast({ title: TERMS.card.dishName, icon: 'none' }); return; }
     // R796：跨族单位确认（确认了照存，不硬拦）
     if (!(await this.confirmCrossUnit())) return;

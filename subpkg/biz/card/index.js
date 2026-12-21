@@ -360,6 +360,13 @@ Page({
         accessNote = String(TERMS.card.readonlyBanner)
           .replace('{n}', String(acc.readonly_count))
           .replace('{free}', String(acc.free_limit));
+      } else if (acc && acc.grace_active && acc.grace_until) {
+        // 🔴 R955：到期后的宽限期提示（给老板留出自救时间：宽限期后将只读）
+        const gd = new Date(Number(acc.grace_until));
+        accessNote = String(TERMS.card.graceBanner)
+          .replace('{m}', String(gd.getMonth() + 1))
+          .replace('{d}', String(gd.getDate()))
+          .replace('{free}', String(acc.free_limit));
       }
       this.setData(Object.assign({
         all, categoryOptions, tagOptions, pinned, loading: false, truncated, shareFacts, accessNote,
