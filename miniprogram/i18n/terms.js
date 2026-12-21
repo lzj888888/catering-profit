@@ -99,7 +99,7 @@ const TERMS = {
       threeWarnHint: '三项已经过 90% 警戒线，先压房租或人工，别指望多卖几份就翻身',
       // 🔴 R952：固定三费（房租+人工+水电气+物业费）—— 只做软提示、缺项不评；与三项刚性不能相加
       fixedFeesTitle: '固定三费压了多少',
-      fixedFeesHint: '房租+人工+水电气+物业费，每月雷打不动要掏的钱；与三项刚性里的房租、人工重叠，两项不能相加',
+      fixedFeesHint: '房租+人工+水电气，每月雷打不动要掏的钱；与三项刚性里的房租、人工重叠，两项不能相加',
       fixedFeesBand: '≤40% 稳 · 40–50% 偏高 · 50–60% 危险 · ≥60% 极危',
       fixedFeesLevelGood: '稳',
       fixedFeesLevelWarn: '偏高',
@@ -109,10 +109,10 @@ const TERMS = {
       fixedFeesMissSuf: '，补上才能算固定三费',
       fixedFeesMissRent: '房租',
       fixedFeesMissLabor: '人工',
-      fixedFeesMissEnergy: '水电气+物业费',
+      fixedFeesMissEnergy: '水电气',
       // 🔴 R952：房租天数 / 能耗偏低提示 / 老板工资提示
       rentDaysTpl: '房租约相当于 {x} 天营业额（按每月 30 天估算）',
-      energyLowHint: '水电气+物业费低于 2%，请核对物业费、水费、电费、燃气费是否漏记',
+      energyLowHint: '水电气低于 2%，请核对水费、电费、燃气费是否漏记',
       laborOwnerHint: '人工不含老板本人及家人工资；本版本暂不支持单列，后续版本支持',
       // A20：深度诊断补录入口（结果页客流卡下方）
       // R612 订正：实际可补项为 **9 项**（原写 7 项，新增续租涨幅 + 重大食安后未同步）
@@ -1453,12 +1453,12 @@ const TERMS = {
     //   既不把填表搞得很啰嗦，又不漏大项。
     laborTotalLabel: '人工每月总额',
     laborTotalNote: '后厨+前厅+店长+社保的合计，直接填总额（不乘人数）；老板/家人全职在店也要算一份工资；人数只用来算人效，不拿它乘工资。',
-    utilitySplitNote: '填近 3 个月的月均数；燃气没有就留空，物业费填到下面「物业/取暖/管理费」。都没填就留空，系统按行业占比给参考值。',
-    energyFee: '水电+物业合计',
+    utilitySplitNote: '填近 3 个月的月均数；燃气没有就留空。物业费填到下面「物业/取暖/管理费」。都没填就留空，系统按行业占比给参考值。',
+    energyFee: '水电合计',
     waterFee: '水费',
     electricFee: '电费',
-    energyMergeLabel: '水电物业合并填写',
-    energyMergeNote: '水、电、物业开在一张单子上、分不开时打开；能分开就关上，分开填更准。',
+    energyMergeLabel: '水电费合并填写',
+    energyMergeNote: '水费和电费开在一张单子上、分不开时打开；能分开就关上，分开填更准。',
     gasFee: '燃气费（可选）',
     manageOptLabel: '物业/取暖/管理费（选填）',
     manageOptNote: '物业费、取暖费、加盟权益金/管理费都填这里；房租已含就留空，别重复；取暖按年缴的 ÷12 填月均。',
@@ -1573,7 +1573,7 @@ const TERMS = {
     //   理由：「占比」是个**没有宾语**的词 —— 占什么的比？餐饮人嘴里说的是「房租占营业额多少」。
     //   ⚠️ 本表项是**表格列名**（列宽有限），故用 6 字短版；
     //      长句版「房租吃掉你营业额的多少」用在主结论卡（`verdictRentLabel`）。
-    indNames: { grossMargin: '菜品毛利率', rent: '房租占营业额', labor: '人工占比', energy: '水电气+物业费', manage: '管理费占比', mkt: '平台推广费', promo: '推广费占比' },
+    indNames: { grossMargin: '菜品毛利率', rent: '房租占营业额', labor: '人工占比', energy: '水电气', manage: '管理费占比', mkt: '平台推广费', promo: '推广费占比' },
     // 🔴 必须**两张**评级表：成本类"高"是坏，毛利率"低"才是坏。
     //    用一张表会把"毛利率偏低"渲染成「偏高」—— 方向相反，客户会读反。
     indLevels: { good: '优秀', ok: '合理', warn: '偏高', bad: '过高', na: '未填' },
@@ -4568,8 +4568,8 @@ const TERMS = {
     colMargin: '菜品毛利率',
     colNetMargin: '到手毛利率',
     // 🔴 R558：水电气按月金额进表（= 该行盈亏平衡点营业额 × 费率 ⇒ 每行不同，体现"不同营业额不同水电"）
-    colEnergy: '水电气+物业/月',
-    energyRateHint: '水电气+物业费按 {rate}% 算（{src}）',
+    colEnergy: '水电气/月',
+    energyRateHint: '水电气按 {rate}% 算（{src}）',
     energySrcBill: '按你的账单反算',
     energySrcBand: '按行业参考',
     energySrcFallback: '按通用默认',
@@ -4669,13 +4669,13 @@ const TERMS = {
     fixedBreakNote: '按上表第一档房租算；换档位时房租与水电气会跟着变',
     fixedBreakRent: '房租',
     fixedBreakLabor: '人工',
-    fixedBreakUtility: '水电气+物业',
+    fixedBreakUtility: '水电气',
     fixedBreakOther: '其他固定',
     // 🔴 R778：M2 的「能撑」是**周转金 ÷ 每月固定支出**（此时店还没开、没有净亏损），
     //   与诊断的「现金 ÷（净亏+月供）」同名不同义 ⇒ 标题点明「周转金」，免得两处被当成同一个数。
     // 🔴 R944：矩阵找铺面 · 能耗一个格；🔴 R953：半变动（面积×25 下限1,200 + 3.5%×预估营业额），
     //   没填营业额退面积曲线（线性插值、去跳档），预填展示成区间。
-    energyBillLabel: '水电气+物业费（每月合计）',
+    energyBillLabel: '水电气（每月合计）',
     energyRefNote: '参考 {lo}–{hi} 元/月，先按 {yuan} 元填上（按面积固定约 {base} 元 + 预估营业额×{rate}% 估）。有上月账单直接改成账单数，比估算准',
     energyRefCurveNote: '参考 {lo}–{hi} 元/月，先按 {yuan} 元填上（没填营业额，暂按 {area}㎡ × {unit} 元/㎡·月粗估，误差可能 30%）。有上月账单直接改成账单数',
     energySeedNote: '已按沙盘页的账单带入，可改',

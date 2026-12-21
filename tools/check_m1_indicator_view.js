@@ -110,10 +110,11 @@ check('A-② 归属表的 key 都是合法指标键（⊆ INDICATORS）',
   Object.keys(ITEM_TAGS).every((k) => IND_KEYS.indexOf(k) >= 0), Object.keys(ITEM_TAGS).join(','));
 check('A-③ 🔴 归属表**不含 manage**（李老师 2026-09-24 拍板：M1 不做管理费这项）',
   ITEM_TAGS.manage === undefined);
-// 🔴 R952：能耗口径 = 水电气+物业费 ⇒ energy 归属名 3→4（含物业费）
-check('A-④ 反向：energy 归属名 =「水费/电费/燃气费/物业费」四项（水电气+物业费口径）',
-  (ITEM_TAGS.energy || []).length === 4
-  && ['水费', '电费', '燃气费', '物业费'].every((x) => (ITEM_TAGS.energy || []).indexOf(x) >= 0));
+// 🔴 R954：能耗口径 = 水电气（物业费不并入；200㎡ 店约 1,000 元/月，影响很小）
+check('A-④ 反向：energy 归属名 =「水费/电费/燃气费」三项（水电气口径，不含物业费）',
+  (ITEM_TAGS.energy || []).length === 3
+  && ['水费', '电费', '燃气费'].every((x) => (ITEM_TAGS.energy || []).indexOf(x) >= 0)
+  && (ITEM_TAGS.energy || []).indexOf('物业费') < 0);
 
 // ================= B 页面零硬编码阈值 =================
 console.log('\n===== B 结果页零硬编码阈值（行业数字必须全部来自出参）=====');

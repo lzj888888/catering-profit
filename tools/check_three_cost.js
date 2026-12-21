@@ -188,13 +188,13 @@ sec('E 防漂移：房租警戒必须由 BANDS 派生（A16 手抄值过期事�
 }
 
 // ============ F 固定三费（R952）============
-sec('F 固定三费（房租+人工+水电气+物业费）：软提示 / 缺项不评 / 四档边界');
+sec('F 固定三费（房租+人工+水电气）：软提示 / 缺项不评 / 四档边界');
 {
   ok('F-① 阈值单源 FIXED_FEES_BANDS = 40/50/60（稳/偏高/危险/极危）',
     !!ir.FIXED_FEES_BANDS && ir.FIXED_FEES_BANDS.healthy === 40 && ir.FIXED_FEES_BANDS.warn === 50 && ir.FIXED_FEES_BANDS.danger === 60,
     JSON.stringify(ir.FIXED_FEES_BANDS));
   const f35 = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: 5 });
-  ok('F-② 口径 = 房租% + 人工% + 能耗%（含物业费）35% ⇒ good（稳）',
+  ok('F-② 口径 = 房租% + 人工% + 能耗%（水电气）35% ⇒ good（稳）',
     f35.pct === 35 && f35.level === 'good' && f35.extreme === false, JSON.stringify(f35));
   const f40 = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: 10 });
   const f41 = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: 11 });
@@ -204,7 +204,7 @@ sec('F 固定三费（房租+人工+水电气+物业费）：软提示 / 缺项�
     f40.level === 'good' && f41.level === 'warn' && f50.level === 'bad' && f50.extreme === false && f60.level === 'bad' && f60.extreme === true,
     [f40.level, f41.level, f50.level, f60.level + (f60.extreme ? '+extreme' : '')].join('/'));
   const fm = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: null });
-  ok('F-④ 🔴 缺能耗（或物业费未归）⇒ pct=null / na / missing=[energy]（不按 0 补）',
+  ok('F-④ 🔴 缺能耗 ⇒ pct=null / na / missing=[energy]（不按 0 补）',
     fm.pct === null && fm.level === 'na' && fm.missing.length === 1 && fm.missing[0] === 'energy', JSON.stringify(fm));
   const fAll = ir.fixedFeesOf({ rentPct: null, laborPct: null, energyPct: null });
   ok('F-⑤ 缺两项以上 ⇒ missing 逐项列出（rent/labor/energy 顺序稳定）',
@@ -213,8 +213,8 @@ sec('F 固定三费（房租+人工+水电气+物业费）：软提示 / 缺项�
   ok('F-⑥ 接线：getLedger 调 indicatorRef.fixedFeesOf 且下发 fixed_fees；result.wxml 渲染 fixedFeesView',
     gL.indexOf('indicatorRef.fixedFeesOf(') >= 0 && /fixed_fees:/.test(gL)
     && READ('subpkg/biz/month/result.wxml').indexOf('fixedFeesView') >= 0, '已接线');
-  ok('F-⑦ 🔴 ITEM_TAGS.energy 含物业费（水电气+物业费口径）',
-    (ir.ITEM_TAGS.energy || []).indexOf('物业费') >= 0 && ir.ITEM_TAGS.energy.length === 4,
+  ok('F-⑦ 🔴 R954：ITEM_TAGS.energy 只含水费/电费/燃气费（物业费不并入能耗）',
+    (ir.ITEM_TAGS.energy || []).indexOf('物业费') < 0 && ir.ITEM_TAGS.energy.length === 3,
     (ir.ITEM_TAGS.energy || []).join('/'));
 }
 

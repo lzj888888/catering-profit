@@ -293,7 +293,7 @@ exports.main = async (event) => {
     laborPct: pctOfInd('labor'),
   });
 
-  // 🔴 R952（R951 终裁）：固定三费（房租+人工+水电气+物业费；缺任一项不评，软提示）
+  // 🔴 R954：固定三费（房租+人工+水电气；缺任一项不评，软提示）—— 物业费不并入（影响很小）
   const fixedFees = indicatorRef.fixedFeesOf({
     rentPct: pctOfInd('rent'),
     laborPct: pctOfInd('labor'),

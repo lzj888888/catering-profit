@@ -190,7 +190,8 @@ const THREE_COST = {
   other: { healthy: 80, warn: 90, danger: 100 },
 };
 
-// 🔴 R952：固定三费（房租+人工+水电气+物业费）—— 只做软提示、不进硬判定；缺任一项不评（不按 0 补）
+// 🔴 R952：固定三费（房租+人工+水电气）—— 只做软提示、不进硬判定；缺任一项不评（不按 0 补）
+// 🔴 R954：物业费不并入能耗/固定三费（200㎡ 店约 1,000 元/月，影响很小；老板手动记的物业费只进总支出/净利润）
 const FIXED_FEES_BANDS = { healthy: 40, warn: 50, danger: 60 };
 function fixedFeesOf(o) {
   const opt = o || {};
@@ -369,7 +370,7 @@ const BUILD_DEFAULT_YEARS = { franchise: 3, decor: 3, equip: 5, transfer: 3, oth
 const ITEM_TAGS = {
   rent: ['房租'],
   labor: ['工资绩效', '社保', '员工宿舍', '员工餐', '工装福利'],
-  energy: ['水费', '电费', '燃气费', '物业费'],
+  energy: ['水费', '电费', '燃气费'],
   mkt: [
     // 🔴 R896nzz：佣金/配送服务费/活动补贴/配送补贴已删（收入改填实收净额，平台已扣过）
     '外卖推广费',
