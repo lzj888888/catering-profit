@@ -26,7 +26,8 @@ const ROOT = path.resolve(__dirname, '..');
 const M1 = 'specs/dev-specs/core/开发规范v1.0_ModuleM1_月度盈利核算.md';
 const M3 = 'specs/dev-specs/core/开发规范v1.0_ModuleM3_菜品成本卡.md';
 const MARK = '经营红线阈值口径（唯一声明处）';
-const KEYS = ['房租占比', '人工占比', '菜品毛利率', '食材损耗率'];
+// 🔴 R952/R954：菜品毛利率已退出硬红线（仅展示参考 50/55）⇒ 硬红线只剩 3 项；毛利率单独断言「不设硬红线」
+const KEYS = ['房租占比', '人工占比', '食材损耗率'];
 
 let pass = 0, failN = 0;
 function check(name, cond, detail) {
@@ -58,14 +59,14 @@ if (declLine) {
   const re = /(房租占比|人工占比|菜品毛利率|食材损耗率)\s*\*\*(\d+)\*\*/g;
   let m; while ((m = re.exec(declLine))) decl[m[1]] = Number(m[2]);
 }
-check('T1-② 声明解析到 4 项', Object.keys(decl).length === 4, `实得 ${Object.keys(decl).length} 项 ${JSON.stringify(decl)}`);
+check('T1-② 声明解析到 3 项（毛利率已退出硬红线）', Object.keys(decl).length === 3, `实得 ${Object.keys(decl).length} 项 ${JSON.stringify(decl)}`);
 
 const table = {};
 {
-  const re = /^\|\s*(房租占比|人工占比|菜品毛利率|食材损耗率)\s*\|\s*[≤≥]\s*(\d+)%/gm;
+  const re = /^\|\s*(房租占比|人工占比|食材损耗率)\s*\|\s*[≤≥]\s*(\d+)%/gm;
   let m; while ((m = re.exec(m1))) table[m[1]] = Number(m[2]);
 }
-check('T1-③ 表格解析到 4 行', Object.keys(table).length === 4, `实得 ${JSON.stringify(table)}`);
+check('T1-③ 表格解析到 3 行', Object.keys(table).length === 3, `实得 ${JSON.stringify(table)}`);
 for (const k of KEYS) {
   check(`T1-④ ${k} 声明 ≡ 表格`, decl[k] !== undefined && decl[k] === table[k], `声明 ${decl[k]} / 表格 ${table[k]}`);
 }
@@ -79,10 +80,10 @@ const ref = {};
 if (refLine) {
   // ⚠️ 符号两侧允许空白 —— round80 M7 变异实证：写死「毛利≥55%」时，正确实现换成「毛利 ≥55%」
   //    就会被判成解析失败而转红（「绑字面」同族病，与 round58 E1 口径守卫同一形态）。
-  const pairs = [['菜品毛利率', /毛利(?:率)?\s*[≥>=]\s*(\d+)\s*%/], ['房租占比', /房租\s*[≤<=]\s*(\d+)\s*%/], ['人工占比', /人工\s*[≤<=]\s*(\d+)\s*%/], ['食材损耗率', /损耗\s*[≤<=]\s*(\d+)\s*%/]];
+  const pairs = [['房租占比', /房租\s*[≤<=]\s*(\d+)\s*%/], ['人工占比', /人工\s*[≤<=]\s*(\d+)\s*%/], ['食材损耗率', /损耗\s*[≤<=]\s*(\d+)\s*%/]];
   for (const [k, r] of pairs) { const m = r.exec(refLine); if (m) ref[k] = Number(m[1]); }
 }
-check('T2-② 引用解析到 4 项', Object.keys(ref).length === 4, `实得 ${JSON.stringify(ref)}`);
+check('T2-② 引用解析到 3 项（毛利率已退出硬红线）', Object.keys(ref).length === 3, `实得 ${JSON.stringify(ref)}`);
 for (const k of KEYS) {
   check(`T2-③ ${k} 引用 ≡ 声明`, ref[k] !== undefined && ref[k] === decl[k], `引用 ${ref[k]} / 声明 ${decl[k]}`);
 }

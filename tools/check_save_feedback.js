@@ -27,7 +27,7 @@ console.log('\n===== F 保存中要有反应 =====');
 ok('F-① 🔴 保存按钮真的绑了 loading（改前 saving 在 js 里有、wxml 没用 ⇒ 点了毫无变化）',
   /loading="\{\{saving\}\}"/.test(WXML));
 ok('F-② 保存中禁用按钮（顺手防连击：连点会生成两个版本）',
-  /disabled="\{\{saving\}\}"/.test(WXML));
+  /disabled="\{\{saving(\s*\|\|\s*readOnly)?\}\}"/.test(WXML));
 ok('F-③ 保存中换了文案（不能一直写"保存"，老板不知道在等什么）',
   /saving \? t\.savingNow : t\.saveShort/.test(WXML) && !!T.savingNow, 'savingNow=' + T.savingNow);
 

@@ -34,10 +34,9 @@ function round1Of(n) {
 function fmt(tpl, map) {
   return String(tpl).replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : ''));
 }
-// R953：能耗预填文案里的金额带千分位（3,900 而不是 3900）
+// R953：能耗预填文案里的金额带千分位（3,900 而不是 3900）—— 走金额格式化单源 MoneyFmt.groupDigits（R411）
 function commaOf(n) {
-  const v = Math.round(Number(n) || 0);
-  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return MoneyFmt.groupDigits(n);
 }
 
 // 默认扫维度档位（照搬小面表 + 毛利率 4 档，即「升级」核心）

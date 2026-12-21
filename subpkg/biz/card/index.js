@@ -134,6 +134,8 @@ Page({
       staleTag: TERMS.card.staleTag,
       // R896z：套餐「成本待同步」（与单品「旧价」分开，豆包判据）
       comboStaleTag: TERMS.card.comboStaleTag,
+      // 🔴 R955：只读·超额标签（WXML 用到即须注册，缺键=真机静默空白 —— 跑审计抓到本条漏注册）
+      readonlyTag: TERMS.card.readonlyTag,
       // R896aa：按当前原料价应为多少（WXML 用到即须注册，缺键=真机静默空白）
       curCostHint: TERMS.card.curCostHint,
       // R896cc：套餐的「应为」口径不同（按子卡最新成本，不是原料价）
