@@ -1608,10 +1608,13 @@ Page({
     //   真值由 applyLeverByDiff(rows) 在整批结果上用相邻档差分回填；
     //   这里先占位 null ⇒ 单档 / 算不出来的行 fail-closed 不给数。
     const leverYuan = null;
-    // 🔴 R944：能耗/月 = 本页填的每月合计（不再按费率乘保本营收）；每天约 N 位（按客单价、30 天粗算）
+    // 🔴 R953：能耗/月按来源——ref = 固定段 max(面积×25,1,200) + 3.5%×保本营收（与 buildClean 送引擎的入参逐项同源，
+    //   ⚠️ 不能拿预填框里的「参考月额合计」再叠 3.5%，那会把变动段算两遍）；bill = 费率×保本营收；manual/seed = 填的固定额。
     const eBillForRow = Number(this.data.energyBillYuan) || 0;
     const _eSrcRow = this.data.energySrc;
-    const eRateForRow = _eSrcRow === 'ref' ? (this.energyRefNow().ref.ratePct || 0)
+    const _areaRow = Number(this.data.global && this.data.global.area) || 0;
+    const eBaseForRow = _eSrcRow === 'ref' ? energyFixedBaseYuan(_areaRow) : 0;
+    const eRateForRow = _eSrcRow === 'ref' ? (eBaseForRow > 0 ? ENERGY_VC_PCT : 0)
       : (_eSrcRow === 'bill' ? (Number(this.data.energyRate) || 0) : 0);
     const avgForRow = Number(this.data.avgPriceYuan) || 0;
     //   ② 淡季安全垫：目标营收相对保本线的缓冲百分比（营收可跌这么多才到保本；
@@ -1633,10 +1636,12 @@ Page({
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
       //   面积是已有输入 ⇒ 一个除法，零新增填写负担。
-      // R947b：行「水电气/月」按来源：ref = 底子 + 费率×保本营收；bill = 费率×保本营收；manual/seed = 固定合计
+      // R953：行「水电气+物业/月」按来源：ref = 固定段 + 3.5%×保本营收；bill = 费率×保本营收；manual/seed = 固定合计
       energyYuan: eBillForRow > 0
         ? (_eSrcRow === 'ref'
-          ? Math.round(eBillForRow + (breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
+          ? (eBaseForRow > 0
+            ? Math.round(eBaseForRow + (breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
+            : Math.round(eBillForRow))
           : (_eSrcRow === 'bill'
             ? Math.round((breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
             : Math.round(eBillForRow)))

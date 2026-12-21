@@ -465,9 +465,9 @@ function assembleItems(preset, input, coef) {
       const elec = Number(in_.electricYuan != null ? in_.electricYuan : fy.electric) || 0;
       const energy = in_.energyYuan != null ? (Number(in_.energyYuan) || 0) : (w + elec);
       const gas = Number(in_.gasYuan != null ? in_.gasYuan : fy.gas) || 0;
-      // 🔴 R944-2a：半变动（基数 + 费率）—— `energyBaseYuan` 进固定 utility、`energyFeePct` 进 var energy，
-      //   两者可**同时**产出（引擎 service/evaluateIndicators 已支持 fixed.utility + var.energy 并存）。
-      //   仅「行业参考底子」走半变动；老板手填/账单带入传的是 energyYuan（总额）⇒ 仍按固定额，不重复计。
+      // 🔴 R953：半变动（固定段 + 费率）—— `energyBaseYuan` 进固定 utility（= max(面积×25, 1,200)）、
+      //   `energyFeePct` 进 var energy（= 3.5%），两者可**同时**产出（引擎 service/evaluateIndicators 已支持并存）。
+      //   仅「找铺面行业参考」走半变动；老板手填/账单带入传的是 energyYuan/费率反算 ⇒ 仍按固定额/反算费率，不重复计。
       const eBase = Number(in_.energyBaseYuan) || 0;
       if (useEnergyRate) {
         varItems.push({ key: 'energy', pct: round1(eFeePct), src: 'U' });
@@ -477,7 +477,7 @@ function assembleItems(preset, input, coef) {
       } else if (eBase > 0) {
         fixedItems.push({ key: m.itemKey, fen: fenOf(eBase) });
       } else if (m.derivedFrom === 'rent_rate') {
-        // 🔴 R944：矩阵找铺面改走「业态×面积档 基数」后，空值不再按房租比例兜底
+        // 🔴 R953：矩阵找铺面改走半变动（固定段+费率）后，空值不再按房租比例兜底
         //   （R557 审计实测该派生高估 28%~113%）。in_.noEnergyRentFallback === true 时跳过派生。
         if (in_.noEnergyRentFallback !== true) {
           const base = rentFenRaw > 0 ? rentFenRaw
@@ -620,20 +620,21 @@ function findPreset(key) {
 }
 
 // ============================================================
-// 🔴 R558：水电燃气的「费率」推导（DeepSeek 定案 A3：反算 + clamp 到业态带）
+// 🔴 R558：水电气+物业费的「费率」推导（反算 + 夹带 [2%,15%]；R953 改两侧夹带）
 //
-//   为什么需要它：矩阵按「费率」算水电（进分母），而单页老板填的是**账单金额**（进分子）。
+//   为什么需要它：矩阵按「费率」算能耗（进分母），而单页老板填的是**账单金额**（进分子）。
 //   两套口径会导致同一个店两页保本额不同 ⇒ 用一个函数统一推出费率，三处页面都调它。
 //
-//   规则（照 DeepSeek 给的原文实现）：
-//     fee = 反算值（账单合计 ÷ 实际月营收）；**只兜下界、不压上界**   账单与营收都有
-//         = 带中值                                        只有业态
-//         = 4%                                            都没有（兜底）
+//   规则（R953 现行）：
+//     fee = 反算值（账单合计 ÷ 实际月营收），夹带 **[2%, 15%]**（越界 clamped=true，页面提示核对）  账单与营收都有
+//         = 业态带中值                                                               只有业态
+//         = 3.5%                                                                     都没有（兜底）
 //   🔴 三条纪律（写死在这里，别在页面各写一遍）：
 //     ① **绝不静默用参考值** —— 必须回传来源，页面要标「反算/估算/兜底」；
 //     ② **负反馈是诚实的**：卖得少 ⇒ 反算偏高 ⇒ 保本线抬高 ⇒ 更显该关。
-//        营业额低时固定水电占比本来就高，掩盖它才是骗老板；clamp 只为挡"淡季一个月顶到 8%"的噪声；
-//     ③ 反算值超出业态带时**保留原值的提示义务**（页面负责说"高于同业态中值，已按你的实际值算"）。
+//        R953 的 [2,15] 夹带只挡「漏记物业(<2%)」与「押金/装修用电/补缴类异常月(>15%)」，且必然给提示、不静默；
+//     ③ 超界必须回传 raw + clamped（页面负责提示「占比异常…请核对是否当月」）。
+//        ⚠️ R559 曾「只兜下界、不压上界」，自相矛盾的是同轮 R950 一致结论已定 [2,15] 两侧 —— R953 统一为两侧。
 // ⚠️ 本表的数字必须与 `cloudfunctions/common/indicatorRef.js::BANDS[*].energy` 完全一致，
 //    由 `tools/check_m2_matrix.js` 的 R558 断言比对（防两处漂移）。
 // 🔴 R947：与 indicatorRef.BANDS[*].energy 同步（勇哥样本校准：3~8 / 3~8 / 4~9 / 2~6 / 2~9）
