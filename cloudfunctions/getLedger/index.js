@@ -293,6 +293,20 @@ exports.main = async (event) => {
     laborPct: pctOfInd('labor'),
   });
 
+  // 🔴 R952（R951 终裁）：固定三费（房租+人工+水电气+物业费；缺任一项不评，软提示）
+  const fixedFees = indicatorRef.fixedFeesOf({
+    rentPct: pctOfInd('rent'),
+    laborPct: pctOfInd('labor'),
+    energyPct: pctOfInd('energy'),
+  });
+  // 房租 ≈ 你 X 天营业额（占比 × 30，固定 30 天；仅展示，不参与判定）
+  const _rentPct = pctOfInd('rent');
+  const rentDaysEquiv = (_rentPct != null) ? Math.round(_rentPct * 30 * 10 + 1e-9) / 10 : null;
+  // 🔴 R952：毛利率退出硬判定 —— M1 指标对照里毛利率固定中性（不告警、不命中红线），保留数值/带
+  const indicatorsOut = indicators.map((r) => (r && r.key === 'grossMargin')
+    ? Object.assign({}, r, { level: 'neutral', redline: null, redlineHit: false })
+    : r);
+
   // ===== R845：本月变更记录（按需查，默认零成本）=====
   let changes = [];
   if (v.with_changes) {
@@ -425,10 +439,14 @@ exports.main = async (event) => {
     //   每项含 { key, pct, lo, hi, level, redline, redlineHit }；**pct=null 表示该项没数据（不评级）**
     //   —— 前端遇到 null 必须显示「—」，不得显示 0%
     // 🔴 R930 白名单：未解锁 ⇒ 不下发（null），防前端藏 UI 但真值仍在包里
-    indicators: m1IndustryUnlocked ? indicators : null,
+    indicators: m1IndustryUnlocked ? indicatorsOut : null,
     // A17：三项刚性成本率（食材+人工+房租，分业态警戒 68/75/74/71 —— **不是统一 70%**）
     //   字段：pct / level / healthy / warn / danger / warnHit / dangerHit / missing[]
     three_cost: m1IndustryUnlocked ? threeCost : null,
+    // 🔴 R952：固定三费（软提示，不进硬判定）{ pct, level, healthy:40, warn:50, danger:60, extreme, missing[] }
+    fixed_fees: m1IndustryUnlocked ? fixedFees : null,
+    // 🔴 R952：房租 ≈ 你 X 天营业额（= 房租占比 × 30；仅展示）
+    rent_days_equiv: m1IndustryUnlocked ? rentDaysEquiv : null,
     // 参考带所依据的范围（供前端 picker 回显 + 明示「是否用的是默认口径」）
     indicator_scope: m1IndustryUnlocked ? {
       biz_type: bizType,

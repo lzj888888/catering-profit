@@ -65,6 +65,10 @@ Page({
     beMore: false,
     // A11：摊销三件套（getLedger.amort_extra 的展示态）/ A13：客流与会员
     amortView: { show: false },
+    // 🔴 R952：固定三费 / 房租天数 / 能耗偏低提示（setData 前先给初值，check_page_top_bindings 要求顶层绑定都有定义）
+    fixedFeesView: { show: false, has: false, pct: '', level: 'na', lvText: '', missText: '' },
+    rentDaysText: '',
+    energyLowWarn: false,
     t: {
       beMoreShow: TERMS.card.beMoreShow,
       beMoreHide: TERMS.card.beMoreHide,
@@ -99,6 +103,14 @@ Page({
       // A17/A18（2026-11-05）：三项刚性 + 会员占比报警
       threeTitle: TERMS.modules.m1.threeTitle,
       threeHint: TERMS.modules.m1.threeHint,
+      // 🔴 R952：固定三费 / 房租天数 / 能耗提示 / 老板工资提示
+      fixedFeesTitle: TERMS.modules.m1.fixedFeesTitle,
+      fixedFeesHint: TERMS.modules.m1.fixedFeesHint,
+      fixedFeesBand: TERMS.modules.m1.fixedFeesBand,
+      rentDaysTpl: TERMS.modules.m1.rentDaysTpl,
+      energyLowHint: TERMS.modules.m1.energyLowHint,
+      laborOwnerHint: TERMS.modules.m1.laborOwnerHint,
+      indMarginSrcNote: TERMS.resultPage.indMarginSrcNote,
       trMemberWarn: TERMS.modules.m1.trMemberWarn,
       // A21：结论页合规兜底（单源在 terms.diag，不在页面硬编码）
       disclaimer: TERMS.diag.disclaimer,
@@ -475,6 +487,32 @@ Page({
             missText: miss ? (m.threeMissingPre + miss + m.threeMissingSuf) : '',
             hint: has && tc.dangerHit ? m.threeDangerHint : (has && tc.warnHit ? m.threeWarnHint : ''),
           };
+        })(),
+        // 🔴 R952：固定三费（房租+人工+水电气+物业费；软提示、缺项不评、不按 0 补）
+        fixedFeesView: (() => {
+          const ff = d.fixed_fees || {};
+          const m = TERMS.modules.m1;
+          const show = !!d.account_id && !!d.fixed_fees;
+          const has = ff.pct != null;
+          const nameMap = { rent: m.fixedFeesMissRent, labor: m.fixedFeesMissLabor, energy: m.fixedFeesMissEnergy };
+          const miss = (ff.missing || []).map((k) => nameMap[k] || k).join('、');
+          const lvMap = { good: m.fixedFeesLevelGood, warn: m.fixedFeesLevelWarn, bad: m.fixedFeesLevelBad };
+          return {
+            show,
+            has,
+            pct: has ? String(ff.pct) : '',
+            level: has ? (ff.level || 'na') : 'na',
+            lvText: has ? (ff.extreme ? m.fixedFeesExtreme : (lvMap[ff.level] || '')) : '',
+            missText: miss ? (m.fixedFeesMissPre + miss + m.fixedFeesMissSuf) : '',
+          };
+        })(),
+        // 🔴 R952：房租 ≈ 你 X 天营业额（占比 × 30，仅展示）
+        rentDaysText: (d.rent_days_equiv != null)
+          ? String(TERMS.modules.m1.rentDaysTpl || '').replace('{x}', String(d.rent_days_equiv)) : '',
+        // 🔴 R952：水电气+物业费 < 2% ⇒ 提示漏记物业（不判好，判异常）
+        energyLowWarn: (() => {
+          const e = (d.indicators || []).find((x) => x && x.key === 'energy');
+          return !!(e && e.pct != null && Number(e.pct) < 2);
         })(),
         // R298·C1：账本存在性单源判据 —— 与首页 pages/index/index.js:98 同一字段、同一含义。
         //   缺它 ⇒ 「无账本」这个正常态永远走结果分支 ⇒ 未建档月份显示红带「亏损」+ 全 ¥0.00 + 可导出空报表。
@@ -1035,8 +1073,15 @@ Page({
   decorateInds(list) {
     const lvCost = TERMS.m2.indLevels, lvGain = TERMS.m2.indLevelsGain;
     const names = TERMS.m2.indNames, gainKey = TERMS.m2.indGainKey;
+    const gmLevel = TERMS.m2.gmLevel || {};
     return (list || []).map((it) => {
       const has = it.pct !== null && it.pct !== undefined;
+      // 🔴 R952（R951 终裁）：毛利率退出硬判定 —— 固定中性色 + 展示参考（≥55 优秀 / 50–55 可对照 / <50 偏低），不再出红黄告警
+      if (it.key === gainKey) {
+        const gv = Number(it.pct);
+        const t = has ? (gv >= 55 ? gmLevel.high : (gv >= 50 ? gmLevel.mid : gmLevel.low)) : '';
+        return { key: it.key, name: names[it.key] || it.key, pct: it.pct, lo: it.lo, hi: it.hi, level: 'neutral', has, lvText: t || '' };
+      }
       return {
         key: it.key,
         name: names[it.key] || it.key,

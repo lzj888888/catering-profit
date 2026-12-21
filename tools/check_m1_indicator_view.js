@@ -110,9 +110,10 @@ check('A-② 归属表的 key 都是合法指标键（⊆ INDICATORS）',
   Object.keys(ITEM_TAGS).every((k) => IND_KEYS.indexOf(k) >= 0), Object.keys(ITEM_TAGS).join(','));
 check('A-③ 🔴 归属表**不含 manage**（李老师 2026-09-24 拍板：M1 不做管理费这项）',
   ITEM_TAGS.manage === undefined);
-check('A-④ 反向：energy 归属名恰好是「水费/电费/燃气费」三项（合并口径不变）',
-  (ITEM_TAGS.energy || []).length === 3
-  && ['水费', '电费', '燃气费'].every((x) => (ITEM_TAGS.energy || []).indexOf(x) >= 0));
+// 🔴 R952：能耗口径 = 水电气+物业费 ⇒ energy 归属名 3→4（含物业费）
+check('A-④ 反向：energy 归属名 =「水费/电费/燃气费/物业费」四项（水电气+物业费口径）',
+  (ITEM_TAGS.energy || []).length === 4
+  && ['水费', '电费', '燃气费', '物业费'].every((x) => (ITEM_TAGS.energy || []).indexOf(x) >= 0));
 
 // ================= B 页面零硬编码阈值 =================
 console.log('\n===== B 结果页零硬编码阈值（行业数字必须全部来自出参）=====');
@@ -134,7 +135,7 @@ check('C-① getLedger 调 indicatorRef.evaluateIndicators（复用单源，不�
 check('C-② 出参经 M1 口径过滤（m1IndicatorsOf，不在前端手筛）', /m1IndicatorsOf\(/.test(glSrc));
 // 🔴 R930/R931：getLedger 出参为白名单表达式 `indicators: m1IndustryUnlocked ? indicators : null,`（未解锁不下发）
 check('C-③ 出参含 indicators 数组', /(^|\s)indicators,\s*$/m.test(glSrc) || /\bindicators,/.test(glSrc)
-  || /indicators:\s*m1(?:Industry|Judge)Unlocked\s*\?\s*indicators\s*:\s*null/.test(glSrc));
+  || /indicators:\s*m1(?:Industry|Judge)Unlocked\s*\?\s*(?:indicators|indicatorsOut)\s*:\s*null/.test(glSrc));
 check('C-④ 出参含 indicator_scope（业态/城市回显 + is_default_scope）',
   /indicator_scope/.test(glSrc) && /is_default_scope/.test(glSrc));
 check('C-⑤ 🔴 分母与 result **同源**（revenueFen 取 result.incomeTotalFen）',
@@ -269,6 +270,19 @@ check('H-⑪ 反恒真：把 inds 定义挪走（顺序失效）的变体必须�
 // ================= E 下界：断言数不被悄悄删小 =================
 console.log('\n===== E 下界 =====');
 check('E-① 本守卫断言数 ≥ 28（删掉判据即转红）', pass + failN >= 28, `含本条共 ${pass + failN + 1} 条`);
+
+// ================= R952 固定三费 / 房租天数 / 毛利率中性 =================
+console.log('\n===== R952：固定三费 / 房租天数 / 毛利率中性 =====');
+check('R952-① getLedger 下发 fixed_fees 与 rent_days_equiv（并调 indicatorRef.fixedFeesOf）',
+  /fixed_fees:/.test(glSrc) && /rent_days_equiv:/.test(glSrc) && /indicatorRef\.fixedFeesOf\(/.test(glSrc));
+check('R952-② getLedger 把 grossMargin 置中性（level: neutral / redlineHit:false）',
+  /key === 'grossMargin'/.test(glSrc) && /level: 'neutral'/.test(glSrc) && /redlineHit: false/.test(glSrc));
+check('R952-③ 结果页渲染固定三费卡与房租天数行（fixedFeesView / rentDaysText）',
+  wxmlSrc.indexOf('fixedFeesView') >= 0 && wxmlSrc.indexOf('rentDaysText') >= 0);
+check('R952-④ 结果页毛利率行中性色样式存在（.ind-lv.lv-neutral）',
+  read('subpkg/biz/month/result.wxss').indexOf('.ind-lv.lv-neutral') >= 0);
+check('R952-⑤ 结果页 .wxml 仍无「数字+%」硬编码（R952 新块不破例）',
+  !hasHardcodedPct(stripJs(wxmlSrc)));
 
 console.log(`\n===== M1 行业指标对照守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN === 0 ? 0 : 1);

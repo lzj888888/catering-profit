@@ -32,27 +32,33 @@
 // ⚠️ 这里的值是**闭卷拍板值**，不是从 BANDS 区间推出来的。
 //   规范明令：「禁止用参考带区间下限去反推/替换红线单点值」（三司会诊结论）。
 //   批次 3 校准 BANDS 时**不要顺手改这里**，两者是两层语义。
-const BIZ_HARD = {
-  // 🔴 R776：房租三档按智库 02 册 3.1 裁决拆开（改前只有一个 rentBase，被当成"满分线"用）。
-  //   · rentBase    = **优秀线**（乘城市系数，一线 14.4 / 地县 9）—— 智库原话「系数只作用优秀档」
-  //   · rentHealthy = **健康线 15%**（不乘系数）
-  //   · rentWarn    = **警戒线 18%**（不乘系数）—— 超它才是"不合理"
-  //   茶饮单独放宽（健康 22 / 警戒 25）：面积小、坪效高、房租绝对值低，用餐饮的 15% 去卡会误杀。
-  fastfood: { laborWarn: 20, rentBase: 12, rentHealthy: 15, rentWarn: 18, grossMarginHealthy: 64, threeCostWarn: 68 },
-  dining: { laborWarn: 22, rentBase: 13, rentHealthy: 15, rentWarn: 18, grossMarginHealthy: 60, threeCostWarn: 75 },
-  hotpot: { laborWarn: 18, rentBase: 11, rentHealthy: 15, rentWarn: 18, grossMarginHealthy: 55, threeCostWarn: 74 },
-  cafe: { laborWarn: 18, rentBase: 18, rentHealthy: 22, rentWarn: 25, grossMarginHealthy: 65, threeCostWarn: 71 },
-  // 未细分行业：取四类最宽松值（避免误伤），上层须标注「未细分行业，仅供粗估」
-  other: { laborWarn: 22, rentBase: 13, rentHealthy: 15, rentWarn: 18, grossMarginHealthy: 55, threeCostWarn: 75 },
-};
-const BIZ_KEYS = Object.keys(BIZ_HARD);
+const _IR = require('./indicatorRef');
+const _BANDS_FOR_WARN = _IR.BANDS;
+const _RENT_BASE_EXCELLENT = { fastfood: 12, dining: 13, hotpot: 11, cafe: 18, other: 13 };
+const BIZ_KEYS = ['fastfood', 'dining', 'hotpot', 'cafe', 'other'];
+// 🔴 R952（R951 终裁）：BIZ_HARD 从 indicatorRef 单源派生，不再手抄（改带值/阈值自动跟随）。
+//   · laborWarn = 人工参考带上沿（22；打分时仍乘城市系数）—— 与 check_indicator_ref F-② 同口径
+//   · rentHealthy = 房租参考带上沿（12）；rentWarn = 房租红线基准（15）
+//   · threeCostWarn = THREE_COST.warn（统一 90）
+//   · rentBase = 智库 02 册「优秀线」（乘城市系数）—— 智库经验值，非参考带，保留本地表
+//   · grossMarginHealthy 已停用（毛利率退出硬判定/硬评分，2026-12-21）
+const BIZ_HARD = BIZ_KEYS.reduce((acc, k) => {
+  const b = _BANDS_FOR_WARN[k] || _BANDS_FOR_WARN.other;
+  acc[k] = {
+    laborWarn: b.labor[1],
+    rentBase: _RENT_BASE_EXCELLENT[k],
+    rentHealthy: b.rent[1],
+    rentWarn: _IR.REDLINE.rent,
+    threeCostWarn: (_IR.THREE_COST[k] || _IR.THREE_COST.other).warn,
+  };
+  return acc;
+}, {});
 // 房租警戒 = 参考带上沿（BANDS.rent[1]）× 城市系数。取上沿而非基准值：
 // "基准"是行业中心，超过它只是"偏高"，超过**上沿**才是"不合理"。
 // 🔴 A16（2026-11-05）教训：这里原是**手抄的数**（15/15/15/18/15），而 A16 把
 //   other.rent 从 [5,15] 改成 [8,18] ⇒ 抄写值当场过期（other 实际 18 却按 15 判），
 //   且不会报错（15 是合法数字）。现改为**从 BANDS 派生**：改带值即自动跟随，不可能漂。
 //   ⚠️ 依赖方向：indicatorRef 不 require 本文件（单向），无循环依赖。
-const _BANDS_FOR_WARN = require('./indicatorRef').BANDS;
 const RENT_WARN_HI = BIZ_KEYS.reduce((acc, k) => {
   const row = _BANDS_FOR_WARN[k] || _BANDS_FOR_WARN.other;
   acc[k] = row.rent[1];
@@ -310,20 +316,17 @@ const METRICS = [
       return { score: null, note: '缺营业额同比（账不满 13 个月，也没填趋势判断）', basis: '' };
     },
   },
-  // 5 毛利率 8 —— ≤健康线 100；健康线→红线 线性降；≥红线 0
+  // 5 毛利率 —— 🔴 R952（R951 终裁）：退出硬判定/硬评分，infoOnly 只展示、不计入总分、不进短板/处方、不进红线。
+  //   展示参考：≥55 优秀 / 50–55 可对照 / <50 建议核对（50/55 为展示常量，不再是硬红线）。
   //   🔴 对外叫「毛利率」（§12.7 禁用「食材成本率」）；内部由食材率换算，字段仍读 foodCostRatePct
   {
-    key: 'grossMargin', label: '毛利率', weight: 8, kind: 'auto',
+    key: 'grossMargin', label: '毛利率', weight: 8, kind: 'auto', infoOnly: true,
     score: (i) => {
       const food = num(i.foodCostRatePct);
       if (food === null) return { score: null, note: '缺毛利率', basis: '' };
       const gm = 100 - food;                        // 内部中间量
-      const hard = BIZ_HARD[i.bizType] || BIZ_HARD.other;
-      const healthy = hard.grossMarginHealthy;
-      // 红线 = 健康线 − 5pp 为本仓约定（原表"超红线降 0"未给值）
-      const red = healthy - 5;
-      const s = gm >= healthy ? 100 : (gm <= red ? 0 : lerp(gm, red, 0, healthy, 100));
-      return { score: Math.round(s), note: `毛利率 ${gm.toFixed(1)}%`, basis: `本业态健康线 ${healthy}%` };
+      const s = gm >= 55 ? 100 : (gm < 50 ? 0 : lerp(gm, 50, 0, 55, 100));
+      return { score: Math.round(s), note: `毛利率 ${gm.toFixed(1)}%（仅展示，不计分）`, basis: '展示参考 50/55：不计分、不硬判、不触发处方' };
     },
   },
   // 6 人工成本率 7 —— ≤警戒 100；警戒→2 倍警戒 线性降 0（警戒乘城市系数）
@@ -605,15 +608,17 @@ function evaluateDiagnosis(input) {
     const r = m.score(i);
     return {
       key: m.key, label: m.label, weight: m.weight, kind: m.kind,
+      infoOnly: !!m.infoOnly,
       score: r.score, hasData: r.score !== null,
       note: r.note || '', basis: r.basis || '',
     };
   });
+  const _scored = metrics.filter((m) => !m.infoOnly);   // 🔴 R952：毛利率 infoOnly 不参与算分/覆盖率/短板
 
   // ---- 动态权重归一化（缺项不计分、不凑分）----
-  const totalWeight = METRICS.reduce((s, m) => s + m.weight, 0);          // 恒 100
-  const usedWeight = metrics.filter((m) => m.hasData).reduce((s, m) => s + m.weight, 0);
-  const rawSum = metrics.filter((m) => m.hasData).reduce((s, m) => s + m.score * m.weight, 0);
+  const totalWeight = METRICS.filter((m) => !m.infoOnly).reduce((s, m) => s + m.weight, 0);   // R952：92（毛利率 8 分不计）
+  const usedWeight = _scored.filter((m) => m.hasData).reduce((s, m) => s + m.weight, 0);
+  const rawSum = _scored.filter((m) => m.hasData).reduce((s, m) => s + m.score * m.weight, 0);
   const coverage = totalWeight > 0 ? Math.round((usedWeight / totalWeight) * 100) : 0;
   const score = usedWeight > 0 ? rawSum / usedWeight : null;
 
@@ -680,13 +685,13 @@ function evaluateDiagnosis(input) {
   // ---- 短板排序（只对 hasData 的项按 失分×权重 降序，前 3）----
   //   为什么乘权重：一项 5 分权重扣 20 分 = 丢 1 分，一项 15 分权重扣 20 分 = 丢 3 分。
   //   不乘权重会把"小权重指标"排到前面，给出抓错重点的改进建议。
-  const anchors = metrics
+  const anchors = _scored
     .filter((m) => m.hasData && m.score < 80)
     .map((m) => ({ key: m.key, label: m.label, lost: Math.round((100 - m.score) * m.weight / 100 * 10) / 10, note: m.note }))
     .sort((a, b) => b.lost - a.lost)
     .slice(0, 3);
 
-  const missing = metrics.filter((m) => !m.hasData).map((m) => ({ key: m.key, label: m.label, weight: m.weight }));
+  const missing = _scored.filter((m) => !m.hasData).map((m) => ({ key: m.key, label: m.label, weight: m.weight }));
 
   return {
     level,

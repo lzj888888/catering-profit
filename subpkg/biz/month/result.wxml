@@ -420,6 +420,11 @@
 
     <!-- 两项口径与 M2 不同义，必须明示（否则客户跨模块对比会误判） -->
     <view class="ind-note">{{t.indMarginNote}} · {{t.indMktNote}}</view>
+    <view class="ind-note">{{t.indMarginSrcNote}}</view>
+    <!-- 🔴 R952：房租 ≈ 你 X 天营业额（占比 × 30，仅展示）；能耗过低提示漏记物业；老板工资提示 -->
+    <view class="ind-note" wx:if="{{rentDaysText}}">{{rentDaysText}}</view>
+    <view class="warn" wx:if="{{energyLowWarn}}">{{t.energyLowHint}}</view>
+    <view class="ind-note">{{t.laborOwnerHint}}</view>
   </view>
 
   <!-- ===== A17（2026-11-05）：三项刚性成本率（房租 + 人工 + 食材）=====
@@ -437,6 +442,18 @@
     <view class="ind-note" wx:else>{{threeView.missText}}</view>
     <view class="warn" wx:if="{{threeView.hint}}">{{threeView.hint}}</view>
     <view class="ind-note">{{t.threeHint}}</view>
+  </view>
+
+  <!-- 🔴 R952：固定三费（房租+人工+水电气+物业费）—— 只做软提示、不一票否决；缺任一项不评（不按 0 补） -->
+  <view class="card2" wx:if="{{fixedFeesView.show}}">
+    <view class="cell">
+      <text class="lbl">{{t.fixedFeesTitle}}</text>
+      <text class="val lv-{{fixedFeesView.level}}" wx:if="{{fixedFeesView.has}}">{{fixedFeesView.pct}}%</text>
+      <text class="val" wx:else>—</text>
+    </view>
+    <view class="ind-note" wx:if="{{fixedFeesView.has}}">{{fixedFeesView.lvText}} · {{t.fixedFeesBand}}</view>
+    <view class="ind-note" wx:else>{{fixedFeesView.missText}}</view>
+    <view class="ind-note">{{t.fixedFeesHint}}</view>
   </view>
 
   <!-- ===== A21（2026-11-05）合规兜底 =====

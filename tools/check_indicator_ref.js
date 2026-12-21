@@ -178,28 +178,27 @@ for (const biz of Object.keys(spec.bands)) {
 
 // ============ B 三方对齐：红线（code ≡ M2 JSON ≡ M1.6 声明）============
 sec('B 三方对齐：红线 code REDLINE ≡ M2.4b JSON ≡ M1.6 唯一声明处');
-const CN2KEY = { '房租占比': 'rent', '人工占比': 'labor', '菜品毛利率': 'grossMargin', '食材损耗率': 'loss' };
+// 🔴 R952：毛利率退出硬判定（不再设硬红线）；M1.6 声明只含 房租/人工/损耗 三项红线
+const CN2KEY = { '房租占比': 'rent', '人工占比': 'labor', '食材损耗率': 'loss' };
 const m1DeclLine = m1.split(/\r?\n/).find((l) => l.includes(M1_MARK));
 const m1Decl = {};
 if (m1DeclLine) {
-  const re = /(房租占比|人工占比|菜品毛利率|食材损耗率)\s*\*\*(\d+)\*\*/g;
+  const re = /(房租占比|人工占比|食材损耗率)\s*\*\*(\d+)\*\*/g;
   let mm; while ((mm = re.exec(m1DeclLine)) !== null) m1Decl[CN2KEY[mm[1]]] = Number(mm[2]);
 }
-check('B-① M1.6 声明行可解析（4 项）', Object.keys(m1Decl).length === 4,
-  Object.keys(m1Decl).length === 4 ? JSON.stringify(m1Decl) : `M1.6 声明行解析到 ${Object.keys(m1Decl).length} 项`);
+check('B-① M1.6 声明行可解析（3 项硬红线：房租/人工/损耗；毛利率不设硬红线）', Object.keys(m1Decl).length === 3,
+  Object.keys(m1Decl).length === 3 ? JSON.stringify(m1Decl) : `M1.6 声明行解析到 ${Object.keys(m1Decl).length} 项`);
 
-for (const k of ['rent', 'labor', 'grossMargin', 'loss']) {
+for (const k of ['rent', 'labor', 'loss']) {
   const decl = m1Decl[k], sp = spec.redline[k], cd = code.REDLINE[k];
   check(`B-② 红线 ${k} 三方一致（声明/规范/代码）`,
     decl !== undefined && decl === sp && decl === cd,
     `声明 ${decl} / 规范 ${sp} / 代码 ${cd}`);
 }
-// round111：指标口径统一到毛利率 ⇒ 不再有 100 − x 派生桥，两侧**同向同值**直接比。
-// 本条兼作**反向护栏**：若有人把 grossMargin 又换回成本率口径（redlineOf 返回 45）即转红。
-check('B-③ 毛利率警戒线 = 55（同向同值 · 无 100−x 派生桥 · 旧键 food 已废）',
-  code.redlineOf('grossMargin') === code.REDLINE.grossMargin
-  && code.redlineOf('grossMargin') === 55
-  && code.redlineOf('food') === null,
+// 🔴 R952：毛利率退出硬判定 ⇒ REDLINE 不再含 grossMargin、redlineOf('grossMargin') 返回 null（展示参考 50/55 另放）
+check('B-③ 毛利率无硬红线（REDLINE 不含 grossMargin / redlineOf=null / 旧键 food 已废）',
+  code.REDLINE.grossMargin === undefined && code.redlineOf('grossMargin') === null
+  && code.redlineOf('food') === null && spec.redline.grossMargin === undefined,
   `redlineOf('grossMargin')=${code.redlineOf('grossMargin')} / REDLINE.grossMargin=${code.REDLINE.grossMargin} / 旧键 'food'=${code.redlineOf('food')}`);
 
 // ============ C 行为级口径（JSON 数字比不出来的四条语义）============
@@ -270,8 +269,8 @@ for (const ind of ['rent', 'labor']) {
     const t = Math.round(v * 1.15 * 10 + 1e-9) / 10, n = Math.round(v * 1.15 * 10) / 10;
     return t !== n;
   })();
-  check('C-⑤ 系数精确性：fastfood.rent@county = 6 ~ 11.3（陷阱鉴别力仍在 C-④）',
-    !!b && b.lo === 6 && b.hi === 11.3 && trapStillLives,
+  check('C-⑤ 系数精确性：fastfood.rent@county = 6 ~ 9（[8,12]×0.75；陷阱鉴别力仍在 C-④）',
+    !!b && b.lo === 6 && b.hi === 9 && trapStillLives,
     b ? `${b.lo} ~ ${b.hi} · C-④ 陷阱仍有效=${trapStillLives}` : 'null');
 }
 
@@ -297,10 +296,16 @@ for (const ind of ['rent', 'labor']) {
 
 // C-⑦ redlineOf 映射（rent/labor/grossMargin 有值，其余 null；**旧键 'food' 必须已废**）
 {
-  const want = { rent: code.REDLINE.rent, labor: code.REDLINE.labor, grossMargin: code.REDLINE.grossMargin, energy: null, manage: null, mkt: null, food: null };
+  // 🔴 R952：redlineOf 支持城市系数（房租 15×1.2/×1.0/×0.75；人工 25×1.15/×1.0/×0.85）；毛利率 null
+  const want = { rent: code.REDLINE.rent, labor: code.REDLINE.labor, grossMargin: null, energy: null, manage: null, mkt: null, food: null };
   const bad = Object.keys(want).filter((k) => code.redlineOf(k) !== want[k]);
-  check('C-⑦ redlineOf 映射（rent/labor/grossMargin 有值 · 其余 null · 旧键 food 已废）', bad.length === 0,
-    bad.length ? bad.map((k) => `${k}=${code.redlineOf(k)}`).join('，') : JSON.stringify(want));
+  const tierBad = [];
+  if (code.redlineOf('rent', 'tier1') !== 18) tierBad.push('rent@tier1=' + code.redlineOf('rent', 'tier1'));
+  if (code.redlineOf('rent', 'county') !== 11.25) tierBad.push('rent@county=' + code.redlineOf('rent', 'county'));
+  if (code.redlineOf('labor', 'tier1') !== 28.75) tierBad.push('labor@tier1=' + code.redlineOf('labor', 'tier1'));
+  if (code.redlineOf('labor', 'county') !== 21.25) tierBad.push('labor@county=' + code.redlineOf('labor', 'county'));
+  check('C-⑦ redlineOf 映射（rent/labor 有值且随城市系数 · 毛利率/grossMargin=null · 其余 null · 旧键 food 已废）', bad.length === 0 && tierBad.length === 0,
+    (bad.length ? bad.map((k) => `${k}=${code.redlineOf(k)}`).join('，') : JSON.stringify(want)) + (tierBad.length ? ' | ' + tierBad.join(',') : ' | 城市系数 OK'));
 }
 
 // C-⑧ evaluateIndicators 语义样本（dining @ tier23，营业额 10,000 元）
@@ -320,7 +325,8 @@ for (const ind of ['rent', 'labor']) {
   //       人工 15%（带 17~22 ⇒ good）/ 能耗 3%（带 3~5 ⇒ good）
   //       管理 5%（带 4~8 ⇒ ok；R296：manage 5,10→4,8，5 落在带内）
   //       营销 15%（带 5~10，超上限 25%（12.5）之外 ⇒ bad）
-  const want = { grossMargin: ['66', 'good'], rent: ['10', 'ok'], labor: ['15', 'good'], energy: ['3', 'good'], manage: ['5', 'ok'], mkt: ['15', 'bad'] };
+  // 🔴 R952：能耗带 2–6 ⇒ 3% 落带内 = ok（原 [3,5] 时 3 是下限 good）
+  const want = { grossMargin: ['66', 'good'], rent: ['10', 'ok'], labor: ['15', 'good'], energy: ['3', 'ok'], manage: ['5', 'ok'], mkt: ['15', 'bad'] };
   const bad = Object.keys(want).filter((k) => !by[k] || String(by[k].pct) !== want[k][0] || by[k].level !== want[k][1]);
   check('C-⑧ evaluateIndicators 语义样本 6 项（占比 + 评级）', bad.length === 0,
     bad.length ? bad.map((k) => `${k}=${by[k] ? by[k].pct + '/' + by[k].level : 'null'}`).join('，')
@@ -393,9 +399,10 @@ for (const ind of ['rent', 'labor']) {
   const got = code.suggestAmounts('dining', 'tier23', REV);
   const by = {};
   got.forEach((x) => { by[x.key] = x; });
-  // 手算（R947 后）：房租 [9,15]→12% ⇒ 1200000；人工 [17,22]→19.5% ⇒ 1950000；
-  //       能耗 [3,8]→5.5% ⇒ 550000；管理 [4,8]→6% ⇒ 600000；promo [5,10]→7.5% ⇒ 750000
-  const wantFen = { rent: 1200000, labor: 1950000, utility: 550000, manage: 600000, promo: 750000 };
+  // 手算（R952 后）：房租 [9,12]→10.5% ⇒ 1050000；人工 [17,22]→19.5% ⇒ 1950000；
+  //       能耗 [2,6]→4% ⇒ 400000；管理 [4,8]→6% ⇒ 600000；promo [5,10]→7.5% ⇒ 750000
+  // 🔴 R952：dining 带 房租 [9,12] 中值 10.5% ⇒ 1050000；能耗 [2,6] 中值 4% ⇒ 400000（其余同）
+  const wantFen = { rent: 1050000, labor: 1950000, utility: 400000, manage: 600000, promo: 750000 };
   const bad = Object.keys(wantFen).filter((k) => !by[k] || by[k].fen !== wantFen[k]);
   check('C-⑬ 🔴 参考金额正样本：正餐·二三线·10万 ⇒ 5 项且金额 = 营业额 × 中值%',
     got.length === 5 && bad.length === 0,
@@ -423,8 +430,9 @@ for (const ind of ['rent', 'labor']) {
   const t1 = code.suggestAmounts('dining', 'tier1', REV);
   const rent1 = t1.find((x) => x.key === 'rent') || {};
   const labor1 = t1.find((x) => x.key === 'labor') || {};
-  check('C-⑯ 城市系数生效：一线房租 14.4%→1440000 / 人工 22.5%→2250000（先定标再算）',
-    rent1.pct === 14.4 && rent1.fen === 1440000 && labor1.pct === 22.5 && labor1.fen === 2250000,
+  // 🔴 R952：dining 房租带 [9,12]×1.2=[10.8,14.4] 中值 12.6%→1260000；人工不变 22.5%→2250000
+  check('C-⑯ 城市系数生效：一线房租 12.6%→1260000 / 人工 22.5%→2250000（先定标再算）',
+    rent1.pct === 12.6 && rent1.fen === 1260000 && labor1.pct === 22.5 && labor1.fen === 2250000,
     `rent=${rent1.pct}%/${rent1.fen} labor=${labor1.pct}%/${labor1.fen}`);
   // 🔴 展示的 pct 与 fen 必须能**互相反算** —— 客户拿计算器一按就要对得上。
   //    若先用未定标的 22.45% 算金额、却展示 22.5%，两个数就对不上（本仓 S4 锚点精神）。
@@ -591,10 +599,12 @@ sec('F 参考带上沿 ≡ 诊断健康线（防"M1 说偏高、诊断说健康"
       code.BANDS.other.rent[1] === maxRent && code.BANDS.other.labor[1] === maxLabor,
       `other rent ${code.BANDS.other.rent[1]}(应 ${maxRent}) / labor ${code.BANDS.other.labor[1]}(应 ${maxLabor})`);
 
-    // 行为级：茶饮 20% 在两边必须同一个结论（这是当初抓到的原病例）
-    const lvCafe = code.levelOf(20, code.bandOf('cafe', 'rent', 'tier2').lo, code.bandOf('cafe', 'rent', 'tier2').hi, 'cost');
-    check('F-④ 原病例回归：茶饮房租 20% ⇒ M1 不再判「偏高」（健康线 22 以内），与诊断同为「健康」',
-      lvCafe === 'ok', `M1 level=${lvCafe}（应 ok）/ 诊断健康线 ${ENG.BIZ_HARD.cafe.rentHealthy}`);
+    // 行为级（R952 新带）：茶饮房租 9–12（上沿 12 = 诊断健康线）；12% 带内 ok，20% 判 bad（旧 9–22 已收口）
+    const cLo = code.bandOf('cafe', 'rent', 'tier2').lo, cHi = code.bandOf('cafe', 'rent', 'tier2').hi;
+    const lvCafe = code.levelOf(12, cLo, cHi, 'cost');
+    const lvCafe20 = code.levelOf(20, cLo, cHi, 'cost');
+    check('F-④ 原病例回归（R952 新带）：茶饮房租 12% ⇒ M1 带内 ok（健康线 12 / 带 9–12）；20% 判 bad',
+      lvCafe === 'ok' && lvCafe20 === 'bad', `12%⇒${lvCafe} / 20%⇒${lvCafe20} / 诊断健康线 ${ENG.BIZ_HARD.cafe.rentHealthy}`);
   }
 }
 

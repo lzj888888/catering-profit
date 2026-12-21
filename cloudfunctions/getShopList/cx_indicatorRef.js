@@ -110,20 +110,21 @@ const BIZ_KEYS = ['fastfood', 'dining', 'hotpot', 'cafe', 'other'];
 //     ④ `tools/sync_common.js` 重生成 51 份 `cx_` 副本（不重生 ⇒ 云端仍跑旧带）。
 const BANDS = {
   // 🔴 R947：勇哥样本校准（B 类 157 条 / A 类 82 条）—— 小店毛利率中位 50%、能耗率中位 10% ⇒ 原连锁口径带偏紧
-  fastfood: { grossMargin: [50, 62], labor: [16, 20], rent: [8, 15], mkt: [3, 8], energy: [3, 8], manage: [4, 8], promo: [3, 8] },
-  dining: { grossMargin: [50, 62], labor: [17, 22], rent: [9, 15], mkt: [5, 10], energy: [3, 8], manage: [4, 8], promo: [5, 10] },
-  hotpot: { grossMargin: [48, 60], labor: [15, 18], rent: [8, 15], mkt: [5, 10], energy: [4, 9], manage: [4, 8], promo: [5, 10] },
+  // 🔴 R952（R951 三司终裁落地）：人工带上沿统一 22；房租带 8–12（正餐/茶饮 9–12）；能耗带 2–6 / 火锅 3–7；毛利率仅展示不再硬判
+  fastfood: { grossMargin: [50, 62], labor: [16, 22], rent: [8, 12], mkt: [3, 8], energy: [2, 6], manage: [4, 8], promo: [3, 8] },
+  dining: { grossMargin: [50, 62], labor: [17, 22], rent: [9, 12], mkt: [5, 10], energy: [2, 6], manage: [4, 8], promo: [5, 10] },
+  hotpot: { grossMargin: [50, 60], labor: [15, 22], rent: [8, 12], mkt: [5, 10], energy: [3, 7], manage: [4, 8], promo: [5, 10] },
   // 🔴 R777：cafe.rent 上沿 18→22。上沿就是『健康线』，必须与诊断引擎 BIZ_HARD.rentHealthy 同值
   //   （R776 把茶饮健康线放宽到 22/警戒 25，本表没跟上 ⇒ M1 说茶饮 20% "偏高"、诊断说"健康"，同期两结论）。
   // 🔴 R944-2b：cafe.grossMargin 上沿 70→68（70% 小店几乎做不到，老板看到会高估利润；茶饮默认 67 仍在带内）
-  cafe: { grossMargin: [55, 66], labor: [15, 18], rent: [9, 22], mkt: [3, 8], energy: [2, 6], manage: [4, 8], promo: [3, 8] },
+  cafe: { grossMargin: [55, 66], labor: [15, 22], rent: [9, 12], mkt: [3, 8], energy: [2, 6], manage: [4, 8], promo: [3, 8] },
   // 🔴 通用兜底（4 类带**并集**，随上面 8 项改值同步重算）：grossMargin[55,70]/labor[15,22]/rent[8,18]/mkt[3,10]/energy[1,6]/manage[4,8]
   //   —— 满足 C-⑫（gain.hi≥55、cost.lo≤警戒线：rent.lo8≤15 / labor.lo15≤20）；前端标注"未细分行业，仅供粗估"。
   //   ⚠️ 它是**派生量不是独立口径**：4 类带任一改动后，必须按「lo 取各类最小、hi 取各类最大」重算，否则兜底会收紧到漏判。
   //   🔴 R777：rent 上沿 18→22（cafe 放宽到 22 后，按"hi 取最大"必须跟到 22；不改会收紧成漏判）。
   // 🔴 R944-2b：other.grossMargin 随 cafe 上沿同步 70→68；新增 promo（推广/广告费占比）带，取四类并集
   // other = 4 类并集（R947 同步）：grossMargin[48,62] / energy[2,9]
-  other: { grossMargin: [48, 62], labor: [15, 22], rent: [8, 22], mkt: [3, 10], energy: [2, 9], manage: [4, 8], promo: [3, 10] },
+  other: { grossMargin: [50, 62], labor: [15, 22], rent: [8, 12], mkt: [3, 10], energy: [2, 6], manage: [4, 8], promo: [3, 10] },
 };
 
 // 🔴 R386（AI 解释锚点）：BANDS 必须有**版本号**，否则同一句「你的毛利率低于行业带」
@@ -162,8 +163,9 @@ const IND_KEYS = INDICATORS.map((i) => i.key);
 // ===== 五、红线警戒线（🔴 引用 M1.6 唯一声明处；本段是副本，勿顺手改数）=====
 // 注：grossMargin 在此是**毛利率警戒线**（低于它才告警），与 BANDS.grossMargin 同向同义
 //     ⇒ round111 起两侧语义已统一，不再有"100 − 毛利率"的换算桥。
-const REDLINE = { rent: 15, labor: 20, grossMargin: 55, loss: 5 };
-const REDLINE_KEYS = ['rent', 'labor', 'grossMargin', 'loss'];
+// 🔴 R952：毛利率退出硬判定 → REDLINE 不再含 grossMargin（50/55 仅作展示参考）；人工 20→25；房租 15 为二三线基准（随城市系数，见 redlineOf）
+const REDLINE = { rent: 15, labor: 25, loss: 5 };
+const REDLINE_KEYS = ['rent', 'labor', 'loss'];
 
 // ===== 五-2、A17（2026-11-05）三项刚性成本率（V钱-4）=====
 // 定义：`食材成本率 + 人工占比 + 房租占比`（占营业额 %）。**零新增输入字段** —— 三项 M1 台账里都有。
@@ -179,13 +181,35 @@ const REDLINE_KEYS = ['rent', 'labor', 'grossMargin', 'loss'];
 // ⚠️ 与 `diagnosisEngine.js::BIZ_PARAMS.threeCostWarn` 是**同一个数**，两处都在用：
 //   后者给诊断引擎的现金流/成本项打分，前者给 M1 页面判级。守卫 `check_m1_three_cost.js`
 //   强制两边逐业态相等（改一处不改另一处即判红）—— 同一指标两个阈值是最典型的静默分裂。
+// 🔴 R952（R951 终裁）：勇哥 v6 样本校准 —— 统一 80 稳 / 90 警戒 / 100 危险（不分业态：样本无业态字段；≤90 亏 6~8%、90–100 跳 79%、>100 全亏）
 const THREE_COST = {
-  fastfood: { healthy: 63, warn: 68, danger: 80 },
-  dining: { healthy: 70, warn: 75, danger: 80 },
-  hotpot: { healthy: 69, warn: 74, danger: 80 },
-  cafe: { healthy: 66, warn: 71, danger: 80 },
-  other: { healthy: 70, warn: 75, danger: 80 },
+  fastfood: { healthy: 80, warn: 90, danger: 100 },
+  dining: { healthy: 80, warn: 90, danger: 100 },
+  hotpot: { healthy: 80, warn: 90, danger: 100 },
+  cafe: { healthy: 80, warn: 90, danger: 100 },
+  other: { healthy: 80, warn: 90, danger: 100 },
 };
+
+// 🔴 R952：固定三费（房租+人工+水电气+物业费）—— 只做软提示、不进硬判定；缺任一项不评（不按 0 补）
+const FIXED_FEES_BANDS = { healthy: 40, warn: 50, danger: 60 };
+function fixedFeesOf(o) {
+  const opt = o || {};
+  const rent = pctOrNull(opt.rentPct);
+  const labor = pctOrNull(opt.laborPct);
+  const energy = pctOrNull(opt.energyPct);
+  const missing = [];
+  if (rent == null) missing.push('rent');
+  if (labor == null) missing.push('labor');
+  if (energy == null) missing.push('energy');
+  const base = { healthy: FIXED_FEES_BANDS.healthy, warn: FIXED_FEES_BANDS.warn, danger: FIXED_FEES_BANDS.danger, extreme: false, missing };
+  if (missing.length) return Object.assign(base, { pct: null, level: 'na', extreme: false });
+  const pct = round1(rent + labor + energy);
+  let level = 'good';
+  if (pct >= FIXED_FEES_BANDS.warn) level = 'bad';
+  else if (pct > FIXED_FEES_BANDS.healthy) level = 'warn';
+  return Object.assign(base, { pct, level, extreme: pct >= FIXED_FEES_BANDS.danger });
+}
+const INDICATOR_VERSION = 'V2026-12-21';
 
 /**
  * 三项刚性成本率判级。**任一输入缺失 ⇒ pct=null / level='na'，并列出缺哪几项**。
@@ -345,7 +369,7 @@ const BUILD_DEFAULT_YEARS = { franchise: 3, decor: 3, equip: 5, transfer: 3, oth
 const ITEM_TAGS = {
   rent: ['房租'],
   labor: ['工资绩效', '社保', '员工宿舍', '员工餐', '工装福利'],
-  energy: ['水费', '电费', '燃气费'],
+  energy: ['水费', '电费', '燃气费', '物业费'],
   mkt: [
     // 🔴 R896nzz：佣金/配送服务费/活动补贴/配送补贴已删（收入改填实收净额，平台已扣过）
     '外卖推广费',
@@ -524,7 +548,7 @@ function evaluateIndicators(o) {
     const band = bandOf(opt.bizKey, ind.key, opt.cityKey);
     const p = pct == null ? null : round1(pct);
     const lv = band ? levelOf(p, band.lo, band.hi, ind.dir) : 'na';
-    const rl = redlineOf(ind.key);
+    const rl = redlineOf(ind.key, opt.cityKey);
     out.push({
       key: ind.key,
       pct: p,
@@ -552,7 +576,7 @@ function listBands(bizKey, cityKey) {
   for (const ind of INDICATORS) {
     const b = bandOf(bizKey, ind.key, cityKey);
     if (!b) continue;
-    out.push({ key: ind.key, dir: ind.dir, lo: b.lo, hi: b.hi, redline: redlineOf(ind.key) });
+    out.push({ key: ind.key, dir: ind.dir, lo: b.lo, hi: b.hi, redline: redlineOf(ind.key, cityKey) });
   }
   return out;
 }
@@ -599,10 +623,12 @@ function suggestAmounts(bizKey, cityKey, revenueFen) {
   return out;
 }
 
-function redlineOf(indKey) {
-  if (indKey === 'rent') return REDLINE.rent;
-  if (indKey === 'labor') return REDLINE.labor;
-  if (indKey === 'grossMargin') return REDLINE.grossMargin;
+function _round2(n) { return Number(Number(n).toFixed(2)); }
+/** 警戒线：房租/人工随城市系数（与 bandOf 同源）；毛利率不再有硬红线（仅展示参考 50/55）。 */
+function redlineOf(indKey, cityKey) {
+  const t = CITY_TIERS.find((x) => x.key === cityKey) || CITY_TIERS[1];
+  if (indKey === 'rent') return _round2(REDLINE.rent * (t.coef.rent || 1));
+  if (indKey === 'labor') return _round2(REDLINE.labor * (t.coef.labor || 1));
   return null;
 }
 
@@ -615,7 +641,7 @@ module.exports = {
   FIXED_KEYS, VAR_KEYS, BUILD_KEYS, BUILD_DEFAULT_YEARS,
   bandOf, levelOf, evaluateIndicators, redlineOf, listBands, suggestAmounts,
   // A17/A18：三项刚性成本率（V钱-4）· 会员销售占比（V客²-1）
-  THREE_COST, threeCostOf, MEMBER_RATIO_WARN, MEMBER_RATIO_GOOD, memberRatioOf,
+  THREE_COST, threeCostOf, FIXED_FEES_BANDS, fixedFeesOf, INDICATOR_VERSION, MEMBER_RATIO_WARN, MEMBER_RATIO_GOOD, memberRatioOf,
   // M2 净利率参考（中小单体门店口径，只作软提示、不进 INDICATORS）
   NET_MARGIN_REF, netMarginRefOf,
   // round115：M1 台账细项归属（见 §七）

@@ -51,20 +51,20 @@ sec('A 单源一致：THREE_COST ≡ 诊断引擎 BIZ_HARD.threeCostWarn');
 }
 {
   const d = ir.THREE_COST;
-  ok('A-② 🔴 不是一刀切 70%：至少有两个业态警戒线不同（正餐 75 vs 快餐 68）',
-    d.dining.warn !== d.fastfood.warn && d.dining.warn === 75 && d.fastfood.warn === 68,
-    `fastfood=${d.fastfood.warn} dining=${d.dining.warn} hotpot=${d.hotpot.warn} cafe=${d.cafe.warn}`);
+  ok('A-② 三项刚性统一 80/90/100（不分业态；勇哥 v6 样本无业态字段，按小店口径统一）',
+    ['fastfood','dining','hotpot','cafe','other'].every((k) => d[k].healthy === 80 && d[k].warn === 90 && d[k].danger === 100),
+    Object.keys(d).map((k) => k + ':' + d[k].healthy + '/' + d[k].warn + '/' + d[k].danger).join(' '));
 }
 {
-  const bad = Object.keys(ir.THREE_COST).filter((k) => ir.THREE_COST[k].danger !== 80);
-  ok('A-③ 危险线统一 80（[D4]：三项吃掉八成流水 = 没有容错空间）', bad.length === 0, bad.join('/') || '5/5 = 80');
+  const bad = Object.keys(ir.THREE_COST).filter((k) => ir.THREE_COST[k].danger !== 100);
+  ok('A-③ 危险线统一 100（三项吃掉全部营业额 = 卖得越多越亏）', bad.length === 0, bad.join('/') || '5/5 = 100');
 }
 {
   const bad = Object.keys(ir.THREE_COST).filter((k) => {
     const t = ir.THREE_COST[k];
-    return Math.abs(t.healthy - Math.round(t.warn * 0.93)) > 1;
+    return t.warn - t.healthy !== 10;
   });
-  ok('A-④ 健康线 ≈ 警戒 × 0.93（63/70/69/66，±1 容差）', bad.length === 0,
+  ok('A-④ 健康线 80 / 警戒 90（相差 10 个百分点；≤80 较稳、80–90 要盯、90+ 高风险）', bad.length === 0,
     bad.length ? bad.join('/') : Object.keys(ir.THREE_COST).map((k) => k + ':' + ir.THREE_COST[k].healthy).join(' '));
 }
 {
@@ -185,6 +185,37 @@ sec('E 防漂移：房租警戒必须由 BANDS 派生（A16 手抄值过期事�
   const bad = Object.keys(b).filter((k) => eng.RENT_WARN_HI[k] !== b[k].rent[1]);
   ok('E-② 运行时逐业态：RENT_WARN_HI ≡ BANDS[biz].rent[1]（改带值自动跟随）',
     bad.length === 0, bad.length ? bad.join('/') : Object.keys(b).map((k) => k + ':' + eng.RENT_WARN_HI[k]).join(' '));
+}
+
+// ============ F 固定三费（R952）============
+sec('F 固定三费（房租+人工+水电气+物业费）：软提示 / 缺项不评 / 四档边界');
+{
+  ok('F-① 阈值单源 FIXED_FEES_BANDS = 40/50/60（稳/偏高/危险/极危）',
+    !!ir.FIXED_FEES_BANDS && ir.FIXED_FEES_BANDS.healthy === 40 && ir.FIXED_FEES_BANDS.warn === 50 && ir.FIXED_FEES_BANDS.danger === 60,
+    JSON.stringify(ir.FIXED_FEES_BANDS));
+  const f35 = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: 5 });
+  ok('F-② 口径 = 房租% + 人工% + 能耗%（含物业费）35% ⇒ good（稳）',
+    f35.pct === 35 && f35.level === 'good' && f35.extreme === false, JSON.stringify(f35));
+  const f40 = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: 10 });
+  const f41 = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: 11 });
+  const f50 = ir.fixedFeesOf({ rentPct: 15, laborPct: 25, energyPct: 10 });
+  const f60 = ir.fixedFeesOf({ rentPct: 20, laborPct: 25, energyPct: 15 });
+  ok('F-③ 四档边界：40=good / 41=warn（偏高）/ 50=bad（危险）/ 60=bad+extreme（极危）',
+    f40.level === 'good' && f41.level === 'warn' && f50.level === 'bad' && f50.extreme === false && f60.level === 'bad' && f60.extreme === true,
+    [f40.level, f41.level, f50.level, f60.level + (f60.extreme ? '+extreme' : '')].join('/'));
+  const fm = ir.fixedFeesOf({ rentPct: 10, laborPct: 20, energyPct: null });
+  ok('F-④ 🔴 缺能耗（或物业费未归）⇒ pct=null / na / missing=[energy]（不按 0 补）',
+    fm.pct === null && fm.level === 'na' && fm.missing.length === 1 && fm.missing[0] === 'energy', JSON.stringify(fm));
+  const fAll = ir.fixedFeesOf({ rentPct: null, laborPct: null, energyPct: null });
+  ok('F-⑤ 缺两项以上 ⇒ missing 逐项列出（rent/labor/energy 顺序稳定）',
+    fAll.pct === null && fAll.missing.join(',') === 'rent,labor,energy', fAll.missing.join(','));
+  const gL = READ('cloudfunctions/getLedger/index.js');
+  ok('F-⑥ 接线：getLedger 调 indicatorRef.fixedFeesOf 且下发 fixed_fees；result.wxml 渲染 fixedFeesView',
+    gL.indexOf('indicatorRef.fixedFeesOf(') >= 0 && /fixed_fees:/.test(gL)
+    && READ('subpkg/biz/month/result.wxml').indexOf('fixedFeesView') >= 0, '已接线');
+  ok('F-⑦ 🔴 ITEM_TAGS.energy 含物业费（水电气+物业费口径）',
+    (ir.ITEM_TAGS.energy || []).indexOf('物业费') >= 0 && ir.ITEM_TAGS.energy.length === 4,
+    (ir.ITEM_TAGS.energy || []).join('/'));
 }
 
 console.log(`\n===== 三项刚性与会员占比守卫结果：${pass} 通过 / ${failN} 失败 =====`);

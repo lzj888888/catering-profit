@@ -83,7 +83,7 @@ const TERMS = {
       // 「食材+人工+房租」合计占营业额 —— 这是不做生意也要压住的底线，也是闭店决策的核心输入。
       // 🔴 对外只说「毛利率/占比」，**绝不出现「食材成本率」**（round111 铁律），故本段文案不写"成本率构成"。
       threeTitle: '三项刚性压了多少',
-      threeHint: '房租 + 人工 + 食材，三项占了营业额的几成。这条线过了，再忙也是白忙',
+      threeHint: '房租 + 人工 + 食材，三项占了营业额的几成。80% 以内较稳，过 90% 警戒线，过 100% 卖得越多亏得越多',
       threeWarnAt: (w) => `警戒 ${w}%`,
       threeHealthyAt: (h) => `健康 ≤${h}%`,
       threeMissingPre: '缺',
@@ -91,12 +91,29 @@ const TERMS = {
       threeMissGm: '毛利率',
       threeMissRent: '房租',
       threeMissLabor: '人工',
-      threeLevelGood: '不算重',
-      threeLevelOk: '偏重',
-      threeLevelWarn: '过警戒线',
-      threeLevelBad: '过危险线',
-      threeDangerHint: '三项吃掉八成流水，几乎没有容错空间',
-      threeWarnHint: '已经在警戒线以上，先压房租或人工，别指望多卖几份就翻身',
+      threeLevelGood: '较稳',
+      threeLevelOk: '要盯着',
+      threeLevelWarn: '高风险',
+      threeLevelBad: '卖得越多越亏',
+      threeDangerHint: '三项已经把营业额吃光了，水电杂费还没算，基本注定亏',
+      threeWarnHint: '三项已经过 90% 警戒线，先压房租或人工，别指望多卖几份就翻身',
+      // 🔴 R952：固定三费（房租+人工+水电气+物业费）—— 只做软提示、缺项不评；与三项刚性不能相加
+      fixedFeesTitle: '固定三费压了多少',
+      fixedFeesHint: '房租+人工+水电气+物业费，每月雷打不动要掏的钱；与三项刚性里的房租、人工重叠，两项不能相加',
+      fixedFeesBand: '≤40% 稳 · 40–50% 偏高 · 50–60% 危险 · ≥60% 极危',
+      fixedFeesLevelGood: '稳',
+      fixedFeesLevelWarn: '偏高',
+      fixedFeesLevelBad: '危险',
+      fixedFeesExtreme: '极危',
+      fixedFeesMissPre: '缺',
+      fixedFeesMissSuf: '，补上才能算固定三费',
+      fixedFeesMissRent: '房租',
+      fixedFeesMissLabor: '人工',
+      fixedFeesMissEnergy: '水电气+物业费',
+      // 🔴 R952：房租天数 / 能耗偏低提示 / 老板工资提示
+      rentDaysTpl: '房租约相当于 {x} 天营业额（按每月 30 天估算）',
+      energyLowHint: '水电气+物业费低于 2%，请核对物业费、水费、电费、燃气费是否漏记',
+      laborOwnerHint: '人工不含老板本人及家人工资；本版本暂不支持单列，后续版本支持',
       // A20：深度诊断补录入口（结果页客流卡下方）
       // R612 订正：实际可补项为 **9 项**（原写 7 项，新增续租涨幅 + 重大食安后未同步）
       diagInputGo: '补全诊断数据（选填 9 项）',
@@ -375,7 +392,7 @@ const TERMS = {
     dataTruncated: '记录较多，这里先显示最近的一部分；你的数据还在，没有丢。',
     all: '全部',
     back: '返回',
-    income: '收入',
+    income: '本月到手营业额',
     expense: '费用',
     consume: '食材消耗',
     inventory: '库存',
@@ -1556,10 +1573,12 @@ const TERMS = {
     //   理由：「占比」是个**没有宾语**的词 —— 占什么的比？餐饮人嘴里说的是「房租占营业额多少」。
     //   ⚠️ 本表项是**表格列名**（列宽有限），故用 6 字短版；
     //      长句版「房租吃掉你营业额的多少」用在主结论卡（`verdictRentLabel`）。
-    indNames: { grossMargin: '菜品毛利率', rent: '房租占营业额', labor: '人工占比', energy: '能耗占比', manage: '管理费占比', mkt: '平台推广费', promo: '推广费占比' },
+    indNames: { grossMargin: '菜品毛利率', rent: '房租占营业额', labor: '人工占比', energy: '水电气+物业费', manage: '管理费占比', mkt: '平台推广费', promo: '推广费占比' },
     // 🔴 必须**两张**评级表：成本类"高"是坏，毛利率"低"才是坏。
     //    用一张表会把"毛利率偏低"渲染成「偏高」—— 方向相反，客户会读反。
     indLevels: { good: '优秀', ok: '合理', warn: '偏高', bad: '过高', na: '未填' },
+    // 🔴 R952：毛利率退出硬判定 → 只用中性色 + 展示参考（≥55 优秀 / 50–55 可对照 / <50 偏低）
+    gmLevel: { high: '优秀', mid: '可对照', low: '偏低' },
     indLevelsGain: { good: '优秀', ok: '合理', warn: '偏低', bad: '过低', na: '未填' },
     indGainKey: 'grossMargin',
     indBand: '行业参考',
@@ -4108,7 +4127,8 @@ const TERMS = {
     // 🔴 缺项显示「本月没填」而不是「0%」—— 算 0% 会得出「房租占比 0%，优秀」这种荒谬结论
     indMissing: '本月没填',
     // 两项口径与 M2 不同义，必须标注，否则客户跨模块对比会误判
-    indMarginNote: '整店口径（含外卖）',
+    indMarginNote: '实收口径（已扣平台佣金，含外卖）',
+    indMarginSrcNote: '毛利率为实收口径，与保本沙盘的菜品毛利率不同源，不可直接比较',
     indMktNote: '含佣金、推广费、活动补贴',
     // 未设置业态/地区时的兜底说明（bandOf 回落 正餐 × 二三线）
     indScopeTip: '按「正餐 · 二三线」估算',

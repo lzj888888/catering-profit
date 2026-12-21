@@ -79,8 +79,9 @@ const cashMetric = rNoCash.metrics.find((m) => m.key === 'cash');
 check('E-⑥ 🔴 缺项**不计入分母**：缺现金流后该指标 hasData=false 且 score 为 null（不是 0）',
   cashMetric.hasData === false && cashMetric.score === null,
   `hasData=${cashMetric.hasData} score=${cashMetric.score}`);
-check('E-⑦ 🔴 缺项后总分按剩余权重归一化：分母从 100 降到 85，且总分**不等于**被扣掉 15 分后的值',
-  rNoCash.usedWeight === 85,
+// 🔴 R952：毛利率 weight 8 改 infoOnly 不计分 ⇒ 计分总权重 92；缺现金流 15 后 usedWeight = 77
+check('E-⑦ 🔴 缺项后总分按剩余权重归一化：分母从 92（毛利率不计分）降到 77，且总分**不等于**被扣掉 15 分后的值',
+  rNoCash.usedWeight === 77,
   `usedWeight=${rNoCash.usedWeight}`);
 check('E-⑧ 🔴 缺项不得让分数虚高：只用剩余 85 权重归一化后，总分应与"该项恰好等于均分"时的结果一致'
   + '（反证：若实现按 0 分算，总分会被硬拉低 15 个权重点）',
@@ -302,22 +303,24 @@ check('E-⑱ 城市系数真生效：一线人工/房租警戒上抬后，同一
     .metrics.find((m) => m.key === 'rent');
 
   const r12 = rentScore('tier2', 12), r15 = rentScore('tier2', 15), r18 = rentScore('tier2', 18);
-  check('N-① 🔴 房租四档曲线：二线快餐 12%（优秀）100 分 / 15%（健康）55 分 / 18%（偏高）25 分',
-    r12.score === 100 && r15.score === 55 && r18.score === 25,
+  // 🔴 R952：rentBase=12 / rentHealthy=12（带上沿）/ rentWarn=15（红线基准）
+  check('N-① 🔴 房租四档曲线：二线快餐 12%（优秀=健康）100 分 / 15%（警戒）25 分 / 18%（超警戒）17 分',
+    r12.score === 100 && r15.score === 25 && r18.score === 17,
     `${r12.score}/${r15.score}/${r18.score}`);
 
   // 反证：若有人把健康线也乘城市系数，一线 15% 会变 100 分（改前就是这个错）
   const r1st15 = rentScore('tier1', 15);
   check('N-② 🔴 城市系数只作用优秀档：一线 15% 与二线 15% 必须同分（都 55），不得因为一线就满分',
     r1st15.score === r15.score, `一线=${r1st15.score} 二线=${r15.score}`);
-  check('N-③ 优秀档确实乘了系数：一线 14% ⇒ 100 分（优秀线 12×1.2=14.4，二线同值只有 70 分）',
-    rentScore('tier1', 14).score === 100 && rentScore('tier2', 14).score === 70,
+  check('N-③ 优秀档确实乘了系数：一线 14% ⇒ 100 分（优秀线 12×1.2=14.4，二线同值只有 35 分）',
+    rentScore('tier1', 14).score === 100 && rentScore('tier2', 14).score === 35,
     `一线14%=${rentScore('tier1', 14).score} 二线14%=${rentScore('tier2', 14).score}`);
 
   // 茶饮单独放宽：22% 仍算健康（55 分），若用餐饮的 15% 去卡会直接判死
   const cafe22 = E.evaluateDiagnosis(Object.assign({}, RENT_BASE, { bizType: 'cafe', cityTier: 'tier2', rentRatePct: 22 }))
     .metrics.find((m) => m.key === 'rent');
-  check('N-④ 茶饮放宽生效：22% 得 55 分（健康线 22），不被餐饮 15% 误杀', cafe22.score === 55, String(cafe22.score));
+  // 🔴 R952：茶饮房租带 9–22→9–12（与其余业态同线慎用），22% 不再算健康
+  check('N-④ 茶饮不再单独放宽：22% 得 6 分（健康线 12 / 警戒 15 已统一收紧）', cafe22.score === 6, String(cafe22.score));
 }
 
 // ---------- M 组：R614 营收趋势换源（防「客流人次」偷偷回到判据里）----------
