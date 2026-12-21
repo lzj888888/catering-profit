@@ -84,9 +84,25 @@ exports.main = async (event) => {
     if (mid) curNetByMat.set(mid, Number(m.net_unit_cost));
   }
 
+  // 🔴 R955：付费到期超宽限期后的「超额只读」判定（单源 common.cardAccessOf；A 语义：冻结+标注截止日）
+  let cardAccess = null;
+  try {
+    const fpR = await db.collection('feature_permissions').where({ plan_id: 'plan_free' }).limit(1).get();
+    const fpD = fpR && fpR.data && fpR.data[0];
+    const lim = fpD && fpD.limits;
+    if (lim && lim.cost_card !== undefined && lim.cost_card !== null) {
+      const expAt = await common.entitlement.loadExpireAt(db, shopId);
+      const tNow = Date.now();
+      cardAccess = common.cardAccessOf({ cards: (cardsRes && cardsRes.data) || [], expireAt: expAt, paid: common.isPaid(expAt, tNow), now: tNow, freeLimit: Number(lim.cost_card) });
+    }
+  } catch (e) { cardAccess = null; }
+
   const list = [];
   for (const card of targets) {
     const out = cardToOutput(card);
+    // 🔴 R955：只读标记 + 冻结时间（A 语义：只读卡停止同步，展示「数据截至 X 月 X 日」）
+    out.read_only = cardAccess ? common.isCardReadonly(cardAccess, card.card_code) : false;
+    out.frozen_at = out.read_only ? (Number(card.created_at) || null) : null;
     // 🔴 R309：成本变动提醒 —— 同一 card_code 的**上一个版本**的单份成本。
     //   为什么在这里算：`shop_cost_card` 只 INSERT 不 UPDATE（版本模型），本函数手里已有**全部版本**
     //   （`da.listAll` 取全）⇒ 顺手带出去，前端不用再逐张查 `getCardVersions`（N 次调用）。
@@ -175,6 +191,11 @@ exports.main = async (event) => {
     //   🔴 R547（M6）：成本卡与**明细行**两条读取都可能触护栏 ⇒ 两个 truncated 取或，缺一条就会
     //   "卡齐了、行少了"而页面显示一切正常（静默少料 = 成本偏低）。
     truncated: !!cardsRes.truncated || !!(linesRes && linesRes.truncated),
+    // 🔴 R955：只读概况（列表页横幅用；null = 配额配置缺失时不显示）
+    card_access: cardAccess ? {
+      paid: cardAccess.paid, grace_active: cardAccess.graceActive, grace_until: cardAccess.graceUntil,
+      free_limit: cardAccess.freeLimit, total: cardAccess.total, readonly_count: cardAccess.readonlyCount,
+    } : null,
     client_request_id: v.input.client_request_id || '',
     list,
   });

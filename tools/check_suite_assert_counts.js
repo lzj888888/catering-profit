@@ -169,7 +169,7 @@ const CASES = [
   { key: 'check_shop_reset', rel: 'tools/check_shop_reset.js' }, // 53 条（R210：S 护栏 / A 实跑 decideReset / B 实跑 validateInput / C 范围恰三表不含资产 / D 前端三按钮 / E 文案量级 / F 写库纪律）
   { key: 'check_entitlement_flow', rel: 'tools/check_entitlement_flow.js' }, // 36 条（R842 +8 区间锁命中月纯函数化）（R213：E-A 实跑单源 9 / E-B 实跑配额 7 / E-C 链路在场 9 / E-D 护栏 3）
   { key: 'check_fn_public_surface', rel: 'tools/check_fn_public_surface.js' },
-  { key: 'check_paid_quota_unlock', rel: 'tools/check_paid_quota_unlock.js' }, // 8 条（R215b：S 扫描面 2 / A 免费额度须被 paid 短路 1 / B 硬上限不得被 paid 豁免 1 / C 注入与单源 2 / D 解析器正负样本 2） // 17 条（R215：S 扫描面 5 / A 三分穷尽 2 / B 登记双向 4 / C 来源自保 4 / D 自失效 2）
+  { key: 'check_paid_quota_unlock', rel: 'tools/check_paid_quota_unlock.js' }, // 17 条（S/A/B/C/D 9 条 + R955 E 组 8 条：过期后超额成本卡只读/宽限期 14 天/续费或删到 20 恢复/草稿不占额度/接线三处）
   // R221 扩面（批次 M2v1.1）：M2 反推「房租不重复计租」守卫同批纳入 —— 它的 P/A/B/C/D 五段
   //   （函数体剥注释后主判据 + 生产引擎反恒真锚点 + 反证 + 剥注释器/判别器正负样本互证）正是
   //   「非恒真」的凭据；断言数不受守则「删掉正负样本或调低下界」同样静默通过，与 round73 同族。

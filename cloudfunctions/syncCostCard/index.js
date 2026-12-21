@@ -79,8 +79,25 @@ exports.main = async (event) => {
       if (!cur || (c.version || 0) > (cur.version || 0)) latestByCode.set(c.card_code, c);
     }
 
+    // 🔴 R955：只读（超额）卡不参与预览/同步 —— 原料改价不波及只读卡（冻结在最后保存版本）
+    let accDry = null;
+    try {
+      const fpR = await db.collection('feature_permissions').where({ plan_id: 'plan_free' }).limit(1).get();
+      const fpD = fpR && fpR.data && fpR.data[0];
+      const limD = fpD && fpD.limits;
+      if (limD && limD.cost_card !== undefined && limD.cost_card !== null) {
+        const expD = await common.entitlement.loadExpireAt(db, shopId);
+        const tDry = Date.now();
+        accDry = common.cardAccessOf({
+          cards: (allRes && allRes.data) || [], expireAt: expD, paid: common.isPaid(expD, tDry), now: tDry, freeLimit: Number(limD.cost_card),
+        });
+      }
+    } catch (e) { accDry = null; }
+
     const affected = [];
+    const skippedReadonly = [];
     for (const [cc, card] of latestByCode) {
+      if (accDry && common.isCardReadonly(accDry, cc)) { skippedReadonly.push({ card_code: cc, name: card.name || '' }); continue; }
       const lineRes = await da.list('shop_cost_card_line', { shop_id: shopId, cost_card_row_id: card._id });
       const lines = (lineRes && lineRes.data) || [];
       const uses = lines.some((l) => l.input_type !== 2 && String(l.material_id) === String(materialId));
@@ -167,6 +184,7 @@ exports.main = async (event) => {
       dry_run: true,
       scanned_cards: latestByCode.size,
       affected,
+      skipped_readonly: skippedReadonly,
       client_request_id: clientRequestId || '',
     });
   }
@@ -188,6 +206,21 @@ exports.main = async (event) => {
   if (versions.length === 0) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `成本卡 ${cardCode} 不存在或已软删`);
   let latestCard = versions[0];
   for (const c of versions) if ((c.version || 0) > (latestCard.version || 0)) latestCard = c;
+
+  // 🔴 R955：只读（超额）卡拒绝同步 —— 原料改价不波及只读卡（冻结在最后保存版本）
+  {
+    try {
+      const fpR2 = await db.collection('feature_permissions').where({ plan_id: 'plan_free' }).limit(1).get();
+      const fpD2 = fpR2 && fpR2.data && fpR2.data[0];
+      const lim2 = fpD2 && fpD2.limits;
+      if (!lim2 || lim2.cost_card === undefined || lim2.cost_card === null) return fail(ERROR_CODES.SYSTEM_ERROR, '配额配置缺失（plan_id=plan_free）');
+      const allR2 = await da.listAll('shop_cost_card', { shop_id: shopId });
+      const exp2 = await common.entitlement.loadExpireAt(db, shopId);
+      const t2 = Date.now();
+      const acc2 = common.cardAccessOf({ cards: (allR2 && allR2.data) || [], expireAt: exp2, paid: common.isPaid(exp2, t2), now: t2, freeLimit: Number(lim2.cost_card) });
+      if (common.isCardReadonly(acc2, cardCode)) return fail(ERROR_CODES.CARD_READONLY);
+    } catch (e) { return fail(ERROR_CODES.SYSTEM_ERROR, (e && e.message) || '只读判定失败'); }
+  }
 
   // ===== 4. 读该版本的现有明细行（material_id + quantity）=====
   const lineRes = await da.list('shop_cost_card_line', { shop_id: shopId, cost_card_row_id: latestCard._id });

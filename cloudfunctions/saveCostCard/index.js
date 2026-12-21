@@ -309,6 +309,30 @@ exports.main = async (event) => {
     cardCode = cardCode || genId('cc_'); // 新卡：新 card_code，version=1
   }
 
+  // 🔴 R955：付费到期超宽限期后，超额存量成本卡只读（B 方案 · A 语义：冻结 + 标注截止日）
+  //   只拦「编辑已有卡」（version≥2）；新建卡走 8.5 配额（超额已被 FREE_LIMIT_EXCEEDED 拦）；
+  //   删除（_delete 分支）不拦 —— 删到 ≤ 额度即可自助恢复。判定单源 = common.cardAccessOf。
+  if (card.card_code && nextVersion >= 2) {
+    try {
+      const fpR = await db.collection('feature_permissions').where({ plan_id: 'plan_free' }).limit(1).get();
+      const fpD = fpR && fpR.data && fpR.data[0];
+      const lim = fpD && fpD.limits;
+      if (!lim || lim.cost_card === undefined || lim.cost_card === null) {
+        return fail(ERROR_CODES.SYSTEM_ERROR, '配额配置缺失（plan_id=plan_free）');
+      }
+      const allR = await da.listAll('shop_cost_card', { shop_id: shopId });
+      const expAt = await common.entitlement.loadExpireAt(db, shopId);
+      const tNow = nowUtc();
+      const acc = common.cardAccessOf({
+        cards: (allR && allR.data) || [],
+        expireAt: expAt, paid: common.isPaid(expAt, tNow), now: tNow, freeLimit: Number(lim.cost_card),
+      });
+      if (common.isCardReadonly(acc, cardCode)) return fail(ERROR_CODES.CARD_READONLY);
+    } catch (e) {
+      return fail(ERROR_CODES.SYSTEM_ERROR, (e && e.message) || '只读判定失败');
+    }
+  }
+
   // ===== 8.2. R917：别名冲突预检（必须在落库前、且只报不拦）=====
   //   为什么只报不拦：别名撞车不像「mode 非法」那样会让成本算错 ——
   //   引擎算的是这张卡自己的成本，别名只影响「销量表哪一行算到这张卡」。

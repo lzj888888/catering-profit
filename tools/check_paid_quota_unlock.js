@@ -166,5 +166,69 @@ if (!HARD_PAID_RE.test('    hit_hard_limit: used >= hardLimit,') && HARD_PAID_RE
   no('D-② B 段正则失效');
 }
 
+// ============ E 组：R955 过期后超额成本卡只读（B 方案 · A 语义：冻结 + 宽限期）============
+//   规则：付费有效 ⇒ 全可编；过期 14 天内 ⇒ 宽限期全可编；过期超 14 天且卡数 > 额度
+//   ⇒ 按最早创建排序，前 20 张可编、其余只读；续费或删到 ≤20 ⇒ 恢复。
+try {
+  const ca = require(path.join(ROOT, 'cloudfunctions', 'common', 'cardAccess.js'));
+  const NOW = 1766290000000;
+  const DAY = 24 * 60 * 60 * 1000;
+  const mk = (n, startAt) => Array.from({ length: n }, (_, i) => ({
+    card_code: 'c' + String(i + 1).padStart(2, '0'), version: 1, calc_status: 'calculated',
+    created_at: (startAt || NOW - 100 * DAY) + i * 1000,
+  }));
+
+  const paidAcc = ca.cardAccessOf({ cards: mk(27), expireAt: NOW + 3 * DAY, paid: true, now: NOW, freeLimit: 20 });
+  if (paidAcc.paid && paidAcc.readonlyCount === 0 && paidAcc.editableCodes.length === 27) ok('E-① 付费有效 ⇒ 27 张卡全部可编辑（只读 0）');
+  else no('E-① 付费有效时不应有只读卡', JSON.stringify({ paid: paidAcc.paid, ro: paidAcc.readonlyCount }));
+
+  const graceAcc = ca.cardAccessOf({ cards: mk(27), expireAt: NOW - 5 * DAY, paid: false, now: NOW, freeLimit: 20 });
+  if (!graceAcc.paid && graceAcc.graceActive && graceAcc.readonlyCount === 0) ok('E-② 过期 5 天（宽限期 14 天内）⇒ 宽限期生效、全部可编辑');
+  else no('E-② 宽限期内不应锁卡', JSON.stringify({ g: graceAcc.graceActive, ro: graceAcc.readonlyCount }));
+
+  const overAcc = ca.cardAccessOf({ cards: mk(25), expireAt: NOW - 20 * DAY, paid: false, now: NOW, freeLimit: 20 });
+  const first20 = mk(25).slice(0, 20).map((x) => x.card_code);
+  const last5 = mk(25).slice(20).map((x) => x.card_code);
+  if (!overAcc.graceActive && overAcc.readonlyCount === 5
+    && first20.every((c) => !ca.isCardReadonly(overAcc, c))
+    && last5.every((c) => ca.isCardReadonly(overAcc, c))) {
+    ok('E-③ 过期 20 天、25 张卡 ⇒ 最早 20 张可编辑、后 5 张只读（按创建时间稳定排序）');
+  } else no('E-③ 超额只读划分错误', JSON.stringify({ ro: overAcc.readonlyCount, list: overAcc.readonlyCodes }));
+
+  const fitAcc = ca.cardAccessOf({ cards: mk(20), expireAt: NOW - 20 * DAY, now: NOW, freeLimit: 20 });
+  if (fitAcc.readonlyCount === 0) ok('E-④ 过期 20 天但恰好 20 张（= 免费额度）⇒ 全部可编辑（不超不锁）');
+  else no('E-④ 未超额不应锁', 'ro=' + fitAcc.readonlyCount);
+
+  const renewAcc = ca.cardAccessOf({ cards: mk(25), expireAt: NOW + 30 * DAY, paid: true, now: NOW, freeLimit: 20 });
+  if (renewAcc.readonlyCount === 0) ok('E-⑤ 续费（expire_at 恢复未来）⇒ 超额只读全部恢复可编辑');
+  else no('E-⑤ 续费未恢复', 'ro=' + renewAcc.readonlyCount);
+
+  const afterDel = ca.cardAccessOf({ cards: mk(20), expireAt: NOW - 20 * DAY, now: NOW, freeLimit: 20 });
+  if (afterDel.readonlyCount === 0) ok('E-⑥ 删到 20 张以内 ⇒ 自动恢复（与续费同一出口）');
+  else no('E-⑥ 删卡未恢复', 'ro=' + afterDel.readonlyCount);
+
+  const draftMix = ca.cardAccessOf({
+    cards: mk(20).concat([{ card_code: 'd1', calc_status: 'draft', created_at: NOW - 200 * DAY }]),
+    expireAt: NOW - 20 * DAY, paid: false, now: NOW, freeLimit: 20,
+  });
+  let threw = false;
+  try { ca.cardAccessOf({ cards: mk(1), expireAt: 0, paid: false, now: NOW, freeLimit: 0 }); } catch (e) { threw = true; }
+  if (draftMix.total === 20 && draftMix.readonlyCount === 0 && threw) ok('E-⑦ 草稿不占额度 + 缺 freeLimit 响亮抛错（不静默放行）');
+  else no('E-⑦ 草稿/缺配置行为错误', JSON.stringify({ total: draftMix.total, threw }));
+
+  const saveSrc = stripComments(read('cloudfunctions/saveCostCard/index.js') || '');
+  const syncSrc = stripComments(read('cloudfunctions/syncCostCard/index.js') || '');
+  const getSrc = stripComments(read('cloudfunctions/getCostCard/index.js') || '');
+  const idxSrc = read('cloudfunctions/common/index.js') || '';
+  const wired = saveSrc.indexOf('isCardReadonly') >= 0 && saveSrc.indexOf('CARD_READONLY') >= 0
+    && (syncSrc.match(/isCardReadonly/g) || []).length >= 2
+    && getSrc.indexOf('out.read_only') >= 0 && getSrc.indexOf('card_access:') >= 0
+    && idxSrc.indexOf('cardAccessOf') >= 0;
+  if (wired) ok('E-⑧ 接线：saveCostCard 拒写 / syncCostCard 预览+写两处跳过 / getCostCard 下发只读 / common 聚合导出');
+  else no('E-⑧ 只读判定未接到三处消费方', JSON.stringify({ save: saveSrc.indexOf('isCardReadonly') >= 0, get: getSrc.indexOf('out.read_only') >= 0 }));
+} catch (e) {
+  no('E-⓪ R955 段执行异常', (e && e.message) || String(e));
+}
+
 console.log('\n===== check_paid_quota_unlock 自测结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail ? 1 : 0);

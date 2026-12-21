@@ -5173,6 +5173,7 @@ const ERROR_MESSAGES = {
   'ERR.HARD_CAP': '已达系统上限，请联系客服',
   'ERR.FEATURE_LOCKED': '该功能需开通后使用',
   'ERR.PLAN_MISMATCH': '套餐信息异常，请联系客服',
+  'ERR.CARD_READONLY': '这张成本卡已转为只读（超额部分），恢复权益或删到额度以内即可继续编辑',
   'ERR.BOM_CYCLE': '检测到循环引用，请调整配方',
   'ERR.BOM_DEPTH': '配方嵌套层数过多',
   'ERR.M2_RED_ALERT': '当前结构下难以盈利，请调整方案',
@@ -5216,6 +5217,7 @@ const CODE_TO_I18N = {
   HARD_CAP_EXCEEDED: 'ERR.HARD_CAP',
   FEATURE_LOCKED: 'ERR.FEATURE_LOCKED',
   PLAN_MISMATCH: 'ERR.PLAN_MISMATCH',
+  CARD_READONLY: 'ERR.CARD_READONLY',
   // 1.4 M2/M3 算法
   BOM_CYCLE_DETECTED: 'ERR.BOM_CYCLE',
   BOM_DEPTH_EXCEEDED: 'ERR.BOM_DEPTH',

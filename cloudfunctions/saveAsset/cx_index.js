@@ -136,4 +136,12 @@ module.exports = {
   judgeSample: require('./cx_aiGate').judgeSample,
   SAMPLE_MIN: require('./cx_aiGate').SAMPLE_MIN,
   AI_PURPOSES: require('./cx_aiGate').PURPOSES,
+
+  // 🔴 R955：付费到期后超额成本卡「只读」判定单源（B 方案 · A 语义：冻结 + 标注截止日）。
+  //   saveCostCard / syncCostCard / getCostCard 共用同一判定，禁止在函数体内各写一遍。
+  //   ⚠️ 同 genId 教训：新符号务必在此聚合入口导出，否则云端 `const { cardAccessOf } = common` 会 TypeError。
+  cardAccess: require('./cx_cardAccess'),
+  cardAccessOf: require('./cx_cardAccess').cardAccessOf,
+  isCardReadonly: require('./cx_cardAccess').isCardReadonly,
+  CARD_GRACE_DAYS: require('./cx_cardAccess').CARD_GRACE_DAYS,
 };
