@@ -42,3 +42,6 @@
 
 /* R896j：净料成本单位（元/克·毫升·个）—— 比主数字小一号，避免抢视线 */
 .nc-unit { font-size: 22rpx; color: #776C5E; }
+
+/* 🔴 R959：顶栏已有搜索框+「新增」(200rpx)，第三个按钮「批量录入」收窄自适应（原 200rpx 把搜索框压到 ~270rpx） */
+.top-row .top-batch { flex: 0 0 auto; padding: 0 20rpx; font-size: 28rpx; }

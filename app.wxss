@@ -227,6 +227,8 @@ input, textarea { min-height: 88rpx; line-height: 1.5; }
  * ============================================================ */
 .ops-mini { display: flex; align-items: center; gap: 12rpx; margin-top: 12rpx; padding-top: 12rpx; border-top: 1rpx solid #F0E9DC; }
 .ops-btn { flex: 1; min-height: 88rpx; font-size: 28rpx; padding: 0 12rpx; }
+/* 🔴 R959：只读卡 ops 行只剩「查看版本」一个按钮时不再 flex:1（否则被拉成 2/3 行宽）；收窄成自适应 */
+.ops-btn-auto { flex: 0 0 auto; }
 /* 虚拟原料没有可见按钮 ⇒ 用占位把「⋯」推到最右，与其它卡对齐（否则 ⋯ 会飘到左边） */
 .ops-spacer { flex: 1; }
 /* 「⋯」做成**看得见的按钮**（圆角浅底 + 边框），不再是裸的三个点 —— 裸点会被当成省略号装饰 */

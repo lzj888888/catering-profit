@@ -143,8 +143,9 @@
          ⚠️ 三个控件**同一行**（R191 反馈"每个按钮占一行"的根因是块级堆叠，不是按钮本身）。
          ⚠️ 尺寸一律 ≥88rpx（触控硬红线，绝不缩）。 -->
     <view class="ops-mini" wx:if="{{!selectMode}}">
-      <button class="btn-small ghost ops-btn" catchtap="goVersion" data-code="{{item.card_code}}">{{t.viewVersion}}</button>
-      <button class="btn-small ghost ops-btn" wx:if="{{!item.read_only}}" catchtap="onSync" data-code="{{item.card_code}}">{{t.syncShort}}</button>
+      <button class="btn-small ghost {{item.read_only ? 'ops-btn-auto' : 'ops-btn'}}" catchtap="goVersion" data-code="{{item.card_code}}">{{t.viewVersion}}</button>
+      <!-- 🔴 R959：旧价/成本待同步时「同步最新价」是待办动作 ⇒ 提为主色（primary），其余保持描边 -->
+      <button class="btn-small {{item.price_stale || item.combo_stale ? 'primary' : 'ghost'}} ops-btn" wx:if="{{!item.read_only}}" catchtap="onSync" data-code="{{item.card_code}}">{{t.syncShort}}</button>
       <view class="more round" catchtap="onMore" data-code="{{item.card_code}}">⋯</view>
     </view>
   </view>
