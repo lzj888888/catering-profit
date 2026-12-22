@@ -247,7 +247,7 @@
     && /name: '摊销来源'/.test(fnCode) && /name: '口径说明'/.test(fnCode));
   check('E4 利润表带「说明」列（每个数都写清怎么来的）', /说明（这个数怎么来的）/.test(fnCode));
   check('E5 摊销来源读的是 shop_amortize 台账（来源是台账，不是拍脑袋）',
-    /da\.list\('shop_amortize'/.test(fnCode));
+    /da\.list(?:All)?\('shop_amortize'/.test(fnCode));
   // E5-②：光「读了台账」不够 —— 还得**真的传进纯函数**（写成 assets: [] 照样不红，表就整段空了）
   check('E5-② main 把台账读出的行真的传进纯函数（传空数组 ⇒ 摊销来源表整段消失）',
     /assets: \(aRes && aRes\.data\) \|\| \[\]/.test(fnCode));

@@ -101,20 +101,22 @@ exports.main = async (event) => {
   const v = validateInput(event);
   if (v.error) return fail(v.error, v.msg);
 
-  // ===== 2.5 写限流（R213）=====
-  //   本函数所有分支皆写库（只 INSERT 新版本 / 软删 / 模式 B 虚拟原料落库）⇒ 无条件计入写限额。
-  //   位置说明：放在「通过鉴权 + 通过校验」之后 —— 非法请求由鉴权/校验当场拒绝，不占用限额；
-  //   能走到这里的请求都是会真正落库的，正是限流要保护的对象。
-  const rl = await rateLimitCheck(userId);
-  if (rl.limited) return fail(rl.code);
-
   // ===== 3. 幂等预检 =====
+  // 🔴 2026-12-22 审计修复（P2）：幂等预检**前移到限流之前** —— 重放请求命中即返回首次结果，
+  //   不消耗写额度（旧顺序下网络重试/双击会被限流误伤，正当用户撞 RATE_LIMITED）。
   const da = makeAdapter(db);
   const clientRequestId = v.input.client_request_id;
   if (clientRequestId) {
     const prior = await common.idempotency.findPriorResult(db, shopId, clientRequestId);
-    if (prior) return ok(prior); // 重复调用：直接返回首次结果，不重复落库
+    if (prior) return ok(prior); // 重复调用：直接返回首次结果，不重复落库、不计费
   }
+
+  // ===== 2.5 写限流（R213）=====
+  //   本函数所有分支皆写库（只 INSERT 新版本 / 软删 / 模式 B 虚拟原料落库）⇒ 无条件计入写限额。
+  //   位置说明：放在「通过鉴权 + 通过校验 + 幂等预检」之后 —— 非法请求与重放当场返回，不占用限额；
+  //   能走到这里的请求都是会真正落库的，正是限流要保护的对象。
+  const rl = await rateLimitCheck(userId);
+  if (rl.limited) return fail(rl.code);
 
   // ===== 3.5. M3.7（批次 P0）软删分支：软删该 card_code 所有版本（is_deleted=true，历史版本不物理删）=====
   if (v.card._delete) {

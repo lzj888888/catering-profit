@@ -53,6 +53,26 @@ const g2inline = (g2wxml.match(/min-height:\s*([0-9]|1[0-9]|2[0-7]|3[0-9]|4[0-9]
 check('G2 wxss 无 <88rpx min-height（20/40 占位除外）', g2bad.length === 0, g2bad.slice(0, 3).join(' | '));
 check('G2 wxml 内联无 <88rpx min-height', g2inline.length === 0, g2inline.join(','));
 
+// 🔴 补 80–87rpx 盲区 + 扫描面扩到 subpkg/：原判据只扫 pages/ 且只匹配到 79rpx，
+//   导致 app.wxss 的 .island-bar（80rpx）等 80–87rpx 热区长期漏检。
+const g2AllFiles = readAll(["pages", "subpkg"], ".wxss").concat([path.join(ROOT, "app.wxss")]);
+const g2BandRe = /min-height:\s*8[0-7](\.[0-9]+)?rpx/;
+const g2BandBad = [];
+for (const f of g2AllFiles) {
+  const lines = fs.readFileSync(f, "utf8").split("\n");
+  lines.forEach((ln, i) => {
+    if (g2BandRe.test(ln)) g2BandBad.push(`${path.relative(ROOT, f).replace(/\\/g, "/")}:${i + 1} ${ln.trim().slice(0, 60)}`);
+  });
+}
+const g2AllWxml = readAll(["pages", "subpkg"], ".wxml").map((f) => fs.readFileSync(f, "utf8")).join("\n");
+const g2BandInline = g2AllWxml.match(/min-height:\s*8[0-7](\.[0-9]+)?rpx/g) || [];
+check('G2 扩面 pages+subpkg wxss 无 80–87rpx min-height（补盲区）', g2BandBad.length === 0, g2BandBad.slice(0, 3).join(' | '));
+check('G2 扩面 pages+subpkg wxml 内联无 80–87rpx min-height', g2BandInline.length === 0, g2BandInline.join(','));
+const subpkgWxssCount = readAll(["subpkg"], ".wxss").length;
+check('G2 自失效：subpkg 扫描面非空且 84rpx 负样本判红、88rpx 判绿',
+  subpkgWxssCount >= 30 && g2BandRe.test('min-height: 84rpx;') && !g2BandRe.test('min-height: 88rpx;'),
+  `subpkg wxss=${subpkgWxssCount}`);
+
 console.log('===== G3 · 数字输入 adjust-position =====');
 const numInputs = (g2wxml.match(/<input[\s\S]*?type="(digit|number)"[\s\S]*?\/>/g) || []);
 const withoutAdj = numInputs.filter((t) => !/adjust-position/.test(t));

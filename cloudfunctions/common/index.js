@@ -16,6 +16,11 @@ module.exports = {
 
   dataAdapter: require('./dataAdapter'),
 
+  // 🔴 2026-12-22 审计 P1 #5：CSV 公式注入防护单源（adminExport 用；exportData 后续可复用）。
+  //   ⚠️ 同 genId 教训：新符号务必在此聚合入口导出，否则云端 `const { csvGuardCell } = common` 会 TypeError。
+  csvGuard: require('./csvGuard'),
+  csvGuardCell: require('./csvGuard').csvGuardCell,
+
   auth: require('./auth'),
   resolveAuth: require('./auth').resolveAuth,
   assertShopOwner: require('./auth').assertShopOwner,

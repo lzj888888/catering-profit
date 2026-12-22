@@ -68,7 +68,7 @@ const mkPage = () => {
   ck('1-⑤ 备注透传', L[0].remark === '扎账后补录', JSON.stringify(L[0].remark));
   ck('1-⑥ 利润变化生成了人话行', L[0].diffs.length === 1 && /真实利润/.test(L[0].diffs[0]), L[0].diffs[0] || '(空)');
   ck('1-⑦ 利润没变的记录不产生 diff 行', L[1].diffs.length === 0, JSON.stringify(L[1].diffs));
-  ck('1-⑧ 时间格式化非空（含 时:分）', /^\d{1,2}-\d{2} \d{2}:\d{2}$/.test(L[0].timeText), L[0].timeText);
+  ck('1-⑧ 时间格式化非空（含 时:分）', /^\d{4}-\d{1,2}-\d{2} \d{2}:\d{2}$/.test(L[0].timeText), L[0].timeText);
   ck('1-⑨ 成功态 loadError=false', p.data.loadError === false && p.data.loading === false,
     'loadError=' + p.data.loadError + ' loading=' + p.data.loading);
 

@@ -38,7 +38,8 @@ exports.main = async (event) => {
 
   // ===== 3. 读该店活跃摊销资产台账（DataAdapter 统一注入 is_deleted=false，软删资产天然被排除，业务层不关心）=====
   const da = makeAdapter(db);
-  const readRes = await da.list('shop_amortize', { shop_id: shopId });
+  // 🔴 审计#8：摊销台账改用 listAll 分页取全（原 list 单页 1000 硬上限 ⇒ 超量行静默不摊）。
+  const readRes = await da.listAll('shop_amortize', { shop_id: shopId });
   const assets = (readRes && readRes.data || []).map(docToAsset);
 
   // ===== 4. Service 纯计算（多资产独立尾差倒挤）=====
@@ -50,6 +51,8 @@ exports.main = async (event) => {
     month: v.month,
     client_request_id: v.input.client_request_id || '',
     ...result,
+    // 审计#8：台账取全触护栏时的可见降级
+    truncated: !!(readRes && readRes.truncated),
   });
 };
 

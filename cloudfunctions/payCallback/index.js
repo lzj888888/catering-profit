@@ -52,6 +52,20 @@ exports.main = async (event) => {
   const body = v.raw.body || {};
   const da = makeAdapter(db);
 
+  // 🔴 2026-12-22 审计修复（P1 #4）：权益主体必须是 shop_id（与 xpayNotify 已修口径一致）。
+  //   旧实现只写 user_id ⇒ 按店判定（loadExpireAt(shop_id)）查不到 ⇒ 付费用户仍被判免费。
+  //   解析：先查该账号名下活跃店 → 取 shop_id；查不到回落 common.defaultShopId(userId)；
+  //   两者都为空 ⇒ fail-closed（抛错，走 PAY_CALLBACK_ERROR，不误发放）。
+  let cachedShopId = '';
+  const shopKeyOf = async (userId) => {
+    if (!userId) return '';
+    if (cachedShopId) return cachedShopId;
+    const sr = await db.collection('shop').where({ user_id: userId, is_deleted: false }).limit(1).get();
+    const s0 = sr && sr.data && sr.data[0];
+    cachedShopId = s0 ? (s0.shop_id || s0.id || s0._id || '') : common.defaultShopId(userId);
+    return cachedShopId;
+  };
+
   try {
     const result = await handleCallback({
       transactionId: body.transaction_id,
@@ -66,27 +80,49 @@ exports.main = async (event) => {
         return (r && r.data && r.data[0]) || null;
       },
       insertFlow: async (flow) => {
-        await da.insert('shop_payment_flow', flow);
+        // 流水也带 shop_id，与 xpayNotify/后台录单同口径（按店对账/退款重算都靠它）
+        const sid = await shopKeyOf(flow.user_id);
+        await da.insert('shop_payment_flow', Object.assign({}, flow, { shop_id: sid || '' }));
       },
       resolveUser: async (openid) => {
         const r = await db.collection('user').where({ openid, is_deleted: false }).limit(1).get();
         return (r && r.data && r.data[0]) ? r.data[0].user_id : null;
       },
       readEntitlement: async (userId) => {
-        const r = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
-        return (r && r.data && r.data[0]) || null;
+        const sid = await shopKeyOf(userId);
+        // 先按 shop_id 读（主口径），回落旧行 user_id（兼容升级前数据）
+        const r = await db.collection('shop_entitlement').where({ shop_id: sid }).limit(1).get();
+        const hit = r && r.data && r.data[0];
+        if (hit) return hit;
+        const legacy = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
+        return (legacy && legacy.data && legacy.data[0]) || null;
       },
       updateExpire: async (userId, newExpireAt, source) => {
-        // shop_entitlement 无 is_deleted 字段，直接 upsert
-        const existRes = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
-        const exist = existRes && existRes.data && existRes.data[0];
+        // 🔴 按店 upsert：shop_id 必须有值，否则 fail-closed（绝不退回只写 user_id 的旧口径）
+        const sid = await shopKeyOf(userId);
+        if (!sid) {
+          const e = new Error('无法定位权益所属店铺（openid 未关联店铺），拒绝发放');
+          e.code = 'USER_NOT_FOUND';
+          throw e;
+        }
+        // shop_entitlement 无 is_deleted 字段，直接 upsert（主键 shop_id）
+        const existRes = await db.collection('shop_entitlement').where({ shop_id: sid }).limit(1).get();
+        let exist = existRes && existRes.data && existRes.data[0];
+        if (!exist) {
+          // 兼容升级前只有 user_id 的旧行：补写 shop_id，避免同店出现两行
+          const legacy = await db.collection('shop_entitlement').where({ user_id: userId }).limit(1).get();
+          exist = (legacy && legacy.data && legacy.data[0]) || null;
+        }
         if (exist) {
           await db.collection('shop_entitlement').doc(exist._id).update({
-            data: { expire_at: newExpireAt, source, updated_at: nowUtc() },
+            data: { expire_at: newExpireAt, source, shop_id: sid, user_id: userId, updated_at: nowUtc() },
           });
         } else {
           await db.collection('shop_entitlement').add({
-            data: { user_id: userId, expire_at: newExpireAt, source, updated_at: nowUtc() },
+            data: {
+              shop_id: sid, user_id: userId, entitlement_id: common.defaultEntitlementId(sid),
+              expire_at: newExpireAt, source, updated_at: nowUtc(),
+            },
           });
         }
       },

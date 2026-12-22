@@ -52,7 +52,7 @@ ok('A-① M3 上**没有**「销量表导入」入口卡（导入是动作，不
 // 反恒真：给一个把导入卡加回去的影子样本，同一判据必须给 true（即 A-① 会判红）
 ok('A-①b 反恒真：影子样本里把导入卡加回去，A-① 必须判红',
   importCardIn(HUBW.replace(
-    '<view class="hub-grid">',
+    '<view class="hub-grid',
     '<view class="hub-grid"><view class="hub-card" bindtap="goImport"></view>'
   )) === true, '影子样本已证伪');
 

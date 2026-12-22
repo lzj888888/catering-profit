@@ -12,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { validateInput } = require('./validate');
+const SV = require('./service');
 const { ERROR_CODES } = require('./common');
 
 let pass = 0, failN = 0;
@@ -80,5 +81,75 @@ check('新增分支：服务端 genId 生成 asset_id（不信任前端 id）', 
 check('金额落库字段名 = value_fen（与 validate 输出一致，防字段漂移）', body.includes('value_fen: a.value_fen'));
 check('当月摊销不在此算（口径：由 getAmortSchedule / saveLedger 引擎算）', !/amortizeTotalForMonth|calcAmortize/.test(body));
 
-console.log(`\n==== saveAsset 自测结果：${pass} 通过 / ${failN} 失败 ====`);
-process.exit(failN === 0 ? 0 : 1);
+console.log('\n===== 审计#2/#7/#8：报废可过 / 类别保留 / 月份留痕 =====');
+// 审计#2：报废 = 只加 terminate_month、金额字段照旧 ⇒ 判「termination-only」，不套归档锁
+const existA = { mode: 'amort', start_month: '2026-01', value_fen: 12000000, total_months: 36, terminate_month: '', asset_kind: 'renovation' };
+const termPayload = { mode: 'amort', start_month: '2026-01', value_fen: 12000000, total_months: 36, terminate_month: '2026-09' };
+check('审计#2 只加终止月 ⇒ 判报废（可过归档锁、只写终止标记）', SV.isTerminationOnly(existA, termPayload) === true);
+check('审计#2 报废 payload 不带 asset_kind 也照判报废（前端 amortize.js 的实际形态）', SV.isTerminationOnly(existA, { ...termPayload, asset_kind: undefined }) === true);
+const editPayload = { ...termPayload, value_fen: 13000000 };
+check('审计#2 借报废改金额 ⇒ 判普通编辑（仍上归档锁）', SV.isTerminationOnly(existA, editPayload) === false);
+check('审计#2 改起摊月 ⇒ 判普通编辑（fail-closed）', SV.isTerminationOnly(existA, { ...termPayload, start_month: '2025-12' }) === false);
+check('审计#2 改期数 ⇒ 判普通编辑', SV.isTerminationOnly(existA, { ...termPayload, total_months: 24 }) === false);
+check('审计#2 改处置模式 ⇒ 判普通编辑', SV.isTerminationOnly(existA, { ...termPayload, mode: 'lump' }) === false);
+check('审计#2 不设终止月 ⇒ 判普通编辑', SV.isTerminationOnly(existA, { ...termPayload, terminate_month: '' }) === false);
+check('审计#2 缺 exist ⇒ 判普通编辑', SV.isTerminationOnly(null, termPayload) === false);
+// 源码形状守卫（报废跳过锁、只写终止标记删除金额字段、asset_kind 保留、out 带 start_month）
+const idxSrc = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+check('审计#2 编辑分支用 isTerminationOnly 决定是否上锁', /const isTerm = S\.isTerminationOnly\(exist, a\)/.test(idxSrc));
+check('审计#2 报废跳过归档锁（isTerm ? null : applyLockPlan）', /isTerm \? null : await applyLockPlan/.test(idxSrc));
+check('审计#2 报废只写终止标记（patch 删金额字段）', /delete patch\.value_fen; delete patch\.start_month;/.test(idxSrc));
+check('审计#7 编辑时 asset_kind 为空保留原值（不无条件覆盖成空串）', /patch\.asset_kind = a\.asset_kind \|\| exist\.asset_kind \|\| '';/.test(idxSrc));
+check('审计#8 SAVE_ASSET 三分支 out 都带 start_month（本月变更可查）',
+  (idxSrc.match(/start_month: (a|exist)\.start_month, client_request_id/g) || []).length >= 3,
+  'out 三处带 start_month');
+
+// 端到端：真跑 saveAsset.main（桩 db + 桩鉴权），验证「报废可过、普通编辑仍拦」。
+(async () => {
+  const Mod = require('module');
+  const orig = Mod._load;
+  const ASSET = { _id: 'amort_x', asset_id: 'amort_x', shop_id: 's1', mode: 'amort', name: '旧空调',
+    value_fen: 12000000, start_month: '2026-01', total_months: 36, terminate_month: '', asset_kind: 'renovation', is_deleted: false };
+  const MONTHS = [{ shop_id: 's1', month: '2026-09', is_archive: true, is_deleted: false }]; // 09 月已扎账
+  const eq = (r, c) => Object.keys(c || {}).every((k) => r[k] === c[k]);
+  const fakeDb = {
+    collection(name) {
+      return {
+        doc(id) {
+          return {
+            get: async () => ({ data: name === 'shop_amortize' && id === 'amort_x' ? ASSET : null }),
+            update: async ({ data }) => { if (name === 'shop_amortize') Object.assign(ASSET, data); return {}; },
+          };
+        },
+        where(c) { return { limit(n) { return { get: async () => ({ data: (name === 'shop_monthly_account' ? MONTHS : []).filter((r) => eq(r, c)).slice(0, n) }) }; } }; },
+        add: async () => ({}),
+      };
+    },
+  };
+  Mod._load = function (q) {
+    if (q === 'wx-server-sdk') return { DYNAMIC_CURRENT_ENV: 'stub', init() {}, database() { return fakeDb; }, getWXContext() { return { OPENID: 'u' }; } };
+    return orig.apply(this, arguments);
+  };
+  const common = require('./common');
+  common.resolveAuth = async () => ({ user: { id: 'u' } });
+  common.assertShopOwner = async () => ({ error: null });
+  common.dataAdapter.makeAdapter = () => ({
+    get: async (coll, id) => (coll === 'shop_amortize' && id === 'amort_x' ? ASSET : null),
+    list: async (coll, w) => ({ data: (coll === 'shop_monthly_account' ? MONTHS : []).filter((r) => eq(r, w)) }),
+    insert: async () => ({}),
+  });
+  const idx = require('./index');
+  const base = { asset_id: 'amort_x', name: '旧空调', value_fen: 12000000, start_month: '2026-01', total_months: 36 };
+  // 报废：扎账月 09 标记终止，金额字段照旧 ⇒ 应放行（不返回 ARCHIVED_LOCKED）
+  const termRes = await idx.main({ shop_id: 's1', asset: { ...base, terminate_month: '2026-09' } });
+  check('审计#2 端到端：已扎账月报废可过（不返回 ARCHIVED_LOCKED）', !(termRes && termRes.code === 'ARCHIVED_LOCKED'), `code=${termRes && termRes.code}`);
+  check('审计#2 端到端：报废后 terminate_month 落库', ASSET.terminate_month === '2026-09', `=${ASSET.terminate_month}`);
+  check('审计#7 端到端：报废未带 asset_kind ⇒ 原类别保留', ASSET.asset_kind === 'renovation', `=${ASSET.asset_kind}`);
+  // 普通编辑：改金额 ⇒ 09 已扎账 ⇒ 应被 ARCHIVED_LOCKED 拦
+  const editRes = await idx.main({ shop_id: 's1', asset: { ...base, value_fen: 9999999, terminate_month: '2026-09' } });
+  check('审计#2 端到端：普通编辑（改金额）仍被归档锁拦', editRes && editRes.code === 'ARCHIVED_LOCKED', `code=${editRes && editRes.code}`);
+  Mod._load = orig;
+
+  console.log(`\n==== saveAsset 自测结果：${pass} 通过 / ${failN} 失败 ====`);
+  process.exit(failN === 0 ? 0 : 1);
+})();

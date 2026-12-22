@@ -22,6 +22,8 @@ const shareCard = require('../../../utils/shareCard.js');
 const islandBack = require('../../../utils/islandBack.js');
 // 🔴 R550：产品级开关单源（见 utils/featureFlags.js）。PROMO_ENABLED=false ⇒ 沙盘「做活动会怎样」整卡隐藏。
 const { PROMO_ENABLED } = require('../../../utils/featureFlags.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 // 🔴 R550：矩阵种子的 key / 字段映射单源（utils/matrixSeed.js）—— 首页写、矩阵页读，绝不各写一份。
 const matrixSeed = require('../../../utils/matrixSeed.js');
 
@@ -501,6 +503,8 @@ Page({
       tgtRevNeedTarget: M.tgtRevNeedTarget,
       hintFoldShow: TERMS.ledger.hintFoldShow,
       hintFoldHide: TERMS.ledger.hintFoldHide,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     // 选择器
     cityIdx: 1, bizIdx: 4,          // 🔴 round278：默认「二三线 / 其他·通用餐饮」—— 与预设兜底「都不是（按通用经验估算）」显示对齐（round277 真机暴露的静默错配 B）
@@ -557,9 +561,11 @@ Page({
     bands: [],            // 行业参考区间预览（round113 · 来自云端 bands_preview）
     marginBand: '',       // 本业态毛利率参考带（同上，取 grossMargin 那一项）
     indTab: 'break',
-    calcError: '',
-    loading: true,
-    dirty: false,
+      calcError: '',
+      loading: true,
+      // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+      truncated: false,
+      dirty: false,
     // R193：是否从本地草稿恢复（决定顶部那行提示与「清空重填」按钮是否出现）
     draftRestored: false,
     // M2v1.1（选址反推 · 第一期）
@@ -763,6 +769,8 @@ Page({
     try {
       const month = ui.prevMonth(ui.nowMonth());
       const d = await api.call('getLedger', { month });
+      // 🔴 R299：上月基准账取全触护栏 ⇒ 预填可能不全，先把事实透传到页面
+      this.setData({ truncated: this.data.truncated || dh.isTruncated(d) });
       // 🔴 `account_id` 非空才说明这个月真建了档 —— getLedger 对没建档的月**返回一份默认空账**，
       //   只判对象存在会被它骗过（R298 同族：判据写成"有返回值"就等于恒真）。
       if (!d || !d.account_id) return null;

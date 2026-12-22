@@ -17,6 +17,8 @@ const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 //   「12,000」fail-soft 返回 0（被 check_money_precision 钉住不能改）⇒ 读不成的金额被静默按 0 算，
 //   资产值进台账 ⇒ 一次性/摊销金额全错、零报错。故保存前单独拦一遍（不改 yuanToFen，不静默清洗）。
 const AmountInput = require('../../../utils/amountInput.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 
 const T = TERMS.amortizePage;
 
@@ -64,6 +66,8 @@ Page({
       //   它是「行内提示折叠」这一通用模式的引导语，被多页复用 ⇒ 放 ledger 作单源。
       hintFoldShow: TERMS.ledger.hintFoldShow,
       hintFoldHide: TERMS.ledger.hintFoldHide,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     kind: 'lump',        // 'lump'（一次算清）| 'amort'（分期摊销）
     month: '',
@@ -86,6 +90,8 @@ Page({
     // R234/J4：行内长提示折叠（本页仅 1 处，默认收起）。与月录入页 / M2 选址页**同一实现**。
     hintFold: {},
     badAmountCount: 0, // #549：金额读不成数字（>0 时横幅提示 + 保存硬拦）
+    // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
   },
 
   // R234/J4：行内提示折叠开关（仓内统一形态 —— 月录入页 / M2 选址页 / 本页同一实现）。
@@ -126,7 +132,8 @@ Page({
     try {
       await api.ensureShop();
       const d = await api.call('getAmortSchedule', { month: this.data.month });
-      const init = { loading: false, readOnly: !!d.is_archive };
+      // 🔴 R299：摊销台账取全触护栏 ⇒ 预填对象可能不全，先把事实透传到页面
+      const init = { loading: false, readOnly: !!d.is_archive, truncated: dh.isTruncated(d) };
       const rows = (d.assets || []).filter((a) => a.asset_id);
 
       if (this.data.mode === 'edit') {
@@ -149,6 +156,14 @@ Page({
             // R653：类别回填。老数据没有该字段 ⇒ 空字符串（页面显示「未分类」）
             init.assetKind = a.asset_kind || '';
             init.kindIdx = (this.data.assetKinds || []).findIndex((k) => k.key === (a.asset_kind || ''));
+            // 🔴 老数据若存了已下线的类别 key，findIndex 会得 -1 ⇒ picker 显示错位/取 assetKinds[-1] 报错；
+            //   一律归到「其他」并同步 key，保证 picker 显示与落库值一致。
+            if (init.assetKind && init.kindIdx < 0) {
+              const kinds = this.data.assetKinds || [];
+              const otherIdx = kinds.findIndex((k) => k.key === 'other');
+              init.kindIdx = otherIdx >= 0 ? otherIdx : Math.max(0, kinds.length - 1);
+              init.assetKind = (kinds[init.kindIdx] && kinds[init.kindIdx].key) || '';
+            }
           }
         }
       } else if (this.data.mode === 'append') {

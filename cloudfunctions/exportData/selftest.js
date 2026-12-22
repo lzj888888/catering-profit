@@ -66,5 +66,35 @@ const jsonRows = rows.map((b) => Object.fromEntries(jsonKeys.map((k, i) => [k, b
 check('JSON 唯一键名 + 值完整', jsonRows[0].income_amount_fen === 50000 && jsonRows[0].total_factor_real_profit_fen === 347667);
 check('JSON 键不重复（无覆盖）', Object.keys(jsonRows[0]).length === 6);
 
+console.log('===== 审计#4/#6：摊销台账 listAll / 处置损失防呆 =====');
+const idxSrc = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+check('审计#4 exportData m1_report 摊销台账取数走 listAll', /da\.listAll\('shop_amortize'/.test(idxSrc));
+check('审计#4 exportData 透传 truncated（可见降级）', /truncated:\s*amortTruncated/.test(idxSrc));
+check('审计#6 exportData _disposalLossForMonth 含 terminate<start 防呆', /if \(term < start\) continue;/.test(idxSrc));
+// 行为面：经 buildMonthlySheets 真跑，脏行（terminate<start）不得产生 > 原值的处置损失。
+// 桩 wx-server-sdk 后 require index.js（同其它 selftest 的做法）。
+const Module = require('module');
+const origLoad = Module._load;
+Module._load = function (q) {
+  if (q === 'wx-server-sdk') return { DYNAMIC_CURRENT_ENV: 'stub', init() {}, database() { return {}; }, getWXContext() { return { OPENID: 'u' }; } };
+  return origLoad.apply(this, arguments);
+};
+const { buildMonthlySheets } = require('./index');
+Module._load = origLoad;
+const cleanAssets = [{ asset_id: 'ok', mode: 'amort', value_fen: 1200000, total_value: 1200000,
+  start_month: '2026-01', total_months: 36, terminate_month: '' }];
+const dirtyAssets = [{ asset_id: 'd', mode: 'amort', value_fen: 1200000, total_value: 1200000,
+  start_month: '2026-08', total_months: 36, terminate_month: '2026-01' }];
+const mkRow = () => ({ is_archive: false, income_items: [], expense_items: [], direct_consume_fen: 0, switch_used: {} });
+const amortOf = (assets) => {
+  const s = buildMonthlySheets({ month: '2026-01', shopName: 't', stamp: 0, row: mkRow(), assets });
+  // 表1 利润表「减：当月摊销」那一行的金额（分）
+  const rows = s[0].rows;
+  const hit = rows.find((r) => Array.isArray(r) && r.some((c) => typeof c === 'string' && c.indexOf('摊销') >= 0));
+  return hit ? Math.max(...hit.filter((c) => typeof c === 'number')) : null;
+};
+check('审计#6 脏行（terminate<start）处置损失=0，导出摊销额与干净资产同口径',
+  amortOf(dirtyAssets) === amortOf(cleanAssets), `脏=${amortOf(dirtyAssets)} 净=${amortOf(cleanAssets)}`);
+
 console.log(`\n==== exportData 批次 7 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

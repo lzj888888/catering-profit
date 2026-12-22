@@ -58,7 +58,23 @@ function decideArchiveLock(existMode, existStart, nextMode, nextStart) {
   return { lumpMonths, amortStart };
 }
 
-module.exports = { decideArchiveLock, findLockedMonth, isLump, normMonth, LUMP };
+// 🔴 审计#2：识别「提前报废」—— 只加 terminate_month、金额/起摊月/月数/模式全部照旧。
+//   报废 = 保留痕迹地标记终止，不改写任何已算过的月 ⇒ 不该被「编辑/删除」那把区间归档锁拦死。
+//   但只要金额类字段有一个被改（借报废之名改历史金额），就**不是**报废 ⇒ 照旧上锁拦截。
+//   ⚠️ fail-closed：任何字段缺失/类型不符 ⇒ 返回 false（走普通编辑 + 归档锁）。
+function isTerminationOnly(exist, next) {
+  if (!exist || !next) return false;
+  const term = normMonth(next.terminate_month);
+  if (!term) return false;                                   // 没设终止月 ⇒ 普通编辑
+  const numEq = (a, b) => (a === b || (a != null && b != null && Number(a) === Number(b)));
+  if (!numEq(next.value_fen, exist.value_fen)) return false; // 改金额 ⇒ 拦
+  if (normMonth(next.start_month) !== normMonth(exist.start_month)) return false; // 改起摊月 ⇒ 拦
+  if (!numEq(next.total_months, exist.total_months)) return false;               // 改期数 ⇒ 拦
+  if ((next.mode || 'amort') !== (exist.mode || 'amort')) return false;          // 处置方式 ⇒ 拦
+  return true;
+}
+
+module.exports = { decideArchiveLock, findLockedMonth, isTerminationOnly, isLump, normMonth, LUMP };
 
 /**
  * R842：摊销资产的区间锁判据（纯函数，可测）。

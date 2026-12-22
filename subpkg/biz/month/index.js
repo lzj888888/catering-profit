@@ -14,6 +14,8 @@ const entitle = require('../../../utils/entitlement.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 // R488：利润标签单一来源（禁止在本页另写"看哪个开关"的判断）
 const profitLabel = require('../../../utils/profitLabel.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 const app = getApp();
 
 Page({
@@ -78,6 +80,8 @@ Page({
       // ⚠️ 引导语在 `TERMS.ledger` 组（跨页复用的通用模式引导语）。
       hintFoldShow: TERMS.ledger.hintFoldShow,
       hintFoldHide: TERMS.ledger.hintFoldHide,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     // R234/J4e：行内长提示折叠（本页 1 处，默认收起）。仓内统一实现。
     hintFold: {},
@@ -94,6 +98,8 @@ Page({
     switches: {},
     result: null,
     loading: true,
+    // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
   },
 
   // R234/J4e：行内提示折叠开关（仓内统一形态 —— 多页同一实现，不各写一套）。
@@ -138,7 +144,8 @@ Page({
       await this.loadMonth(cur);
       this.setData({ months, curMonth: cur, monthIndex: Math.max(0, months.indexOf(cur)), loading: false });
     } catch (e) {
-      this.setData({ loading: false });
+      // 取月列表/初始化失败也要显式错误态，不能停在「空月份」让老板以为账没了
+      this.setData({ loading: false, loadError: true, result: null });
       api.toastError(e);
     }
   },
@@ -167,6 +174,8 @@ Page({
         ? TERMS.resultPage.basisStock(fmt(labReal.closingFen)) : '';
       this.setData({
         curMonth: month,
+        // 🔴 R299：摊销台账取全触护栏时的可见降级（不静默当全量计算）
+        truncated: dh.isTruncated(d),
         isArchive: !!d.is_archive,
         archivedAtMs: d.archived_at || 0,
         switches: sw,
@@ -236,6 +245,8 @@ Page({
         if (!r.confirm) return;
         try {
           const res = await api.call('archiveMonth', { month: this.data.curMonth, archive: true });
+          // 🔴 R299：归档清点触护栏 ⇒ stale 可能漏判，可见降级（任一 emitter truncated 都置 true）
+          this.setData({ truncated: this.data.truncated || dh.isTruncated(res) });
           // 🔴 R839：台账改过但本月账没重存 ⇒ 云函数拒绝归档，让老板先重存（否则封进去的是旧数）
           if (res && res.need_resave) {
             wx.showModal({
@@ -302,7 +313,8 @@ Page({
       success: async (r) => {
         if (!r.confirm) return;
         try {
-          await api.call('archiveMonth', { month: m, archive: false });
+          const res = await api.call('archiveMonth', { month: m, archive: false });
+          this.setData({ truncated: this.data.truncated || dh.isTruncated(res) });
           wx.showToast({ title: TERMS.ui.unarchivedDone, icon: 'success' });
           this.loadMonth(m);
         } catch (e) { api.toastError(e); }

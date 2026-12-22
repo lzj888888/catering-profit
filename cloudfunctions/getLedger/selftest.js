@@ -11,7 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { calcMonthlyProfit, resolveArchiveSwitches } = require('./service');
+const { calcMonthlyProfit, resolveArchiveSwitches, disposalLossForMonth } = require('./service');
 const saveLedger = require('../saveLedger/service');
 const { validateInput } = require('./validate');
 const { ERROR_CODES } = require('./common');
@@ -199,6 +199,20 @@ check('R257 快照取自 acct.switch_used（与 saveLedger 落库字段同名同
   /switchUsed:\s*acct && acct\.switch_used/.test(body));
 check('R257 出参带 switch_source（归档月数字为什么没跟开关变，有一条可查线索）',
   /switch_source:\s*sw\.source/.test(body));
+
+console.log('\n===== 审计#4/#6/#8：listAll / 处置损失防呆 / 资产变更进本月记录 =====');
+const dirty = { asset_id: 'd', mode: 'amort', total_value: 1200000, start_month: '2026-08', total_months: 36, terminate_month: '2026-01' };
+check('审计#6 getLedger 处置损失 terminate<start 脏行 = 0', disposalLossForMonth([dirty], '2026-01') === 0);
+check('审计#4 getLedger 台账取数走 listAll', /da\.listAll\('shop_amortize'/.test(body));
+check('审计#4 getLedger 透传 truncated', /truncated:\s*ledgerTruncated/.test(body));
+// 审计#8：changes.js 认得 SAVE_ASSET，且 monthOf 能从 after_data.start_month 取到月份
+const { buildChanges, monthOf, CHANGE_ACTIONS } = require('./changes');
+check('审计#8 SAVE_ASSET 在变更记录动作白名单内', CHANGE_ACTIONS.indexOf('SAVE_ASSET') >= 0);
+const saveAssetAudit = { action: 'SAVE_ASSET', created_at: 1, after_data: { asset_id: 'a1', start_month: '2026-09', name: '装修' } };
+check('审计#8 monthOf 从 after_data.start_month 取到月份（SAVE_ASSET 写入侧已补 start_month）', monthOf(saveAssetAudit) === '2026-09');
+check('审计#8 本月新增资产可查（buildChanges 收进 SAVE_ASSET）', buildChanges([saveAssetAudit], '2026-09').length === 1);
+check('审计#8 软删/编辑同样带 start_month 可查', buildChanges([{ action: 'ASSET_CHANGED', after_data: { start_month: '2026-09', deleted: true } }], '2026-09').length === 1);
+check('审计#8 非本月资产不串月', buildChanges([saveAssetAudit], '2026-10').length === 0);
 
 console.log(`\n==== getLedger 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

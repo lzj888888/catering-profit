@@ -9,6 +9,8 @@ const shopGuard = require('../../utils/shopGuard.js');
 const entitle = require('../../utils/entitlement.js');
 // R488：利润标签单一来源（名随数走）—— 首页/月首页/结果页三处共用，禁止各自再写一份判断
 const profitLabel = require('../../utils/profitLabel.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）—— 摊销台账取全触护栏时利润数可能不全
+const dh = require('../../utils/dataHealth.js');
 
 Page({
   data: {
@@ -37,6 +39,7 @@ Page({
       // R820：取数失败第四态（逐键登记，否则 page-terms 判 WXML 取到空串）
       heroLoadError: TERMS.ui.heroLoadError,
       heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
+      retry: TERMS.pay.retry,
       heroCtaEnter: TERMS.ui.heroCtaEnter,
       heroCtaDetail: TERMS.ui.heroCtaDetail,
       // R679：hero 三列 + 模块卡状态
@@ -46,6 +49,8 @@ Page({
       modHasData: TERMS.ui.modHasData,
       modGoEnter: TERMS.ui.modGoEnter,
       cur: TERMS.ui.currencySymbol,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     shopName: '',
     loading: true,
@@ -63,6 +68,8 @@ Page({
     // 🔴 R820 第四态：取数**失败** ≠ 「没有本月数据」。网络抖动时进入这一态，
     //   只说「暂时没取到」，绝不下「没录账」的结论（那是老板最恐慌的一句话）。
     loadError: false,
+    // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
     // 🔴 三态标志：**未确定 ≠ 无数据**。为 false 时既不显示数字、也不显示「还没有本月数据」，
     //    否则老用户每次进首页都会先闪一帧空态文案再跳成数字（观感像抖屏）。
     profitKnown: false,
@@ -94,9 +101,14 @@ Page({
       if (ctx.no_shop) shopGuard.promptNoShop();
       this.setData({ shopName: ctx.shop_name || '', loading: false });
     } catch (e) {
-      this.setData({ loading: false });
+      // 店铺上下文取数失败同样进错误态（不再只弹一闪而过的 toast），由 wxml 的「重试」出口重拉
+      this.setData({ loading: false, hasProfit: false, profitKnown: false, loadError: true });
       wx.showToast({ title: (e && e.msg) || TERMS.ui.loadFailed, icon: 'none' });
     }
+  },
+
+  onRetryLoad() {
+    this.bootstrap().then(() => this.loadRefProfit());
   },
 
   /**
@@ -119,6 +131,10 @@ Page({
   async loadRefProfit() {
     try {
       const d = await api.call('getLedger', { month: ui.nowMonth() });
+      // 🔴 R299：可见降级 —— 摊销台账取全触护栏时 hero 利润数可能不全，先把事实透传到页面
+      this.setData({ truncated: dh.isTruncated(d) });
+      // 重试成功即清错误态（包括「确实没账本」的分支）——否则错误态会盖住空态
+      if (this.data.loadError) this.setData({ loadError: false });
       // 🔴 R298 判据：有账本记录（account_id 非空）才算"有数据"，否则走空态（绝不显示 ¥0）。
       if (!d || !d.account_id) {
         this.setData({ hasProfit: false, profitKnown: true });

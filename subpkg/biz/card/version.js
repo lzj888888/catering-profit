@@ -6,6 +6,7 @@
 //   旧版本原样保留（只 INSERT 不 UPDATE；最新 = card_code 下 version 最大者，不用 is_latest）。
 const api = require('../../../utils/api.js');
 const ui = require('../../../utils/ui.js');
+const dh = require('../../../utils/dataHealth.js');   // R299：出参 truncated 的唯一消费谓词
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 
 Page({
@@ -30,6 +31,9 @@ Page({
       restoreVersion: TERMS.card.restoreVersion,
       restoreVersionConfirm: TERMS.card.restoreVersionConfirm,
       restoreDone: TERMS.card.restoreDone,
+      // 🔴 P2：只读卡仍可查看历史版本，但恢复按钮禁用（文案取术语单源）
+      readonlyEditBlock: TERMS.card.readonlyEditBlock,
+      dataTruncated: TERMS.ui.dataTruncated,
       snapshotBrand: TERMS.card.snapshotBrand,
       snapshotUnit: TERMS.card.snapshotUnit,
       snapshotPrice: TERMS.card.snapshotPrice,
@@ -48,6 +52,9 @@ Page({
     // 🔴 R408：恢复历史版本 = `saveCostCard` 带 card_code ⇒ **INSERT 新版本**（不是回滚指针）。
     //   双击就会在版本链上多一条与目标版本内容相同的记录，老板看到"版本数比我操作次数多"。
     restoring: false,
+    // 🔴 P2：只读（超额冻结）卡 —— 历史版本照看，恢复入口禁用
+    readOnly: false,
+    truncated: false,   // R299：getCostCard 出参截断时可见降级 + 恢复按钮 fail-closed
     loading: true,
   },
 
@@ -62,7 +69,18 @@ Page({
     try {
       await api.ensureShop();
       ui.setTitle(TERMS.card.versionHistory);
-      const d = await api.call('getCardVersions', { card_code: this.data.card_code });
+      // 🔴 P2：getCardVersions 不含只读标记 ⇒ 并行取 getCostCard（已下发 read_only，判据单源在云端）。
+      //   失败时 fail-closed 吗？此处仅用于禁用「恢复」按钮，取不到时按可恢复走旧逻辑，
+      //   而云端 saveCostCard 仍会硬拒 CARD_READONLY ⇒ 不会产生脏写。
+      const [d, cd] = await Promise.all([
+        api.call('getCardVersions', { card_code: this.data.card_code }),
+        api.call('getCostCard', { card_code: this.data.card_code }).catch(() => ({ list: [] })),
+      ]);
+      // 🔴 R299：getCostCard 可能回 truncated=true（已达读取上限、列表不全）⇒ 可见降级，
+      //   且只读判定改 fail-closed（宁可先不让恢复，也不能因卡没出现在截断列表里误判可编辑）。
+      const truncated = dh.isTruncated(cd);
+      const card = ((cd && cd.list) || []).find((x) => x.card_code === this.data.card_code);
+      const readOnly = truncated || !!(card && card.read_only);
       // ⚠️ 计算下沉：版本差异不在前端算（减法也算金额计算，禁止）。
       //  每版金额均为后端 getCardVersions 返回的分整数，前端仅格式化展示。
       // S0：保留恢复所需原始字段（name/mode/loss/aux/price/category/tags/promo/lines 原始 material_id+net_unit_cost）。
@@ -123,7 +141,7 @@ Page({
           sub_version: l.sub_version != null ? l.sub_version : 0,
         })),
       }));
-      this.setData({ list, loading: false });
+      this.setData({ list, loading: false, readOnly, truncated });
       // M3.19（A3）：成本趋势（数据全来自 list，前端算，不新增调用、不落库）
       const raw = d.list || [];
       const chart = raw.slice().sort((a, b) => (a.version || 0) - (b.version || 0));
@@ -158,6 +176,8 @@ Page({
 
   // S0（任务 2）恢复此版本：二次确认 → 复用 saveCostCard 生成新版本
   onRestore(e) {
+    // 🔴 P2：只读卡的恢复按钮已在 wxml 禁用，这里再拦一道（防动态绑定/直接调用）
+    if (this.data.readOnly) { wx.showToast({ title: TERMS.card.readonlyEditBlock, icon: 'none' }); return; }
     const v = e.currentTarget.dataset.v;
     wx.showModal({
       title: TERMS.card.restoreVersion,
@@ -175,6 +195,7 @@ Page({
     // 🔴 R408 连点保护（必须在第一个 await 之前）：恢复不是"回滚指针"，而是拿旧版本内容
     //   **再存一版新的**（`saveCostCard` 带 card_code）。幂等键拼的是 `Date.now()`，每次点击
     //   都是新键 ⇒ 双击 = 两个内容相同的版本。
+    if (this.data.readOnly) { wx.showToast({ title: TERMS.card.readonlyEditBlock, icon: 'none' }); return; }
     if (this.data.restoring) return;
     // 明细行（R298Y 修复）：三种行分流 —— 子卡行 / 档案行 / 手工行。
     //   🔴 改前只按 `material_id` 二分 ⇒ **套餐子卡行（material_id 为空）落进「手工行」分支**，

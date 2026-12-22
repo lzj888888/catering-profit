@@ -154,13 +154,14 @@
   // ================= A · 结构面 =================
   console.log('\n===== A · 结构面（谁在横条里、谁在宫格里）=====');
   const leadDecl = 'class="hub-grid hub-grid-lead"';
-  const gridDecl = 'class="hub-grid"';
+  // R961: 第二层宫格加了 hub-grid-sec 托板，按语义放宽，不钉 class 字面量
+  const gridDeclRe = /class="hub-grid(?: hub-grid-sec)?"/;
   const nLead = countOf(wxml, leadDecl);
-  const nGrid = countOf(wxml, gridDecl);
+  const nGrid = (wxml.match(gridDeclRe) || []).length;
   check('A-① 第一层容器恰好 1 个带 hub-grid-lead，第二层宫格恰好 1 个不带',
     nLead === 1 && nGrid === 1, 'lead=' + nLead + ' grid=' + nGrid);
   const iLead = wxml.indexOf(leadDecl);
-  const iGrid = wxml.indexOf(gridDecl);
+  const iGrid = wxml.search(gridDeclRe);
   check('A-② lead 容器在宫格**之前**（①② 必须排在最前，位置不变式由 check_hub_guide G4 兜底）',
     iLead >= 0 && iGrid >= 0 && iLead < iGrid, 'lead@' + iLead + ' grid@' + iGrid);
 

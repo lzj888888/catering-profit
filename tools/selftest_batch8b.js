@@ -461,7 +461,7 @@ check('R102-② 未用预设项只读计算：堂食排除在外 + 清单取自 
   /g\.category === 'dine_in' \|\| !items\.length/.test(dinJs)
   && /const items = g\.items \|\| \[\];/.test(dinJs));
 check('R102-③ 提示行两段都有（费用 + 收入非堂食），文案走 terms 单源前缀',
-  (dinWxml.match(/class="hint preset-hint" wx:if="\{\{g\.expanded && g\.unusedText\}\}"/g) || []).length === 2
+  (dinWxml.match(/class="hint preset-hint" wx:if="\{\{(?:!readOnly && )?g\.expanded && g\.unusedText\}\}"/g) || []).length === 2
   && /\{\{t\.presetHintPrefix\}\}\{\{g\.unusedText\}\}/.test(dinWxml));
 check('R102-④ 提示行点击直开预设面板（onOpenPresetPick 三处：两段提示 + 费用添加按钮）',
   (dinWxml.match(/catchtap="onOpenPresetPick"/g) || []).length >= 3);
@@ -476,7 +476,7 @@ check('R102-④ 提示行点击直开预设面板（onOpenPresetPick 三处：�
 // R494c（2026-10-25）：并排按钮各自加了修饰类（subop-btn / subop-del）⇒ 按钮侧锚点同样**只放宽定位**：
 //   `class="btn-small ghost"` → 「class 以 btn-small ghost 开头」。判据内容不变（仍要 data-kind="expense"）。
 //   ⚠️ 别再钉 class 字面量：加一个修饰类就把守卫判红，是「守卫锚点钉字面量」的老毛病（同族病）。
-const r102GoRe = /<view class="group-ops[^"]*"[^>]*>\s*<button class="btn-small ghost[^"]*" data-kind="expense"/;
+const r102GoRe = /<view class="group-ops[^"]*"[^>]*>\s*<button class="btn-small ghost[^"]*"[^>]*data-kind="expense"/;
 const r102GoM = r102GoRe.exec(dinWxml);
 const r102GoIdx = r102GoM ? r102GoM.index : -1;
 const r102Win = r102GoIdx >= 0 ? dinWxml.slice(r102GoIdx, r102GoIdx + 300) : '';

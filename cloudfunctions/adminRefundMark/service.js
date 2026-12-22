@@ -8,25 +8,29 @@ const DAY_MS = 24 * 3600 * 1000;
 /**
  * 🔴 R927j（豆包/功夫复核）：**退款按订单级重算权益**（纯函数）——
  *   叠购后只退其中一笔，不能整条覆盖/直接扣天数，否则会抹掉其他有效订单的权益。
- *   口径：把该店「未退款的有效订单」按 paid_at 升序串起来，逐笔 max(now, 当前到期) + days 累加；
+ *   🔴 2026-12-22 审计修复（P1 #3）：改为**每笔剩余有效订单的绝对到期** `paid_at + days*DAY_MS`，
+ *     取 max —— 绝不再以 now 为基准「重新送整段权益」。
+ *     旧口径逐笔 max(now, 当前到期)+days 会把已消费的时间还给用户：
+ *       例 1/1、1/20 各买 30 天，4/1 退一笔 ⇒ 旧算法从 now=4/1 起算仍送出 30 天（复活付费）；
+ *       新算法对剩余 1/20 那笔取 1/20+30d=2/19（已过期）⇒ newExpireAt 已过期，不再复活。
  *   planDaysOf(planId) 返回该档天数（读不到返回 0 ⇒ 该笔不贡献，不猜）。
- * @param {Array<{plan_id:string, paid_at:number}>} orders
+ * @param {Array<{plan_id:string, paid_at:number}>} orders 剩余有效订单（已排除本单+退款/待支付）
  * @param {function(string):number} planDaysOf
- * @param {number} now 退款时刻（重算基准：已过去的时间不再给）
- * @returns {number} 新的 expire_at 毫秒
+ * @param {number} now 退款时刻（保留参数兼容旧调用；**不参与计算**，避免复活权益）
+ * @returns {number} 新的 expire_at 毫秒（无有效订单 ⇒ 0）
  */
 function recomputeExpireAt(orders, planDaysOf, now) {
-  const base = Number(now) || Date.now();
-  const list = (orders || []).slice().sort((a, b) => (Number(a.paid_at) || 0) - (Number(b.paid_at) || 0));
-  let t = base;
+  let maxExpireAt = 0;
+  const list = (orders || []).slice();
   for (const o of list) {
     const days = Number(planDaysOf ? planDaysOf(o.plan_id) : 0) || 0;
     if (!(days > 0)) continue;
-    const p = Number(o.paid_at) || 0;
-    if (p > t) t = p;
-    t += days * DAY_MS;
+    const paidAt = Number(o.paid_at) || 0;
+    if (!(paidAt > 0)) continue;
+    const absoluteExpireAt = paidAt + days * DAY_MS;
+    if (absoluteExpireAt > maxExpireAt) maxExpireAt = absoluteExpireAt;
   }
-  return t;
+  return maxExpireAt;
 }
 
 /**

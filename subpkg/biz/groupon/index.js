@@ -63,6 +63,11 @@ Page({
       lossHint: G.grouponLossHint,
       dataTruncated: TERMS.ui.dataTruncated,
       amountBadTip: TERMS.ui.amountBadTip,
+      pickEmpty: G.reviewMapNoCard,
+      goCard: G.emptyBtn,
+      heroLoadError: TERMS.ui.heroLoadError,
+      heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
+      retry: TERMS.pay.retry,
       cur: '¥',
       loading: TERMS.ui.loading,
     },
@@ -78,11 +83,15 @@ Page({
     truncated: false,    // R299：成本卡列表可能被服务端截断
     badAmountCount: 0,   // R443：读不成的金额/百分比栏数（>0 ⇒ 不计算）
     loading: true,
+    loadError: false,
   },
 
   onLoad() { this.load(); },
+  onRetryLoad() { this.load(); },
+  goCard() { wx.navigateTo({ url: '/subpkg/biz/card/index' }); },
 
   async load() {
+    this.setData({ loadError: false });
     try {
       await api.ensureShop();
       ui.setTitle(G.grouponTitle);
@@ -110,7 +119,8 @@ Page({
       // 🔴 R299：列表达上限会被服务端截断 ⇒ 候选卡不全 ⇒ 选卡清单静默缺行，必须可见降级。
       this.setData({ dishes, truncated: dh.isTruncated(cd), loading: false });
     } catch (e) {
-      this.setData({ loading: false });
+      // 取数失败 ≠ 没有成本卡：显式错误态 + 重试，别把空卡库当原因
+      this.setData({ loading: false, loadError: true, dishes: [] });
       api.toastError(e);
     }
   },

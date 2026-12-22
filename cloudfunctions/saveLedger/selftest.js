@@ -3,8 +3,10 @@
 //
 // 目的：证明 saveLedger 内嵌的双利润引擎与批次 1 calcMonthlyProfit **同源同值**，
 //       （S1 经营参考 9,160 / S2 全要素 3,476.67），以及 S3 摊销末月尾差倒挤 3,333.45。
-const { calcMonthlyProfit, amortizeTotalForMonth } = require('./service');
+const { calcMonthlyProfit, amortizeTotalForMonth, disposalLossForMonth } = require('./service');
 const { validateInput } = require('./validate');
+const fs = require('fs');
+const path = require('path');
 
 let pass = 0, failN = 0;
 function check(name, cond, detail) {
@@ -113,6 +115,16 @@ check('A1 其他大类汇总 = 300（30000分）', s1Expense.expenseItems[3].amo
 check('A1 🏆 全部费用合计 = 32,840（3284000分）', s1Expense.expenseItems.reduce((s, x) => s + x.amountFen, 0) === 3284000);
 check('A1 营销团购/外卖佣金分列（两个独立细项不合并）', s1Expense.expenseItems[2].subItems.some((x) => x.subItem === '外卖平台佣金') && s1Expense.expenseItems[2].subItems.some((x) => x.subItem === '团购平台佣金'));
 check('A1 🏆 经营参考 = 9,160（收入64,000 − 费用32,840 − 消耗22,000）', calcMonthlyProfit({ incomeItems: s1Expense.incomeItems, expenseItems: s1Expense.expenseItems, directConsumeFen: 22000 * YUAN, amortizeFen: 0, amortizeSwitchOn: false, inventorySwitchOn: false, inventory: {} }).operationRefProfitFen === 916000);
+
+console.log('\n===== 审计#4/#5/#6：listAll / start_month 过滤 / 处置损失防呆 =====');
+const dirty = { asset_id: 'd', mode: 'amort', total_value: 1200000, start_month: '2026-08', total_months: 36, terminate_month: '2026-01' };
+check('审计#6 saveLedger 处置损失 terminate<start 脏行 = 0', disposalLossForMonth([dirty], '2026-01') === 0);
+const idxSrc = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+check('审计#4 saveLedger 台账取数走 listAll', /da\.listAll\('shop_amortize'/.test(idxSrc));
+check('审计#4 saveLedger 透传 truncated', /truncated:\s*ledgerTruncated/.test(idxSrc));
+check('审计#5 ledgerRows 源头过滤 start_month（脏行不参与摊销）', /\.filter\(\(a\) => a && a\.start_month\)\.map/.test(idxSrc));
+const svcSrc = fs.readFileSync(path.join(__dirname, 'service.js'), 'utf8');
+check('审计#6 saveLedger disposalLossForMonth 含 terminate<start 防呆', /if \(term < start\) continue;/.test(svcSrc));
 
 console.log(`\n==== saveLedger 批次 4/8 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

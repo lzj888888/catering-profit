@@ -74,6 +74,25 @@ console.log('===== 回调幂等（transaction_id 全局）=====');
   check('合法（回调报文）', validateInput({ body: { transaction_id: 'x' } }).error === null);
   check('空 event → INVALID_PARAM', validateInput(null).error === 'INVALID_PARAM');
 
+  // ===== 🔴 2026-12-22 审计 P1 #4：权益按店 upsert（不得只写 user_id）=====
+  //   index.js 需 wx-server-sdk，本机不能 require ⇒ 源码结构断言钉死「按店维度 + fail-closed」。
+  console.log('===== 审计#4 · 权益按店 upsert（源码结构）=====');
+  {
+    const fs = require('fs');
+    const path = require('path');
+    const idx = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+    check('审计#4 解析店铺主体（查 owner 或 defaultShopId 兜底）',
+      /shopKeyOf/.test(idx) && /defaultShopId/.test(idx));
+    check('审计#4 readEntitlement 先按 shop_id 读（主口径）',
+      /shop_entitlement'\)\.where\(\{\s*shop_id:\s*sid\s*\}\)/.test(idx));
+    check('审计#4 updateExpire 按 shop_id upsert（含 shop_id 字段）',
+      /where\(\{\s*shop_id:\s*sid\s*\}\)/.test(idx) && /shop_id:\s*sid/.test(idx));
+    check('审计#4 shop_id 解析不到 ⇒ fail-closed（抛错而非退回只写 user_id）',
+      /if\s*\(!sid\)\s*\{[\s\S]{0,200}throw/.test(idx));
+    check('审计#4 流水也带 shop_id（与 xpayNotify 同口径）',
+      /Object\.assign\(\{\},\s*flow,\s*\{\s*shop_id:\s*sid/.test(idx));
+  }
+
   console.log(`\n==== payCallback 批次 5 自测结果：${pass} 通过 / ${failN} 失败 ====`);
   process.exit(failN === 0 ? 0 : 1);
 })();

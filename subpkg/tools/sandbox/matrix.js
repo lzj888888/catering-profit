@@ -18,6 +18,8 @@ const {
   // 🔴 R558：水电费率推导（反算 + 夹带 [2,15]）唯一入口；🔴 R953：半变动预填/面积曲线单源
   energyFeeRate, energyRefOf, energyFixedBaseYuan, ENERGY_VC_PCT } = require('../../../utils/bizPreset.js');
 const { deliver } = require('../../../utils/exportFile.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 // 🔴 R325：开店现金需求（装修/押金/预付/设备/货款）+ 周转金能撑几个月
 const OpenCash = require('../../../utils/openCash.js');
 // 🔴 R595：金额可读性判定（只判定、不改数）—— 与 M1/M3/库存/资产同一套口径
@@ -264,6 +266,8 @@ Page({
       // 🔴 R528：明细表「更多列」开关的文案（默认只显示 6 列，其余 8 列点开才显示）
       moreCols: M.moreCols,
       lessCols: M.lessCols,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     // 🔴 R332 修 bug：原先名字只拼「大类·预设」⇒ 同大类的两个细分（半自助 / 烤肉）**显示成一模一样**，
     //   老板选哪个都看不出区别。现改为「大类 · 细分」；通用兜底不加大类前缀（否则重复成一串）。
@@ -377,6 +381,8 @@ Page({
     // 🔴 R615 审计 P11：`terms.count` 是模板「共 {n} 组组合」，
     //   wxml 直渲会显示花括号占位符。这里存替换后的成品串。
     countText: '',
+    // 🔴 R299：导出出参是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
   },
 
   onLoad(options) {
@@ -1912,6 +1918,8 @@ Page({
         shop_name: '',
         table: { header, rows: body },
       });
+      // 🔴 R299：导出取数触护栏时不能当"全量"投递，先把事实透传到页面
+      this.setData({ truncated: this.data.truncated || dh.isTruncated(d) });
       deliver(d);
     } catch (e) {
       api.toastError(e);

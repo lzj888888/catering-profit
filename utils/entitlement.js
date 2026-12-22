@@ -38,12 +38,15 @@ function isPaid(ent) {
 
 /**
  * 展示用：服务端 UTC 毫秒 → 北京时间 YYYY-MM-DD（前端只负责展示转换，判定仍用服务端值）。
+ * 🔴 2026-12-22 审计修复（P2）：原用 d.getFullYear()/getMonth()/getDate() 取**本地时区**，
+ *   非中国时区（如 TZ=America/New_York）下同一毫秒会显示错日。改为显式 +8h 后用 getUTC* 取年月日，
+ *   不依赖运行环境的本地时区 ⇒ 任何 TZ 下同一毫秒结果一致。
  */
 function beijingDate(utcMs) {
   if (!utcMs) return '';
-  const d = new Date(Number(utcMs));
+  const d = new Date(Number(utcMs) + 8 * 3600 * 1000); // 东八区偏移
   const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
 }
 
 /**

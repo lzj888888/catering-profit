@@ -1,19 +1,9 @@
 // cloudfunctions/adminExport/selftest.js —— 批次 6 · 导出 CSV 自测（字段完整 / 角色控权）
 // 运行： node cloudfunctions/adminExport/selftest.js
 // 覆盖验收 8（导出 CSV 能打开且字段完整）+ §2.9 角色控权。
-const { csvEscape, csvFromRows } = (function () {
-  // 内联复用 index.js 的 CSV 纯函数（单测不引 wx-server-sdk）
-  function csvEscape(v) {
-    const s = String(v == null ? '' : v);
-    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
-    return s;
-  }
-  function csvFromRows(header, rows) {
-    const all = [header].concat(rows);
-    return '\uFEFF' + all.map((r) => r.map(csvEscape).join(',')).join('\r\n');
-  }
-  return { csvEscape, csvFromRows };
-})();
+// 🔴 2026-12-22 审计 P1 #5：改为直接 require service.js 的真实 CSV 函数（纯函数，不引 wx-server-sdk），
+//   这样才能真正测到 csvGuardCell 的公式注入防护（原先内联副本测不到 production 改动）。
+const { csvEscape, csvGuardCell, csvFromRows } = require('./service');
 
 let pass = 0, failN = 0;
 function check(name, cond, detail) {
@@ -27,6 +17,19 @@ check('含逗号 → 引号包裹', csvEscape('a,b') === '"a,b"');
 check('含引号 → 双写引号', csvEscape('he said "hi"') === '"he said ""hi"""');
 check('含换行 → 引号包裹', csvEscape('a\nb') === '"a\nb"');
 check('null/undefined → 空串', csvEscape(null) === '' && csvEscape(undefined) === '');
+
+console.log('===== 🔴 2026-12-22 审计 P1 #5 · CSV 公式注入防护 =====');
+check('csvGuardCell =1+1@SUM → 前缀单引号中和', csvGuardCell('=1+1@SUM') === "'=1+1@SUM");
+check('csvGuardCell =HYPERLINK(..) → 前缀中和', csvGuardCell('=HYPERLINK("x")') === "'=HYPERLINK(\"x\")");
+check('csvGuardCell +cmd/@SUM/TAB/CR 开头均中和',
+  csvGuardCell('+cmd') === "'+cmd" && csvGuardCell('@SUM') === "'@SUM"
+  && csvGuardCell('\tx') === "'\tx" && csvGuardCell('\rx') === "'\rx");
+check('csvGuardCell -19 是纯数字不加前缀（正常负毛利/菜名）', csvGuardCell('-19') === '-19' && csvGuardCell('-1.5') === '-1.5');
+check('csvGuardCell -1+1 非纯数字 ⇒ 加前缀', csvGuardCell('-1+1') === "'-1+1");
+check('csvGuardCell 真数字原样（不经文本通道）', csvGuardCell(2590) === 2590);
+check('csvFromRows 每格先过 guard（含 = 的 plan_name 被中和）',
+  csvFromRows(['plan_name'], [['=1+1@SUM']]).includes("'=1+1@SUM")
+  && !csvFromRows(['plan_name'], [['=1+1@SUM']]).includes(',=1+1@SUM'));
 
 console.log('===== 验收 8 · 订单 CSV 字段完整 =====');
 const header = ['order_no', 'user_id', 'amount_fen', 'plan_id', 'plan_name', 'status', 'channel', 'paid_at', 'created_at'];
@@ -49,9 +52,19 @@ check('op 导出全量 → 拒绝', requireRole('op', ['super']) === 'ADMIN_PERM
 check('op 可导出订单明细(orders)', requireRole('op', ['super', 'op']) === null);
 
 console.log('===== 权益 CSV（全量导出，仅超管）=====');
-const eh = ['user_id', 'expire_at', 'source', 'updated_at'];
-const ecsv = csvFromRows(eh, [['u1', 1727000000000, 'manual', 1726000000000]]);
-check('权益 CSV 4 字段 + BOM', ecsv.split('\r\n')[0].split(',').length === 4 && ecsv.charCodeAt(0) === 0xFEFF);
+// 🔴 2026-12-22 审计 P2：补 shop_id 列（追加末尾，既有 4 列顺序不变）
+const eh = ['user_id', 'expire_at', 'source', 'updated_at', 'shop_id'];
+const ecsv = csvFromRows(eh, [['u1', 1727000000000, 'manual', 1726000000000, 'shop_1']]);
+check('权益 CSV 5 字段（追加 shop_id 末尾）+ BOM',
+  ecsv.split('\r\n')[0].split(',').length === 5 && ecsv.charCodeAt(0) === 0xFEFF
+  && eh[4] === 'shop_id' && ecsv.includes('shop_1'));
+{
+  const fs = require('fs');
+  const path = require('path');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  check('权益导出 header 末列 = shop_id（既有列顺序不变）',
+    /\['user_id',\s*'expire_at',\s*'source',\s*'updated_at',\s*'shop_id'\]/.test(idx));
+}
 
 console.log('');
 console.log('===== R49 · 分页累取到耗尽（fetchAllPages，service.js）=====');

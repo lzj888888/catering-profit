@@ -222,7 +222,7 @@ check('A7 唯一声明处不扩散（其它 .md 同行不得同时自称单源 +
 //   「增量刷缓存」用**后缀清单**选键，而本文件不在清单里 ⇒ 一直读的是 R255 之前的
 //   过期缓存（R250 类型①）。R260 改成**全刷 node 键**后当场暴露。
 //   ⇒ 教训：登记类名单与「接线」是两件事，接线了不等于登记了。
-const RL_MUST = ['saveCostCard', 'syncCostCard', 'saveDishMapping'];   // 必须接线的写入口（含复制/重算；复制走 saveCostCard）
+const RL_MUST = ['saveCostCard', 'syncCostCard', 'saveDishMapping', 'applyRefund'];   // 必须接线的写入口（含复制/重算；复制走 saveCostCard）
 const RL_EXEMPT = [];                               // 有意不接的（如纯计算锚点）在此登记并写理由；当前无
 const CF_MIN = 30;                                  // 扫描面下界（云函数 index.js 数；实测约 42）
 

@@ -337,7 +337,7 @@ input, textarea { min-height: 88rpx; line-height: 1.5; }
    判据单源：utils/islandBack.js::need()；三个落地页接线见 check_island_back.js 守卫。 */
 .island-bar {
   display: flex; align-items: center;
-  min-height: 80rpx; padding: 0 24rpx;
+  min-height: 88rpx; padding: 0 24rpx;
   background: #FFFDF8; border-bottom: 1rpx solid #E8E1D2;
 }
 .island-arrow { font-size: 34rpx; color: #1e3a5f; margin-right: 10rpx; line-height: 1; }

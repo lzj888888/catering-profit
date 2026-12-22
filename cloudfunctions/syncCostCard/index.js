@@ -92,7 +92,11 @@ exports.main = async (event) => {
           cards: (allRes && allRes.data) || [], expireAt: expD, paid: common.isPaid(expD, tDry), now: tDry, freeLimit: Number(limD.cost_card),
         });
       }
-    } catch (e) { accDry = null; }
+    } catch (e) {
+      // 🔴 2026-12-22 审计修复（P1 #6）：读侧 fail-open 会让「只读卡」被当成可同步 ⇒ 与写侧不一致。
+      //   判定失败响亮失败 SYSTEM_ERROR（与 getCostCard / saveCostCard 写侧同口径）。
+      return fail(ERROR_CODES.SYSTEM_ERROR, (e && e.message) || '成本卡只读判定失败');
+    }
 
     const affected = [];
     const skippedReadonly = [];

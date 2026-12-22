@@ -6,6 +6,7 @@ const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
 const { ERROR_CODES, ok, fail } = common;
+const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
 const { writeAudit } = common.audit;
 const { parseBearer, requireAuth } = require('./adminAuth');
@@ -43,8 +44,16 @@ exports.main = async (event) => {
         return (r && r.data && r.data[0]) || null;
       },
       // 🔴 R927j：按订单级重算权益 —— 读该店全部支付流水（排除本单后重算 expire_at）
+      // 🔴 2026-12-22 审计修复（P2）：原 `.limit(200)` 会在 >200 笔时静默截断 ⇒ 少算有效订单、多扣权益。
+      //   改 listAll 分页取尽（单源 dataAdapter，2 万行硬上限）；触上限 truncated=true ⇒ 响亮失败 fail-closed。
       readPaidOrders: async (shopId) => {
-        const r = await db.collection('shop_payment_flow').where({ shop_id: shopId, is_deleted: false }).limit(200).get();
+        const da = makeAdapter(db);
+        const r = await da.listAll('shop_payment_flow', { shop_id: shopId });
+        if (r && r.truncated) {
+          const e = new Error('该店支付流水超过 2 万行安全上限，退款重算中止，请联系客服');
+          e.code = 'HARD_CAP_EXCEEDED';
+          throw e;
+        }
         return (r && r.data) || [];
       },
       readEntitlement: async (key) => {
@@ -119,6 +128,7 @@ exports.main = async (event) => {
     if (e && e.code === 'ADMIN_OP_IDEMPOTENT') return fail(ERROR_CODES.ADMIN_OP_IDEMPOTENT, '重复提交');
     if (e && e.code === 'ORDER_NOT_FOUND') return fail(ERROR_CODES.ORDER_NOT_FOUND, '订单不存在');
     if (e && e.code === 'REFUND_NOT_ALLOWED') return fail(ERROR_CODES.REFUND_NOT_ALLOWED, '订单已退款');
+    if (e && e.code === 'HARD_CAP_EXCEEDED') return fail(ERROR_CODES.HARD_CAP_EXCEEDED, (e && e.message) || '数据超过安全上限');
     return fail(ERROR_CODES.SYSTEM_ERROR, (e && e.message) || '退款失败');
   }
 };

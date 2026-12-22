@@ -99,8 +99,13 @@ exports.main = async (event) => {
   // R740：`amortize_switch` 不再读取 —— 摊销一律按台账计入，开关已退役（R736 已从 UI 删除）。
 
   // ===== 5. 台账：摊销 + 一次性投入（round107：两类都由**服务端**从台账求和，前端不传标量）=====
-  const assetsRes = await da.list('shop_amortize', { shop_id: shopId });
-  const ledgerRows = ((assetsRes && assetsRes.data) || []).map((a) => ({
+  // 🔴 审计#8：摊销台账改用 listAll 分页取全（原 list 单页 1000 硬上限 ⇒ 超过 1000 行静默少算摊销）。
+  //   触护栏时 truncated 透传到出参，显式降级、绝不静默当全量。
+  const assetsRes = await da.listAll('shop_amortize', { shop_id: shopId });
+  const ledgerTruncated = !!(assetsRes && assetsRes.truncated);
+  // 🔴 审计#9：缺 start_month 的脏行不得参与每月摊销（monthIndex(undefined)=NaN ⇒ 每月多扣且永不停）。
+  //   在取数源头就滤掉，下游五个取数点口径自然统一（与 getLedger:153 / exportData:423 一致）。
+  const ledgerRows = ((assetsRes && assetsRes.data) || []).filter((a) => a && a.start_month).map((a) => ({
     asset_id: a.asset_id || a.id, name: a.name || '', start_month: a.start_month,
     total_months: a.total_months, terminate_month: a.terminate_month || '',
     total_value: a.value_fen != null ? a.value_fen : a.total_value,
@@ -113,6 +118,7 @@ exports.main = async (event) => {
   //      没有条件分支，就没有"某条链路忘了判"。
   // 🔴 R744：提前报废处置损失并入「本月计入额」（引擎零改动，利润自动扣）。
   //   只在 terminate_month 当月计一次；闭包 = 历史摊销和 + 处置损失 ≡ 原值。
+  // 🔴 审计#9：缺 start_month 的脏行已在 ledgerRows 源头滤掉；下游 amortizeTotalForMonth 保持无条件取数。
   const disposalLossFen = disposalLossForMonth(ledgerRows.filter((a) => a.mode !== 'lump'), v.month);
   const amortizeFen = amortizeTotalForMonth(ledgerRows.filter((a) => a.mode !== 'lump'), v.month) + disposalLossFen;
   // 一次性投入：只收「计入月份 == 本月」的 mode='lump' 行；与摊销**互不排斥**（round107 去掉互斥）
@@ -248,6 +254,8 @@ exports.main = async (event) => {
     traffic_count: trafficThisMonth,
     old_customer_count: trafficOldCustomer,
     member_sales_fen: memberSalesFen,
+    // 审计#8：摊销台账取全触护栏时的可见降级
+    truncated: ledgerTruncated,
     client_request_id: clientRequestId || '',
   };
 

@@ -66,6 +66,7 @@ Page({
       // R835：错误态文案（复用首页第四态，语义同为「暂时没取到 + 数据还在」）
       heroLoadError: TERMS.ui.heroLoadError,
       heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
+      loadRetry: TERMS.card.loadRetry,
       costDriftUp: TERMS.card.costDriftUp,
       costDriftDown: TERMS.card.costDriftDown,
       // R731：孤岛条文案（判据在 utils/islandBack.js）
@@ -388,6 +389,9 @@ Page({
       api.toastError(e);
     }
   },
+
+  // 🔴 P2：取数失败态的显式重试入口（不必只靠下拉刷新；重试成功会清 loadError）
+  onRetryLoad() { this.load(); },
 
   onKeyword(e) { this.setData({ keyword: e.detail.value }); this.applyFilter(); },
   onMarginFilter(e) {

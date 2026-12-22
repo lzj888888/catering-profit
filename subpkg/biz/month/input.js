@@ -16,6 +16,8 @@ const { completionOf } = require('../../../utils/entryCompletion.js');   // R578
 // 🔴 R896nzz：外卖分项/粘贴/配平已删，这里只剩「已填 N / M 个平台」这句文案模板。
 const { filledLabel } = require('../../../utils/takeaway.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 
 const DRAFT_KEY = 'draft_month_input_';
 // 堂食录入模式（快速 / 分项）**仅存本地**，不动后端契约；换设备或清缓存回默认，默认值由数据推断
@@ -182,6 +184,8 @@ Page({
       expenseItemNotes: TERMS.ledger.expenseItemNotes || {},
       cur: '¥',
       loading: TERMS.ui.loading,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     // 🔴 R903：新手/老手模式已移除（李老师 2026-12-10 第三问）——
     //   现在 7 组全部渲染，非核心组默认折叠由 initGroups 的 expanded:false 表达，
@@ -243,6 +247,14 @@ Page({
     shopRemark: '',
     shopBaseLoaded: false,
     loading: true,
+    // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
+  },
+
+  // 🔴 R299：任一取数出参 truncated 都置 true（只升不降，避免后台摘要刷新把可见降级擦掉）
+  markTruncated(res) {
+    const tr = this.data.truncated || dh.isTruncated(res);
+    if (tr !== this.data.truncated) this.setData({ truncated: tr });
   },
 
   onLoad(q) {
@@ -391,6 +403,7 @@ Page({
     if (!pm) return;
     try {
       const pd = await api.call('getLedger', { month: pm });
+      this.markTruncated(pd);
       const has = (arr) => (arr || []).some((it) => ((it.sub_items || []).length > 0) || !!it.amount_fen);
       this.setData({ prevMonth: pm, prevHasData: has(pd.income_items) || has(pd.expense_items) });
     } catch (e) {
@@ -440,6 +453,7 @@ Page({
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
       const pd = await api.call('getLedger', { month: pm });
+      this.markTruncated(pd);
       let incomeGroups = this.rebuildFromItems(TERMS.ledger.income, pd.income_items, TERMS.ledger.incomeScope);
       let expenseGroups = this.rebuildFromItems(TERMS.ledger.expense, pd.expense_items, TERMS.ledger.expenseScope, TERMS.ledger.expenseItemNotes);
       incomeGroups = this.markRecurringTags(incomeGroups);
@@ -525,11 +539,12 @@ Page({
   },
 
   async load() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, truncated: false });
     try {
       await api.ensureShop();
       ui.setTitle(TERMS.inputPage.title);
       const d = await api.call('getLedger', { month: this.data.month });
+      this.markTruncated(d);
       const sw = d.switches || {};
       const isArchive = !!d.is_archive;
       const archivedAtMs = d.archived_at || 0;
@@ -715,7 +730,18 @@ Page({
   // T4b（round97）：费用段「+ 添加细项」→ 先弹该类**尚未添加**的预设项清单。
   //   ⚠️ 本轮只作用于费用侧（data-kind="expense"）；收入侧仍走 addRow（空白行）—— 范围刻意限定。
   //   ⚠️ 清单**每次打开现算**（= g.items 去掉已有行名），不预存 data ⇒ 不会与 rows 状态不一致。
+  // 已扎账只读态的硬拦：wxml 已隐藏加行入口，这里再守一层（防直接触发/残留面板）。
+  guardReadOnly() {
+    if (!this.data.readOnly) return false;
+    wx.showModal({
+      title: TERMS.inputPage.archiveReadonly,
+      content: TERMS.inputPage.confirmLocked,
+      showCancel: false,
+    });
+    return true;
+  },
   onOpenPresetPick(e) {
+    if (this.guardReadOnly()) return;
     const kind = e.currentTarget.dataset.kind;
     const gi = Number(e.currentTarget.dataset.gidx);
     const key = kind === 'income' ? 'incomeGroups' : 'expenseGroups';
@@ -730,6 +756,7 @@ Page({
   },
   // 选中预设项（name 非空）或末位「自定义」（name 空 ⇒ 空白行，行为与旧 addRow 一致）
   onPickPreset(e) {
+    if (this.guardReadOnly()) return;
     const pp = this.data.presetPick || {};
     const name = e.currentTarget.dataset.name || '';
     this.setData({ 'presetPick.open': false });
@@ -737,6 +764,7 @@ Page({
   },
   // 加一行细项（name 空 = 自定义空白行）；其余与 addRow 完全同构，避免两条装配路径分叉
   addSubRow(kind, gidx, name) {
+    if (this.guardReadOnly()) return;
     const key = kind === 'income' ? 'incomeGroups' : 'expenseGroups';
     const groups = this.data[key].slice();
     const g = Object.assign({}, groups[Number(gidx)]);
@@ -749,6 +777,7 @@ Page({
     if (kind === 'income' && g.category === 'takeaway') this.syncTakeoutSum();
   },
   addRow(e) {
+    if (this.guardReadOnly()) return;
     const { kind, gidx } = e.currentTarget.dataset;
     const key = kind === 'income' ? 'incomeGroups' : 'expenseGroups';
     const groups = this.data[key].slice();
@@ -798,6 +827,7 @@ Page({
   },
   // 真正落数据的删除（确认后才走这里；保留原「至少留一行」护栏）
   doDeleteRow(kind, gidx, ridx) {
+    if (this.guardReadOnly()) return;
     const key = kind === 'income' ? 'incomeGroups' : 'expenseGroups';
     const groups = this.data[key].slice();
     const g = Object.assign({}, groups[Number(gidx)]);
@@ -1185,6 +1215,7 @@ Page({
   async loadAssetCount() {
     try {
       const d = await api.call('getAmortSchedule', { month: this.data.month });
+      this.markTruncated(d);
       const lumps = d.lumps || [];
       const assets = d.assets || [];
       const lumpSum = lumps.reduce((s, x) => s + (x.amount_fen || 0), 0);
@@ -1223,6 +1254,7 @@ Page({
   async refreshCalcSummaries() {
     try {
       const d = await api.call('getLedger', { month: this.data.month });
+      this.markTruncated(d);
       const sw = d.switches || {};
       this.setData({
         inventoryOn: !!sw.inventorySwitchOn,
@@ -1465,6 +1497,7 @@ Page({
       this._carryBusy = true;
       try {
         const d = await api.call('getLedger', { month: prev });
+        this.markTruncated(d);
         // 只带**有金额**的项：上月全空的细项不铺出来（否则本月凭空多出一堆空行）
         const items = (d.expense_items || []).filter((it) => (Number(it && it.amount_fen) || 0) !== 0
           || (it.sub_items || []).some((si) => (Number(si && si.amount_fen) || 0) !== 0));

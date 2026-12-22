@@ -113,7 +113,9 @@ exports.main = async (event) => {
     }
     await db.collection('shop_amortize').doc(exist._id || v.asset.asset_id)
       .update({ data: { is_deleted: true, updated_at: now } });
-    out = { shop_id: shopId, asset_id: v.asset.asset_id, deleted: true, client_request_id: clientRequestId || '' };
+    // 审计#8：SAVE_ASSET 的 after_data 必须带 start_month —— 否则 changes.js::monthOf 取不到月份，
+    //   本月软删在「本月变更记录」里查不到（新增/编辑分支同理在各自 out 里带）。
+    out = { shop_id: shopId, asset_id: v.asset.asset_id, deleted: true, start_month: exist.start_month, client_request_id: clientRequestId || '' };
     chgBefore = { start_month: exist.start_month, name: exist.name, value_fen: exist.value_fen, mode: exist.mode };
     chgAfter = { start_month: exist.start_month, deleted: true };
   } else if (a.asset_id) {
@@ -122,8 +124,12 @@ exports.main = async (event) => {
     if (!exist) return fail(ERROR_CODES.RESOURCE_NOT_FOUND, `资产 ${a.asset_id} 不存在或已软删`);
     // 🔴 R256：编辑同样要过归档锁（此前只有删除过了）。语义 = 改动它覆盖到的每一个月的账 ⇒
     //   两侧起摊月取**更早**的那个（改起摊月向前 / 向后都会动到已算过的月）。锁必须早于写库。
+    // 🔴 审计#2：提前报废（只加 terminate_month、金额字段照旧）**不改写历史金额**，只是标记终止 ⇒
+    //   不能套这把「改历史金额」的区间锁（否则已扎账月报废是死路）。但要 fail-closed：
+    //   金额/起摊月/期数/模式任一被改，就判普通编辑、照旧上锁。
+    const isTerm = S.isTerminationOnly(exist, a);
     const editPlan = S.decideArchiveLock(exist.mode, exist.start_month, a.mode, a.start_month);
-    const editLocked = await applyLockPlan(da, shopId, editPlan, '改它');
+    const editLocked = isTerm ? null : await applyLockPlan(da, shopId, editPlan, '改它');
     if (editLocked) return editLocked;
 
     // H1：分组字段只在「有值」时覆盖（编辑单笔/报废单笔不该把多笔资产拆散）；独立资产保持 '' 不写。
@@ -134,10 +140,17 @@ exports.main = async (event) => {
       updated_at: now, is_deleted: false,
     };
     if (a.group_id) { patch.group_id = a.group_id; patch.batch_seq = a.batch_seq; }
-    // R653：编辑时允许改分类（老板一开始归错类是常事）
-    patch.asset_kind = a.asset_kind || '';
+    // 🔴 审计#7：报废 payload 不带 asset_kind（前端 amortize.js::onTerminate 只传金额/月/终止月），
+    //   无条件写 '' 会把类别清空 ⇒ 传入为空时保留原值；编辑页明确传了新值才覆盖。
+    patch.asset_kind = a.asset_kind || exist.asset_kind || '';
+    // 🔴 审计#2：报废（只标终止）只写终止标记 + 类别保留，绝不覆盖金额/起摊月/期数/模式。
+    //   这样「已摊+处置损失=原值」口径不被破坏（金额字段一动就触发上面的归档锁了）。
+    if (isTerm) {
+      delete patch.name; delete patch.value_fen; delete patch.start_month;
+      delete patch.total_months; delete patch.mode;
+    }
     await db.collection('shop_amortize').doc(exist._id || a.asset_id).update({ data: patch });
-    out = { shop_id: shopId, asset_id: a.asset_id, client_request_id: clientRequestId || '' };
+    out = { shop_id: shopId, asset_id: a.asset_id, start_month: a.start_month, client_request_id: clientRequestId || '' };
     chgBefore = { start_month: exist.start_month, name: exist.name, value_fen: exist.value_fen, total_months: exist.total_months, mode: exist.mode };
     chgAfter = { start_month: a.start_month, name: a.name, value_fen: a.value_fen, total_months: a.total_months, mode: a.mode };
   } else {
@@ -160,7 +173,7 @@ exports.main = async (event) => {
       // round107：处置方式。'amort' = 分期摊销（老行为）；'lump' = 一次算清（只影响 start_month 当月）
       mode: a.mode,
     });
-    out = { shop_id: shopId, asset_id: assetId, client_request_id: clientRequestId || '' };
+    out = { shop_id: shopId, asset_id: assetId, start_month: a.start_month, client_request_id: clientRequestId || '' };
     chgAfter = { start_month: a.start_month, name: a.name, value_fen: a.value_fen, total_months: a.total_months, mode: a.mode };
   }
 

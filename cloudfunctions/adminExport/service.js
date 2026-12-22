@@ -3,6 +3,23 @@
 // R49（健壮性）：全量导出改为**分页累取到耗尽**，杜绝 limit(1000) 静默截断；
 //   循环带安全上限，达到上限**响亮失败**（复用 HARD_CAP_EXCEEDED 语义，不新增错误码）。
 
+// 🔴 2026-12-22 审计 P1 #5：CSV 公式注入防护单源（cloudfunctions/common/csvGuard.js）。
+//   走 `./common`（sync_common 扁平派生副本，云端/本机同路径）；加载失败才内联兜底（与单源逐字一致）。
+let csvGuardCell;
+try {
+  csvGuardCell = require('./common').csvGuardCell;
+} catch (e) {
+  csvGuardCell = (v) => {
+    if (typeof v === 'number') return v;
+    const s = String(v == null ? '' : v);
+    if (!s) return s;
+    const c = s.charAt(0);
+    if (c === '=' || c === '+' || c === '@' || c === '\t' || c === '\r') return "'" + s;
+    if (c === '-' && !/^-\d+(\.\d+)?$/.test(s)) return "'" + s;
+    return s;
+  };
+}
+
 // ===================== CSV 纯函数 =====================
 
 /** CSV 单元格转义：含逗号/引号/换行 → 引号包裹并双写引号。 */
@@ -12,10 +29,11 @@ function csvEscape(v) {
   return s;
 }
 
-/** 行数组 → CSV 文本（统一 \r\n，UTF-8 BOM 便于 Excel 打开中文）。 */
+/** 行数组 → CSV 文本（统一 \r\n，UTF-8 BOM 便于 Excel 打开中文）。
+ *  🔴 每格先过 csvGuardCell 中和公式注入（`=`/`+`/`@`/TAB/CR 开头，`-` 非纯数字），再转义。 */
 function csvFromRows(header, rows) {
   const all = [header].concat(rows);
-  return '\uFEFF' + all.map((r) => r.map(csvEscape).join(',')).join('\r\n');
+  return '\uFEFF' + all.map((r) => r.map((c) => csvEscape(csvGuardCell(c))).join(',')).join('\r\n');
 }
 
 // ===================== R63 · 取数形态守卫（与 adminQueryUser/service.js 同源口径）=====================
@@ -101,4 +119,4 @@ function makePagedQuery(coll) {
   };
 }
 
-module.exports = { csvEscape, csvFromRows, fetchAllPages, makePagedQuery, asRows, invalidShapeError, MAX_EXPORT_PAGES, EXPORT_PAGE_SIZE, EXPORT_ROWS_CAP };
+module.exports = { csvEscape, csvGuardCell, csvFromRows, fetchAllPages, makePagedQuery, asRows, invalidShapeError, MAX_EXPORT_PAGES, EXPORT_PAGE_SIZE, EXPORT_ROWS_CAP };

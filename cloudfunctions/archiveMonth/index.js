@@ -22,6 +22,32 @@ const { validateInput } = require('./validate');
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+// 审计#10：某条台账行是否影响「要归档的那个月」（纯函数，供 selftest 直测）。
+//   分期摊销的影响区间 = [start_month, min(自然到期月, terminate_month)]，两端都含。
+//   · 一次算清（lump）只挂在 start_month 当月；
+//   · 早于本月起摊的还没开始；**自然到期月 < 本月**的已经摊完（含尾差倒挤），改它不影响本月；
+//   · 终止月 < 本月的已经报废并计完处置损失，同样不影响本月。
+//   YYYY-MM 字典序即时间序 ⇒ 纯字符串比较即可，不引入月份算术（与引擎口径一致）。
+function affectsMonth(a, month) {
+  if (!a || a.is_deleted) return false;
+  const sm = String(a.start_month || '');
+  if (!sm) return false;
+  if (a.mode === 'lump') return sm === month;
+  if (sm > month) return false;                                   // 还没起摊
+  // 🔴 审计#10：自然到期月 = start_month + total_months - 1；早于/等于本月则不影响本月。
+  //   原来没有这一步 ⇒ 2026-01 起 3 期（03 到期），归档 05 月仍被判 need_resave（误拦）。
+  const [sy, sm0] = sm.split('-').map(Number);
+  const total = Number(a.total_months) || 0;
+  const idx = sy * 12 + (sm0 - 1) + total - 1;
+  const naturalEnd = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`;
+  if (naturalEnd < month) return false;                           // 已自然到期（本月不再摊）
+  const tm = String(a.terminate_month || '');
+  if (tm && tm < month) return false;                             // 已报废且处置损失已计完
+  return true;
+}
+
+exports.affectsMonth = affectsMonth;
+
 exports.main = async (event) => {
   const ctx = cloud.getWXContext();
 
@@ -72,23 +98,17 @@ exports.main = async (event) => {
   //   `utils/api.js` 会拿 `msgOf(code)` **整条覆盖**后端自定义 msg（见该文件 :58 的注释），
   //   fail 出去的话老板只会看到「填写有误，请检查后重试」，等于没说。走 ok + 明确字段，前端才好说话。
   if (v.archive) {
-    const amRes = await da.list('shop_amortize', { shop_id: shopId });
+    // 🔴 审计#8：摊销台账改用 listAll 取全（原 list 单页 1000 硬上限，超量时 stale 检测静默漏判）。
+    const amRes = await da.listAll('shop_amortize', { shop_id: shopId });
     const amRows = (amRes && amRes.data) || [];
     const acctUpdated = Number(acct.updated_at) || 0;
-    const affectsMonth = (a) => {
-      if (!a || a.is_deleted) return false;
-      const sm = String(a.start_month || '');
-      if (a.mode === 'lump') return sm === v.month;
-      if (!sm || sm > v.month) return false;
-      const tm = String(a.terminate_month || '');
-      if (tm && tm < v.month) return false;
-      return true;
-    };
-    const stale = amRows.filter((a) => affectsMonth(a) && (Number(a.updated_at) || 0) > acctUpdated);
+    const stale = amRows.filter((a) => affectsMonth(a, v.month) && (Number(a.updated_at) || 0) > acctUpdated);
     if (stale.length > 0) {
       return ok({
         shop_id: shopId, month: v.month,
         archived: false, need_resave: true, stale_count: stale.length,
+        // 审计#8：台账取全触护栏 ⇒ 显式降级（stale 可能漏判），不静默放行归档
+        truncated: !!(amRes && amRes.truncated),
         client_request_id: v.input.client_request_id || '',
       });
     }
@@ -96,8 +116,10 @@ exports.main = async (event) => {
 
   // ===== 5. 翻转归档标记（只 UPDATE 归档标记字段）=====
   const docId = acct._id || acct.id;
+  // 🔴 审计#10：取消归档必须清 archived_at —— 原来写 (acct.archived_at || 0) 等于保留旧戳，
+  //   saveLedger 的 7 天宽限补录会把"早就反结账的月"仍当成刚归档 ⇒ 无需确认即可补录。
   await db.collection('shop_monthly_account').doc(docId).update({
-    data: { is_archive: v.archive, archived_at: v.archive ? now : (acct.archived_at || 0), updated_at: now },
+    data: { is_archive: v.archive, archived_at: v.archive ? now : 0, updated_at: now },
   });
 
   // 🔴 R845：结账/反结账本身也要留痕 —— 而且要**带上结账那一刻的数**。

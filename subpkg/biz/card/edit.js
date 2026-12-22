@@ -142,7 +142,42 @@ function kindOfLine(l) {
   return { kind: valid(k) ? k : inferLineKind(name), source: 'auto' };
 }
 
-Page({
+// 🔴 P1#6 / R955：只读·超额卡（冻结在最后保存版本）整页防编辑。
+//   为什么在 Page 定义对象**外**统一包装：本页有 30+ 个改数据 handler + 30+ 个输入控件，
+//   逐处补 `if (this.data.readOnly)` 必漏一处 ⇒ 老板改完一整张卡才发现按不了保存。
+//   包装后方法名不变、readOnly=false 时原样执行；readOnly=true 时任何改数据入口都统一提示并早退。
+const READONLY_GUARDED_HANDLERS = [
+  // 输入 / 选择 / 变更
+  'onName', 'onNameBlur', 'onMode', 'onBatch', 'onBatchUnit', 'onCardType',
+  'onLineType', 'onQty', 'onQtyUnit', 'onQtyFix', 'onManualName', 'onManualPrice',
+  'onManualPriceUnit', 'onManualYield', 'onComboSubCard', 'onComboQty',
+  'onCategoryInput', 'pickCat', 'onCatChipLongPress', 'onTags',
+  'onAliasInput', 'onAliasDel', 'onAliasAdd', 'onAux', 'onPrice', 'onTargetMargin',
+  'onSpecPrice', 'onSpecPortion', 'onPasteInput', 'onPasteParse', 'onPasteImport',
+  'onPasteToggle', 'onPickTplCat', 'onPickTemplate', 'onClearTpl', 'onApplyMatched',
+  'applyTplToCard', 'applyPickedMaterial',
+  // 点按 / 跳转 / 计算 / 保存
+  'addLine', 'delLine', 'goPickMaterial', 'toggleKind', 'pickKind',
+  'addComboLine', 'delComboLine', 'applyReverse', 'reverseCalc', 'toggleSpec',
+  'calcSpecs', 'copyToSpecCard', 'useSpecSuggest', 'goMaterial',
+  'onSave', 'confirmCrossUnit',
+];
+function guardCardReadOnly(def) {
+  READONLY_GUARDED_HANDLERS.forEach((name) => {
+    const fn = def[name];
+    if (typeof fn !== 'function') return;
+    def[name] = function () {
+      if (this.data && this.data.readOnly) {
+        wx.showToast({ title: TERMS.card.readonlyEditBlock, icon: 'none' });
+        return;
+      }
+      return fn.apply(this, arguments);
+    };
+  });
+  return def;
+}
+
+Page(guardCardReadOnly({
   data: {
     // R692：售价预填的来源提示（空串 = 非预填，不显示）
     prefillPriceNote: '',
@@ -2557,4 +2592,4 @@ Page({
     if (this._backTimer) { clearTimeout(this._backTimer); this._backTimer = null; }
     wx.navigateBack();
   },
-});
+}));

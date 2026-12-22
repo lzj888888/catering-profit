@@ -10,7 +10,9 @@ const { ERROR_CODES, isPaid } = require('./common');
  * @returns {object} { expire_at, is_active, source, days_left, renewed }
  *   - expire_at: 0 表示无记录/免费档
  *   - is_active: 单源 isPaid(expire_at, now) 判定（不手写比较）
- *   - days_left: 剩余天数（按服务端 UTC 计算，向下取整；过期为负数）
+ *   - days_left: 剩余天数（按服务端 UTC 计算，向上取整；过期为负数）
+ *     🔴 2026-12-22 审计修复（P2）：原 Math.floor 会把「不足 1 天但仍在有效期」的剩余时间算成 0，
+ *       导致到期提醒（expireSoonDays: 0<days_left<=7）漏发。改 Math.ceil：23 小时 → 1 天 ⇒ 仍提醒。
  */
 function entitlementToOut(ent, serverNowMs) {
   const now = Number(serverNowMs) || Date.now();
@@ -19,7 +21,7 @@ function entitlementToOut(ent, serverNowMs) {
   }
   const expireAt = Number(ent.expire_at) || 0;
   const active = isPaid(expireAt, now);   // 🔒 判定走单源 common/entitlement.js::isPaid（禁手写第二遍）
-  const daysLeft = Math.floor((expireAt - now) / (24 * 3600 * 1000));
+  const daysLeft = Math.ceil((expireAt - now) / (24 * 3600 * 1000));
   return {
     expire_at: expireAt,
     is_active: active,

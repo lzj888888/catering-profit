@@ -59,6 +59,9 @@ Page({
       impactTitle: TERMS.card.impactTitle,
       // round204：批量录入入口（首建一大批走这一页，零散补录仍走「新增原料」的连续录入）
       batchEntry: TERMS.card.matBatchEntry,
+      heroLoadError: TERMS.ui.heroLoadError,
+      heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
+      retry: TERMS.pay.retry,
     },
     all: [],           // 全量列表（前端过滤）
     list: [],          // 过滤后展示
@@ -69,12 +72,14 @@ Page({
     catLabel: '',      // 当前选中分类展示名
     catOptions: [],    // [{ value, label }]
     loading: true,
+    loadError: false,  // 取数失败 ≠ 库里没原料
   },
 
   onShow() { this.load(); },
+  onRetryLoad() { this.load(); },
 
   async load() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, loadError: false });
     try {
       await api.ensureShop();
       ui.setTitle(TERMS.card.materialListTitle);
@@ -126,7 +131,8 @@ Page({
       this.setData({ all, catOptions, pinned, loading: false });
       this.applyFilter();
     } catch (e) {
-      this.setData({ loading: false });
+      // 取数失败不能退化成「还没有原料」：清空旧列表 + 显式错误态 + 重试入口
+      this.setData({ loading: false, loadError: true, all: [], list: [] });
       api.toastError(e);
     }
   },

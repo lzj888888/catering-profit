@@ -11,6 +11,8 @@ const ui = require('../../../utils/ui.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 const { openPaywall } = require('../../../utils/paywall.js');
 const exportFile = require('../../../utils/exportFile.js');   // R265：导出投递单源（落盘 + 打开 + 转发兜底）
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 
 const P = TERMS.m2Plan;
 const MAX_SEL = 3;
@@ -44,6 +46,8 @@ Page({
       // R817：exportImgSaved「已保存」是死文案（页面零引用、系统也从不存相册），随按钮改「看图」一并删掉
       exportCopied: P.exportCopied,
       loading: TERMS.ui.loading,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     mode: 'list',        // 'list' | 'compare'
     list: [],
@@ -53,6 +57,8 @@ Page({
     loading: true,
     comparing: false,
     errMsg: '',
+    // 🔴 R299：导出出参是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
   },
 
   onLoad() { this.load(); },
@@ -274,6 +280,8 @@ Page({
       const d = await api.call('exportData', {
         export_type: 'm2_compare', format: 'xlsx', plan_ids: planIds, table,
       });
+      // 🔴 R299：导出取数触护栏时不能当"全量"投递，先把事实透传到页面
+      this.setData({ truncated: this.data.truncated || dh.isTruncated(d) });
       exportFile.deliver(d);
     } catch (e) {
       if (e.code === 'FEATURE_LOCKED') {

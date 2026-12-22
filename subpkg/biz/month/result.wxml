@@ -8,10 +8,21 @@
   <text class="island-txt">{{t.islandBack}}</text>
   <text class="island-tip">{{t.islandBackTip}}</text>
 </view>
+<!-- 🔴 R299：数据截断的可见降级（单源 TERMS.ui.dataTruncated，放在三态之外保证任何态都可见） -->
+<view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
 <!-- 修 1：三态拆分 —— loading / 有结果 / 空态（无账本或接口异常，中性表述 + 去录入出口）
      R298·C1 修：结果分支判据由 `r` 改为 `hasLedger`（账本存在性）—— 缘由见文末空态分支处注释。 -->
 <view class="container safe-bottom" wx:if="{{loading}}">
   <view class="muted" style="text-align:center;padding:60rpx 0;">{{t.loading}}</view>
+</view>
+
+<!-- 取数失败 ≠ 本月没有账本，更绝不能沿用上个月的利润数：错误态 + 重试出口 -->
+<view class="container safe-bottom" wx:elif="{{loadError}}">
+  <view class="empty-state">
+    <view class="muted" style="text-align:center;padding:60rpx 0 0;">{{t.heroLoadError}}</view>
+    <view class="muted" style="text-align:center;">{{t.heroLoadErrorHint}}</view>
+    <button class="btn primary" style="margin-top:32rpx;" bindtap="onRetryLoad">{{t.retry}}</button>
+  </view>
 </view>
 
 <view class="container safe-bottom" wx:elif="{{hasLedger}}">
@@ -444,7 +455,7 @@
     <view class="ind-note">{{t.threeHint}}</view>
   </view>
 
-  <!-- 🔴 R952：固定三费（房租+人工+水电气+物业费）—— 只做软提示、不一票否决；缺任一项不评（不按 0 补） -->
+  <!-- 🔴 R954：固定三费（房租+人工+水电气，物业费不并入）—— 只做软提示、不一票否决；缺任一项不评（不按 0 补） -->
   <view class="card2" wx:if="{{fixedFeesView.show}}">
     <view class="cell">
       <text class="lbl">{{t.fixedFeesTitle}}</text>

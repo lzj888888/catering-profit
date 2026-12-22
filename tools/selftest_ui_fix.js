@@ -18,11 +18,12 @@ check('存在 loading 独立分支 (wx:if={{loading}})', /wx:if="\{\{loading\}\}
 //   旧断言钉死 `wx:elif="{{r}}"` —— 而那正是缺陷本身：getLedger 对无账本记录月返回「默认空账」
 //   ⇒ r 在成功路径恒真 ⇒ 空态分支只在 catch（接口异常）路径可达 ⇒ 「无账本」这个正常态走不到
 //   ⇒ 未建档月份挂红带「亏损」。教训：「分支在不在」绿了，没人问「分支到不到」。
-const mElif = rw.match(/wx:elif="\{\{(.+?)\}\}"/);
-const elifExpr = mElif ? mElif[1].trim() : '';
-check('结果分支判据存在（fail-closed：无 wx:elif 即红）', mElif !== null, elifExpr ? `判据 = ${elifExpr}` : '未匹配');
+const mElifs = rw.match(/wx:elif="\{\{(.+?)\}\}"/g) || [];
+const elifExprs = mElifs.map((s) => s.replace(/wx:elif="\{\{|\}\}"/g, '').trim());
+const elifExpr = elifExprs.join(' | ');
+check('结果分支判据存在（fail-closed：无 wx:elif 即红）', mElifs.length > 0, elifExpr ? `判据 = ${elifExpr}` : '未匹配');
 check('🔴 结果分支判据 = 账本存在性信号（不得是 r/result 这类恒真量）',
-  /hasLedger|account/i.test(elifExpr), `判据 = ${elifExpr || 'n/a'}`);
+  elifExprs.some((x) => /hasLedger|account/i.test(x)), `判据 = ${elifExpr || 'n/a'}`);
 const rj = read("subpkg/biz/month/result.js");
 check('🔴 result.js 该信号由 d.account_id 派生（与 getLedger:177 出参同源）',
   /hasLedger\s*:\s*!!\(\s*d\s*&&\s*d\.account_id\s*\)/.test(rj));

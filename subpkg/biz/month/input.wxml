@@ -1,4 +1,6 @@
 <view class="form safe-bottom" wx:if="{{!loading}}">
+  <!-- 🔴 R299：数据截断的可见降级（单源 TERMS.ui.dataTruncated） -->
+  <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
   <!-- 归档状态条 -->
   <view class="archived-bar" wx:if="{{isArchive}}">
     {{t.archiveReadonly}}<text wx:if="{{inGrace}}"> · {{t.graceNote}}</text>
@@ -155,7 +157,7 @@
       <view class="hint">{{t.dmSumAutoHint}}</view>
       <!-- R496：与费用侧同一套 —— 「+ 添加渠道」右侧并排「- 删除渠道」，等宽胶囊、删完自动收起 -->
       <view class="group-ops group-ops-inline">
-        <button class="btn-small ghost subop-btn" data-kind="income" data-gidx="{{gi}}" catchtap="addRow">{{t.dmAddChannel}}</button>
+        <button class="btn-small ghost subop-btn" wx:if="{{!readOnly}}" data-kind="income" data-gidx="{{gi}}" catchtap="addRow">{{t.dmAddChannel}}</button>
         <button class="btn-small ghost subop-btn subop-del {{incomeEditGi === gi ? 'is-del-on' : ''}}"
           wx:if="{{!readOnly}}" data-gidx="{{gi}}" catchtap="toggleIncomeEdit">{{incomeEditGi === gi ? t.delModeExit : t.incomeDelChannel}}</button>
       </view>
@@ -253,11 +255,11 @@
         <view class="bad-tip" wx:if="{{incBad[gi + '-' + ri]}}">{{incBad[gi + '-' + ri]}}</view>
       </view>
       <!-- round102：未用预设项只读提示（点它直开预设面板）—— 补「添加」这条腿的可发现性 -->
-      <view class="hint preset-hint" wx:if="{{g.expanded && g.unusedText}}" data-kind="income" data-gidx="{{gi}}"
+      <view class="hint preset-hint" wx:if="{{!readOnly && g.expanded && g.unusedText}}" data-kind="income" data-gidx="{{gi}}"
         catchtap="onOpenPresetPick">{{t.presetHintPrefix}}{{g.unusedText}}</view>
       <!-- R496：与费用侧同一套 —— 「+ 添加细项」右侧并排「- 删除细项」，等宽胶囊、删完自动收起 -->
       <view class="group-ops group-ops-inline" wx:if="{{g.expanded}}">
-        <button class="btn-small ghost subop-btn" data-kind="income" data-gidx="{{gi}}" catchtap="addRow">{{t.addSubItem}}</button>
+        <button class="btn-small ghost subop-btn" wx:if="{{!readOnly}}" data-kind="income" data-gidx="{{gi}}" catchtap="addRow">{{t.addSubItem}}</button>
         <button class="btn-small ghost subop-btn subop-del {{incomeEditGi === gi ? 'is-del-on' : ''}}"
           wx:if="{{!readOnly && g.rows.length > 1}}" data-gidx="{{gi}}"
           catchtap="toggleIncomeEdit">{{incomeEditGi === gi ? t.delModeExit : t.incomeDelItem}}</button>
@@ -361,7 +363,7 @@
          再点一次「完成」是多出来的一步且无感 ⇒ 状态改用按钮颜色（is-del-on）表达，
          删完任意一行由 doDeleteRow 自动把 expenseEditGi 置回 -1，× 自动收起。 -->
     <view class="group-ops group-ops-inline" wx:if="{{g.expanded}}">
-      <button class="btn-small ghost subop-btn" data-kind="expense" data-gidx="{{gi}}" catchtap="onOpenPresetPick">{{t.addSubItem}}</button>
+      <button class="btn-small ghost subop-btn" wx:if="{{!readOnly}}" data-kind="expense" data-gidx="{{gi}}" catchtap="onOpenPresetPick">{{t.addSubItem}}</button>
       <button class="btn-small ghost subop-btn subop-del {{expenseEditGi === gi ? 'is-del-on' : ''}}"
         wx:if="{{!readOnly && g.rows.length > 1}}" data-gidx="{{gi}}"
         catchtap="toggleExpenseEdit">{{expenseEditGi === gi ? t.delModeExit : t.expenseDelItem}}</button>

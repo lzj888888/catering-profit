@@ -1,4 +1,6 @@
 <view class="container">
+  <!-- 🔴 R299：数据截断的可见降级（单源 TERMS.ui.dataTruncated） -->
+  <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
   <!-- 顶栏：返回 + 标题 + 对比按钮 -->
   <view class="phd">
     <view class="phd-back" bindtap="onBack">{{t.back}}</view>

@@ -9,7 +9,7 @@ const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
 const { resolveAuth, assertShopOwner } = common;
-const { ok, fail } = common;
+const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { comboInsight } = common.comboDerive;         // M3.16 套餐（派生层单源）
 const { cardToOutput, groupLinesByCard, isPriceStale, isComboStale, calcCurrentCost } = require('./service');
@@ -95,7 +95,12 @@ exports.main = async (event) => {
       const tNow = Date.now();
       cardAccess = common.cardAccessOf({ cards: (cardsRes && cardsRes.data) || [], expireAt: expAt, paid: common.isPaid(expAt, tNow), now: tNow, freeLimit: Number(lim.cost_card) });
     }
-  } catch (e) { cardAccess = null; }
+  } catch (e) {
+    // 🔴 2026-12-22 审计修复（P1 #6）：读侧不得 fail-open——判定失败时若把 read_only 默认 false，
+    //   老板会看到「可编辑」但写侧（saveCostCard/syncCostCard）fail-closed 存不了 = 形同虚设。
+    //   与写侧一致：响亮失败 SYSTEM_ERROR，宁可让列表报错也不给出错误的「可编辑」承诺。
+    return fail(ERROR_CODES.SYSTEM_ERROR, (e && e.message) || '成本卡只读判定失败');
+  }
 
   const list = [];
   for (const card of targets) {

@@ -57,5 +57,17 @@ check('#21 反证：子卡升版（成本未变）⇒ 判为不同（锁版本�
 // 反证 4：卡级成本不同（守住判据不恒真）
 check('#21 反证：total_cost 不同 ⇒ 判为不同', syncContentEqual({ total_cost: 9999 }, savedLines, newLines, res) === false);
 
+// ===== 🔴 2026-12-22 审计 P1 #6：dry_run 只读判定 catch fail-open =====
+console.log('===== 审计#6 · dry_run 读侧 fail-closed（index.js 源码结构）=====');
+{
+  const fs = require('fs');
+  const path = require('path');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  const seg = idx.slice(idx.indexOf('let accDry = null;'), idx.indexOf('const affected = [];'));
+  check('审计#6 dry_run 只读判定 catch 不再 accDry=null(fail-open)，改 SYSTEM_ERROR',
+    /catch\s*\(e\)\s*\{[\s\S]{0,200}return fail\(ERROR_CODES\.SYSTEM_ERROR/.test(seg)
+    && !/catch\s*\(e\)\s*\{\s*accDry\s*=\s*null/.test(seg));
+}
+
 console.log(`\n==== syncCostCard 批次 3 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

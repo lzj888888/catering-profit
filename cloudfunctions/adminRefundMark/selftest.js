@@ -1,7 +1,7 @@
 // cloudfunctions/adminRefundMark/selftest.js —— 批次 6 · 退款标记自测（权收数据留）
 // 运行： node cloudfunctions/adminRefundMark/selftest.js
 // 覆盖验收 7（标记退款 → 权益回收、数据保留、order_refund 有记录）。
-const { refundMark } = require('./service');
+const { refundMark, recomputeExpireAt } = require('./service');
 
 let pass = 0, failN = 0;
 function check(name, cond, detail) {
@@ -146,6 +146,32 @@ const DAY = 24 * 3600 * 1000;
   check('R928d-⑤ 订阅档订单退款完全不碰单次额度（readCredits/deductCredit 均 0 次，reclaimed=0）',
     subCalls.readCredits === 0 && subCalls.deduct === 0 && rSub.credit_reclaimed === 0,
     JSON.stringify(subCalls));
+
+  // ===== 🔴 2026-12-22 审计 P1 #3：退款重算不得「退款反而复活/延长付费」=====
+  //   场景：1/1、1/20 各买 30 天，4/1 退其中一笔 ⇒ 剩余那笔的绝对到期 = 1/20+30d（已过期）。
+  console.log('===== 退款重算 · 绝对到期（不复活付费）=====');
+  {
+    const d1 = Date.UTC(2026, 0, 1);
+    const d20 = Date.UTC(2026, 0, 20);
+    const apr1 = Date.UTC(2026, 3, 1);
+    const days30 = () => 30;
+    const expected = d20 + 30 * DAY; // 1/20 那笔的绝对到期（4/1 时已过期）
+    // 退掉 1/1 那笔，剩 1/20 那笔；now=4/1 不应把已消费时间还回来
+    const r1 = recomputeExpireAt([{ plan_id: 'p', paid_at: d20 }], days30, apr1);
+    check('审计#3 退一笔后 newExpireAt = 剩余订单绝对到期(paid_at+30d)，不按 now 重送',
+      r1 === expected, `got=${new Date(r1).toISOString()} expected=${new Date(expected).toISOString()}`);
+    check('审计#3 4/1 退款时该权益已过期（newExpireAt <= 1/20+30d < 4/1）',
+      r1 <= d20 + 30 * DAY && r1 < apr1, `expire=${new Date(r1).toISOString()}`);
+    // 两笔都在：取绝对到期 max（1/20+30d > 1/1+30d）
+    const r2 = recomputeExpireAt([{ plan_id: 'p', paid_at: d1 }, { plan_id: 'p', paid_at: d20 }], days30, apr1);
+    check('审计#3 多笔取绝对到期 max（不累加、不按 now 起算）', r2 === expected, `got=${new Date(r2).toISOString()}`);
+    // 无剩余有效订单 ⇒ 0（彻底回收，非 now+30d）
+    const r3 = recomputeExpireAt([], days30, apr1);
+    check('审计#3 无剩余订单 ⇒ expire_at=0（不复活）', r3 === 0, `got=${r3}`);
+    // planDaysOf 读不到天数(0) ⇒ 该笔不贡献
+    const r4 = recomputeExpireAt([{ plan_id: 'unknown', paid_at: d20 }], () => 0, apr1);
+    check('审计#3 套餐天数读不到 ⇒ 该笔不贡献（不猜）', r4 === 0, `got=${r4}`);
+  }
 
   console.log(`\n==== adminRefundMark 批次 6 自测结果：${pass} 通过 / ${failN} 失败 ====`);
   process.exit(failN === 0 ? 0 : 1);

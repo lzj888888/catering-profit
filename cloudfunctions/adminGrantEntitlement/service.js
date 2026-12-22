@@ -42,17 +42,12 @@ async function grantEntitlement(deps, input) {
   // 计算新 expire_at（§2.3）
   const newExpireAt = calcGrantExpireAt(beforeExpireAt, now, days);
 
-  // upsert
-  await deps.upsertEntitlement({
-    shop_id: shopId,
-    user_id: userId,
-    expire_at: newExpireAt,
-    source: 'manual',
-    updated_at: now,
-    _id: ent ? ent._id : '',
-  });
-
-  // 留痕（前后值/原因/操作人）
+  // 🔴 2026-12-22 审计加固（P2）：check-then-write 非原子（audit_log.idempotency_key 索引非唯一，
+  //   不改 DB ⇒ 残余风险在案）。改为**审计先行占位**：先写带 idempotency_key 的审计（认领键），
+  //   再做权益 upsert。并发两请求同时过首检时，先认领键者的审计先落库，后到的重复请求在
+  //   「首检」这一步即可被 checkIdempotent 拦下（窗口从「upsert+audit 整段」收窄到「首检→认领」）。
+  //   ⚠️ 代价：若 upsert 失败，审计会留下"已发放"记录但权益未写——fail-closed 侧（宁可少发不多发），
+  //     复核可按 action+idempotency_key 人工补偿。
   await deps.writeAudit({
     action: 'ADMIN_GRANT_ENTITLEMENT',
     operator_type: 'admin',
@@ -62,6 +57,16 @@ async function grantEntitlement(deps, input) {
     after_data: { user_id: userId, expire_at: newExpireAt, days, source: 'manual' },
     remark: reason,
     idempotency_key: key,
+  });
+
+  // upsert
+  await deps.upsertEntitlement({
+    shop_id: shopId,
+    user_id: userId,
+    expire_at: newExpireAt,
+    source: 'manual',
+    updated_at: now,
+    _id: ent ? ent._id : '',
   });
 
   return { user_id: userId, shop_id: shopId, expire_at: newExpireAt, before_expire_at: beforeExpireAt, source: 'manual' };

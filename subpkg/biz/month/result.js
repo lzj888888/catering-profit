@@ -222,6 +222,11 @@ Page({
       anomMarginLow: TERMS.resultPage.anomMarginLow,
       anomHighTag: TERMS.resultPage.anomHighTag,
       loading: TERMS.ui.loading,
+      heroLoadError: TERMS.ui.heroLoadError,
+      heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
+      retry: TERMS.pay.retry,
       cur: '¥',
       pendingArchive: TERMS.ui.pendingArchive,
       // 🔴 R489：倒轧依据那行的可点提示（「本数按期末库存 ¥X 倒轧 · 去核对」）
@@ -264,6 +269,7 @@ Page({
     month: '',
     isArchive: false,
     loading: true,
+    loadError: false,  // 取数失败 ≠ 本月没账本
     // R661：月底「N 道菜 M 道在亏」，懒加载；空串 = 不显示
     lossSummaryText: '',
     lossSummaryHasLoss: false,
@@ -303,6 +309,8 @@ Page({
     cityIdx: 1,     // 默认「二三线」（cityTiers[1]）
     bizText: '',
     cityText: '',
+    // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
   },
 
   onLoad(q) {
@@ -320,12 +328,16 @@ Page({
   // R731：孤岛态点「回首页」—— 本页属 M1，回「核算」tab
   onIslandBack() { islandBack.goHome('m1'); },
 
+  onRetryLoad() { this.load(); },
+
   async load() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, loadError: false, truncated: false });
     try {
       await api.ensureShop();
       ui.setTitle(TERMS.resultPage.title);
       const d = await api.call('getLedger', { month: this.data.month });
+      // 🔴 R299：摊销台账取全触护栏 ⇒ 利润数可能不全，先把事实透传到页面
+      this.setData({ truncated: dh.isTruncated(d) });
       const res = d.result || {};
       const fen = (v) => api.fenToYuan(v || 0, 2);
       // 🔴 R928c：未付费锁定态 —— 服务端把真实利润/真实消耗/摊销额/摊完后利润置 null（R927g 白名单）。
@@ -598,7 +610,9 @@ Page({
         this.setData({ expireSoonDays: soon, expireSoonText: soon > 0 ? TERMS.pay.expireSoonBody(soon) : '' });
       } catch (e) { /* 权限查询失败不阻断结果页 */ }
     } catch (e) {
-      this.setData({ loading: false });
+      // 🔴 下拉刷新/跨月取数失败必须清掉上一个月的利润，显式进错误态并给重试，
+      //   不能让老板继续看到旧月的数，也不能退化成「本月还没有账本」。
+      this.setData({ loading: false, loadError: true, hasLedger: false, r: null });
       api.toastError(e);
     }
   },
@@ -907,8 +921,12 @@ Page({
       const d = await api.call('getDishReview', { biz_date_from: rng.from, biz_date_to: rng.to });
       // 口径/边界（负毛利才算出、N<3 不出、截断不出）全在纯函数 `lossSummary.buildLossSummary` 里 ——
       // 页面只管取数与落 setData，**不在这里再写一次判断**（否则两处口径迟早分叉）。
-      const r = lossSum.buildLossSummary(d.dine_in || [], dh.isTruncated(d));
-      this.setData({ lossSummaryText: r.text, lossSummaryHasLoss: r.hasLoss });
+      const truncated = dh.isTruncated(d);
+      const r = lossSum.buildLossSummary(d.dine_in || [], truncated);
+      this.setData({
+        lossSummaryText: r.text, lossSummaryHasLoss: r.hasLoss,
+        truncated: this.data.truncated || truncated,
+      });
     } catch (e) {
       this.setData({ lossSummaryText: '', lossSummaryHasLoss: false });
     }
@@ -941,6 +959,7 @@ Page({
       for (const m of built) {
         try {
           const d = await api.call('getLedger', { month: m });
+          this.setData({ truncated: this.data.truncated || dh.isTruncated(d) });
           if (d && d.account_id) snaps.push(d);
         } catch (e) { /* 单月失败跳过，不阻断 */ }
       }
@@ -1235,6 +1254,7 @@ Page({
         try {
           const rng = ui.monthRange(this.data.month);
           const d = await api.call('getDishReview', { biz_date_from: rng.from, biz_date_to: rng.to });
+          this.setData({ truncated: this.data.truncated || dh.isTruncated(d) });
           dishes = {
             range: d.range, dineIn: d.dine_in || [], totals: d.totals || null,
             coverageA: d.coverageA, coverageC: d.coverageC,

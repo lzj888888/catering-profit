@@ -24,14 +24,23 @@ function progressOf(asset, month) {
   const paidMonths = mi < start ? 0 : (Math.min(mi, end) - start + 1);
   let paidFen = 0;
   for (let k = start; k <= Math.min(mi, end); k++) paidFen += amountForMonth(asset, fmtMonthIdx(k));
+  // 🔴 审计#1：提前报废后，未摊余额已在终止月作为「处置损失」一次性计完（closure: 已摊+处置损失=原值）。
+  //   查询月 >= 终止月（或已过自然到期月）时，那笔「剩余未摊」已不存在，再显示就是重复计一笔钱。
+  //   只改**展示口径**：paid_fen 仍是引擎逐月累加值，金额算法一动不动；多给一个 terminated 标记供前端展示。
+  const termIdx = asset.terminate_month ? monthIndex(asset.terminate_month) : null;
+  const terminated = (termIdx !== null && !Number.isNaN(termIdx) && termIdx <= mi) || (naturalEnd < mi);
   return {
     paid_months: paidMonths,
     total_periods: asset.total_months,
     paid_fen: paidFen,
-    remaining_fen: asset.total_value - paidFen,
+    remaining_fen: terminated ? 0 : (asset.total_value - paidFen),
+    terminated,
     end_month: fmtMonthIdx(end),
   };
 }
+
+// 供 selftest 直测「提前报废后 remaining_fen=0」的展示口径（不改引擎金额算法）
+exports.progressOf = progressOf;
 
 exports.main = async (event) => {
   const ctx = cloud.getWXContext();
@@ -87,7 +96,10 @@ exports.main = async (event) => {
   //   前端仍读 amortize_switch_on 决定话术，所以这里给 true（摊销一律计入）。
   //   （R736 时这里是 `amortV2 ? true : amortizeSwitchOn`；闸门拆掉后直接 true。）
 
-  const res = await da.list('shop_amortize', { shop_id: shopId });
+  // 🔴 审计#8：摊销台账改用 listAll 分页取全（原 list 单页 1000 硬上限 ⇒ 多次追加购置 >1000 行时静默少算）。
+  //   truncated 作为可见降级透传给出参：达 2 万行护栏时前端能提示「数据不全」，绝不静默当全量算。
+  const res = await da.listAll('shop_amortize', { shop_id: shopId });
+  const ledgerTruncated = !!(res && res.truncated);
   const rows = ((res && res.data) || []).map((a) => ({
     asset_id: a.asset_id || a.id, name: a.name || '',
     total_value: a.value_fen != null ? a.value_fen : a.total_value,
@@ -102,7 +114,9 @@ exports.main = async (event) => {
   // round107：两类投入**拆开返回**。
   //   摊销引擎只吃 mode='amort' 的行 —— 一次性投入不进摊销公式（虽然 total_months=1 时数值恰好相同，
   //   但口径归属就错了：它不是「1 个月摊完」，而是「当月一次性费用」，在利润表里进的是另一个减项）。
-  const assets = rows.filter((a) => a.mode !== 'lump');
+  // 🔴 审计#9：缺 start_month 的脏行不得参与每月摊销（monthIndex(undefined)=NaN 落入 return base ⇒
+  //   每月多扣且永不停）—— 与 getLedger:153 / exportData:423 统一加 start_month 过滤。
+  const assets = rows.filter((a) => a.mode !== 'lump' && a.start_month);
   // 本月一次算清清单：只列「计入月份 == 本月」的行（别月的一次性投入与本月无关）
   const lumps = rows.filter((a) => a.mode === 'lump' && a.start_month === v.month);
   const sched = amortizeForMonth(assets, v.month);
@@ -160,6 +174,8 @@ exports.main = async (event) => {
     recomputed_total_fen: recomputedTotalFen,
     caliber_drift_fen: caliberDriftFen,
     details: sched.details,
+    // 审计#8：摊销台账取全触护栏时的可见降级（不静默当全量算）
+    truncated: ledgerTruncated,
     client_request_id: v.input.client_request_id || '',
   });
 };

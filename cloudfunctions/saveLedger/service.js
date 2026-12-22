@@ -105,6 +105,7 @@ function disposalLossForMonth(assets, month) {
     const start = monthIndex(a.start_month);
     const naturalEnd = start + (Number(a.total_months) || 0) - 1;
     const term = monthIndex(a.terminate_month);
+    if (term < start) continue;                        // 防呆：terminate<start 的脏行不得产生 > 原值的处置损失（paidPeriods 会 ≤0）
     if (!(term < naturalEnd)) continue;                 // 非提前终止（自然到期无残值）
     if (term !== monthIndex(month)) continue;        // 只在报废当月计一次
     const paidPeriods = term - start + 1;

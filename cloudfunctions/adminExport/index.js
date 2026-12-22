@@ -61,8 +61,10 @@ exports.main = async (event) => {
     if (scope === 'entitlements') {
       // 全量权益明细（仅 super；无过滤 → where=null 不带 where 取全量）
       const rows = await fetchAllPages(makePagedQuery(db.collection('shop_entitlement'))(null));
-      const header = ['user_id', 'expire_at', 'source', 'updated_at'];
-      const body = rows.map((r) => [r.user_id || '', r.expire_at || 0, r.source || '', r.updated_at || 0]);
+      // 🔴 2026-12-22 审计修复（P2）：补 shop_id 列（权益主体按店，原导出没有 shop_id 无法对账）。
+      //   追加在末尾，不改变既有 4 列顺序（老下游按列序解析不破坏）。
+      const header = ['user_id', 'expire_at', 'source', 'updated_at', 'shop_id'];
+      const body = rows.map((r) => [r.user_id || '', r.expire_at || 0, r.source || '', r.updated_at || 0, r.shop_id || '']);
       const csv = format === 'csv' ? csvFromRows(header, body) : '';
       const json = format === 'json' ? rows : [];
       // ⚠️ 此处审计**不吞错**（writeAudit 失败会随外层 try/catch 抛到 fail(SYSTEM_ERROR)）：

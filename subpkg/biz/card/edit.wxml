@@ -68,7 +68,7 @@
   <view class="sec-lite">{{t.secBasic}}</view>
   <view class="field">
     <text class="lbl">{{t.dishName}}</text>
-    <input class="val-input" value="{{name}}" placeholder="{{t.dishNamePh}}" bindinput="onName" bindblur="onNameBlur" adjust-position="{{true}}" cursor-spacing="20" />
+    <input class="val-input" disabled="{{readOnly}}" value="{{name}}" placeholder="{{t.dishNamePh}}" bindinput="onName" bindblur="onNameBlur" adjust-position="{{true}}" cursor-spacing="20" />
   </view>
 
   <!-- M3.16（批次 C）卡片类型：单品 / 套餐（引用型成本卡）
@@ -78,9 +78,9 @@
        给一个「改成套餐」的开关，等于在补价路上开一个会**清空原料行口径**的岔路。 -->
   <view class="field" wx:if="{{!lean}}">
     <text class="lbl">{{t.cardTypeLabel}}</text>
-    <radio-group class="mode-group" bindchange="onCardType">
-      <label class="mode-item"><radio value="1" checked="{{cardType === '1'}}" color="#1e3a5f"/>{{t.cardTypeDish}}</label>
-      <label class="mode-item"><radio value="3" checked="{{cardType === '3'}}" color="#1e3a5f"/>{{t.cardTypeCombo}}</label>
+    <radio-group class="mode-group" disabled="{{readOnly}}" bindchange="onCardType">
+      <label class="mode-item"><radio value="1" checked="{{cardType === '1'}}" disabled="{{readOnly}}" color="#1e3a5f"/>{{t.cardTypeDish}}</label>
+      <label class="mode-item"><radio value="3" checked="{{cardType === '3'}}" disabled="{{readOnly}}" color="#1e3a5f"/>{{t.cardTypeCombo}}</label>
     </radio-group>
     <!-- R896nu（李老师）：这行原来是**无条件显示**的 ⇒ 选「单品菜品」时也在说「选套餐后…」，
          等于用套餐的说明去解释单品，白占一行还让人以为漏选了套餐。
@@ -97,10 +97,10 @@
        补价补到一半点一下，价全没了。 -->
   <view class="field tpl-field" wx:if="{{!isEdit && cardType === '1' && !lean}}">
     <text class="lbl">{{t.templateFrom}}</text>
-    <picker class="tpl-pick" mode="selector" range="{{tplCatNames}}" value="{{tplCatIdx}}" bindchange="onPickTplCat">
+    <picker class="tpl-pick" mode="selector" range="{{tplCatNames}}" value="{{tplCatIdx}}" disabled="{{readOnly}}" bindchange="onPickTplCat">
       <view class="picker">{{tplCatIdx >= 0 ? tplCatNames[tplCatIdx] : t.templateCatPh}}</view>
     </picker>
-    <picker class="tpl-pick" mode="selector" range="{{tplNames}}" value="{{tplPicked}}" bindchange="onPickTemplate" disabled="{{!tplNames.length}}">
+    <picker class="tpl-pick" mode="selector" range="{{tplNames}}" value="{{tplPicked}}" bindchange="onPickTemplate" disabled="{{readOnly || !tplNames.length}}">
       <view class="picker {{!tplNames.length ? 'picker-disabled' : ''}}">{{tplPicked >= 0 ? tplNames[tplPicked] : t.templatePickPh}}</view>
     </picker>
     <text class="muted">{{t.templateHint}}</text>
@@ -147,17 +147,17 @@
   <!-- 核算模式（仅单品）· 🔴 P0#7：新手模式默认收起，展开专业项才显示 -->
   <view class="field" wx:if="{{cardType === '1' && (inputMode === 'pro' || showMore)}}">
     <text class="lbl">{{t.calcMode}}</text>
-    <radio-group class="mode-group" bindchange="onMode">
-      <label class="mode-item"><radio value="A" checked="{{calcMode === 'A'}}" color="#1e3a5f"/>{{t.calcModeA}}</label>
-      <label class="mode-item"><radio value="B" checked="{{calcMode === 'B'}}" color="#1e3a5f"/>{{t.calcModeB}}</label>
+    <radio-group class="mode-group" disabled="{{readOnly}}" bindchange="onMode">
+      <label class="mode-item"><radio value="A" checked="{{calcMode === 'A'}}" disabled="{{readOnly}}" color="#1e3a5f"/>{{t.calcModeA}}</label>
+      <label class="mode-item"><radio value="B" checked="{{calcMode === 'B'}}" disabled="{{readOnly}}" color="#1e3a5f"/>{{t.calcModeB}}</label>
     </radio-group>
   </view>
 
   <!-- 批量模式：产出份数（仅单品：套餐无批量预制概念） -->
   <view class="field" wx:if="{{cardType === '1' && calcMode === 'B' && (inputMode === 'pro' || showMore)}}">
     <text class="lbl">{{t.batchOutput}}</text>
-    <input class="val-input" type="number" value="{{batchOutput}}" bindinput="onBatch"  adjust-position="{{true}}" cursor-spacing="20" />
-    <picker class="batch-unit-pick" mode="selector" range="{{batchUnits}}" value="{{batchUnitIdx}}" bindchange="onBatchUnit">
+    <input class="val-input" disabled="{{readOnly}}" type="number" value="{{batchOutput}}" bindinput="onBatch"  adjust-position="{{true}}" cursor-spacing="20" />
+    <picker class="batch-unit-pick" mode="selector" range="{{batchUnits}}" value="{{batchUnitIdx}}" disabled="{{readOnly}}" bindchange="onBatchUnit">
       <view class="picker unit-pick">{{batchUnit}}</view>
     </picker>
     <text class="muted">{{t.batchHint}}</text>
@@ -178,9 +178,9 @@
       <text class="lbl">{{t.inputType}}</text>
       <!-- round153：红「×」删行按钮原本挂在这一行的最右边 ⇒ 实测被读成"取消临时手工录入"
            （这行本来就是「二选一」，旁边杵个红叉语义打架）。已挪到明细行末尾「删除本行」。 -->
-      <radio-group class="mode-group" data-idx="{{index}}" value="{{lines[index].input_type === 2 ? 'manual' : 'archive'}}" bindchange="onLineType">
-        <label class="mode-item"><radio value="archive" checked="{{lines[index].input_type !== 2}}" color="#1e3a5f"/>{{t.inputTypeArchive}}</label>
-        <label class="mode-item"><radio value="manual" checked="{{lines[index].input_type === 2}}" color="#1e3a5f"/>{{t.inputTypeManual}}</label>
+      <radio-group class="mode-group" disabled="{{readOnly}}" data-idx="{{index}}" value="{{lines[index].input_type === 2 ? 'manual' : 'archive'}}" bindchange="onLineType">
+        <label class="mode-item"><radio value="archive" checked="{{lines[index].input_type !== 2}}" disabled="{{readOnly}}" color="#1e3a5f"/>{{t.inputTypeArchive}}</label>
+        <label class="mode-item"><radio value="manual" checked="{{lines[index].input_type === 2}}" disabled="{{readOnly}}" color="#1e3a5f"/>{{t.inputTypeManual}}</label>
       </radio-group>
     </view>
 
@@ -215,8 +215,8 @@
       <view class="cell2">
         <text class="lbl">{{t.qty}}</text>
         <view class="qty-wrap">
-          <input class="val-input qty-input" type="digit" value="{{lines[index].qty}}" data-idx="{{index}}" bindinput="onQty"  adjust-position="{{true}}" cursor-spacing="20" />
-          <picker mode="selector" range="{{qtyUnits}}" value="{{lines[index].qtyUnitIdx}}" data-idx="{{index}}" bindchange="onQtyUnit">
+          <input class="val-input qty-input" disabled="{{readOnly}}" type="digit" value="{{lines[index].qty}}" data-idx="{{index}}" bindinput="onQty"  adjust-position="{{true}}" cursor-spacing="20" />
+          <picker disabled="{{readOnly}}" mode="selector" range="{{qtyUnits}}" value="{{lines[index].qtyUnitIdx}}" data-idx="{{index}}" bindchange="onQtyUnit">
             <view class="picker unit-pick">{{lines[index].qty_unit || baseUnit}}</view>
           </picker>
         </view>
@@ -238,7 +238,7 @@
       <view class="cell2 line-row2">
         <view class="lr-cell">
           <text class="lbl">{{t.manualName}}</text>
-          <input class="val-input" value="{{lines[index].material_name}}" placeholder="{{t.manualNamePh}}" data-idx="{{index}}" bindinput="onManualName" adjust-position="{{true}}" cursor-spacing="20" />
+          <input class="val-input" disabled="{{readOnly}}" value="{{lines[index].material_name}}" placeholder="{{t.manualNamePh}}" data-idx="{{index}}" bindinput="onManualName" adjust-position="{{true}}" cursor-spacing="20" />
         </view>
         <!-- round151：单价 = 「输入框 + 单位 ▾」并排（对齐参考产品实测布局）。
              改前单位写死在 label 里（「单价（元/克）」）⇒ 老板买 6 元/斤的肉，得先心算 0.012 才敢填。
@@ -251,8 +251,8 @@
         <view class="lr-cell {{lean ? 'lr-key' : ''}}">
           <text class="lbl">{{t.manualUnitPrice}}</text>
           <view class="price-wrap">
-            <input class="val-input price-input" type="digit" value="{{lines[index].unit_price_yuan}}" data-idx="{{index}}" bindinput="onManualPrice"  adjust-position="{{true}}" cursor-spacing="20" />
-            <picker mode="selector" range="{{priceUnits}}" value="{{lines[index].priceUnitIdx}}" data-idx="{{index}}" bindchange="onManualPriceUnit">
+            <input class="val-input price-input" disabled="{{readOnly}}" type="digit" value="{{lines[index].unit_price_yuan}}" data-idx="{{index}}" bindinput="onManualPrice"  adjust-position="{{true}}" cursor-spacing="20" />
+            <picker disabled="{{readOnly}}" mode="selector" range="{{priceUnits}}" value="{{lines[index].priceUnitIdx}}" data-idx="{{index}}" bindchange="onManualPriceUnit">
               <view class="picker unit-pick price-unit">{{t.cur}}/{{lines[index].price_unit || baseUnit}}</view>
             </picker>
           </view>
@@ -261,14 +261,14 @@
       <view class="cell2 line-row2">
         <view class="lr-cell">
           <text class="lbl">{{t.manualYield}}</text>
-          <input class="val-input" type="digit" value="{{lines[index].yield_rate}}" data-idx="{{index}}" bindinput="onManualYield"  adjust-position="{{true}}" cursor-spacing="20" />
+          <input class="val-input" disabled="{{readOnly}}" type="digit" value="{{lines[index].yield_rate}}" data-idx="{{index}}" bindinput="onManualYield"  adjust-position="{{true}}" cursor-spacing="20" />
         </view>
         <!-- round153：用量 + 单位同一排（同上，档案行）。 -->
         <view class="lr-cell">
           <text class="lbl">{{t.qty}}</text>
           <view class="qty-wrap">
-            <input class="val-input qty-input" type="digit" value="{{lines[index].qty}}" data-idx="{{index}}" bindinput="onQty"  adjust-position="{{true}}" cursor-spacing="20" />
-            <picker mode="selector" range="{{qtyUnits}}" value="{{lines[index].qtyUnitIdx}}" data-idx="{{index}}" bindchange="onQtyUnit">
+            <input class="val-input qty-input" disabled="{{readOnly}}" type="digit" value="{{lines[index].qty}}" data-idx="{{index}}" bindinput="onQty"  adjust-position="{{true}}" cursor-spacing="20" />
+            <picker disabled="{{readOnly}}" mode="selector" range="{{qtyUnits}}" value="{{lines[index].qtyUnitIdx}}" data-idx="{{index}}" bindchange="onQtyUnit">
               <view class="picker unit-pick">{{lines[index].qty_unit || baseUnit}}</view>
             </picker>
           </view>
@@ -305,7 +305,7 @@
   </view>
   <view class="muted" style="margin:-8rpx 0 12rpx 4rpx;" wx:if="{{!lean}}">{{t.qtyUnitHint}}</view>
   <view class="muted" style="margin:-4rpx 0 12rpx 4rpx;" wx:if="{{!lean}}">{{t.lineKindHint}}</view>
-  <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="addLine">{{t.addLine}}</button>
+  <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly}}" bindtap="addLine">{{t.addLine}}</button>
 
   <!-- 🔴 R637（真机二次实测）：老板「输的时候弹键盘，要看结果得先把键盘收起再滑到底」。
        底部那条是 fixed 的，键盘一弹就被盖住 ⇒ 页内再放一条**同一份数据**的结果条。
@@ -315,22 +315,22 @@
          ⇒ 整条移到**调料分摊之后、售价之前**：填完所有成本项 → 看到合计 → 再定售价。
          ⚠️ 数字本身一直含调料（试算 payload 带 auxYuan），问题只在**出现的位置**。 -->
 
-  <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="goMaterial" wx:if="{{!lean}}">{{t.materialArchive}}</button>
+  <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly}}" bindtap="goMaterial" wx:if="{{!lean}}">{{t.materialArchive}}</button>
   <!-- 🔴 R443：批量粘贴配料（解析在 utils/cardPaste.js；只在本页暂存，点「导入」才进 lines） -->
   <!-- 🔴 R708：补价模式隐藏 —— 草稿里的原料行**已经**是解析好的，本页再粘一次是另一件事
        （那属于上一页「批量录入原料」），摆在这里只会让老板以为要重来一遍。 -->
   <view class="paste-toggle" bindtap="onPasteToggle" wx:if="{{!lean}}">{{t.pasteTitle}}{{pasteOpen ? ' ▾' : ' ▸'}}</view>
   <block wx:if="{{pasteOpen && !lean}}">
-    <textarea class="paste-ta" value="{{pasteText}}" bindinput="onPasteInput" placeholder="{{t.pastePlaceholder}}" maxlength="-1" adjust-position="{{true}}" cursor-spacing="20" />
+    <textarea class="paste-ta" disabled="{{readOnly}}" value="{{pasteText}}" bindinput="onPasteInput" placeholder="{{t.pastePlaceholder}}" maxlength="-1" adjust-position="{{true}}" cursor-spacing="20" />
     <view class="muted">{{t.pasteHint}}</view>
-    <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="onPasteParse">{{t.pasteParseBtn}}</button>
+    <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly}}" bindtap="onPasteParse">{{t.pasteParseBtn}}</button>
     <block wx:if="{{pasteRows.length}}">
       <view class="paste-row" wx:for="{{pasteRows}}" wx:key="index">
         <text class="pr-name">{{item.name}}</text>
         <text class="pr-qty">{{item.qtyText}} {{item.unit}}</text>
         <text class="pr-st {{item.status === 'ok' ? 'ok' : 'bad'}}">{{item.status === 'ok' ? '✓' : item.statusText}}</text>
       </view>
-      <button class="btn primary btn-small" bindtap="onPasteImport" disabled="{{pasteOkCount === 0}}">{{pasteImportLabel}}</button>
+      <button class="btn primary btn-small" bindtap="onPasteImport" disabled="{{readOnly || pasteOkCount === 0}}">{{pasteImportLabel}}</button>
     </block>
   </block>
   </block>
@@ -342,17 +342,17 @@
       <view class="muted" wx:if="{{subCardOptions.length === 0}}">{{t.comboPickEmpty}}</view>
       <block wx:for="{{comboLines}}" wx:for-item="cl" wx:for-index="ci" wx:key="rid">
         <view class="combo-row">
-          <picker mode="selector" range="{{subCardOptions}}" range-key="label" data-idx="{{ci}}" bindchange="onComboSubCard">
+          <picker disabled="{{readOnly}}" mode="selector" range="{{subCardOptions}}" range-key="label" data-idx="{{ci}}" bindchange="onComboSubCard">
             <view class="picker combo-pick">{{comboLines[ci].sub_card_name || t.comboSubCardPh}}</view>
           </picker>
           <view class="qty-wrap">
-            <input class="val-input qty-input" type="number" value="{{comboLines[ci].qty}}" data-idx="{{ci}}" bindinput="onComboQty" adjust-position="{{true}}" cursor-spacing="20" />
+            <input class="val-input qty-input" disabled="{{readOnly}}" type="number" value="{{comboLines[ci].qty}}" data-idx="{{ci}}" bindinput="onComboQty" adjust-position="{{true}}" cursor-spacing="20" />
             <text class="unit-pick">{{t.comboSubCardQty}}</text>
           </view>
           <view class="del-row" data-idx="{{ci}}" bindtap="delComboLine">{{t.delLine}}</view>
         </view>
       </block>
-      <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="addComboLine">{{t.comboAddSubCard}}</button>
+      <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly}}" bindtap="addComboLine">{{t.comboAddSubCard}}</button>
       <!-- 🔴 R443：子卡成本变了却没有自动更新套餐（syncCostCard 跳过套餐）⇒ 必须说出来 -->
       <view class="muted warn-hint" wx:if="{{comboStaleText}}">{{comboStaleText}}</view>
 
@@ -382,7 +382,7 @@
        而 category 原先藏在「更多设置」里等于骨架悬空。长按删除提示仍留在更多设置（高级操作）。 -->
   <view class="line">
     <text class="lbl">{{t.category}}</text>
-    <input class="cat-input" value="{{category}}" placeholder="{{t.categoryPh}}" bindinput="onCategoryInput" adjust-position="{{true}}" cursor-spacing="20" />
+    <input class="cat-input" disabled="{{readOnly}}" value="{{category}}" placeholder="{{t.categoryPh}}" bindinput="onCategoryInput" adjust-position="{{true}}" cursor-spacing="20" />
     <view class="chip-row" wx:if="{{catChips.length}}">
       <!-- 🔴 R896nx（李老师）：候选只能加不能删 ⇒ 输错一个（"凉菜"打成"凉蔡"）会永久占位，
            还会把正确分类挤出显示位。⇒ **长按删除**（只删自己填过的，内置/本店公共不响应）。 -->
@@ -395,7 +395,7 @@
   </view>
   <view class="field" wx:if="{{inputMode === 'pro' || showMore}}">
     <text class="lbl">{{t.tags}}</text>
-    <input class="val-input" value="{{tags}}" placeholder="{{t.tagsPh}}" bindinput="onTags" adjust-position="{{true}}" cursor-spacing="20" />
+    <input class="val-input" disabled="{{readOnly}}" value="{{tags}}" placeholder="{{t.tagsPh}}" bindinput="onTags" adjust-position="{{true}}" cursor-spacing="20" />
     <text class="muted">{{t.tagsHint}}</text>
   </view>
   <!-- 🔴 R917：别名 —— 解决「销量表菜名对不上成本卡」。
@@ -411,7 +411,7 @@
          （老板看到的是 A 的框里写着 B）。wxkey-stable 守卫当场抓到了这条。 -->
     <block wx:for="{{aliases}}" wx:key="id">
       <view class="alias-row">
-        <input class="val-input" value="{{item.v}}" data-idx="{{index}}" placeholder="{{t.dishAliasesPh}}" bindinput="onAliasInput" adjust-position="{{true}}" cursor-spacing="20" />
+        <input class="val-input" disabled="{{readOnly}}" value="{{item.v}}" data-idx="{{index}}" placeholder="{{t.dishAliasesPh}}" bindinput="onAliasInput" adjust-position="{{true}}" cursor-spacing="20" />
         <text class="alias-del" data-idx="{{index}}" bindtap="onAliasDel">✕</text>
       </view>
     </block>
@@ -445,7 +445,7 @@
          数字键盘已过滤非数字，但后缀是**语义明确性**：老板扫一眼就知道填的是钱，不是克数/百分比。
          ⚠️ 放在 input 外面（wrap 内），不塞进 input 内部，避免干扰光标。 -->
     <view class="unit-wrap">
-      <input class="val-input" type="digit" value="{{auxYuan}}" bindinput="onAux"  adjust-position="{{true}}" cursor-spacing="20" />
+      <input class="val-input" disabled="{{readOnly}}" type="digit" value="{{auxYuan}}" bindinput="onAux"  adjust-position="{{true}}" cursor-spacing="20" />
       <text class="unit-suffix">元</text>
     </view>
     <!-- 细节放折叠（次要信息：只有要给厨师出配方时才关心） -->
@@ -471,7 +471,7 @@
   <view class="sec-lite">{{t.secPrice}}</view>
   <view class="field">
     <text class="lbl">{{t.price}}</text>
-    <input class="val-input" type="digit" value="{{priceYuan}}" bindinput="onPrice"  adjust-position="{{true}}" cursor-spacing="20" />
+    <input class="val-input" disabled="{{readOnly}}" type="digit" value="{{priceYuan}}" bindinput="onPrice"  adjust-position="{{true}}" cursor-spacing="20" />
   </view>
   <!-- R692（易填性）：售价是预填来的（销量表均价）时给一句来源说明 ——
        不说这句，老板会以为系统知道门市价；而团购/满减会把均价拉低，需要他核对。 -->
@@ -490,10 +490,10 @@
     <view class="muted rev-pre">{{t.reversePre}}</view>
     <view class="cell">
       <text class="lbl">{{t.targetMargin}}</text>
-      <input class="val-input" type="digit" value="{{targetMargin}}" bindinput="onTargetMargin"  adjust-position="{{true}}" cursor-spacing="20" />
+      <input class="val-input" disabled="{{readOnly}}" type="digit" value="{{targetMargin}}" bindinput="onTargetMargin"  adjust-position="{{true}}" cursor-spacing="20" />
     </view>
-    <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="reverseCalc">{{t.reverseTitle}}</button>
-    <button class="btn-small" style="min-height:88rpx;margin-left:12rpx;" wx:if="{{reversePriceFen > 0}}" bindtap="applyReverse">{{t.reverseApply}}</button>
+    <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly}}" bindtap="reverseCalc">{{t.reverseTitle}}</button>
+    <button class="btn-small" style="min-height:88rpx;margin-left:12rpx;" wx:if="{{reversePriceFen > 0}}" disabled="{{readOnly}}" bindtap="applyReverse">{{t.reverseApply}}</button>
     <view class="muted" wx:if="{{reversePriceFen > 0}}">{{t.reverseResult}}：{{t.cur}}{{reverseResultPreview}}</view>
     <view class="muted" wx:if="{{previewCostFen > 0}}">{{t.totalCost}}：<text style="color:#1e3a5f;">{{t.cur}}{{previewCost}}</text></view>
     <!-- 🔴 R790d：成本是 0 但明细已填东西 ⇒ 说清是「没填价」，不是「真的 0 元」 -->
@@ -540,23 +540,23 @@
                改前没有这一格，成本按整份算而售价按 100g 填 ⇒ 毛利率被严重低估（真机量级 11.76% vs 真值 82.35%）。 -->
           <view class="cell2" wx:if="{{sp.spec_key === 'per100g'}}">
             <text class="lbl">{{t.specPortionLabel}}</text>
-            <input class="val-input" type="digit" value="{{sp.portionG}}" data-spec="{{sp.spec_key}}" bindinput="onSpecPortion" placeholder="{{t.specPortionPh}}"  adjust-position="{{true}}" cursor-spacing="20" />
+            <input class="val-input" disabled="{{readOnly}}" type="digit" value="{{sp.portionG}}" data-spec="{{sp.spec_key}}" bindinput="onSpecPortion" placeholder="{{t.specPortionPh}}"  adjust-position="{{true}}" cursor-spacing="20" />
           </view>
           <view class="muted" wx:if="{{sp.spec_key === 'per100g'}}">{{t.specPortionHint}}</view>
           <view class="cell2">
             <text class="lbl">{{t.specPriceLabel}}<text wx:if="{{sp.spec_key === 'per100g'}}">（元/{{t.specPer100gUnit}}）</text></text>
-            <input class="val-input" type="digit" value="{{sp.priceYuan}}" data-spec="{{sp.spec_key}}" bindinput="onSpecPrice"  adjust-position="{{true}}" cursor-spacing="20" />
+            <input class="val-input" disabled="{{readOnly}}" type="digit" value="{{sp.priceYuan}}" data-spec="{{sp.spec_key}}" bindinput="onSpecPrice"  adjust-position="{{true}}" cursor-spacing="20" />
           </view>
           <view class="muted" wx:if="{{sp.spec_key === 'per100g'}}">{{t.specPer100gNote}}</view>
         </block>
       </view>
     </block>
-    <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="calcSpecs">{{t.specCalc}}</button>
+    <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly}}" bindtap="calcSpecs">{{t.specCalc}}</button>
     <!-- 🔴 R788：半份/小份是按固定比例**估**的，不是称出来的（小份的豆腐少放，但葱姜蒜和锅底油几乎不减）。
          李老师 2026-11-29「大小份换算不是按几折算的」⇒ 这里给一条能落地的准路径：
          复制成独立卡、各自称重；而不是让老板拿估算数去定价。 -->
     <view class="spec-copy" style="margin-top:12rpx;">
-      <button class="btn ghost btn-small" style="min-height:88rpx;" bindtap="copyToSpecCard">{{t.specCopyToCard}}</button>
+      <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly}}" bindtap="copyToSpecCard">{{t.specCopyToCard}}</button>
       <text class="muted" style="font-size:26rpx;">{{t.specCopyHint}}</text>
     </view>
     <block wx:for="{{specRows}}" wx:for-item="sp" wx:for-index="si" wx:key="spec_key">

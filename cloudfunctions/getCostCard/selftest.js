@@ -82,4 +82,17 @@ check('H2-1 有有效行 ⇒ 可信', assessCardTrust({ card_code: 'A' }, goodLi
 check('H2-2 无任何明细行 ⇒ 不可信 + 缺「明细行」', (() => { const r = assessCardTrust({ card_code: 'A' }, emptyLines); return !r.trustworthy && r.missing.includes('明细行'); })());
 check('H2-3 全 0 行 ⇒ 不可信 + 缺「有效用量/成本」', (() => { const r = assessCardTrust({ card_code: 'A' }, badLines); return !r.trustworthy && r.missing.includes('有效用量/成本'); })());
 
+// ===== 🔴 2026-12-22 审计 P1 #6：只读判定读侧 fail-open（看到可编辑却存不了）=====
+console.log('===== 审计#6 · 读侧 fail-closed（index.js 源码结构）=====');
+{
+  const fs = require('fs');
+  const path = require('path');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  const seg = idx.slice(idx.indexOf('let cardAccess = null;'), idx.indexOf('const list = [];'));
+  const segCode = seg.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+  check('审计#6 只读判定 catch 不再 cardAccess=null(fail-open)，改 SYSTEM_ERROR',
+    /catch\s*\(e\)\s*\{[\s\S]{0,300}return fail\(ERROR_CODES\.SYSTEM_ERROR/.test(segCode)
+    && !/catch\s*\(e\)\s*\{\s*cardAccess\s*=\s*null/.test(segCode));
+}
+
 console.log(`\n==== getCostCard 全自测结果：${pass} 通过 / ${failN} 失败 ====`);

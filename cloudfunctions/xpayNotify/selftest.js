@@ -193,6 +193,33 @@ function makeDeps(overrides) {
   try { buildVirtualPaySign(Object.assign({}, signBase, { goodsPriceFen: 25.9 })); } catch (e) { priceBad = e.code === ERROR_CODES.INVALID_PARAM; }
   check('goodsPrice 非整数分 → INVALID_PARAM', priceBad);
 
+  // ===== 🔴 2026-12-22 审计 P1 #3 + P2：退款重算绝对到期 + 订单读取不截断 =====
+  //   index.js 需 wx-server-sdk，本机不能 require ⇒ 用源码结构断言钉死口径（与 adminRefundMark 同款）。
+  console.log('===== 审计#3/#P2 · 退款重算与订单读取（源码结构）=====');
+  {
+    const fs = require('fs');
+    const path = require('path');
+    const idx = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+    // 绝对到期：paidAt + d*DAY 取 max；不得再出现「t=now 起算 + 逐笔 if(pa>t)t=pa; t+=d*DAY」
+    const absExpire = /absoluteExpireAt\s*=\s*paidAt\s*\+\s*d\s*\*\s*DAY/.test(idx);
+    const takesMax = /absoluteExpireAt\s*>\s*maxExpireAt/.test(idx);
+    const oldNowBase = /let\s+t\s*=\s*Number\(now\)\s*\|\|\s*Date\.now\(\)/.test(idx);
+    check('审计#3 退款重算用绝对到期 paidAt+d*DAY（非 now 起算）', absExpire && takesMax && !oldNowBase);
+    // 订单读取：不得再 .limit(200) 静默截断，须 listAll + truncated fail-closed
+    const refundRead = idx.slice(idx.indexOf('async function handleRefundNotify'), idx.indexOf('exports.main'));
+    const refundCode = refundRead.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    const noLimit200 = !/\.limit\(200\)/.test(refundCode);
+    const usesListAll = /listAll\(['"]shop_payment_flow['"]/.test(refundCode);
+    const truncatedGuard = /pr2\s*&&\s*pr2\.truncated/.test(refundCode);
+    check('审计P2 退款订单读取分页取尽（listAll）且无 .limit(200) 截断', noLimit200 && usesListAll && truncatedGuard);
+    // 数学口径自检（与 adminRefundMark::recomputeExpireAt 同款）：1/1+1/20 各30天，4/1 退一笔 ⇒ 已过期
+    const DAY = 24 * 3600 * 1000;
+    const d20 = Date.UTC(2026, 0, 20), apr1 = Date.UTC(2026, 3, 1);
+    const absolute = d20 + 30 * DAY;
+    check('审计#3 口径自检：4/1 退款后剩余 1/20+30d 已过期（不复活）', absolute < apr1,
+      `expire=${new Date(absolute).toISOString()}`);
+  }
+
   console.log(`\n==== xpayNotify 内核自测结果：${pass} 通过 / ${failN} 失败 ====`);
   process.exit(failN === 0 ? 0 : 1);
 })();

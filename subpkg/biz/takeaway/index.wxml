@@ -213,7 +213,7 @@
   <button class="btn ghost btn-small" bindtap="onReverse">{{t.reverseBtn}}</button>
   <view class="muted" wx:if="{{reverseResultYuan}}">{{t.reverseResult}}：{{t.cur}}{{reverseResultYuan}}</view>
 
-  <button class="btn ghost" style="margin-top:24rpx;" bindtap="onSaveParams">{{t.save}}</button>
+  <button class="btn ghost" style="margin-top:24rpx;" bindtap="onSaveParams" loading="{{saving}}" disabled="{{saving}}">{{t.save}}</button>
 
 </view>
 <view wx:else class="container"><view class="muted">{{t.loading}}</view></view>

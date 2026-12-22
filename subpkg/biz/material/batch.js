@@ -21,6 +21,8 @@ const batch = require('./materialBatch.js');
 // R896r（三司会诊 S3）：导出投递单源（落盘 + 打开 + 打不开时转发兜底）
 const exportFile = require('../../../utils/exportFile.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 
 // 并发批次：一次 5 条。太大 ⇒ 云函数并发超限；太小 ⇒ 60 条要等太久
 const CONCURRENCY = 5;
@@ -77,8 +79,12 @@ Page({
       priceNote: TERMS.card.matBatchPriceNote,
       tplCopied: TERMS.card.matBatchTplCopied,
       cur: '¥',
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     text: '',
+    // 🔴 R299：出参是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
     parsed: false,
     parseBtn: TERMS.card.matBatchParse,
     rows: [],
@@ -188,6 +194,8 @@ Page({
         client_request_id: 'mtpl_' + Date.now(),
       });
       wx.hideLoading();
+      // 🔴 R299：导出触读取上限时不能当"全量模板"投递，先把事实透传到页面
+      this.setData({ truncated: this.data.truncated || dh.isTruncated(d) });
       exportFile.deliver(d);
     } catch (e) {
       wx.hideLoading();

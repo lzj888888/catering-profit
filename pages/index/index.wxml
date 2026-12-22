@@ -1,4 +1,6 @@
 <view class="container safe-bottom" wx:if="{{!loading}}">
+  <!-- 🔴 R299：数据截断的可见降级（单源 TERMS.ui.dataTruncated） -->
+  <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
   <!-- ============================================================
        R207 · 首页头卡 hero（v3 UI 方案）
        · 原第一张「当前店铺卡」= 唯一的店铺切换入口 ⇒ **不能删**，降级为 hero 右上「切换店铺」按钮（功能零丢失）
@@ -40,6 +42,7 @@
              绝不能沿用「还没有本月数据」——有账的老板看到这句会以为账丢了。 -->
         <view class="hero-lab">{{t.heroLoadError}}</view>
         <view class="hero-hint">{{t.heroLoadErrorHint}}</view>
+        <view class="hero-cta" style="margin-top:12rpx;" bindtap="onRetryLoad">{{t.retry}} ›</view>
       </view>
       <view class="hero-figure" wx:elif="{{profitKnown}}">
         <view class="hero-lab">{{t.heroNoData}}</view>

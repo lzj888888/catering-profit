@@ -132,7 +132,10 @@ exports.main = async (event) => {
   //     因为 v2 上线前开关关着的店，saveLedger 压根没求和 ⇒ 落库值恒 0 ⇒
   //     「界面说本月计入、引擎算出来是 0」的静默错账（会诊后补的第三个坑）。
   //   老月份：仍用落库值 —— 那个数是当时按开关算出来的历史事实，重算等于改写旧账。
-  const amortRes = await da.list('shop_amortize', { shop_id: shopId });
+  // 🔴 审计#8：摊销台账改用 listAll 分页取全（原 list 单页 1000 硬上限 ⇒ 超过 1000 行静默少算摊销）。
+  //   触护栏时 truncated 透传给出参，显式降级、绝不静默当全量。
+  const amortRes = await da.listAll('shop_amortize', { shop_id: shopId });
+  const ledgerTruncated = !!(amortRes && amortRes.truncated);
   // 🔴 R739（本轮探针抓出 · P0）：**必须先把落库行映射成引擎字段名，再喂公式**。
   //   落库字段是 `value_fen`（见 saveAsset/index.js:116），而引擎 `amountForMonth` 读 `asset.total_value`。
   //   原先这里直接把 DB 原始行塞进 `amortizeTotalForMonth` ⇒ `total_value` 恒 undefined ⇒
@@ -454,6 +457,8 @@ exports.main = async (event) => {
       city_tier: cityTier,
       is_default_scope: !bizType || !cityTier,
     } : null,
+    // 审计#8：摊销台账取全触护栏时的可见降级
+    truncated: ledgerTruncated,
     client_request_id: v.input.client_request_id || '',
   });
 };

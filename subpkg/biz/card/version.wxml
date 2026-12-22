@@ -1,5 +1,9 @@
 <view class="container safe-bottom" wx:if="{{!loading}}">
   <view class="hint">{{t.versionReadonly}}</view>
+  <!-- 🔴 R299：卡详情取数已达上限 ⇒ 可见降级，恢复先 fail-closed -->
+  <view class="hint" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
+  <!-- 🔴 P2：只读·超额卡仍可查看历史版本，但不能恢复（恢复 = 另存新版本，属写操作） -->
+  <view class="hint" wx:if="{{readOnly}}">{{t.readonlyEditBlock}}</view>
 
   <!-- M3.19（A3）趋势柱状图：数据全来自 list，前端只做等比换算；≥2 版本才画，否则给空态文案。
        🔴 R192：由「只画成本」升级为**成本 + 售价双柱同尺度**
@@ -69,7 +73,7 @@
     </view>
 
     <!-- S0（任务 2）恢复此版本 -->
-    <button class="btn ghost btn-small" style="min-height:88rpx;" data-v="{{v}}" bindtap="onRestore">{{t.restoreVersion}}</button>
+    <button class="btn ghost btn-small" style="min-height:88rpx;" disabled="{{readOnly || restoring}}" data-v="{{v}}" bindtap="onRestore">{{t.restoreVersion}}</button>
   </view>
 
   <view wx:if="{{list.length === 0 && !loading}}" class="empty">{{t.oldVersionNote}}</view>

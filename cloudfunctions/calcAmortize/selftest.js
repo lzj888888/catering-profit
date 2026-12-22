@@ -201,9 +201,12 @@ console.log('--- DataAdapter 软删过滤（读台账自动排除 is_deleted=tru
   const live = res.data;
   check('台账列表仅返回活跃资产(is_deleted=false)', live.length === 1 && live[0].id === 'a1', `len=${live.length}`);
   check('软删资产不进入列表(业务层无需过滤)', live.every((x) => x.is_deleted !== true));
-  check('Controller 读台账=da.list(...) 同路径(软删天然排除)',
-    (() => { const s = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8').replace(/^\s*\/\/.*$/gm, ''); return /da\.list\(/.test(s); })(),
-    'index.js 经 da.list 取台账（🔒 R71：原为恒真断言）');
+  check('Controller 读台账=da.listAll(...) 同路径(软删天然排除 + 分页取全)',
+    (() => { const s = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8').replace(/^\s*\/\/.*$/gm, ''); return /da\.listAll\(/.test(s); })(),
+    'index.js 经 da.listAll 取台账（审计#8：1000 条硬上限 → 分页取全）');
+  check('Controller 台账取全触护栏时透传 truncated（可见降级）',
+    /truncated:\s*!!\(readRes && readRes\.truncated\)/.test(require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8')),
+    'truncated 出口在位');
 
   console.log(`\n==== calcAmortize 批次 2 自测结果：${pass} 通过 / ${failN} 失败 ====`);
   process.exit(failN === 0 ? 0 : 1);

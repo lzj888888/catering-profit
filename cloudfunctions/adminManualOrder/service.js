@@ -50,6 +50,23 @@ async function manualOrder(deps, input) {
   // 订单号
   const orderNo = 'MO' + now.toString(36).toUpperCase() + Math.floor(Math.random() * 1e6).toString(36).toUpperCase();
 
+  // 🔴 2026-12-22 审计加固（P2）：check-then-write 非原子（audit_log.idempotency_key 索引非唯一，
+  //   不改 DB ⇒ 残余风险在案）。改为**审计先行占位**：先写带 idempotency_key 的审计（认领键），
+  //   再写订单 + 发权益。并发两请求同时过首检时，先认领键者的审计先落库，后到的重复请求在
+  //   「首检」即可被 checkIdempotent 拦下（窗口从「写单+发权益+审计整段」收窄到「首检→认领」）。
+  //   ⚠️ 代价：若后续写失败，审计会留下记录但权益未写——fail-closed 侧（宁可少发不多发），
+  //     复核可按 action+idempotency_key 人工补偿。
+  await deps.writeAudit({
+    action: 'ADMIN_MANUAL_ORDER',
+    operator_type: 'admin',
+    operator_id: input.operatorId,
+    shop_id: input.shopId || '',
+    before_data: { user_id: userId, expire_at: beforeExpireAt },
+    after_data: { order_no: orderNo, amount_fen: input.amountFen, plan_id: input.planId, expire_at: newExpireAt, source: 'manual' },
+    remark: input.remark || '私域订单手动录入（自动发权益）',
+    idempotency_key: key,
+  });
+
   // 写订单（shop_payment_flow, status=paid, channel=manual）
   await deps.insertOrder({
     order_no: orderNo,
@@ -73,18 +90,6 @@ async function manualOrder(deps, input) {
     source: 'manual',
     updated_at: now,
     _id: ent ? ent._id : '',
-  });
-
-  // 留痕（订单 + 权益变更）
-  await deps.writeAudit({
-    action: 'ADMIN_MANUAL_ORDER',
-    operator_type: 'admin',
-    operator_id: input.operatorId,
-    shop_id: input.shopId || '',
-    before_data: { user_id: userId, expire_at: beforeExpireAt },
-    after_data: { order_no: orderNo, amount_fen: input.amountFen, plan_id: input.planId, expire_at: newExpireAt, source: 'manual' },
-    remark: input.remark || '私域订单手动录入（自动发权益）',
-    idempotency_key: key,
   });
 
   return { order_no: orderNo, user_id: userId, shop_id: shopId, expire_at: newExpireAt, source: 'manual' };

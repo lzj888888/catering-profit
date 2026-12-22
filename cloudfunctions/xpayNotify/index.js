@@ -317,7 +317,10 @@ async function handleRefundNotify(p) {
       ent = (lr2 && lr2.data && lr2.data[0]) || null;
     }
     if (ent) {
-      const pr2 = await db.collection('shop_payment_flow').where({ shop_id: order.shop_id || key, is_deleted: false }).limit(200).get();
+      // 🔴 2026-12-22 审计修复（P2）：原 `.limit(200)` 静默截断 ⇒ 分页取尽 + 硬上限 fail-closed。
+      const da = common.dataAdapter.makeAdapter(db);
+      const pr2 = await da.listAll('shop_payment_flow', { shop_id: order.shop_id || key });
+      if (pr2 && pr2.truncated) throw new Error('该店支付流水超过 2 万行安全上限，退款重算中止');
       const paid = (pr2 && pr2.data) || [];
       const others = paid.filter((o) => (o.order_no || o._id) !== orderNoDoc
         && o.status !== 'refunded' && o.status !== 'pending' && o.status !== 'PENDING');
@@ -331,17 +334,20 @@ async function handleRefundNotify(p) {
           } catch (e) { daysCache[o.plan_id] = 0; }
         }
       }
+      // 🔴 2026-12-22 审计修复（P1 #3）：与 adminRefundMark/service.js::recomputeExpireAt 同口径——
+      //   每笔剩余有效订单取绝对到期 `paid_at + days*DAY` 并取 max，绝不再以 now 为基准重新送整段权益
+      //   （旧算法「逐笔 max(now,到期)+days」会把已消费时间还给用户 ⇒ 退款反而复活付费）。
       const DAY = 24 * 3600 * 1000;
-      const sorted = others.slice().sort((a, b) => (Number(a.paid_at) || 0) - (Number(b.paid_at) || 0));
-      let t = Number(now) || Date.now();
-      for (const o of sorted) {
+      let maxExpireAt = 0;
+      for (const o of others) {
         const d = Number(daysCache[o.plan_id] || 0);
         if (!(d > 0)) continue;
-        const pa = Number(o.paid_at) || 0;
-        if (pa > t) t = pa;
-        t += d * DAY;
+        const paidAt = Number(o.paid_at) || 0;
+        if (!(paidAt > 0)) continue;
+        const absoluteExpireAt = paidAt + d * DAY;
+        if (absoluteExpireAt > maxExpireAt) maxExpireAt = absoluteExpireAt;
       }
-      newExpireAt = t;
+      newExpireAt = maxExpireAt;
       await db.collection('shop_entitlement').doc(ent._id).update({ data: { expire_at: newExpireAt, updated_at: now } });
     }
   }

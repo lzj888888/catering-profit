@@ -59,6 +59,20 @@ const DAY = 24 * 3600 * 1000;
   try { await manualOrder(Object.assign({}, deps, { clientRequestId: 'req_ord_003' }), { userId: 'u_new', planId: 'nope', amountFen: 1, paidAt: NOW, remark: 'x', operatorId: 'adm_op' }); } catch (e) { planErr = e.code === 'INVALID_PARAM'; }
   check('plan_id 不存在 → INVALID_PARAM', planErr);
 
+  // ===== 🔴 2026-12-22 审计 P2：审计先行占位（check-then-write 非原子，降低并发重复发放）=====
+  console.log('===== 审计P2 · 审计先行占位 =====');
+  {
+    const fs = require('fs');
+    const path = require('path');
+    const svc = fs.readFileSync(path.join(__dirname, 'service.js'), 'utf8');
+    const posAudit = svc.indexOf('await deps.writeAudit(');
+    const posOrder = svc.indexOf('await deps.insertOrder(');
+    const posEnt = svc.indexOf('await deps.upsertEntitlement(');
+    check('审计（带 idempotency_key）写在订单/权益发放之前',
+      posAudit >= 0 && posOrder >= 0 && posEnt >= 0 && posAudit < posOrder && posAudit < posEnt,
+      `audit@${posAudit} order@${posOrder} ent@${posEnt}`);
+  }
+
   console.log(`\n==== adminManualOrder 批次 6 自测结果：${pass} 通过 / ${failN} 失败 ====`);
   process.exit(failN === 0 ? 0 : 1);
 })();

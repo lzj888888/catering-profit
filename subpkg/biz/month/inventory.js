@@ -11,6 +11,8 @@ const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 //   「12,000」fail-soft 返回 0（被 check_money_precision 钉住不能改）⇒ 读不成的金额被静默按 0 算，
 //   真实消耗倒轧会全盘偏掉、零报错。故此处单独拦一遍（不改 yuanToFen，不静默清洗）。
 const AmountInput = require('../../../utils/amountInput.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 
 const DRAFT_KEY = 'draft_month_inv_';
 
@@ -52,6 +54,8 @@ Page({
       // ⚠️ 引导语在 `TERMS.ledger` 组（跨页复用的通用模式引导语）。
       hintFoldShow: TERMS.ledger.hintFoldShow,
       hintFoldHide: TERMS.ledger.hintFoldHide,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     // R234/J4e：行内长提示折叠（本页 1 处，默认收起）。仓内统一实现。
     hintFold: {},
@@ -76,6 +80,8 @@ Page({
     prevMonth: '',
     openingNote: '',
     loading: true,
+    // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
   },
 
   // R234/J4e：行内提示折叠开关（仓内统一形态 —— 多页同一实现，不各写一套）。
@@ -130,7 +136,7 @@ Page({
   },
 
   async load() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, truncated: false });
     try {
       await api.ensureShop();
       ui.setTitle(TERMS.inventoryPage.title);
@@ -176,6 +182,8 @@ Page({
         realConsumeFen: (d.result && d.result.real_consume_fen) || 0,
         realConsumeYuan: api.fenToYuan((d.result && d.result.real_consume_fen) || 0, 2),
         openingAuto, prevMonth, openingNote,
+        // 🔴 R299：摊销台账取全触护栏时的可见降级
+        truncated: dh.isTruncated(d),
         loading: false,
       });
       // 🔴 R443b：冷启动 onShow 早于 ensureShop ⇒ 这里兜一次（位置在云端装配之后，不会被覆盖）
@@ -195,7 +203,7 @@ Page({
       const openingAuto = !!d.opening_auto;
       const prevMonth = d.opening_source_month || '';
       const prevFen = Number(d.opening_prev_fen) || 0;
-      const patch = { prevMonth };
+      const patch = { prevMonth, truncated: this.data.truncated || dh.isTruncated(d) };
       if (openingAuto) {
         patch.openingAuto = true;
         patch.openingYuan = prevFen > 0 ? api.fenToYuan(prevFen) : '';
@@ -212,7 +220,14 @@ Page({
   // round103：期初默认是「上月期末结转」的**只读**态。老板发现期初算错时给两条腿 ——
   //   ① 根因修正：去改**上月期末**（期初是它的影射，改源头才不会出现「上月 3000 / 本月 5000」两数打架）
   //   ② 就地修正：解锁本页期初手填覆盖（保存即生效，页面会提示与上月期末的差异）
-  onUnlockOpening() { this.setData({ openingAuto: false }); },
+  onUnlockOpening() {
+    // 已扎账只读态解锁期初是死按钮（input 仍 disabled=readOnly||openingAuto），直接拦并指路。
+    if (this.data.readOnly) {
+      wx.showModal({ title: TERMS.inputPage.archiveReadonly, content: TERMS.inputPage.confirmLocked, showCancel: false });
+      return;
+    }
+    this.setData({ openingAuto: false });
+  },
   onFixPrev() {
     if (!this.data.prevMonth) return;
     wx.navigateTo({ url: '/subpkg/biz/month/inventory?month=' + this.data.prevMonth });

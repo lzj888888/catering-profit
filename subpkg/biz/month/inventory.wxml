@@ -1,4 +1,6 @@
 <view class="form safe-bottom" wx:if="{{!loading}}">
+  <!-- 🔴 R299：数据截断的可见降级（单源 TERMS.ui.dataTruncated） -->
+  <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
   <view class="archived-bar" wx:if="{{isArchive}}">
     {{t.archiveReadonly}}<text wx:if="{{inGrace}}"> · {{t.graceNote}}</text>
   </view>
@@ -18,7 +20,7 @@
   </view>
   <view class="hint" wx:if="{{openingNote}}">{{openingNote}}</view>
   <view class="group-ops" wx:if="{{openingAuto || prevMonth}}">
-    <button class="btn-small ghost" wx:if="{{openingAuto}}" bindtap="onUnlockOpening">{{t.openingUnlock}}</button>
+    <button class="btn-small ghost" wx:if="{{openingAuto && !readOnly}}" bindtap="onUnlockOpening">{{t.openingUnlock}}</button>
     <button class="btn-small ghost" wx:if="{{prevMonth}}" bindtap="onFixPrev">{{t.openingFix}}</button>
   </view>
   <view class="field">

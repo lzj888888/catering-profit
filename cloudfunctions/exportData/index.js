@@ -408,6 +408,7 @@ function _disposalLossForMonth(assets, month) {
     const start = _monthIndex(a.start_month);
     const naturalEnd = start + (Number(a.total_months) || 0) - 1;
     const term = _monthIndex(a.terminate_month);
+    if (term < start) continue;                        // 防呆：terminate<start 的脏行不得产生 > 原值的处置损失（paidPeriods 会 ≤0）
     if (!(term < naturalEnd)) continue;                 // 非提前终止（自然到期无残值）
     if (term !== _monthIndex(month)) continue;        // 只在报废当月计一次
     const paidPeriods = term - start + 1;
@@ -761,6 +762,7 @@ exports.main = async (event) => {
   // ===== 3. 取数并生成 =====
   let header, body, fileBase;
   let sheets = null;            // R266：多工作表（m1_report / R896nr 标准卡）
+  let amortTruncated = false;   // 审计#8：m1_report 摊销台账取全触护栏的可见降级标记
   if (isRecipeCard) {
     // R896nr：只导当前一张卡 —— card_code 必传，按 shop_id 归属校验（不泄漏他人卡）。
     const cardCode = String((v.card_code == null ? '' : v.card_code)).trim();
@@ -829,7 +831,9 @@ exports.main = async (event) => {
       return fail(ERROR_CODES.RESOURCE_NOT_FOUND, '这个月还没录账，先去核算页填一遍再导出');
     }
     const row = r.data[0];
-    const aRes = await da.list('shop_amortize', { shop_id: shopId });
+    // 🔴 审计#8：摊销台账改用 listAll 分页取全（原 list 单页 1000 硬上限 ⇒ 超量行静默少算摊销）。
+    const aRes = await da.listAll('shop_amortize', { shop_id: shopId });
+    amortTruncated = !!(aRes && aRes.truncated);
     sheets = buildMonthlySheets({
       shopName: shopName, month: month, stamp: stamp,
       row: row, assets: (aRes && aRes.data) || [],
@@ -1030,6 +1034,8 @@ exports.main = async (event) => {
     content,
     count: body.length,
     generated_at: stamp,
+    // 审计#8：m1_report 摊销台账取全触护栏时的可见降级（其余 scope 恒 false）
+    truncated: amortTruncated,
     client_request_id: v.client_request_id || '',
   });
 };

@@ -97,7 +97,7 @@ const TERMS = {
       threeLevelBad: '卖得越多越亏',
       threeDangerHint: '三项已经把营业额吃光了，水电杂费还没算，基本注定亏',
       threeWarnHint: '三项已经过 90% 警戒线，先压房租或人工，别指望多卖几份就翻身',
-      // 🔴 R952：固定三费（房租+人工+水电气+物业费）—— 只做软提示、缺项不评；与三项刚性不能相加
+      // 🔴 R954：固定三费（房租+人工+水电气）—— 物业费不并入（影响很小，只进总支出）；只做软提示、缺项不评；与三项刚性不能相加
       fixedFeesTitle: '固定三费压了多少',
       fixedFeesHint: '房租+人工+水电气，每月雷打不动要掏的钱；与三项刚性里的房租、人工重叠，两项不能相加',
       fixedFeesBand: '≤40% 稳 · 40–50% 偏高 · 50–60% 危险 · ≥60% 极危',
@@ -3900,6 +3900,8 @@ const TERMS = {
     // 期数 k/N 与剩余额一律由后端（getAmortSchedule 调引擎 amountForMonth 逐月累加）算出，前端只拼文案，
     // 绝不在这里重算摊销公式（摊销口径单源在引擎）。
     paidProgress: (k, n, amount) => `已摊 ${k}/${n} 期 · 剩余未摊 ${amount}`,
+    // 🔴 审计#1：提前报废后未摊余额已作处置损失计完，不再显示「剩余未摊」
+    paidProgressTerminated: (k, n) => `已摊 ${k}/${n} 期 · 已终止（余额已计处置损失）`,
     progressMulti: (n, amount) => `共 ${n} 笔 · 剩余未摊合计 ${amount}`,
     remainingOnly: (amount) => `剩余未摊 ${amount}`,
     endNote: (m) => `摊完 ${m}`,

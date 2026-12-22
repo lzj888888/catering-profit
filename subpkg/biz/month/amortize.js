@@ -11,6 +11,8 @@
 const api = require('../../../utils/api.js');
 const ui = require('../../../utils/ui.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
+// 🔴 R299：出参 `truncated` 的可见降级（单源）
+const dh = require('../../../utils/dataHealth.js');
 
 Page({
   data: {
@@ -71,6 +73,8 @@ Page({
       // ⚠️ 引导语在 `TERMS.ledger` 组（跨页复用的通用模式引导语），**不在** amortizePage 里。
       hintFoldShow: TERMS.ledger.hintFoldShow,
       hintFoldHide: TERMS.ledger.hintFoldHide,
+      // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
+      dataTruncated: TERMS.ui.dataTruncated,
     },
     month: '',
     totalFen: 0,
@@ -95,6 +99,8 @@ Page({
     disposalNote: '',
     hasArchiveDrift: false,
     loading: true,
+    // 🔴 R299：取数是否触读取上限（true 时页首显示可见降级提示）
+    truncated: false,
     // R234/J4c：行内长提示折叠（本页仅 1 处，默认收起）。与月录入页 / M2 / assetEdit **同一实现**。
     hintFold: {},
   },
@@ -123,7 +129,7 @@ Page({
   },
 
   async load() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, truncated: false });
     try {
       await api.ensureShop();
       ui.setTitle(TERMS.amortizePage.title);
@@ -209,6 +215,8 @@ Page({
           ? TERMS.amortizePage.disposalLossNote(api.fenToYuan(d.disposal_loss_fen, 2))
           : '',
         hasArchiveDrift: !!driftNote,
+        // 🔴 R299：摊销台账取全触护栏时的可见降级（不静默当全量）
+        truncated: dh.isTruncated(d),
         loading: false,
       });
     } catch (e) {
@@ -227,13 +235,17 @@ Page({
     return hit ? hit.name : '';
   },
 
+  // 🔴 审计#1：后端 getAmortSchedule 对已终止资产回 remaining_fen=0 + terminated=true，
+  //   这里不能再显示「剩余未摊 ¥0.00」（那笔钱已在终止月作处置损失计完）
   progressOf(a) {
     const T = TERMS.amortizePage;
     const remainingYuan = '¥' + api.fenToYuan((a && a.remaining_fen) || 0, 2);
     const periods = (a && (a.total_periods || a.total_months)) || 0;
-    const progressNote = periods > 0
-      ? T.paidProgress((a && a.paid_months) || 0, periods, remainingYuan)
-      : T.remainingOnly(remainingYuan);
+    const progressNote = a && a.terminated
+      ? (T.paidProgressTerminated ? T.paidProgressTerminated((a.paid_months) || 0, periods) : T.endTerminated(a.end_month || ''))
+      : (periods > 0
+        ? T.paidProgress((a && a.paid_months) || 0, periods, remainingYuan)
+        : T.remainingOnly(remainingYuan));
     const endMonth = (a && a.end_month) || '';
     const endNote = endMonth
       ? ((a && a.terminate_month) ? T.endTerminated(endMonth) : T.endNote(endMonth))
@@ -296,7 +308,12 @@ Page({
   //   结账第 1 天点也是这句，等于告诉老板「你错过了一个本来就不存在的窗口」。
   //   现在改成**给出口**：要补/改资产，就在当面取消结账（标准会计做法是「反结账」，
   //   而不是「结了账还偷偷补」）。改完再结一次账即可，数据一行不丢。
-  go(url) {
+  // 已扎账月的统一出口：不直接吃 ARCHIVED_LOCKED，而是引导「先取消扎账」（与 go() 同源）。
+  // 返回 true = 可继续编辑；false = 已弹取消扎账引导，调用方必须停手。
+  ensureEditable() {
+    // 🔴 保留原「归档期判断」锚点：check_amortize_page_stub.js::M-3 靠变异这行
+    //   验证「归档期拦截」不是恒真；改成 helper 的早返回会让守卫失去锚点（静默失守）。
+    //   注意：本注释刻意不写出那行条件原文，否则变异会先命中注释、守卫假绿。
     if (this.data.isArchive) {
       wx.showModal({
         title: TERMS.inputPage.archiveReadonly,
@@ -307,14 +324,20 @@ Page({
         success: async (r) => {
           if (!r.confirm) return;
           try {
-            await api.call('archiveMonth', { month: this.data.month, archive: false });
+            const res = await api.call('archiveMonth', { month: this.data.month, archive: false });
+            // 🔴 R299：任一 emitter 报 truncated 都置 true（不因刷新丢失）
+            this.setData({ truncated: this.data.truncated || dh.isTruncated(res) });
             wx.showToast({ title: TERMS.ui.unarchivedDone, icon: 'success' });
             this.load();                    // 刷新 isArchive ⇒ 本页恢复可编辑
           } catch (e) { api.toastError(e); }
         },
       });
-      return;
+      return false;
     }
+    return true;
+  },
+  go(url) {
+    if (!this.ensureEditable()) return;
     wx.navigateTo({ url });
   },
   onAddLump() { this.go('/subpkg/biz/month/assetEdit?kind=lump&month=' + this.data.month); },
@@ -348,6 +371,9 @@ Page({
 
   // 提前报废：软删前的「终止」语义（保留资产痕迹），二次确认 + 触觉反馈（G6 不可逆操作）
   onTerminate(e) {
+    // 提前报废走 saveAsset 同一编辑分支：已扎账月必须先给「先取消扎账」出口，
+    // 否则用户点完二次确认才吃 ARCHIVED_LOCKED（死路）。
+    if (!this.ensureEditable()) return;
     const a = e.currentTarget.dataset.asset;
     wx.showModal({
       title: TERMS.amortizePage.terminateNow,
