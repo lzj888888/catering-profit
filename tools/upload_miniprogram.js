@@ -116,7 +116,9 @@ async function main() {
     desc: opts.desc || ('R928i ' + opts.env),
     setting: {
       es6: true, es7: true, minify: true, minifyJS: true, minifyWXML: true, minifyWXSS: true,
-      uglifyFileName: true, autoPrefixWXSS: true, codeProtect: false,
+      uglifyFileName: true, autoPrefixWXSS: true,
+      // 🔴 R963（上线前防反编译/抄袭）：开启微信「代码保护」（JS 混淆），不再用 false 关掉
+      codeProtect: true,
     },
     onProgressUpdate: (info) => {
       if (info && typeof info === 'string') console.log('  ' + info);
