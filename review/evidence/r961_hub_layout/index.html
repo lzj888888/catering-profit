@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>店算 · M3 枢纽页底部 4 个模块排布方案（R961）</title>
+<style>
+  :root{
+    --ink:#1e3a5f; --bg:#F7F2E6; --card:#FFFDF8; --line:#EDE6D8; --line2:#F0E9DC;
+    --t1:#2B2620; --t2:#3A332B; --t3:#6B6157; --t4:#8A7F72;
+    --chip:#F5EBD8; --hint:#FBF6EC; --good:#1f7a53; --goodbg:#eaf6f0; --amber:#a45f00; --amberbg:#fff3e0;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; padding:28px 32px 60px; background:#e9e4d8; color:var(--t1);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+  h1{font-size:21px; color:var(--ink); margin:0 0 6px;}
+  .sub{font-size:13px; color:var(--t3); margin-bottom:22px; line-height:1.6;}
+  .sub b{color:var(--ink);}
+  .row3{display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap;}
+  .col{width:375px;}
+  .col h2{font-size:15px; margin:0 0 2px; color:var(--ink); display:flex; gap:8px; align-items:center;}
+  .col .note{font-size:12px; color:var(--t3); line-height:1.5; margin:0 0 10px;}
+  .badge{font-size:11px; font-weight:700; border-radius:999px; padding:1px 8px;}
+  .badge.cur{background:#e8e0d2; color:#7a6f60;}
+  .badge.rec{background:#dff3e8; color:var(--good);}
+  .badge.alt{background:#e3edf8; color:var(--ink);}
+  .phone{width:375px; background:var(--bg); border-radius:34px; border:1px solid #d9d2c2; overflow:hidden;
+    box-shadow:0 16px 38px rgba(30,58,95,.18);}
+  .status{background:var(--ink); color:#dbe6f3; font-size:10px; height:22px; display:flex; align-items:center; justify-content:space-between; padding:0 18px;}
+  .nav{background:var(--ink); color:#fff; height:44px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:600;}
+  .screen{padding:14px 12px 26px; min-height:600px;}
+  .hub-hero{background:linear-gradient(135deg,#2a4e7c 0%,#162c49 100%); border-radius:10px; padding:14px; color:#fff; margin-bottom:10px; box-shadow:0 5px 12px rgba(30,58,95,.22);}
+  .hub-hero .ht{font-size:18px; font-weight:700; display:block;}
+  .hub-hero .hs{font-size:13px; color:#d9e5f4; display:block; margin-top:3px;}
+  .sec{font-size:13px; font-weight:700; color:var(--t2); margin:14px 2px 3px;}
+  .secnote{font-size:12px; color:var(--t3); margin:0 2px 9px; line-height:1.5;}
+  .lead{display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:11px; margin-bottom:8px; box-shadow:0 2px 6px rgba(122,78,18,.05);}
+  .ic{width:38px; height:38px; border-radius:10px; background:var(--chip); color:var(--ink); display:flex; align-items:center; justify-content:center; font-size:16px; flex:0 0 auto;}
+  .lm{flex:1; min-width:0;}
+  .ln{font-size:15px; font-weight:700; color:var(--t1); display:flex; align-items:center; gap:4px; flex-wrap:wrap;}
+  .ld{font-size:12px; color:var(--t3); margin-top:2px; line-height:1.45;}
+  .sb-badge{display:inline-block; font-size:11px; font-weight:600; padding:1px 6px; border-radius:9px; margin-left:3px;}
+  .sb-badge.ok{background:var(--goodbg); color:var(--good);}
+  .sb-badge.na{background:var(--chip); color:var(--t3);}
+  .go{color:var(--ink); font-size:16px; flex:0 0 auto; padding-left:4px;}
+  /* 现状 2x2 */
+  .grid{display:flex; flex-wrap:wrap; gap:8px;}
+  .gcard{width:calc(50% - 4px); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:11px; box-shadow:0 2px 6px rgba(122,78,18,.05);}
+  .gcard .gn{font-size:14px; font-weight:700; color:var(--t1); line-height:1.35; margin-top:6px; display:block;}
+  .gcard .gd{font-size:12px; color:var(--t3); margin-top:4px; line-height:1.45; display:block;}
+  .gcard .gb{display:inline-block; margin-top:6px; font-size:11px; padding:1px 6px; border-radius:9px; background:var(--chip); color:var(--t3);}
+  /* 方案A：看数主推 + 3 工具行 */
+  .feature{background:var(--card); border:1px solid var(--ink); border-radius:12px; padding:12px; display:flex; align-items:center; gap:11px; box-shadow:0 4px 10px rgba(30,58,95,.10); margin-bottom:8px;}
+  .feature .ic{width:42px; height:42px; font-size:17px; background:#e3edf8;}
+  .feature .ln{font-size:15.5px;}
+  .feature .ld{font-size:12px;}
+  .toolrow{display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:11px; padding:9px 11px; margin-bottom:7px;}
+  .toolrow .ic{width:32px; height:32px; font-size:14px; border-radius:9px; background:var(--chip);}
+  .toolrow .ln{font-size:14px;}
+  .toolrow .ld{font-size:12px; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .toolrow .go{font-size:15px;}
+  .gap12{height:12px;}
+  /* 方案C：4 条全宽横条统一（紧凑） */
+  .allrow{display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:11px; padding:10px 11px; margin-bottom:8px;}
+  .allrow .ic{width:36px; height:36px; font-size:15px; border-radius:10px;}
+  .allrow .ln{font-size:14.5px;}
+  .allrow .ld{font-size:12px; margin-top:1px; line-height:1.4;}
+  .dim{font-size:11px; color:var(--t4);}
+  .hintbar{background:var(--hint); border-radius:8px; padding:8px 10px; font-size:12px; color:var(--t3); line-height:1.55; margin-top:10px;}
+  .hintbar b{color:var(--ink);}
+  .callout{display:inline-flex; width:17px; height:17px; border-radius:50%; background:#d9534f; color:#fff; font-size:10px; font-weight:700; align-items:center; justify-content:center; margin-right:4px; vertical-align:1px;}
+  .legend{margin-top:26px; max-width:1200px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:12.5px; color:var(--t2); line-height:1.7;}
+  .legend b{color:var(--ink);}
+</style>
+</head>
+<body>
+  <h1>M3 枢纽页 · 底部 4 个模块怎么排（字一个不动）</h1>
+  <div class="sub">四张卡的真实文案保持不变：<b>外卖每单赚多少 · 团购每单赚多少 · 菜单分析 · 做活动划算吗</b>（含各自副标题与徽标「工具/看数」）。<br>
+    只演示摆放方式：现状 2×2 对比两个排法。上面「原料进价表 / 菜品成本毛利」两张主链路卡三屏都一样。</div>
+  <div class="row3">
+
+    <!-- ================= 现状 ================= -->
+    <div class="col">
+      <h2>现状 <span class="badge cur">现在</span></h2>
+      <p class="note">标题下 2×2：第一行外卖/团购，第二行菜单分析/活动；三张「工具」夹一张「看数」，卡高不齐（副标题长短不一）。</p>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">菜品账</div>
+        <div class="screen">
+          <div class="hub-hero"><span class="ht">菜品账</span><span class="hs">原料、成本卡、外卖团购、对账复盘</span></div>
+          <div class="sec">① ② 先做这两个</div>
+          <div class="secnote">这两步是底子：原料有价，卡里才算得出成本</div>
+          <div class="lead"><div class="ic">🧾</div><div class="lm"><div class="ln">原料进价表<span class="sb-badge ok">已录</span></div><div class="ld">建原料库；改价不动旧卡</div></div><div class="go">›</div></div>
+          <div class="lead"><div class="ic">🍲</div><div class="lm"><div class="ln">菜品成本毛利<span class="sb-badge na">待补</span></div><div class="ld">建卡、改价、看已建的卡</div></div><div class="go">›</div></div>
+          <div class="sec">做完上面两步，再用这些看经营</div>
+          <div class="secnote">榜单、对账用你导的销量表、收款日报和成本卡；外卖单均、团购自己填一单现算</div>
+          <div class="grid">
+            <div class="gcard"><div class="ic">🛵</div><span class="gn">外卖每单赚多少</span><span class="gd">算一单到手多少、赚多少</span><span class="gb">工具</span></div>
+            <div class="gcard"><div class="ic">🎟️</div><span class="gn">团购每单赚多少</span><span class="gd">算一单团购到手多少</span><span class="gb">工具</span></div>
+            <div class="gcard"><div class="ic">📊</div><span class="gn">菜单分析</span><span class="gd">哪道扛毛利、哪道在拖后腿</span><span class="gb">看数</span></div>
+            <div class="gcard"><div class="ic">📣</div><span class="gn">做活动划算吗</span><span class="gd">一填出实际几折；开业几档折扣一起比</span><span class="gb">工具</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 方案 A（推荐） ================= -->
+    <div class="col">
+      <h2>方案 A（推荐） <span class="badge rec">1 看数主推 + 3 工具行</span></h2>
+      <p class="note">把唯一「看数」的<b>菜单分析</b>提成 1 张通栏主推卡（有数据时才是最终答案）；3 个现算工具（外卖/团购/活动）收成 3 条等宽横条；不新增一句文案，分组靠间距 + 卡形。</p>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">菜品账</div>
+        <div class="screen">
+          <div class="hub-hero"><span class="ht">菜品账</span><span class="hs">原料、成本卡、外卖团购、对账复盘</span></div>
+          <div class="sec">① ② 先做这两个</div>
+          <div class="secnote">这两步是底子：原料有价，卡里才算得出成本</div>
+          <div class="lead"><div class="ic">🧾</div><div class="lm"><div class="ln">原料进价表<span class="sb-badge ok">已录</span></div><div class="ld">建原料库；改价不动旧卡</div></div><div class="go">›</div></div>
+          <div class="lead"><div class="ic">🍲</div><div class="lm"><div class="ln">菜品成本毛利<span class="sb-badge na">待补</span></div><div class="ld">建卡、改价、看已建的卡</div></div><div class="go">›</div></div>
+          <div class="sec">做完上面两步，再用这些看经营</div>
+          <div class="secnote">榜单、对账用你导的销量表、收款日报和成本卡；外卖单均、团购自己填一单现算</div>
+
+          <div class="feature">
+            <div class="ic">📊</div>
+            <div class="lm">
+              <div class="ln">菜单分析<span class="sb-badge na">看数</span></div>
+              <div class="ld">哪道扛毛利、哪道在拖后腿</div>
+            </div>
+            <div class="go">›</div>
+          </div>
+
+          <div class="gap12"></div>
+          <div class="toolrow"><div class="ic">🛵</div><div class="lm"><div class="ln">外卖每单赚多少</div><div class="ld">算一单到手多少、赚多少</div></div><span class="sb-badge na" style="flex:0 0 auto;">工具</span><div class="go">›</div></div>
+          <div class="toolrow"><div class="ic">🎟️</div><div class="lm"><div class="ln">团购每单赚多少</div><div class="ld">算一单团购到手多少</div></div><span class="sb-badge na" style="flex:0 0 auto;">工具</span><div class="go">›</div></div>
+          <div class="toolrow"><div class="ic">📣</div><div class="lm"><div class="ln">做活动划算吗</div><div class="ld">一填出实际几折；开业几档折扣一起比</div></div><span class="sb-badge na" style="flex:0 0 auto;">工具</span><div class="go">›</div></div>
+
+          <div class="hintbar"><span class="callout">1</span>「看数」卡加墨蓝描边+阴影，是这一区最重的一张；<br><span class="callout">2</span> 3 条工具行 88rpx 触控高、等高不齐；右侧徽标「工具」对齐成一列；<br><span class="callout">3</span> 三屏的高度比现状 2×2 <b>略矮约 30–40px</b>，且一屏能看全。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 方案 C（备选：全部统一行） ================= -->
+    <div class="col">
+      <h2>方案 C（备选） <span class="badge alt">4 条等形横条</span></h2>
+      <p class="note">四张卡完全同形同高、都做成全宽行（与上方两张主链路卡同节奏但更轻）；顺序按使用顺序：外卖→团购→活动→菜单分析。</p>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">菜品账</div>
+        <div class="screen">
+          <div class="hub-hero"><span class="ht">菜品账</span><span class="hs">原料、成本卡、外卖团购、对账复盘</span></div>
+          <div class="sec">① ② 先做这两个</div>
+          <div class="secnote">这两步是底子：原料有价，卡里才算得出成本</div>
+          <div class="lead"><div class="ic">🧾</div><div class="lm"><div class="ln">原料进价表<span class="sb-badge ok">已录</span></div><div class="ld">建原料库；改价不动旧卡</div></div><div class="go">›</div></div>
+          <div class="lead"><div class="ic">🍲</div><div class="lm"><div class="ln">菜品成本毛利<span class="sb-badge na">待补</span></div><div class="ld">建卡、改价、看已建的卡</div></div><div class="go">›</div></div>
+          <div class="sec">做完上面两步，再用这些看经营</div>
+          <div class="secnote">榜单、对账用你导的销量表、收款日报和成本卡；外卖单均、团购自己填一单现算</div>
+          <div class="allrow"><div class="ic">🛵</div><div class="lm"><div class="ln">外卖每单赚多少</div><div class="ld">算一单到手多少、赚多少</div></div><span class="sb-badge na" style="flex:0 0 auto;">工具</span><div class="go">›</div></div>
+          <div class="allrow"><div class="ic">🎟️</div><div class="lm"><div class="ln">团购每单赚多少</div><div class="ld">算一单团购到手多少</div></div><span class="sb-badge na" style="flex:0 0 auto;">工具</span><div class="go">›</div></div>
+          <div class="allrow"><div class="ic">📣</div><div class="lm"><div class="ln">做活动划算吗</div><div class="ld">一填出实际几折；开业几档折扣一起比</div></div><span class="sb-badge na" style="flex:0 0 auto;">工具</span><div class="go">›</div></div>
+          <div class="allrow" style="border-color:var(--ink);"><div class="ic">📊</div><div class="lm"><div class="ln">菜单分析</div><div class="ld">哪道扛毛利、哪道在拖后腿</div></div><span class="sb-badge na" style="flex:0 0 auto;">看数</span><div class="go">›</div></div>
+          <div class="hintbar"><span class="callout">!</span> 全部同形 = 最整齐、最省高度；但「菜单分析」和三个工具视觉同级，不如方案 A 突出「看数」。适合想整页统一成一份清单的风格。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 采纳：小四方 + 共用托板 ================= -->
+    <div class="col">
+      <h2>采纳方案 <span class="badge rec">2×2 小四方 + 共用托板</span></h2>
+      <p class="note">形状/顺序/文案都保持现状；只给四张卡套一块浅底托板（#FBF6EC，与页面浅底同色系），卡片本身底色圆角阴影仍走全局单源。四张从“孤立浮卡”变成“一个模块”。</p>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">菜品账</div>
+        <div class="screen">
+          <div class="hub-hero"><span class="ht">菜品账</span><span class="hs">原料、成本卡、外卖团购、对账复盘</span></div>
+          <div class="sec">① ② 先做这两个</div>
+          <div class="secnote">这两步是底子：原料有价，卡里才算得出成本</div>
+          <div class="lead"><div class="ic">🧾</div><div class="lm"><div class="ln">原料进价表<span class="sb-badge ok">已录</span></div><div class="ld">建原料库；改价不动旧卡</div></div><div class="go">›</div></div>
+          <div class="lead"><div class="ic">🍲</div><div class="lm"><div class="ln">菜品成本毛利<span class="sb-badge na">待补</span></div><div class="ld">建卡、改价、看已建的卡</div></div><div class="go">›</div></div>
+          <div class="sec">做完上面两步，再用这些看经营</div>
+          <div class="secnote">榜单、对账用你导的销量表、收款日报和成本卡；外卖单均、团购自己填一单现算</div>
+          <div style="background:#FBF6EC; border:1rpx solid #EDE6D8; border-radius:18px; padding:10px; display:flex; flex-wrap:wrap; gap:12px;">
+            <div class="gcard" style="flex:1 1 calc(50% - 6px); margin-bottom:0; box-shadow:none;">
+              <div class="ic">🛵</div><span class="gn">外卖每单赚多少</span><span class="gd">算一单到手多少、赚多少</span><span class="gb">工具</span>
+            </div>
+            <div class="gcard" style="flex:1 1 calc(50% - 6px); margin-bottom:0; box-shadow:none;">
+              <div class="ic">🎟️</div><span class="gn">团购每单赚多少</span><span class="gd">算一单团购到手多少</span><span class="gb">工具</span>
+            </div>
+            <div class="gcard" style="flex:1 1 calc(50% - 6px); margin-bottom:0; box-shadow:none;">
+              <div class="ic">📊</div><span class="gn">菜单分析</span><span class="gd">哪道扛毛利、哪道在拖后腿</span><span class="gb">看数</span>
+            </div>
+            <div class="gcard" style="flex:1 1 calc(50% - 6px); margin-bottom:0; box-shadow:none;">
+              <div class="ic">📣</div><span class="gn">做活动划算吗</span><span class="gd">一填出实际几折；开业几档折扣一起比</span><span class="gb">工具</span>
+            </div>
+          </div>
+          <div class="hintbar"><span class="callout">1</span> 文字、顺序、2×2 小四方都不动；<br><span class="callout">2</span> 加一块与页面同色系的浅底托板，四卡“抱团”；<br><span class="callout">3</span> 卡片自身不再各带阴影，避免四块“浮岛”；描述贴底对齐，高度一致。</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div class="legend">
+    <b>最终采纳（李老师 2026-12-22）：保持现状 2×2 小四方，文字/顺序一律不动</b> —— 只给四张卡加一块与页面同色系的浅底托板（#FBF6EC + 1rpx 描边 + 圆角），并去掉组内四张卡各自的阴影、描述贴底等高。卡片底色/圆角仍走全局单源；`hub-card` 仍是单类名；只改 `hub.wxml` 父容器 class + `hub.wxss`，术语与 JS 零改动。前面三屏是当时评估过的备选（未采纳）。
+  </div>
+</body>
+</html>

@@ -49,6 +49,19 @@
 /* R758：宫格卡里的类型徽标 —— 紧跟卡名、描述之前。
    ⚠️ 样式（字号/配色/圆角）走 .sb-badge 单源，这里只写布局间距，不写 font-size（AD 红线也守着）。 */
 .hub-badge-grid { margin-top: 10rpx; }
+/* 🔴 R961：底部四个「小四方」共用一块浅底托板 —— 与上面两张长条主链路卡拉开层级，
+   同时把四张卡收成一个整体（原四张各自悬浮、与分区标题脱节）。
+   ⚠️ 只改**父容器**底色/描边/圆角；卡片自身的底色/圆角/阴影仍走 app.wxss .sb-* 单源（check_m3_style_b B-①）。 */
+.hub-grid-sec {
+  background: #FBF6EC;
+  border: 1rpx solid #EDE6D8;
+  border-radius: 24rpx;
+  padding: 14rpx 12rpx 4rpx;
+  margin-top: 6rpx;
+}
+.hub-grid-sec .hub-card { margin-bottom: 14rpx; box-shadow: none; }
+.hub-grid-sec .hub-desc { margin-top: auto; }
+
 .hub-grid .hub-ico {
   margin-right: 0; margin-bottom: 14rpx;
   width: 72rpx; height: 72rpx; border-radius: 20rpx; font-size: 34rpx;

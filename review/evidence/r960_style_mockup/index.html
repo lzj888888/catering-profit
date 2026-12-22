@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>店算 · 结果页与 M3 模块样式稿（R960 · 待拍板）</title>
+<style>
+  :root{
+    --ink:#1e3a5f; --ink-deep:#162c49; --ink-mid:#2a4e7c;
+    --bg:#F7F2E6; --card:#FFFDF8; --line:#EDE6D8; --line2:#F0E9DC;
+    --t1:#2B2620; --t2:#3A332B; --t3:#6B6157; --t4:#8A7F72;
+    --chip-bg:#F5EBD8; --hint-bg:#FBF6EC; --warn:#92610a;
+    --good:#1f7a53; --good-bg:#eaf6f0; --bad:#c0392b; --bad-bg:#fdecea; --amber:#a45f00; --amber-bg:#fff3e0;
+  }
+  *{box-sizing:border-box; -webkit-font-smoothing:antialiased;}
+  body{margin:0; background:#e9e4d8; color:var(--t1); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding:28px 32px 56px;}
+  h1{font-size:22px; margin:0 0 6px; color:var(--ink);}
+  .sub{font-size:13px; color:var(--t3); margin-bottom:22px;}
+  .sub b{color:var(--ink);}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin:0 0 22px; font-size:12px; color:var(--t3);}
+  .legend span{background:#fff; border:1px solid #e2dccf; border-radius:999px; padding:4px 10px;}
+  .board{display:flex; gap:30px; flex-wrap:wrap; align-items:flex-start;}
+  .col{width:375px;}
+  .col h2{font-size:14px; margin:0 0 4px; color:var(--ink); display:flex; align-items:center; gap:8px;}
+  .col .tagline{font-size:12px; color:var(--t3); margin-bottom:10px; line-height:1.5;}
+  .badge{font-size:11px; padding:1px 7px; border-radius:999px; font-weight:700;}
+  .badge.new{background:#dff3e8; color:#1f7a53;}
+  .badge.old{background:#f0e7d8; color:#8A7F72;}
+  .phone{width:375px; border-radius:34px; overflow:hidden; box-shadow:0 16px 40px rgba(30,58,95,.18); border:1px solid #d9d2c2; background:var(--bg); display:flex; flex-direction:column; min-height:640px;}
+  .nav{background:var(--ink); color:#fff; height:44px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:600; flex:0 0 auto;}
+  .status{height:22px; background:var(--ink); color:#dbe6f3; font-size:10px; display:flex; align-items:center; justify-content:space-between; padding:0 18px; flex:0 0 auto;}
+  .screen{flex:1; padding:14px 12px 96px; overflow:hidden; position:relative;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:8px; box-shadow:0 2px 4px rgba(122,78,18,.04);}
+  .muted{font-size:13px; color:var(--t3); line-height:1.55;}
+  .tiny{font-size:11px; color:var(--t4); line-height:1.5;}
+  .sec{font-size:13px; font-weight:700; color:var(--t2); margin:10px 2px 6px;}
+  .tag{display:inline-block; font-size:12px; color:var(--ink); background:var(--chip-bg); border-radius:4px; padding:2px 6px; margin-left:4px;}
+  .sb-badge{display:inline-block; font-size:12px; font-weight:600; padding:1px 7px; border-radius:10px; margin-left:5px;}
+  .ok{background:var(--good-bg); color:var(--good);} .warnb{background:var(--amber-bg); color:var(--amber);} .bad{background:var(--bad-bg); color:var(--bad);} .na{background:var(--chip-bg); color:var(--t3);}
+  .btn{display:flex; align-items:center; justify-content:center; min-height:44px; border-radius:8px; font-size:16px; font-weight:600; background:linear-gradient(135deg,#2a4e7c 0%,#162c49 100%); color:#fff; box-shadow:0 3px 8px rgba(30,58,95,.18);}
+  .btn.ghost{background:var(--card); color:var(--ink); border:1px solid var(--ink); box-shadow:none;}
+  .btn.small{min-height:44px; font-size:14px; padding:0 12px; border-radius:6px;}
+  .btn.tiny-btn{min-height:36px; font-size:12px; padding:0 10px; border-radius:6px;}
+  .row{display:flex; gap:8px; align-items:center;}
+  .grow{flex:1;}
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  .kpi{background:var(--hint-bg); border-radius:8px; padding:8px 8px 7px; text-align:center;}
+  .kpi .k{font-size:11px; color:var(--t3); display:block; margin-bottom:2px;}
+  .kpi .v{font-size:17px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; display:block; letter-spacing:-.2px;}
+  .kpi .v span{font-size:11px; font-weight:600; color:var(--t3); margin-left:1px;}
+  .kpi.goodk .v{color:var(--good);}
+  .verdict{padding:14px 12px 12px; border-top:3px solid var(--ink);}
+  .v-cap{font-size:11px; color:var(--t4); letter-spacing:.5px; margin-bottom:6px; display:flex; align-items:center; gap:6px;}
+  .v-cap i{width:6px; height:6px; border-radius:50%; background:var(--good); display:inline-block;}
+  .v-main{font-size:24px; font-weight:800; color:var(--t1); letter-spacing:-.4px; line-height:1.25;}
+  .v-main em{font-style:normal; color:var(--good); font-variant-numeric:tabular-nums;}
+  .v-sub{font-size:13px; color:var(--t2); margin-top:6px; line-height:1.55;}
+  .v-sub b{color:var(--ink);}
+  .v-act{display:flex; gap:8px; margin-top:11px;}
+  .v-act .btn{flex:1;}
+  .v-act .btn.ghost{flex:0 0 108px;}
+  .more{background:var(--card); border:1px dashed #d8cfbd; border-radius:10px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; font-size:13px; color:var(--t3); margin-bottom:8px;}
+  .more b{color:var(--ink); font-weight:600;}
+  .foldrow{display:flex; justify-content:space-between; font-size:12px; color:var(--t3); padding:5px 2px; border-bottom:1px solid var(--line2);}
+  .foldrow:last-child{border-bottom:none;}
+  .foldrow span:last-child{color:var(--t2); font-weight:600;}
+  .sticky{position:absolute; left:0; right:0; bottom:0; background:#fff; border-top:1px solid #e6ebf2; padding:8px 12px 10px; display:flex; align-items:center; gap:8px; z-index:3;}
+  .sticky .sa{flex:1; min-width:0;}
+  .sticky .sa .cap{font-size:11px; color:var(--t3);}
+  .sticky .sa .val{font-size:17px; font-weight:800; color:var(--ink); line-height:1.2;}
+  .sticky .sa .mg{font-size:11px; color:var(--t3); margin-left:4px;}
+  .sticky .btn{width:112px; flex:0 0 112px;}
+  .warnline{font-size:12px; color:var(--amber); background:var(--amber-bg); border-radius:6px; padding:6px 9px; margin-bottom:8px; line-height:1.5;}
+  .callout{display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; background:#d9534f; color:#fff; font-size:11px; font-weight:700; margin-right:4px; vertical-align:1px;}
+  .note{font-size:12px; color:var(--t3); line-height:1.6; margin-top:8px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px;}
+  .cmp{display:flex; gap:14px;}
+  .cmp > div{flex:1; min-width:0;}
+  .mini{font-size:11px; color:var(--t4); margin:2px 0 4px; font-weight:700; letter-spacing:.4px;}
+  /* M3 hub */
+  .hub-hero{background:linear-gradient(135deg,#2a4e7c 0%,#162c49 100%); border-radius:10px; padding:14px; color:#fff; margin-bottom:10px; box-shadow:0 5px 12px rgba(30,58,95,.22);}
+  .hub-hero .ht{font-size:18px; font-weight:700; display:block;}
+  .hub-hero .hs{font-size:13px; color:#d9e5f4; display:block; margin-top:3px;}
+  .module{display:flex; gap:9px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px;}
+  .module .ic{width:38px; height:38px; border-radius:10px; background:#F5EBD8; color:var(--ink); display:flex; align-items:center; justify-content:center; font-size:17px; flex:0 0 auto;}
+  .module .mt{font-size:14px; font-weight:700; color:var(--t1); display:flex; align-items:center; gap:4px;}
+  .module .md{font-size:12px; color:var(--t3); margin-top:2px; line-height:1.45;}
+  .module .go{margin-left:auto; color:var(--ink); font-size:16px; padding-left:6px; flex:0 0 auto;}
+  .chips{display:flex; gap:8px;}
+  .chip-card{flex:1; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 8px; text-align:center;}
+  .chip-card .ci{font-size:18px; display:block; margin-bottom:4px;}
+  .chip-card .cn{font-size:12px; font-weight:700; color:var(--t1); display:block; line-height:1.3;}
+  .chip-card .cd{font-size:10px; color:var(--t4); display:block; margin-top:3px; line-height:1.35;}
+  .chip-card .cb{display:inline-block; margin-top:5px; font-size:10px; color:var(--ink); background:var(--chip-bg); border-radius:8px; padding:1px 6px;}
+  .grp-title{font-size:12px; color:var(--t3); margin:10px 2px 6px; display:flex; align-items:center; gap:6px;}
+  .grp-title::after{content:""; flex:1; height:1px; background:var(--line);}
+  .billing{display:flex; align-items:center; justify-content:space-between; background:var(--hint-bg); border-radius:8px; padding:8px 10px; font-size:12px; color:var(--t2); margin-bottom:8px;}
+  .billing b{font-size:15px; color:var(--ink);}
+  .tools-fold{background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:13px; font-weight:600; color:var(--ink); display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;}
+  .btn-row2{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;}
+  .btn-stack{display:flex; flex-direction:column; gap:7px; margin-bottom:8px;}
+  .annotate{font-size:12px; line-height:1.6; color:var(--t2); background:#fff; border-left:3px solid var(--ink); border-radius:0 8px 8px 0; padding:8px 10px; margin-top:10px;}
+  .annotate b{color:var(--ink);}
+</style>
+</head>
+<body>
+  <h1>店算 · 结果页 & M3 样式稿（R960 · 仅供拍板）</h1>
+  <div class="sub">按真实主题色与 wxss 尺寸复原（750rpx = 375px）；<b>数字为示例值</b>，只为看层级与布局。绿=建议、灰=现状对照。</div>
+  <div class="legend">
+    <span>墨蓝 #1e3a5f</span><span>暖白卡 #FFFDF8</span><span>米白底 #F7F2E6</span><span>渐变 #2a4e7c→#162c49</span><span>描边 #EDE6D8</span>
+  </div>
+
+  <div class="board">
+
+    <!-- ============ 1. M1 月度结果页：结论三段式 ============ -->
+    <div class="col">
+      <h2>① M1 月度结果页 · 首屏 <span class="badge new">建议</span></h2>
+      <div class="tagline">一句话结论 + 3 个主数字 + 一个下一步；其余 9 块明细收进「更多明细」</div>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">月度盈利核算</div>
+        <div class="screen">
+          <!-- 结论卡 -->
+          <div class="card verdict">
+            <div class="v-cap"><i></i> 本月结论 · 2026 年 12 月</div>
+            <div class="v-main">本月净赚 <em>¥21,000</em>，<br>安全垫还有 <em>31%</em> 的流水</div>
+            <div class="v-sub">比保本线多卖 <b>¥36,200</b> · 现金流健康 <span class="sb-badge ok">稳</span></div>
+            <div class="grid3" style="margin-top:11px;">
+              <div class="kpi"><span class="k">保本营业额</span><span class="v">6.38<span>万</span></span></div>
+              <div class="kpi"><span class="k">本月流水</span><span class="v">10.0<span>万</span></span></div>
+              <div class="kpi goodk"><span class="k">净赚</span><span class="v">2.10<span>万</span></span></div>
+            </div>
+            <div class="v-act">
+              <div class="btn">看本月明细</div>
+              <div class="btn ghost">去改数</div>
+            </div>
+          </div>
+          <!-- 折叠 -->
+          <div class="more"><span><span class="callout">2</span><b>更多明细</b> · 9 项（趋势 / 摊销 / 指标 / 固定三费…）</span><span>展开 ▾</span></div>
+          <div class="card" style="padding:6px 12px;">
+            <div class="foldrow"><span>三项刚性（食材+房租+人工）</span><span>68% <span class="sb-badge ok">稳</span></span></div>
+            <div class="foldrow"><span>固定三费（房租+人工+水电气）</span><span>32% <span class="sb-badge ok">稳</span></span></div>
+            <div class="foldrow"><span>房租 ≈ 营业额天数</span><span>3.0 天</span></div>
+            <div class="foldrow"><span>菜品毛利率（仅展示）</span><span>60%</span></div>
+          </div>
+          <div class="annotate">
+            <b>改什么：</b>① 首屏前 300px 内给「人话结论」；② 3 个主数字一行并列；③ 主/次按钮各一个；④ 后面 9 张卡默认折叠成一行可展开；⑤ 明细仍保留原样不删。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 2. M2 沙盘：首屏前移 ============ -->
+    <div class="col">
+      <h2>② M2 沙盘/找铺面 · 首屏 <span class="badge new">建议</span></h2>
+      <div class="tagline">结论提到最上；输入区默认折叠成「已填 6 项 · 展开改」</div>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">找铺测算</div>
+        <div class="screen">
+          <div class="card verdict">
+            <div class="v-cap"><i></i> 这个铺子能不能接 · 按你填的 6 项</div>
+            <div class="v-main">保本约 <em>3.74 万</em>/月，<br>月租 <em>8,000 元</em>下可扛</div>
+            <div class="v-sub">按 60㎡、毛利率 55% 估 · <b>日保本 1,246 元</b></div>
+            <div class="grid3" style="margin-top:11px;">
+              <div class="kpi"><span class="k">月保本</span><span class="v">3.74<span>万</span></span></div>
+              <div class="kpi"><span class="k">能扛月租</span><span class="v">1.10<span>万</span></span></div>
+              <div class="kpi"><span class="k">回本</span><span class="v">14<span>个月</span></span></div>
+            </div>
+            <div class="v-act">
+              <div class="btn">看这份测算明细</div>
+              <div class="btn ghost">改数</div>
+            </div>
+          </div>
+          <div class="billing"><span>月租 <b>8,000</b> · 人工 <b>9,000</b> · 毛利率 <b>55%</b></span><span class="tag">已填 6 项</span></div>
+          <div class="tools-fold"><span>展开修改输入（面积 / 租金 / 人工 / 毛利率 / 营业额…）</span><span>▾</span></div>
+          <div class="row" style="margin-top:10px;">
+            <div class="btn ghost small grow">做敏感性对比</div>
+            <div class="btn ghost small grow">扫所有租金档</div>
+          </div>
+          <div class="annotate">
+            <b>改什么：</b>原页 5 张输入卡排在结果（`be-hero`）之前，首屏全是输入。改为<b>结果先出 → 已填摘要 → 展开再改</b>；吸底条保留只显示保本数。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 3. M3 枢纽页底部模块按钮 ============ -->
+    <div class="col">
+      <h2>③ M3 枢纽页底部小模块 <span class="badge new">建议</span></h2>
+      <div class="tagline">4 张同款卡 → 拆成「单笔测算 3 宫格」+「看数据 1 条」</div>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">菜品成本与复盘</div>
+        <div class="screen" style="padding-bottom:16px;">
+          <div class="hub-hero">
+            <span class="ht">先有原料价，再算每道菜</span>
+            <span class="hs">成本卡算理论成本 · 复盘用真实销量看赚多赚少</span>
+          </div>
+          <div class="module">
+            <div class="ic">①</div>
+            <div class="grow">
+              <div class="mt">原料进价表 <span class="sb-badge ok">已建 18 项</span></div>
+              <div class="md">进货价、换算、出成率都记这里</div>
+            </div>
+            <div class="go">›</div>
+          </div>
+          <div class="module">
+            <div class="ic">②</div>
+            <div class="grow">
+              <div class="mt">菜品成本毛利 <span class="sb-badge na">还没建卡</span></div>
+              <div class="md">按配方算每道菜赚多少</div>
+            </div>
+            <div class="go">›</div>
+          </div>
+
+          <div class="grp-title">单笔与活动 · 测算工具</div>
+          <div class="chips">
+            <div class="chip-card">
+              <span class="ci">🛵</span><span class="cn">外卖单均</span>
+              <span class="cd">到手 / 满减 / 抽成</span>
+            </div>
+            <div class="chip-card">
+              <span class="ci">🎟️</span><span class="cn">团购到手</span>
+              <span class="cd">核销价真实利润</span>
+            </div>
+            <div class="chip-card">
+              <span class="ci">📣</span><span class="cn">活动测算</span>
+              <span class="cd">折扣/买赠扛不扛</span>
+            </div>
+          </div>
+          <div class="tiny" style="margin:6px 2px 0;">三块都是免费算一单，不用导数据</div>
+
+          <div class="grp-title">看数据 · 用真实销量</div>
+          <div class="module" style="margin-bottom:4px;">
+            <div class="ic">📊</div>
+            <div class="grow">
+              <div class="mt">菜品赚多赚少 <span class="sb-badge na">需导入销量</span></div>
+              <div class="md">四象限排一遍：哪些菜该砍、该推</div>
+            </div>
+            <div class="go">›</div>
+          </div>
+          <div class="annotate">
+            <b>改动：</b>原来 4 张<ul style="margin:4px 0 0 16px; padding:0;"><li>每张都挂徽标（工具/数据/工具）噪音大；</li><li>「活动」夹在中间，和外卖/团购不同类。</li></ul>
+            现分成两组：3 个轻量测算做成等宽小卡（不挂多余徽标，底下一句「不用导数据」），排行单独一条并只给它保留「需导入销量」。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 4. 成本卡编辑页：底部小按钮 ============ -->
+    <div class="col">
+      <h2>④ 成本卡编辑页 · 底部小按钮 <span class="badge new">建议</span></h2>
+      <div class="tagline">从「一排同款描边竖着堆」→ 主操作醒目、辅助工具折叠</div>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="nav">编辑成本卡</div>
+        <div class="screen">
+          <div class="sec">配料行</div>
+          <div class="card" style="padding:10px 12px;">
+            <div class="foldrow"><span>鸡腿肉 · 去骨</span><span>150g · ¥3.20</span></div>
+            <div class="foldrow"><span>食用油</span><span>20g · ¥0.36</span></div>
+            <div class="tiny" style="margin-top:6px; color:var(--bad);">删掉这一行原料 ›</div>
+          </div>
+          <!-- 新：主操作两列 + 辅助折叠 -->
+          <div class="btn-row2">
+            <div class="btn ghost small">＋ 加一行原料</div>
+            <div class="btn ghost small">粘贴配料解析</div>
+          </div>
+          <div class="tools-fold"><span>套用模板 / 规格试算 / 反算售价 / 原料档案</span><span>▾</span></div>
+          <div class="warnline">⚠️ 加一行是最高频动作 → 固定可见；其余 4 个低频工具不再一屏竖排。</div>
+
+          <div class="sec" style="margin-top:12px;">改动前（现状）</div>
+          <div class="btn-stack">
+            <div class="btn ghost small">＋ 加一行原料</div>
+            <div class="btn ghost small">原料档案</div>
+            <div class="btn ghost small">粘贴配料 · 解析</div>
+            <div class="btn ghost small">套用模板</div>
+            <div class="btn ghost small">规格试算</div>
+            <div class="btn ghost small">反算售价</div>
+          </div>
+          <div class="tiny">6 个同款描边按钮连续占 ~1.5 屏高，主次不分；客户要往下翻才看到成本/毛利。</div>
+        </div>
+        <div class="sticky">
+          <div class="sa"><span class="cap">上次试算</span><br><span class="val">¥3.56</span><span class="mg">毛利 58%</span></div>
+          <div class="btn">保存</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="note" style="max-width:1120px; margin-top:26px;">
+    <b>说明：</b>以上为静态样式稿（HTML），非真机截图；文字/口径都沿用现有 terms，未新增任何字段或算法。数字（21,000 / 3.74 万 等）是示例，仅为看排版。<br>
+    您拍板要哪几块后，我按现有 wxss/守卫规范落到 wxml/wxss（保持 88rpx 触控、现有检查全绿）并出体验版。
+  </div>
+</body>
+</html>
