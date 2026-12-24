@@ -1,6 +1,9 @@
-<!-- pages/plans/index.wxml —— R927g：套餐页（按店开通；价格来自接口，不写死） -->
+<!-- pages/plans/index.wxml —— R932 会员权益页 / R966 视觉升级（年卡主推 · 月卡降权 · 14 天体验卡） -->
 <view class="plan-page">
+  <!-- 品牌卡：墨蓝渐变 hero + 当前权益状态 -->
   <view class="plan-hero">
+    <view class="hero-glow hero-glow-a"></view>
+    <view class="hero-glow hero-glow-b"></view>
     <view class="plan-title">{{t.title}}</view>
     <view class="plan-lead">{{t.lead}}</view>
     <view class="plan-cur">{{curText}}</view>
@@ -8,14 +11,14 @@
 
   <!-- 🔴 R932：权益清单（免费已看 / 会员解锁；文案单源 terms.pricingPage） -->
   <view class="mem-card">
-    <view class="mem-sec">{{t.freeTitle}}</view>
+    <view class="mem-sec"><text class="mem-bar mem-bar-free"></text>{{t.freeTitle}}</view>
     <view class="mem-item" wx:for="{{freeItems}}" wx:key="*this">
       <view class="mem-dot"></view>
       <view class="mem-txt">{{item}}</view>
     </view>
   </view>
-  <view class="mem-card">
-    <view class="mem-sec mem-sec-vip">{{t.paidTitle}}</view>
+  <view class="mem-card mem-card-vip">
+    <view class="mem-sec mem-sec-vip"><text class="mem-bar mem-bar-vip"></text>{{t.paidTitle}}</view>
     <view class="mem-item" wx:for="{{paidItems}}" wx:key="*this">
       <view class="mem-dot mem-dot-vip"></view>
       <view class="mem-txt">{{item}}</view>
@@ -26,18 +29,27 @@
   <view class="plan-err" wx:elif="{{errText}}">{{errText}}</view>
 
   <block wx:else>
-    <view class="plan-card" wx:for="{{plans}}" wx:key="plan_id">
-      <view class="plan-info">
-        <view class="plan-name-row">
-          <text class="plan-name">{{item.name}}</text>
-          <text class="plan-tag" wx:if="{{item.tag}}">{{item.tag}}</text>
+    <view class="plan-list">
+      <view class="plan-card {{item.featured ? 'plan-card-main' : ''}} {{item.trial ? 'plan-card-trial' : ''}}" wx:for="{{plans}}" wx:key="plan_id">
+        <view class="plan-badge" wx:if="{{item.featured}}">{{item.tag}}</view>
+        <view class="plan-head">
+          <view class="plan-name-row">
+            <text class="plan-name">{{item.name}}</text>
+            <text class="plan-tag" wx:if="{{item.tag && !item.featured}}">{{item.tag}}</text>
+          </view>
+          <view class="plan-note">{{item.note}}</view>
         </view>
-        <view class="plan-note">{{item.note}}</view>
-        <view class="plan-per" wx:if="{{item.perMonth}}">{{item.perMonth}}</view>
-      </view>
-      <view class="plan-right">
-        <view class="plan-price">{{item.priceText}}</view>
-        <view class="plan-buy" bindtap="onBuy" data-plan="{{item.plan_id}}">{{item.is_single ? t.buySingle : t.buy}}</view>
+        <view class="plan-bottom">
+          <view class="plan-price-wrap">
+            <view class="plan-price-row">
+              <text class="plan-currency">¥</text>
+              <text class="plan-price">{{item.priceNum}}</text>
+              <text class="plan-unit">{{item.unitText}}</text>
+            </view>
+            <view class="plan-per" wx:if="{{item.perMonth}}">{{item.perMonth}}</view>
+          </view>
+          <view class="plan-buy {{item.featured ? 'plan-buy-main' : (item.trial ? 'plan-buy-trial' : '')}}" bindtap="onBuy" data-plan="{{item.plan_id}}" hover-class="plan-buy-hover">{{item.ctaText}}</view>
+        </view>
       </view>
     </view>
 

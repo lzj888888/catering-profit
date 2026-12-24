@@ -244,28 +244,28 @@ const INDEXES = {
 //      （`payRenew` / 订单页按 plan_id 反查名称，读到 undefined 会渲染成空白）。
 //      `enabled:false` 后前台不再列出、不可下单，但历史数据仍可解析。
 //
-//   ② 新增 `plan_diag_single`（19.9 / 次，一次性额度）
-//      🔴 它**不是订阅**，`days:0` 是刻意的：它不发 expire_at，发的是**诊断次数**（`diag_credits:1`）。
-//      🔴 `grants:'diag_credit'` 是给支付链路的**分流开关**：`payCallback` 必须按 grants 分流，
-//         订阅档写 `shop_entitlement.expire_at`，单次档写 `shop_diagnosis_credit.credits_left`。
-//         ⚠️ 若不特判就按 `days:0` 算 expire_at，会把「买单次诊断」写成「expire_at = now」
-//         ⇒ **用户已付费的月卡会被当场清零**（静默、无报错、事后无法解释）。阶段 B 接支付时必须先做这一步。
-//      🔴 单次档**不含导出**（权益表：19.9 导出为锁）⇒ 见下方 SEED_FEATURES 的排除。
+//   ② `plan_diag_single` 改为 **14 天完整体验卡**（¥19.9，2026-12-24 李老师拍板）
+//      旧设计（¥19.9 单次诊断 1 次额度）的问题：只发 diag_credits 不发会员权限；新用户没有账本
+//      跑不出有意义的报告；全站诊断入口又在 M1 结果页最底 —— 买了完全不知道去哪用。
+//      新语义：`days:14` + 不设 `grants` ⇒ 走订阅档 expire_at 发放（同月/季/年），14 天内解锁全部
+//      会员功能（真实利润/同行基准/分摊回本/导出/深度诊断不限次）；到期自动回落免费版，已录数据不丢。
+//      ⚠️ 保留 plan_id `plan_diag_single`（历史订单按 plan_id 反查档位名，不删除）。
+//      ⚠️ 诊断额度机制（grant_kind='credit' / shop_diagnosis_credit）代码保留，供历史额度与将来新增额度档。
 //
-//   ③ 月/季/年加 `diag_unlimited:true`（李老师 2026-11-05 拍板：付费期内深度诊断不限次）
-//      阶梯：单次 19.9 → 月 25.9 → 季 69 → 年 199。「不限次」由 `diagnosisEntitlement` 读此标记，
-//      **不写死档位名**（否则以后加档就要改判定代码）。
+//   ③ 年/季/月/体验档全部加 `diag_unlimited:true`（李老师 2026-11-05 拍板：付费期内深度诊断不限次）
+//      展示顺序：年 199（推荐 · 最划算）→ 季 69 → 月 25.9（降权保留）→ 体验 14 天 19.9（尝鲜入口）。
+//      「不限次」由 `diagnosisEntitlement` 读此标记，**不写死档位名**（否则以后加档就要改判定代码）。
 const SEED_PLANS = [
-  { plan_id: 'plan_basic_month', name: '真实利润·月', price: 2590, days: 31, type: 'one_time', enabled: true, sort: 1, diag_unlimited: true },
+  // 🔴 2026-12-24 李老师定：年卡主推（sort 1）、季 2、月卡降权保留（sort 3）、体验 14 天最后（sort 5）。
+  { plan_id: 'plan_basic_year', name: '真实利润·年', price: 19900, days: 365, type: 'one_time', enabled: true, sort: 1, diag_unlimited: true },
   { plan_id: 'plan_basic_quarter', name: '真实利润·季', price: 6900, days: 90, type: 'one_time', enabled: true, sort: 2, diag_unlimited: true },
-  { plan_id: 'plan_basic_year', name: '真实利润·年', price: 19900, days: 365, type: 'one_time', enabled: true, sort: 3, diag_unlimited: true },
+  { plan_id: 'plan_basic_month', name: '真实利润·月', price: 2590, days: 31, type: 'one_time', enabled: true, sort: 3, diag_unlimited: true },
   { plan_id: 'plan_auto_subscribe', name: '真实利润·自动续费(月)', price: 1990, days: 31, type: 'auto_subscribe', enabled: false, sort: 4 },
-  // sort 5：排在订阅档之后 —— 它是**价格锚 + 升单台阶**（只差 6 元就能买月卡），不是主力成交品。
-  //   排序把它放最后，避免用户第一眼选中单次（定稿 §4 已认领这个事实，不是我改主意）。
-  { plan_id: 'plan_diag_single', name: '深度诊断·单次', price: 1990, days: 0, type: 'one_time', enabled: true, sort: 5, grants: 'diag_credit', diag_credits: 1, diag_unlimited: false },
+  // sort 5：14 天完整体验卡 —— 低门槛尝鲜入口（不是主力成交品，放最后），到期后推年卡。
+  { plan_id: 'plan_diag_single', name: '真实利润·体验14天', price: 1990, days: 14, type: 'one_time', enabled: true, sort: 5, diag_unlimited: true },
 ];
-// 🔴 单次诊断档**不发** real_profit / export 权限：它买的是一次诊断，不是记账会员。
-//   用 `grants` 过滤而不是按 plan_id 写死 —— 以后加第二张一次性档（如「开店测算单次」）自动适用。
+// 🔴 体验档与订阅档同享 real_profit / export（14 天完整体验 = 全部会员功能）。
+//   用 `grants` 过滤而不是按 plan_id 写死 —— 以后加第二张一次性额度档（如「开店测算单次」）自动适用。
 const SUBSCRIPTION_PLANS = SEED_PLANS.filter((p) => p.grants !== 'diag_credit');
 const SEED_FEATURES = SUBSCRIPTION_PLANS.map((p) => ({ plan_id: p.plan_id, feature_key: 'real_profit', enabled: true }))
   .concat(SUBSCRIPTION_PLANS.map((p) => ({ plan_id: p.plan_id, feature_key: 'export', enabled: true })))

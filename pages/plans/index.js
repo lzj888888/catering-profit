@@ -3,7 +3,8 @@
 //
 // 数据：payQueryEntitlement 出参 plans（唯一价格源 subscription_plan）+ 本店权益（is_active / expire_at / days_left）。
 // 下单：点「选这个」→ payCreateOrder；未开支付闸门时只提示「暂未开放」，不报价、不引导站外。
-// ⚠️ 本页不下单成功后直接跳转支付 SDK —— 真签名参数（pay_params）由 payCreateOrder 返回后才接（待真支付批次）。
+// ⚠️ 本页下单成功后不直接跳转支付 SDK —— 真签名参数（pay_params）由 payCreateOrder 返回后才接（待真支付批次）。
+// 🔴 2026-12-24 李老师定：19.9 = 14 天完整体验卡（走订阅 expire 发放）；年卡主推、月卡降权、支付成功给「去记账」直达。
 const { TERMS } = require('../../miniprogram/i18n/terms.js');
 const api = require('../../utils/api.js');
 const { PAYWALL_ENABLED } = require('../../utils/featureFlags.js');
@@ -18,6 +19,7 @@ const fmtDate = (ms) => {
   if (!(d.getTime() > 0)) return '';
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
+const unitOf = (days) => (days >= 300 ? '年' : (days >= 80 ? '季' : (days >= 28 ? '月' : (days + ' 天'))));
 
 Page({
   data: {
@@ -33,6 +35,8 @@ Page({
       lead: P.lead,
       buy: P.buy,
       buySingle: P.buySingle,
+      buyTrial: P.buyTrial,
+      buyMain: P.buyMain,
       freeTitle: P.freeTitle,
       paidTitle: P.paidTitle,
       noAutoRenew: P.noAutoRenew,
@@ -43,6 +47,11 @@ Page({
       payDone: P.payDone,
       paySingleDone: P.paySingleDone,
       payWait: P.payWait,
+      tagRecommendBest: P.tagRecommendBest,
+      tagTrial: P.tagTrial,
+      tagSingle: P.tagSingle,
+      validNote: P.validNote,
+      trialNote: P.trialNote,
     },
   },
 
@@ -59,15 +68,22 @@ Page({
         singleMap[p.plan_id] = !!p.is_single;
         const price = fmtYuan(p.price_fen);
         const days = Number(p.days) || 0;
+        const isYear = p.plan_id === 'plan_basic_year';
+        const isTrial = p.plan_id === 'plan_diag_single';
         let tag = '';
+        // 🔴 年卡 = 推荐 · 最划算（主推锁客）；月卡不挂推荐（降权）；19.9 = 14 天完整体验（尝鲜入口）
         if (p.is_single) tag = P.tagSingle;
-        else if (p.plan_id === 'plan_basic_month') tag = P.tagRecommend;
-        else if (p.plan_id === 'plan_basic_year') tag = P.tagBest;
+        else if (isYear) tag = P.tagRecommendBest;
+        else if (isTrial) tag = P.tagTrial;
         const perMonth = (!p.is_single && days >= 90) ? P.perMonth.replace('{price}', (Number(p.price_fen) / days * 30 / 100).toFixed(1)) : '';
+        const note = p.is_single
+          ? '永久可看'
+          : (isTrial ? String(P.trialNote).replace('{days}', String(days)) : String(P.validNote).replace('{days}', String(days)));
+        const ctaText = p.is_single ? P.buySingle : (isYear ? P.buyMain : (isTrial ? P.buyTrial : P.buy));
         return {
           plan_id: p.plan_id, name: p.name || '', tag, is_single: !!p.is_single,
-          priceText: price + ' 元', perMonth,
-          note: p.is_single ? '永久可看' : ('有效期 ' + days + ' 天'),
+          priceText: price + ' 元', priceNum: price, unitText: p.is_single ? '' : ('/' + unitOf(days)),
+          perMonth, note, featured: isYear, trial: isTrial, ctaText,
         };
       });
       this._singleMap = singleMap;
@@ -119,9 +135,8 @@ Page({
         });
       });
       if (!payOk) return;
-      // 🔴 R932：单次诊断单（额度类）不走 is_active 轮询 —— 支付成功直接提示，额度由 xpayNotify 回调发放
+      // 兼容历史单次额度档（若线上仍有 is_single 档）：不走 is_active 轮询，额度由回调发放
       if (this._singleMap && this._singleMap[planId]) {
-        // 🔴 R937：单次诊断也改为明确弹窗（标题「支付成功」+ 下一步去哪）
         wx.showModal({ title: P.paySingleTitle, content: P.paySingleBody, showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f' });
         this.load();
         return;
@@ -133,11 +148,19 @@ Page({
         try {
           const d = await api.call('payQueryEntitlement', {});
           if (d && d.is_active) {
-            // 🔴 R937：付完款返回后给明确结果弹窗（带到期日），替代原来只闪一条 toast
+            // 🔴 R966：付完款给明确结果 + 直达「去记账」——19.9 体验卡/会员都要知道下一步去哪用
+            const isTrial = planId === 'plan_diag_single';
+            const tpl = isTrial ? (P.payTrialBody || P.payDoneBody) : P.payDoneBody;
             wx.showModal({
               title: P.payDoneTitle,
-              content: String(P.payDoneBody || '').replace('{date}', fmtDate(d.expire_at)),
-              showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f',
+              content: String(tpl || '').replace('{date}', fmtDate(d.expire_at)),
+              showCancel: true,
+              confirmText: TERMS.card.plansPage.payDoneGo,
+              cancelText: TERMS.card.plansPage.payDoneLater,
+              confirmColor: '#1e3a5f',
+              success: (mr) => {
+                if (mr && mr.confirm) wx.navigateTo({ url: '/subpkg/biz/month/index', fail: () => {} });
+              },
             });
             this.load();
             return;

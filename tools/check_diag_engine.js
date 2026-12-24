@@ -477,12 +477,12 @@ check('F-⑤ 空值与缺值区分明确（都归一为 ~，保持稳定而不�
 // ---------- S 组：数据层一致性 ----------
 const plans = C.SEED_PLANS;
 const diag = plans.find((p) => p.plan_id === 'plan_diag_single');
-check('S-① 诊断单次档存在，价格 19.9 元（1990 分），发 1 次额度',
-  !!diag && diag.price === 1990 && diag.diag_credits === 1,
-  diag ? `${diag.price} 分 / ${diag.diag_credits} 次` : '缺失');
-check('S-② 🔴 单次档必须带 grants=diag_credit（支付链路据此分流；不带就会按 days=0 写 expire_at，把已购月卡当场清零）',
-  !!diag && diag.grants === 'diag_credit' && diag.days === 0,
-  diag ? `grants=${diag.grants} days=${diag.days}` : '缺失');
+check('S-① 体验档存在：价格 19.9 元（1990 分）、14 天',
+  !!diag && diag.price === 1990 && diag.days === 14 && diag.enabled === true,
+  diag ? `${diag.price} 分 / ${diag.days} 天 / enabled=${diag.enabled}` : '缺失');
+check('S-② 🔴 体验档走订阅档发放（不得带 grants=diag_credit、days 必须 > 0；否则按 days=0 写 expire_at 会把已购月卡当场清零）',
+  !!diag && diag.grants !== 'diag_credit' && diag.days > 0 && diag.diag_unlimited === true,
+  diag ? `grants=${diag.grants} days=${diag.days} diag_unlimited=${diag.diag_unlimited}` : '缺失');
 check('S-③ 🔴 判定前提：**所有 enabled 订阅档都必须 diag_unlimited=true**'
   + '（判定层用「isPaid ⇒ 期内不限次」推导，因为 shop_entitlement 不记 plan_id；'
   + '将来新增一档不含诊断的订阅时，这条会红 —— 那时必须改成读档位，而不是删掉本判据）',
@@ -490,9 +490,10 @@ check('S-③ 🔴 判定前提：**所有 enabled 订阅档都必须 diag_unlimi
   plans.filter((p) => p.grants !== 'diag_credit' && p.enabled).map((p) => `${p.plan_id}:${!!p.diag_unlimited}`).join(' '));
 check('S-④ 自动续费档已停用（enabled=false，停用不删除：删除会让历史订单反查档位读到 undefined）',
   plans.find((p) => p.plan_id === 'plan_auto_subscribe').enabled === false);
-check('S-⑤ 单次档不得发订阅权限（real_profit / export）：它买的是一次诊断，不是记账会员',
-  C.SEED_FEATURES.every((f) => f.plan_id !== 'plan_diag_single'),
-  C.SEED_FEATURES.filter((f) => f.plan_id === 'plan_diag_single').length + ' 条（应为 0）');
+check('S-⑤ 体验档与订阅档同享 real_profit / export（14 天完整体验 = 全部会员功能）',
+  C.SEED_FEATURES.some((f) => f.plan_id === 'plan_diag_single' && f.feature_key === 'real_profit' && f.enabled === true)
+  && C.SEED_FEATURES.some((f) => f.plan_id === 'plan_diag_single' && f.feature_key === 'export' && f.enabled === true),
+  C.SEED_FEATURES.filter((f) => f.plan_id === 'plan_diag_single').map((f) => f.feature_key).join(',') || '无');
 check('S-⑥ 两张诊断表与索引已登记（单源不登记 ⇒ initDb 建不全、apply_indexes 管不到）',
   C.COLLECTIONS.indexOf('shop_diagnosis_report') >= 0
   && C.COLLECTIONS.indexOf('shop_diagnosis_credit') >= 0

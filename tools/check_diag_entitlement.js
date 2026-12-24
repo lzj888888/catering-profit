@@ -156,9 +156,12 @@ const judge = D.judgeDiagnosis;
     '违规=' + JSON.stringify(badSubs.map((p) => p.plan_id)) + ' 订阅档数=' + PLANS.filter((p) => p.enabled && p.grants !== 'diag_credit').length);
 
   const single = PLANS.filter((p) => p.grants === 'diag_credit');
-  check('S-② 单次诊断档语义成立：diag_unlimited=false 且 diag_credits ≥ 1（否则「单次」名不副实）',
-    single.length >= 1 && single.every((p) => p.diag_unlimited === false && Number(p.diag_credits || 0) >= 1),
-    single.map((p) => p.plan_id + ':credits=' + p.diag_credits + '/unlimited=' + p.diag_unlimited).join(',') || '无单次档');
+  // 🔴 2026-12-24 李老师拍板：19.9 由「单次诊断额度」改为「14 天完整体验卡」⇒ 当前 SEED_PLANS 已无
+  //   grants=diag_credit 的额度档（体验档走订阅 expire 发放）。额度档机制仍保留：若将来新增额度档，
+  //   仍必须满足 diag_unlimited=false 且 diag_credits≥1，否则「单次」名不副实。
+  check('S-② 额度档语义成立（当前无 grants=diag_credit 档：19.9 已改为 14 天体验档；若新增额度档则 diag_unlimited=false 且 diag_credits≥1）',
+    single.every((p) => p.diag_unlimited === false && Number(p.diag_credits || 0) >= 1),
+    single.map((p) => p.plan_id + ':credits=' + p.diag_credits + '/unlimited=' + p.diag_unlimited).join(',') || '无额度档（体验档已走 expire）');
 
   check('S-③ 反恒真：把一个订阅档改成 diag_unlimited:false 必须被 S-① 判出',
     badSubPlans(PLANS.map((p) => (p.enabled && p.grants !== 'diag_credit'

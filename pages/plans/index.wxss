@@ -1,28 +1,51 @@
-/* pages/plans/index.wxss —— R927g 套餐页（米色底 + 墨蓝字；字号≥28rpx；按钮≥88rpx） */
-.plan-page { padding: 24rpx 24rpx 48rpx; background: #F7F2E6; min-height: 100vh; box-sizing: border-box; }
-.plan-hero { padding: 8rpx 8rpx 20rpx; }
-.plan-title { font-size: 44rpx; font-weight: 800; color: #1E3A5F; }
-.plan-lead { font-size: 30rpx; color: #6B6157; line-height: 1.5; margin-top: 8rpx; }
-.plan-cur { font-size: 30rpx; color: #2B2620; line-height: 1.5; margin-top: 14rpx; background: #FFFDF8; border-radius: 12rpx; padding: 16rpx 18rpx; }
-.plan-loading, .plan-err { font-size: 30rpx; color: #6B6157; padding: 40rpx 0; text-align: center; }
-.plan-card { display: flex; align-items: center; justify-content: space-between; background: #FFFDF8; border-radius: 16rpx; padding: 22rpx 20rpx; margin-bottom: 16rpx; }
-.plan-info { flex: 1; padding-right: 16rpx; }
+/* pages/plans/index.wxss —— R966 视觉升级（暖底 + 墨蓝主色；年卡主推描金；按钮 ≥88rpx） */
+.plan-page { padding: 24rpx 24rpx 56rpx; background: #F7F2E6; min-height: 100vh; box-sizing: border-box; }
+
+/* ===== 顶部品牌卡 ===== */
+.plan-hero { position: relative; overflow: hidden; border-radius: 28rpx; padding: 34rpx 30rpx 30rpx; background: linear-gradient(135deg, #2a4e7c 0%, #1E3A5F 52%, #162c49 100%); box-shadow: 0 16rpx 36rpx rgba(22, 44, 73, 0.22); }
+.hero-glow { position: absolute; border-radius: 50%; background: rgba(255, 253, 248, 0.08); }
+.hero-glow-a { width: 260rpx; height: 260rpx; right: -90rpx; top: -110rpx; }
+.hero-glow-b { width: 160rpx; height: 160rpx; right: 80rpx; bottom: -90rpx; background: rgba(201, 151, 78, 0.16); }
+.plan-title { position: relative; font-size: 46rpx; font-weight: 800; color: #FFFDF8; letter-spacing: 2rpx; }
+.plan-lead { position: relative; font-size: 28rpx; color: rgba(255, 253, 248, 0.82); line-height: 1.55; margin-top: 10rpx; }
+.plan-cur { position: relative; font-size: 28rpx; color: #FFFDF8; line-height: 1.5; margin-top: 22rpx; background: rgba(255, 253, 248, 0.12); border: 1rpx solid rgba(255, 253, 248, 0.22); border-radius: 16rpx; padding: 16rpx 20rpx; }
+.plan-loading, .plan-err { font-size: 30rpx; color: #6B6157; padding: 48rpx 0; text-align: center; }
+
+/* ===== 权益清单（免费 / 会员） ===== */
+.mem-card { background: #FFFDF8; border-radius: 24rpx; padding: 26rpx 24rpx; margin-top: 20rpx; border: 1rpx solid #EDE6D8; box-shadow: 0 6rpx 18rpx rgba(30, 58, 95, 0.04); }
+.mem-card-vip { background: linear-gradient(180deg, #FFFDF8 0%, #FBF6EC 100%); border-color: #E8D8BC; }
+.mem-sec { display: flex; align-items: center; font-size: 32rpx; font-weight: 700; color: #1E3A5F; margin-bottom: 8rpx; }
+.mem-sec-vip { color: #7A4E12; }
+.mem-bar { width: 8rpx; height: 28rpx; border-radius: 4rpx; margin-right: 12rpx; background: #2F6B4F; }
+.mem-bar-vip { background: #B77A2A; }
+.mem-item { display: flex; margin-top: 8rpx; }
+.mem-dot { flex: none; width: 12rpx; height: 12rpx; border-radius: 50%; background: #2F6B4F; margin: 15rpx 14rpx 0 2rpx; }
+.mem-dot-vip { background: #B77A2A; }
+.mem-txt { flex: 1; font-size: 28rpx; color: #3A3328; line-height: 1.55; }
+
+/* ===== 套餐列表 ===== */
+.plan-list { margin-top: 22rpx; }
+.plan-card { position: relative; overflow: hidden; background: #FFFDF8; border-radius: 24rpx; padding: 28rpx 26rpx 26rpx; margin-bottom: 18rpx; border: 1rpx solid #EDE6D8; box-shadow: 0 8rpx 22rpx rgba(30, 58, 95, 0.05); }
+.plan-card-main { border: 2rpx solid #D3AF74; background: linear-gradient(180deg, #FFFDF8 0%, #FBF3E3 100%); box-shadow: 0 14rpx 32rpx rgba(122, 78, 18, 0.14); padding-top: 36rpx; }
+.plan-card-trial { border-style: dashed; border-color: #D9CDB8; }
+.plan-badge { position: absolute; top: 0; right: 0; padding: 8rpx 22rpx; font-size: 28rpx; font-weight: 700; color: #FFFDF8; background: linear-gradient(135deg, #C9974E 0%, #9A6A24 100%); border-radius: 0 22rpx 0 20rpx; }
 .plan-name-row { display: flex; align-items: center; flex-wrap: wrap; }
 .plan-name { font-size: 34rpx; font-weight: 700; color: #2B2620; margin-right: 12rpx; }
-.plan-tag { font-size: 28rpx; color: #B8792B; background: #F7ECD9; border-radius: 8rpx; padding: 2rpx 12rpx; }
-.plan-note { font-size: 28rpx; color: #6B6157; margin-top: 8rpx; }
-.plan-per { font-size: 28rpx; color: #2F6B4F; margin-top: 6rpx; }
-.plan-right { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
-.plan-price { font-size: 34rpx; font-weight: 800; color: #1E3A5F; }
-.plan-buy { margin-top: 12rpx; min-height: 88rpx; line-height: 88rpx; padding: 0 32rpx; border-radius: 14rpx; background: #1E3A5F; color: #FFFDF8; font-size: 30rpx; font-weight: 600; }
-.plan-foot { margin-top: 16rpx; padding: 8rpx 6rpx; }
-.plan-foot-line { font-size: 28rpx; color: #6B6157; line-height: 1.55; margin-bottom: 6rpx; }
-.plan-foot-link { font-size: 30rpx; color: #1E3A5F; font-weight: 600; margin-top: 10rpx; }
-/* 🔴 R932：会员权益清单（免费 / 会员） */
-.mem-card { background: #FFFDF8; border-radius: 16rpx; padding: 20rpx; margin-bottom: 16rpx; }
-.mem-sec { font-size: 32rpx; font-weight: 700; color: #1E3A5F; margin-bottom: 10rpx; }
-.mem-sec-vip { color: #8A5A12; }
-.mem-item { display: flex; margin-top: 8rpx; }
-.mem-dot { flex: none; width: 16rpx; height: 16rpx; border-radius: 50%; background: #2F6B4F; margin: 14rpx 14rpx 0 0; }
-.mem-dot-vip { background: #B8792B; }
-.mem-txt { flex: 1; font-size: 28rpx; color: #3A3328; line-height: 1.55; }
+.plan-tag { font-size: 28rpx; color: #7A4E12; background: #F7ECD9; border-radius: 999rpx; padding: 4rpx 16rpx; }
+.plan-note { font-size: 28rpx; color: #6B6157; margin-top: 10rpx; line-height: 1.5; }
+.plan-bottom { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 20rpx; }
+.plan-price-wrap { flex: 1; padding-right: 16rpx; }
+.plan-price-row { display: flex; align-items: baseline; }
+.plan-currency { font-size: 30rpx; font-weight: 700; color: #1E3A5F; margin-right: 4rpx; }
+.plan-price { font-size: 54rpx; font-weight: 800; color: #1E3A5F; line-height: 1.05; }
+.plan-unit { font-size: 28rpx; color: #6B6157; margin-left: 6rpx; }
+.plan-per { font-size: 28rpx; color: #2F6B4F; margin-top: 8rpx; }
+.plan-buy { flex: none; min-height: 88rpx; line-height: 88rpx; padding: 0 34rpx; border-radius: 44rpx; font-size: 30rpx; font-weight: 700; text-align: center; color: #1E3A5F; background: #FBF6EC; border: 2rpx solid #1E3A5F; box-sizing: border-box; }
+.plan-buy-main { background: linear-gradient(135deg, #2a4e7c 0%, #162c49 100%); color: #FFFDF8; border-color: transparent; box-shadow: 0 10rpx 22rpx rgba(30, 58, 95, 0.28); }
+.plan-buy-trial { background: #FFFDF8; color: #1E3A5F; border: 2rpx solid #C9BCA6; }
+.plan-buy-hover { opacity: 0.86; }
+
+/* ===== 页脚说明 ===== */
+.plan-foot { margin-top: 22rpx; padding: 24rpx 26rpx; background: #FFFDF8; border-radius: 24rpx; border: 1rpx solid #EDE6D8; }
+.plan-foot-line { font-size: 28rpx; color: #6B6157; line-height: 1.6; margin-bottom: 6rpx; }
+.plan-foot-link { font-size: 30rpx; color: #1E3A5F; font-weight: 700; margin-top: 12rpx; }
