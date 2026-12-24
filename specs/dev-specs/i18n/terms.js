@@ -4872,6 +4872,8 @@ const TERMS = {
     statusPaid: '已支付',
     statusPending: '待支付',
     statusManual: '待客服开通',
+    statusRefunding: '退款中',
+    statusRefunded: '已退款',
     paidAt: '支付时间',
     empty: '还没有订单',
     expireInfo: '当前有效期至',

@@ -156,6 +156,11 @@ const ORDERS = [
     rows[0].status_text === TERMS.pay.statusPaid && rows[1].status_text === TERMS.pay.statusPending
     && rows[2].status_text === TERMS.pay.statusManual,
     JSON.stringify(rows.map((r) => r.status_text)));
+  check('A-③b 🔴 退款态映射（refunding/refunded ⇒ 退款中/已退款，不再误显示「待客服开通」）',
+    p.statusText('refunding') === TERMS.pay.statusRefunding
+    && p.statusText('refunded') === TERMS.pay.statusRefunded
+    && p.statusText('manual') === TERMS.pay.statusManual,
+    'refunding=' + p.statusText('refunding') + ' refunded=' + p.statusText('refunded'));
   check('A-④ 无支付时间 ⇒ 破折号（不渲染 undefined / Invalid Date）',
     rows[1].paid_at === '—' && rows[2].paid_at === '—',
     JSON.stringify(rows.map((r) => r.paid_at)));

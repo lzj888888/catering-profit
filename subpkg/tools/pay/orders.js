@@ -23,6 +23,8 @@ Page({
       statusPaid: TERMS.pay.statusPaid,
       statusPending: TERMS.pay.statusPending,
       statusManual: TERMS.pay.statusManual,
+      statusRefunding: TERMS.pay.statusRefunding,
+      statusRefunded: TERMS.pay.statusRefunded,
       paidAt: TERMS.pay.paidAt,
       empty: TERMS.pay.empty,
       expireInfo: TERMS.pay.expireInfo,
@@ -106,6 +108,10 @@ Page({
     const k = String(s == null ? '' : s).toLowerCase();
     if (k === 'paid' || k === 'delivered') return t.statusPaid;
     if (k === 'pending') return t.statusPending;
+    // 🔴 R966（2026-12-24）：自动退款 E2E 实证后暴露的显示 bug ——
+    //   此前 refunded/refunding 掉进 statusManual（「待客服开通」），把已退款单说成待开通。
+    if (k === 'refunding') return t.statusRefunding;
+    if (k === 'refunded') return t.statusRefunded;
     return t.statusManual;
   },
 
