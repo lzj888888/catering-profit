@@ -500,6 +500,13 @@ check('S-⑥ 两张诊断表与索引已登记（单源不登记 ⇒ initDb 建�
   && !!C.INDEXES.shop_diagnosis_report && C.INDEXES.shop_diagnosis_report.length >= 2
   && !!C.INDEXES.shop_diagnosis_credit,
   `report 索引 ${(C.INDEXES.shop_diagnosis_report || []).length} 个`);
+{
+  const { resolveGrantKind } = require(path.join(ROOT, 'cloudfunctions/xpayNotify/service.js'));
+  const g = resolveGrantKind(diag);
+  check('S-⑧ 🔴 行为级：19.9 体验档走 xpayNotify::resolveGrantKind 必须发 expire_at（kind=expire、days=14、credits=0），不得走单次额度',
+    !!diag && g.kind === 'expire' && g.days === 14 && g.credits === 0,
+    JSON.stringify(g));
+}
 check('S-⑦ 🔴 额度表与订阅表**物理隔离**：额度不得存进 shop_entitlement'
   + '（payRenew / payCallback 是整条覆盖写 expire_at，混在一起会在续费时把已买额度连带清掉）',
   C.INDEXES.shop_entitlement.every((ix) => Object.keys(ix.keys).every((k) => k === 'user_id' || k === 'shop_id' || k === 'expire_at')),

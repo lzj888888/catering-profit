@@ -300,7 +300,7 @@ const CASES = [
   { key: 'check_m2_matrix_manage', rel: 'tools/check_m2_matrix_manage.js' }, // 19 条（P 前置 + A 键在空/填 + B 键缺失派生相异 + C 源锚锁 R533/单页收敛/删键回退 + E 自失效）
   // D6（2026-10-27 拍板）：透视表按人工过滤（fixLabor 生效，不再被覆盖）—— 11 条 = P2 + A4 + B1 + C2 + E2
   { key: 'check_m2_matrix_pivot', rel: 'tools/check_m2_matrix_pivot.js' }, // 16 条（含 R913ae 看板 5 条）（P 前置加载 + A 真实 buildPivot 按人工过滤/cells 两态相异 + B 回退第一档 + C 源锚锁 R534/删条件回退 + E 自失效）
-  { key: 'check_diag_engine', rel: 'tools/check_diag_engine.js' }, // 72 条（E/J/F/S 各组；R789 加 T 组 2 条：商圈/借贷枚举不许漏进 note —— 真机在「最该动的 3 件」里看到 heavy/slight_down）
+  { key: 'check_diag_engine', rel: 'tools/check_diag_engine.js' }, // 73 条（E/J/F/S 各组；R966 加 S-⑧ 体验档 resolveGrantKind 行为级判据；R789 加 T 组 2 条：商圈/借贷枚举不许漏进 note —— 真机在「最该动的 3 件」里看到 heavy/slight_down）
   // 2-D 批次（2026-11-05）：M1 三字段 + A11 摊销三件套 + A20 补录通道 —— 32 条 = S2 + A7 + B7 + C4 + D9 + E1 + 下界自证 2
   { key: 'check_m1_extra_fields', rel: 'tools/check_m1_extra_fields.js' }, // 32 条（含 4 条反面断言：禁参考利润 / 禁 ?0 兜底 / 禁裸键 / 禁中文枚举进载荷；变异复核 3/3 点名转红）
   { key: 'check_three_cost', rel: 'tools/check_three_cost.js' }, // 25 条（A17/A18：两处阈值逐业态相等 5 + 三项刚性行为 6 + 会员占比 5 + 接线 7 + 派生防漂移 2）

@@ -13,9 +13,11 @@
 //
 // 🔴 前置事实（实测，不是假设）：`shop_entitlement` 只有 `expire_at` + `source`，**不记 plan_id**。
 //   `source` 是 'manual' / 订单来源，不是档位。⇒ 判定层**读不到用户买的是哪一档**。
-//   当前唯一的可依赖事实：启用的**订阅**档（月/季/年）**全部** `diag_unlimited:true`（李老师 2026-11-05 拍板）。
-//   口径要精确：`SEED_PLANS` 里 `plan_diag_single`（单次诊断档，grants='diag_credit'）是 enabled
-//   但 `diag_unlimited:false` —— 它不是订阅档，靠 `diag_credits` 走「单次额度」分支，两者不矛盾。
+//   当前唯一的可依赖事实：启用的**订阅 + 14 天体验**档（月/季/年/体验14天）**全部** `diag_unlimited:true`
+//   （李老师 2026-11-05 拍板不限次；2026-12-24 拍板 19.9 改 14 天完整体验卡）。
+//   口径要精确：`plan_diag_single` 保留旧 plan_id 以兼容历史订单，但自 2026-12-24 起已改为
+//   `days:14 / diag_unlimited:true / 无 grants`，走 expire_at 订阅发放；「单次额度」分支
+//   （grants='diag_credit' / diag_credits）仅保留给历史额度与将来新增额度档。
 //   ⇒ 判定简化为「isPaid ⇒ 期内不限次诊断」，并由 `tools/check_diag_entitlement.js` 的 **S-①**
 //     断言「所有 enabled 且非单次诊断的档都含 diag_unlimited:true」（**从 SEED_PLANS 实算，不手抄清单**），
 //     防止**将来新增一档不含诊断的订阅**时这条推导静默变成错的（那时必须改成读档位，不能靠注释提醒）。

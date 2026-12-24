@@ -143,8 +143,10 @@ function verifyDeliveryPreconditions(p) {
 
 /**
  * 权益分流判定（纯函数）——裁定 P0-3 的「diag_credit 不碰月卡」。
- * 单次诊断档 grants='diag_credit'：只加诊断额度，**绝不改 expire_at**
- *   （否则买 19.9 单次会把已付费月卡的 expire_at 覆盖成 now，钱级缺陷）。
+ * 历史单次额度档 grants='diag_credit'：只加诊断额度，**绝不改 expire_at**
+ *   （否则买额度档会把已付费月卡的 expire_at 覆盖成 now，钱级缺陷）。
+ *   2026-12-24 起 19.9 改为 14 天完整体验卡（无 grants / days=14），走下方 expire 分支；
+ *   本分支保留给历史额度与将来新增额度档。
  * 订阅档：走有效期累加。
  * @param {object} plan {days, grants, diag_credits}
  * @returns {{kind:'expire'|'credit', days:number, credits:number}}
