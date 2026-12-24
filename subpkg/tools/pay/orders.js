@@ -85,7 +85,8 @@ Page({
         orders,
         expireText,
         // 续费入口：到期前 30 天内（days_left<=30）或已到期均可见；长期有效不显示
-        // R966/R115：已开通官方虚拟支付 iOS Apple IAP，续费入口全终端统一展示
+        // ⚠️ R45：iOS 端不展示续费入口（虚拟商品不得在 iOS 小程序内购买）
+        // 🔴 提审期（PAYWALL_ENABLED=false）同样不展示：入口一旦可见就是"售卖虚拟商品"的表态
         showRenew: PAYWALL_ENABLED && (ent.expire_at === 0 || ent.days_left <= 30),
         loading: false,
       });
