@@ -189,6 +189,12 @@ function scanEnvVars(names) {
     const f = path.join(ROOT, 'cloudfunctions', n, 'index.js');
     const txt = fs.readFileSync(f, 'utf8');
     for (const m of txt.matchAll(/process\.env\.([A-Z0-9_]+)/g)) vars.add(n + ':' + m[1]);
+    // 🔴 2026-12-24 教训：applyRefund 通过 common.xpaySign.readConfig() 间接读这三个变量，
+    //    只扫 process.env 字面量会漏报 ⇒ 自动退款准入一直 fail-closed 转人工。
+    //    凡调用 readConfig() 的函数，打印清单时一并列出隐含变量供人工核对。
+    if (/readConfig\s*\(/.test(txt)) {
+      for (const k of ['WX_XPAY_OFFER_ID', 'WX_XPAY_APPKEY', 'WX_XPAY_ENV']) vars.add(n + ':' + k);
+    }
   }
   return [...vars];
 }
