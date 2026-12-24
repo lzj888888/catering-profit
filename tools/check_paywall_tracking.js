@@ -48,12 +48,14 @@ ok('T-① 🔴 `track.js` 有生产调用（不是只建了文件就完事）',
 ok('T-② 埋点接在**唯一入口** paywall.js，而不是散在各页面',
   callers.indexOf('utils/paywall.js') >= 0);
 
-console.log('\n===== T 漏斗三节点都在 =====');
+console.log('\n===== T 漏斗节点（R966 全终端统一收银台口径） =====');
 ok('T-③ `paywall_show`（墙被请求）', /track\('paywall_show'/.test(PAWALL));
 ok('T-④ `free_limit_hit`（配额撞顶 —— 免费期唯一真会触发的节点）',
   /track\('free_limit_hit'/.test(PAWALL));
-ok('T-⑤ `paywall_ios_blocked`（iOS 被挡要和"不想买"分开记，否则转化率会误判）',
-  /track\('paywall_ios_blocked'/.test(PAWALL));
+// 🔴 R966/R115 翻面：已开通官方虚拟支付 iOS Apple IAP，移除 iOS 一律拦截，
+//   故不得再埋 `paywall_ios_blocked`（否则 0.1.27 那种 iOS 拦截会重演）；与 check_ios_pay.js 同向。
+ok('T-⑤ 🔴 全终端统一虚拟支付：不得残留 `paywall_ios_blocked` 拦截埋点',
+  !/track\('paywall_ios_blocked'/.test(PAWALL));
 
 console.log('\n===== T 隐私与稳定性硬约束 =====');
 // props 只许枚举：事件名之后的第二个参数里不许出现金额/名称类字段
@@ -66,7 +68,7 @@ ok('T-⑦ `paywall_show` 发生在类型校验之后（非法类型不该计入�
 ok('T-⑧ 🔴 track 自身静默失败（埋点挂了不许影响主流程）',
   /try\s*\{/.test(TRACK) && /catch/.test(TRACK) && !/throw/.test(TRACK));
 ok('T-⑨ 事件名不超 24 字符（`wx.reportAnalytics` 上限，超了会被截断成另一个事件）',
-  ['paywall_show', 'free_limit_hit', 'paywall_ios_blocked'].every((e) => e.length <= 24));
+  ['paywall_show', 'free_limit_hit'].every((e) => e.length <= 24));
 
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

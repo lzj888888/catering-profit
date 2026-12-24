@@ -82,7 +82,13 @@ function findSha(note) {
   const out = [];
   const re = /\b([0-9a-f]{7,40})\b/g;
   let m;
-  while ((m = re.exec(note)) !== null) out.push(m[1]);
+  while ((m = re.exec(note)) !== null) {
+    // 🔴 2026-12-24 实测：#173 备注里的注销手机号 15870507483 恰好全为 hex 字符，
+    //    被上式当成 11 位「commit sha 缩写」⇒ 查无此提交假红。
+    //    排除 11 位中国大陆手机号形态（1[3-9]\d{9}），不放松真 sha 的校验。
+    if (/^1[3-9]\d{9}$/.test(m[1])) continue;
+    out.push(m[1]);
+  }
   return out;
 }
 

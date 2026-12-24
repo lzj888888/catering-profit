@@ -5,11 +5,12 @@
 //   它不参与算钱，但它是**唯一会表态「售卖虚拟商品」的页面**，三道门任何一道漏了
 //   都是提审/合规问题，而且**页面不会报错**：
 //
-//   🔴 showRenew 三重门 = PAYWALL_ENABLED && !isIOS() && (expire_at===0 || days_left<=30)
+//   🔴 showRenew 两重门 = PAYWALL_ENABLED && (expire_at===0 || days_left<=30)
 //      · 提审期（PAYWALL_ENABLED=false）入口一旦可见 = 在小程序内售卖虚拟商品的表态；
-//      · R45：iOS 端不得在小程序内购买虚拟商品（苹果审核红线）；
-//      · 长期有效（days_left>30）不该天天挂「续费」打扰老板。
-//   🔴 onRenew 还有**第二道纵深**：入口已隐藏，函数内再拦一次
+//      · 长期有效（days_left>30）不该天天挂「续费」打扰老板；
+//      · 🔴 R966/R115 翻面：已开通官方虚拟支付 iOS Apple IAP，iOS/安卓统一收银台，
+//        不再对 iOS 一律拦截（否则重演 0.1.27 审核驳回原因1）；与 check_ios_pay.js 同向。
+//   🔴 onRenew 还有**第二道纵深**：入口已隐藏，函数内用 PAYWALL_ENABLED 再拦一次
 //      —— 防 wxml 改版 / deep link 直达漏网。静态守卫看不到「纵深有没有真执行」。
 //   🔴 权益查询失败必须**静默吞掉**（不该让订单列表跟着白屏），但订单接口失败要提示。
 //
@@ -197,7 +198,7 @@ const ORDERS = [
   // =====================================================
   // B · 续费可见性（三重门）
   // =====================================================
-  sec('B · showRenew 三重门');
+  sec('B · showRenew 两重门（R966 全终端统一）');
 
   const show = async (pf, ios, ent) => {
     reset(); payFlag = pf; iosFlag = ios; entResp = ent; orderResp = { list: [] };
@@ -212,10 +213,12 @@ const ORDERS = [
     (await show(true, false, { expire_at: 0, days_left: 0 })) === true);
   check('B-③ 🔴 开关开 + 长期有效（days_left=90）⇒ 不显示（不天天打扰）',
     (await show(true, false, { expire_at: 1767000000000, days_left: 90 })) === false);
-  check('B-④ 🔴 开关开 + iOS ⇒ 不显示（R45 苹果审核红线）',
-    (await show(true, true, { expire_at: 0, days_left: 0 })) === false);
+  check('B-④ 🔴 R966 全终端虚拟支付：开关开 + iOS ⇒ 与安卓一样显示（不得再一律拦截 iOS）',
+    (await show(true, true, { expire_at: 0, days_left: 0 })) === true);
   check('B-⑤ 开关开 + 非 iOS + 临期（days_left=7）⇒ 显示',
     (await show(true, false, { expire_at: 1767000000000, days_left: 7 })) === true);
+  check('B-⑥ 🔴 R966 全终端虚拟支付：开关开 + iOS + 临期 ⇒ 同样显示',
+    (await show(true, true, { expire_at: 1767000000000, days_left: 7 })) === true);
 
   // =====================================================
   // C · onRenew 纵深
@@ -240,9 +243,10 @@ const ORDERS = [
   await renew(true, true);
   const mIos = (seen.modals || [])[0] || {};
   const callsIos = (seen.calls || []).filter((c) => c.name === 'payRenew');
-  check('C-② 🔴 开关开但 iOS ⇒ 弹 iosBlocked 且**不调 payRenew**（纵深再拦一道）',
-    mIos.title === TERMS.pay.iosBlockedTitle && callsIos.length === 0,
-    'modal=' + mIos.title + ' payRenew=' + callsIos.length);
+  const navIos = (seen.navs || [])[0] || '';
+  check('C-② 🔴 R966 全终端虚拟支付：开关开 + iOS ⇒ 与安卓同跳「会员权益」页，不弹 iosBlocked 且不调 payRenew',
+    navIos === '/pages/plans/index' && mIos.title !== TERMS.pay.iosBlockedTitle && callsIos.length === 0,
+    'nav=' + navIos + ' modal=' + mIos.title + ' payRenew=' + callsIos.length);
 
   await renew(true, false);
   const rnCalls = (seen.calls || []).filter((c) => c.name === 'payRenew');
@@ -260,9 +264,9 @@ const ORDERS = [
     (seen.modals || []).length === 0, 'modals=' + (seen.modals || []).length);
 
   const pageNow = fs.readFileSync(PAGE, 'utf8');
-  check('C-⑥ 续费入口仍带付费墙闸门与 iOS 纵深；页面不再调用 payRenew（无 api.call(payRenew)）',
+  check('C-⑥ 续费入口仍带 PAYWALL_ENABLED 闸门与 onRenew 纵深（iOS 不另拦）；页面不再调用 payRenew（无 api.call(payRenew)）',
     pageNow.indexOf("api.call('payRenew'") < 0 && pageNow.indexOf('api.call("payRenew"') < 0
-    && SRC.indexOf('PAYWALL_ENABLED') >= 0,
+    && SRC.indexOf('PAYWALL_ENABLED') >= 0 && SRC.indexOf('/* ios-pay-ok:') >= 0,
     'hasApiCallPayRenew=' + (pageNow.indexOf("api.call('payRenew'") >= 0));
 
   reset(); payFlag = false; orderResp = { list: [] };
@@ -309,22 +313,22 @@ const ORDERS = [
 
   // M-1 去掉提审期门 ⇒ 开关关也显示续费
   await mut('M-1 去掉 PAYWALL_ENABLED 门',
-    'showRenew: PAYWALL_ENABLED && !isIOS() && (ent.expire_at === 0 || ent.days_left <= 30),',
-    'showRenew: !isIOS() && (ent.expire_at === 0 || ent.days_left <= 30),',
+    'showRenew: PAYWALL_ENABLED && (ent.expire_at === 0 || ent.days_left <= 30),',
+    'showRenew: (ent.expire_at === 0 || ent.days_left <= 30),',
     () => { reset(); payFlag = false; iosFlag = false; entResp = { expire_at: 0, days_left: 0 }; orderResp = { list: [] }; },
     async (mc) => {
       const q = fresh(mc); await q.load();
       return { degraded: q.data.showRenew === true, detail: 'B-① 提审期竟显示续费：showRenew=' + q.data.showRenew };
     });
 
-  // M-2 去掉 iOS 门
-  await mut('M-2 去掉 !isIOS() 门',
-    'showRenew: PAYWALL_ENABLED && !isIOS() && (ent.expire_at === 0 || ent.days_left <= 30),',
+  // M-2 🔴 R966 翻面：把 iOS 一律拦截加回去 ⇒ B-④ 必须判红（防 0.1.27 驳回重演）
+  await mut('M-2 加回 !isIOS() 拦截门',
     'showRenew: PAYWALL_ENABLED && (ent.expire_at === 0 || ent.days_left <= 30),',
+    'showRenew: PAYWALL_ENABLED && !isIOS() && (ent.expire_at === 0 || ent.days_left <= 30),',
     () => { reset(); payFlag = true; iosFlag = true; entResp = { expire_at: 0, days_left: 0 }; orderResp = { list: [] }; },
     async (mc) => {
       const q = fresh(mc); await q.load();
-      return { degraded: q.data.showRenew === true, detail: 'B-④ iOS 竟显示续费：showRenew=' + q.data.showRenew };
+      return { degraded: q.data.showRenew === false, detail: 'B-④ iOS 竟被一律拦截：showRenew=' + q.data.showRenew };
     });
 
   // M-3 去掉 onRenew 的开关纵深
