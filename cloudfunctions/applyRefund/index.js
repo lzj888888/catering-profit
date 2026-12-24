@@ -194,15 +194,20 @@ exports.main = async (event) => {
   if (!(paidAt > 0) || (now - paidAt) > 7 * DAY_MS) {
     return fail(ERROR_CODES.INVALID_PARAM, '已超过 7 天退款期；如有特殊情况请联系客服');
   }
-  if (order.refund_apply && order.refund_apply.status === 'pending') {
+  // 🔴 2026-12-24：已 pending 但尚未发起自动退款的订单（如 443 修复前已提交的申请），
+  //   不直接 return already，而是继续走 tryAutoRefund；幂等由官方 query_order(status=5/8)
+  //   与固定 refund_order_id 保证，绝不重复退款。已发起 refund_auto 的才直接返回。
+  const alreadyPending = !!(order.refund_apply && order.refund_apply.status === 'pending');
+  if (alreadyPending && order.refund_auto) {
     return ok({ applied: true, already: true, order_no: orderNo });
   }
-
-  const upd = await db.collection('shop_payment_flow').where({ _id: order._id, status: order.status }).update({
-    data: { refund_apply: { status: 'pending', reason: reason, at: now, user_id: userId } },
-  });
-  const updated = (upd && (upd.stats ? upd.stats.updated : upd.updated)) || 0;
-  if (updated <= 0) return fail(ERROR_CODES.SYSTEM_ERROR, '提交失败，请重试');
+  if (!alreadyPending) {
+    const upd = await db.collection('shop_payment_flow').where({ _id: order._id, status: order.status }).update({
+      data: { refund_apply: { status: 'pending', reason: reason, at: now, user_id: userId } },
+    });
+    const updated = (upd && (upd.stats ? upd.stats.updated : upd.updated)) || 0;
+    if (updated <= 0) return fail(ERROR_CODES.SYSTEM_ERROR, '提交失败，请重试');
+  }
 
   // 🔴 未使用自动直退：判不了 / 已使用 / iOS / 官方接口失败 ⇒ 保留 refund_apply(pending) 转人工
   let autoRes = { started: false, reason: 'skipped' };

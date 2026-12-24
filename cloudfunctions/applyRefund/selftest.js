@@ -38,8 +38,8 @@ check('幂等登记 idempotency_key 走单源 shopKey（与查重同源）',
 // 既有业务护栏不回归
 check('本人订单 + 7 天窗口校验仍在',
   /order_no:\s*orderNo,\s*user_id:\s*userId/.test(idx) && /7\s*\*\s*DAY_MS/.test(idx));
-check('pending 幂等兜底仍在（refund_apply.status===pending）',
-  /refund_apply\.status === 'pending'/.test(idx));
+check('pending 幂等兜底仍在（已发起 refund_auto 才短路返回）',
+  /alreadyPending && order\.refund_auto/.test(idx));
 
 // ===== 2026-12-24：未使用自动直退协议层（cx_autoRefund.js）=====
 const auto = require('./cx_autoRefund');
@@ -81,6 +81,10 @@ check('A-⑦ index.js 真接线 judgeRefund + tryAutoRefund + 官方两接口',
   /common\.judgeRefund\(/.test(idx) && /await tryAutoRefund\(/.test(idx)
   && /auto\.API_QUERY_ORDER/.test(idx) && /auto\.API_REFUND_ORDER/.test(idx)
   && /REFUND_AUTO_STARTED/.test(idx));
+check('A-⑧ 已 pending 未发起自动退款时继续走 tryAutoRefund（修复前申请可补自动直退）',
+  /const alreadyPending = !!\(\s*order\.refund_apply/.test(idx)
+  && /if \(!alreadyPending\) \{/.test(idx)
+  && idx.indexOf('const alreadyPending') < idx.indexOf('await tryAutoRefund('));
 
 console.log(`\n==== applyRefund 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);
