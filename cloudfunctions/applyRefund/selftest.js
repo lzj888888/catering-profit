@@ -71,6 +71,15 @@ const goodCtx = {
 };
 check('A-⑤ 准入正样本：未使用 + 全额可退 + 非 iOS + 凭据齐 ⇒ 自动直退',
   auto.shouldAutoRefund(goodVerdict, goodCtx) === true);
+check('A-⑤b 🔴 回归：前置准入（查单前，无 leftFee/orderType）正样本必须放行（防 verdict_not_auto 恒真）',
+  auto.shouldAutoRefundPre(goodVerdict, {
+    openid: 'o', appKey: 'k', appSecret: 's', appId: 'wx', refundOrderId: rId,
+  }) === true
+  && auto.shouldAutoRefundPre({ refundable: false, code: 'used', usedCore: true }, {
+    openid: 'o', appKey: 'k', appSecret: 's', appId: 'wx', refundOrderId: rId,
+  }) === false
+  && auto.shouldAutoRefundPre(goodVerdict, { openid: 'o', appKey: 'k', appSecret: '', appId: 'wx', refundOrderId: rId }) === false
+  && /auto\.shouldAutoRefundPre\(/.test(idx));
 check('A-⑥ 准入反样本：已使用 / 超窗 / iOS / 余额不符 / 缺密钥均 fail-closed 转人工',
   auto.shouldAutoRefund({ refundable: false, code: 'used', usedCore: true }, goodCtx) === false
   && auto.shouldAutoRefund(goodVerdict, Object.assign({}, goodCtx, { orderType: 7 })) === false

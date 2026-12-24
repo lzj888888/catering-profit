@@ -63,19 +63,18 @@ function buildRefundOrderBody(p) {
 }
 
 /**
- * 自动直退准入（fail-closed）：只在「判定明确可退 + 未使用 + 全额可退 + 非 iOS + 凭据齐」时放行。
- * 任何一项不确定 ⇒ 返回 false，保持 refund_apply(pending) 转人工。
+ * 自动直退准入·前置（调官方 query_order 之前）：只判「判定明确可退 + 未使用 + 凭据齐」。
+ * 🔴 2026-12-24 教训：此前把「leftFee / orderType」也放进前置检查，而这两个值要 query_order
+ *    之后才拿得到 ⇒ 前置检查恒 false（reason=verdict_not_auto），自动退款永远不可能执行。
+ *    leftFee / orderType 的校验必须放在 shouldAutoRefund（查单之后）里。
  */
-function shouldAutoRefund(verdict, ctx) {
+function shouldAutoRefundPre(verdict, ctx) {
   const v = verdict || {};
   const c = ctx || {};
   return v.refundable === true
     && v.code === 'unused_in_window'
     && v.needManual !== true
     && v.usedCore !== true
-    && !IOS_ORDER_TYPES.includes(Number(c.orderType))
-    && Number(c.leftFee) > 0
-    && Number(c.leftFee) === Number(c.orderAmount)
     && !!c.openid
     && !!c.appKey
     && !!c.appSecret
@@ -83,8 +82,21 @@ function shouldAutoRefund(verdict, ctx) {
     && !!c.refundOrderId;
 }
 
+/**
+ * 自动直退准入（查单后 · fail-closed）：在 shouldAutoRefundPre 基础上再核「全额可退 + 非 iOS」。
+ * 任何一项不确定 ⇒ 返回 false，保持 refund_apply(pending) 转人工。
+ */
+function shouldAutoRefund(verdict, ctx) {
+  const c = ctx || {};
+  return shouldAutoRefundPre(verdict, c)
+    && !IOS_ORDER_TYPES.includes(Number(c.orderType))
+    && Number(c.leftFee) > 0
+    && Number(c.leftFee) === Number(c.orderAmount);
+}
+
 module.exports = {
   API_QUERY_ORDER, API_REFUND_ORDER, IOS_ORDER_TYPES,
   REFUND_REASON_USER, REQ_FROM_USER,
-  calcPaySig, makeRefundOrderId, buildQueryOrderBody, buildRefundOrderBody, shouldAutoRefund,
+  calcPaySig, makeRefundOrderId, buildQueryOrderBody, buildRefundOrderBody,
+  shouldAutoRefundPre, shouldAutoRefund,
 };

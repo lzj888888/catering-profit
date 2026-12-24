@@ -99,8 +99,9 @@ async function tryAutoRefund(order, auth, shopId, orderNo, paidAt, now) {
   });
   const basic = { verdict: verdict.code, needManual: true };
 
-  if (!auto.shouldAutoRefund(verdict, {
-    openid: auth.openid, appKey: cfg && cfg.appKey, appSecret, appId, refundOrderId, orderAmount,
+  // 前置准入只判 verdict + 凭据（leftFee/orderType 要 query_order 之后才有）
+  if (!auto.shouldAutoRefundPre(verdict, {
+    openid: auth.openid, appKey: cfg && cfg.appKey, appSecret, appId, refundOrderId,
   })) return Object.assign({ started: false, reason: 'verdict_not_auto' }, basic);
 
   let token = '';
