@@ -95,5 +95,59 @@ check('A-⑧ 已 pending 未发起自动退款时继续走 tryAutoRefund（修�
   && /if \(!alreadyPending\) \{/.test(idx)
   && idx.indexOf('const alreadyPending') < idx.indexOf('await tryAutoRefund('));
 
+// ===== 2026-12-24 真云教训：Node 8.9 无全局 URL（query_fail:URL is not defined）=====
+console.log('\n===== 云函数运行时兼容（Node 8.9）=====');
+const urlParse = require('url').parse;
+check('A-⑨ 🔴 回归：HTTPS 调用不得用全局 new URL（Node 10+ 才有），改走 require("url").parse',
+  !/new\s+URL\s*\(/.test(idx)
+  && /require\('url'\)\.parse/.test(idx)
+  && /const u = urlParse\(url\)/.test(idx)
+  && /hostname: u\.hostname, path: u\.path/.test(idx));
+check('A-⑩ urlParse 对官方两接口 URL（含 query+中文编码）解析正确',
+  (() => {
+    const a = urlParse('https://api.weixin.qq.com/xpay/query_order?access_token=abc&pay_sig=0123');
+    const b = urlParse('https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=wx1&secret=s');
+    return a.hostname === 'api.weixin.qq.com'
+      && a.path === '/xpay/query_order?access_token=abc&pay_sig=0123'
+      && b.path === '/cgi-bin/token?grant_type=client_credential&appid=wx1&secret=s';
+  })());
+// 🔴 三司会诊（豆包/功夫一致）：Node 8.9 禁用的新版 API/语法，全仓云函数静态扫描。
+const NODE89_BAN = [
+  [/\bnew\s+URL\s*\(/, 'new URL'], [/\bnew\s+URLSearchParams\s*\(/, 'URLSearchParams'],
+  [/Promise\.allSettled/, 'allSettled'], [/Object\.fromEntries/, 'fromEntries'],
+  [/\bglobalThis\b/, 'globalThis'], [/\.flatMap\s*\(/, 'flatMap'], [/\.flat\s*\(/, 'flat'],
+  [/for\s+await/, 'for await'], [/fs\.promises/, 'fs.promises'], [/\?\?/, '??'], [/\?\./, '?.'],
+];
+check('A-⑪ 🔴 全仓云函数 Node 8.9 禁词扫描（新版 API/语法零命中，防第 5 次运行时崩）',
+  (() => {
+    const root = path.resolve(__dirname, '..');
+    const found = [];
+    for (const d of fs.readdirSync(root)) {
+      const dir = path.join(root, d);
+      if (!fs.statSync(dir).isDirectory()) continue;
+      for (const f of fs.readdirSync(dir)) {
+        if (!f.endsWith('.js') || f === 'selftest.js') continue;
+        try {
+          const s = fs.readFileSync(path.join(dir, f), 'utf8');
+          for (const [re, name] of NODE89_BAN) if (re.test(s)) found.push(d + '/' + f + ':' + name);
+        } catch (e) { /* ignore */ }
+      }
+    }
+    if (found.length) console.log('    命中：' + found.slice(0, 6).join(' | '));
+    return found.length === 0;
+  })());
+check('A-⑫ HTTPS 超时在 Node 8.9 真生效（setTimeout + abort，不靠被忽略的 options.timeout）',
+  /req\.setTimeout\(ms,/.test(idx) && /req\.abort\(\)/.test(idx)
+  && !/https\.request\(\{[^}]*timeout:/s.test(idx));
+check('A-⑬ 后端 kill switch：显式 WX_XPAY_AUTO_REFUND=0 才切纯人工，默认保持开启',
+  /process\.env\.WX_XPAY_AUTO_REFUND/.test(idx)
+  && /auto_refund_disabled_manual/.test(idx));
+check('A-⑭ 前置准入失败码可区分「判定不可退」与「配置缺失」',
+  /pre_gate_missing:/.test(idx) && /pre_gate_verdict:/.test(idx)
+  && !/reason: 'verdict_not_auto'/.test(idx));
+check('A-⑮ fail-closed 把机器可读失败码落订单 refund_fail_reason（客服可查）',
+  /refund_fail_reason: \{ code: String\(autoRes\.reason/.test(idx)
+  && /if \(!autoRes\.started\)/.test(idx));
+
 console.log(`\n==== applyRefund 自测结果：${pass} 通过 / ${failN} 失败 ====`);
 process.exit(failN === 0 ? 0 : 1);

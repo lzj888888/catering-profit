@@ -9,6 +9,10 @@ const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const https = require('https');
+// 🔴 2026-12-24 真云教训：云函数运行时是 Node 8.9，**没有全局 URL 类**（Node 10 才成全局）。
+//    此前 httpsJson 里用了全局 URL 构造器 ⇒ query_fail:URL is not defined ⇒ 自动退款恒转人工。
+//    改用 Node 6 起就有的 require('url').parse，并直接取 hostname/path，不用任何新语法。
+const urlParse = require('url').parse;
 
 const common = require('./common');
 const auto = require('./cx_autoRefund');
@@ -28,15 +32,15 @@ let TOKEN_CACHE = { token: '', expireAt: 0 };
 
 function httpsJson(method, url, bodyStr, timeoutMs) {
   return new Promise((resolve, reject) => {
-    const u = new URL(url);
+    const u = urlParse(url);
     const headers = {};
     if (bodyStr) {
       headers['Content-Type'] = 'application/json';
       headers['Content-Length'] = Buffer.byteLength(bodyStr, 'utf8');
     }
+    const ms = timeoutMs || 4500;
     const req = https.request({
-      hostname: u.hostname, path: u.pathname + u.search, method, headers,
-      timeout: timeoutMs || 4500,
+      hostname: u.hostname, path: u.path, method, headers,
     }, (res) => {
       let buf = '';
       res.setEncoding('utf8');
@@ -46,8 +50,10 @@ function httpsJson(method, url, bodyStr, timeoutMs) {
         catch (e) { reject(new Error('bad json: ' + String(buf).slice(0, 120))); }
       });
     });
+    // 🔴 三司会诊（豆包/功夫一致）：Node 8.9 下 options.timeout 会被静默忽略，
+    //    必须显式 req.setTimeout + 监听 'timeout' + abort，才能真正防 20s 平台 kill。
+    req.setTimeout(ms, () => { req.abort(); reject(new Error('https_timeout')); });
     req.on('error', reject);
-    req.on('timeout', () => req.destroy(new Error('https_timeout')));
     if (bodyStr) req.write(bodyStr);
     req.end();
   });
@@ -99,10 +105,23 @@ async function tryAutoRefund(order, auth, shopId, orderNo, paidAt, now) {
   });
   const basic = { verdict: verdict.code, needManual: true };
 
+  // 🔴 三司会诊（豆包）：后端 kill switch —— 显式把 WX_XPAY_AUTO_REFUND 设为 '0' 即切纯人工，
+  //    真云冒烟不过时立即关闭，不让真实用户当探针。默认（未配置）保持开启。
+  if (String(process.env.WX_XPAY_AUTO_REFUND || '').trim() === '0') {
+    return Object.assign({ started: false, reason: 'auto_refund_disabled_manual' }, basic);
+  }
+
   // 前置准入只判 verdict + 凭据（leftFee/orderType 要 query_order 之后才有）
-  if (!auto.shouldAutoRefundPre(verdict, {
+  const preCtx = {
     openid: auth.openid, appKey: cfg && cfg.appKey, appSecret, appId, refundOrderId,
-  })) return Object.assign({ started: false, reason: 'verdict_not_auto' }, basic);
+  };
+  if (!auto.shouldAutoRefundPre(verdict, preCtx)) {
+    // 🔴 三司会诊（功夫）：区分「判定不可退」与「配置缺失」，避免又出现 ② ③ 同码难查。
+    const missing = ['openid', 'appKey', 'appSecret', 'appId', 'refundOrderId']
+      .filter((k) => !preCtx[k]).join(',');
+    const why = missing ? ('pre_gate_missing:' + missing) : ('pre_gate_verdict:' + verdict.code);
+    return Object.assign({ started: false, reason: why }, basic);
+  }
 
   let token = '';
   let qRes = null;
@@ -222,6 +241,16 @@ exports.main = async (event) => {
     autoRes.started
       ? { auto_refund_started: true, refund_order_id: autoRes.refundOrderId, refund_fee: autoRes.refundFee }
       : { auto_refund_started: false, need_manual: true });
+
+  if (!autoRes.started) {
+    // 🔴 三司会诊 P0（豆包/功夫一致）：fail-closed 不再只写审计 remark，
+    //    把机器可读的失败码落到订单本身，CloudBase 控制台直接可查/可筛，客服不用翻审计。
+    try {
+      await db.collection('shop_payment_flow').where({ _id: order._id, status: order.status }).update({
+        data: { refund_fail_reason: { code: String(autoRes.reason || ''), at: now } },
+      });
+    } catch (e) { /* 审计兜底仍在，不阻断主流程 */ }
+  }
 
   if (autoRes.started) {
     // 启动成功 ⇒ 订单置 refunding，等待 xpay_refund_notify 最终置 refunded 并回收权益
