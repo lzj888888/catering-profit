@@ -7,7 +7,6 @@
 const { TERMS } = require('../../miniprogram/i18n/terms.js');
 const api = require('../../utils/api.js');
 const { PAYWALL_ENABLED } = require('../../utils/featureFlags.js');
-const { isIOS } = require('../../utils/platform.js');
 
 const P = TERMS.card.plansPage;
 const fmtYuan = (fen) => {
@@ -85,15 +84,9 @@ Page({
   async onBuy(e) {
     const planId = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.plan;
     if (!planId) return;
-    // 🔴 R45/R928b：iOS 端不得出现虚拟商品购买入口（合规红线）——在发起任何下单动作前拦住
-    if (isIOS()) {
-      wx.showModal({
-        title: TERMS.pay.iosBlockedTitle, content: TERMS.pay.iosBlockedBody, showCancel: false,
-        confirmColor: '#1e3a5f',
-        confirmText: TERMS.buttons.gotIt,
-      });
-      return;
-    }
+    // R966/R115：已开通官方「小程序虚拟支付」全终端能力（mp 后台苹果 IAP 已开通、小程序简称已配），
+    //   iOS 与安卓统一走 wx.requestVirtualPayment（现网 env=0），不再一律拦截 iOS。
+    /* ios-pay-ok: 已开通官方虚拟支付 iOS Apple IAP，全终端统一收银台 */
     if (!PAYWALL_ENABLED) {
       // 免费期/未开闸门：只告知暂未开放（不报价、不引导客服/站外）
       wx.showModal({

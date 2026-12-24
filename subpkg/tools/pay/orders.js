@@ -8,7 +8,6 @@ const api = require('../../../utils/api.js');
 const ui = require('../../../utils/ui.js');
 const entitle = require('../../../utils/entitlement.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
-const { isIOS } = require('../../../utils/platform.js');
 const { PAYWALL_ENABLED } = require('../../../utils/featureFlags.js');
 const { showNotOpen, openService } = require('../../../utils/paywall.js');
 
@@ -86,9 +85,8 @@ Page({
         orders,
         expireText,
         // 续费入口：到期前 30 天内（days_left<=30）或已到期均可见；长期有效不显示
-        // ⚠️ R45：iOS 端不展示续费入口（虚拟商品不得在 iOS 小程序内购买）
-        // 🔴 提审期（PAYWALL_ENABLED=false）同样不展示：入口一旦可见就是"售卖虚拟商品"的表态
-        showRenew: PAYWALL_ENABLED && !isIOS() && (ent.expire_at === 0 || ent.days_left <= 30),
+        // R966/R115：已开通官方虚拟支付 iOS Apple IAP，续费入口全终端统一展示
+        showRenew: PAYWALL_ENABLED && (ent.expire_at === 0 || ent.days_left <= 30),
         loading: false,
       });
     } catch (e) {
@@ -121,17 +119,7 @@ Page({
     // 🔴 纵深：入口已隐藏，此处再拦一道（防 wxml 改版 / deep link 直达漏网）；
     //    提审期（PAYWALL_ENABLED=false）连建单都不允许 ⇒ 直接回「暂未开放」，不调 payRenew。
     if (!PAYWALL_ENABLED) return showNotOpen();
-    // ⚠️ R45 纵深：入口已隐藏，此处再拦一道（防 wxml 改版或 deep link 直达时漏网）
-    if (isIOS()) {
-      wx.showModal({
-        title: TERMS.pay.iosBlockedTitle,
-        content: TERMS.pay.iosBlockedBody,
-        showCancel: false,
-        confirmText: TERMS.buttons.gotIt,
-        confirmColor: '#1e3a5f',
-      });
-      return;
-    }
+    /* ios-pay-ok: 已开通官方虚拟支付 iOS Apple IAP，全终端统一收银台（R966/R115） */
     try {
       await api.ensureShop();
       wx.navigateTo({

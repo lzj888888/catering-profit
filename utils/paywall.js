@@ -19,7 +19,6 @@
 
 const { TERMS } = require('../miniprogram/i18n/terms.js');
 const api = require('./api.js');
-const { isIOS } = require('./platform.js');
 const { PAYWALL_ENABLED } = require('./featureFlags.js');
 /**
  * 允许的触发类型。**新增付费能力时只改这一处**（配 terms.paywall 同名键 + 守卫 check_paywall_coverage）。
@@ -60,8 +59,9 @@ function openPaywall(type, opts) {
     if (type === 'saveLimit') return showFreeLimit(opts || {});
     return showNotOpen(); // 兜底：任何绕过 entitlement 直达的调用都不许出现售卖信息
   }
-  // R45：iOS 端不得提供虚拟商品购买入口 ⇒ 弹窗改为纯提示，**不给确认下单按钮**
-  if (isIOS()) return showIOSBlocked();
+  // R966/R115：已开通官方「小程序虚拟支付」全终端能力（mp 后台苹果 IAP 已开通、小程序简称已配），
+  //   iOS 与安卓统一走 wx.requestVirtualPayment，不再一律拦截 iOS。
+  /* ios-pay-ok: 已开通官方虚拟支付 iOS Apple IAP，全终端统一收银台 */
   const def = TERMS.paywall[type];
   const buttons = TERMS.buttons;
   // A14（2026-11-05）：**购买前明示退款规则**（规范 §6 硬要求；虚拟商品投诉重灾区）。
@@ -87,25 +87,6 @@ function openPaywall(type, opts) {
     // 现在兜底 toast 出真实 errMsg，保证任何一次点击都有可见反馈。
     fail(err) {
       wx.showToast({ title: (err && err.errMsg) || def.title, icon: 'none', duration: 2500 });
-    },
-  });
-}
-
-/**
- * R45 · iOS 端拦截提示：只告知、不下单（无 confirm 购买动作）。
- * 文案走 i18n 单源（TERMS.pay.iosBlocked*），禁硬编码。
- */
-function showIOSBlocked() {
-  // R663：iOS 被挡单独记 —— 它和"不想买"是完全不同的原因，混在一起会误判转化率。
-  track('paywall_ios_blocked', {});
-  wx.showModal({
-    title: TERMS.pay.iosBlockedTitle,
-    content: TERMS.pay.iosBlockedBody,
-    showCancel: false,
-    confirmText: TERMS.buttons.gotIt,
-    confirmColor: '#1e3a5f',
-    fail(err) {
-      wx.showToast({ title: (err && err.errMsg) || TERMS.pay.iosBlockedTitle, icon: 'none', duration: 2500 });
     },
   });
 }
@@ -176,7 +157,7 @@ function showFreeLimit(opts) {
 async function onConfirm(type, opts) {
   // 🔴 纵深第一道：绕过 openPaywall 直调本函数（deep link / 改版）时，同样不得放行
   if (!PAYWALL_ENABLED) return showNotOpen();
-  if (isIOS()) return showIOSBlocked();
+  /* ios-pay-ok: 已开通官方虚拟支付 iOS Apple IAP，全终端统一收银台 */
   // 🔴 R932（三司终裁 · 2026-12-19）：去开通 = 直接进唯一「会员权益」页（权益清单 + 套餐 + 在线收银台）。
   //   不再在这里二次建单、也不再弹「私域开通阶段 / 联系客服」死路（李老师：不走客服私域）。
   //   真正下单/拉起虚拟支付/轮询到账统一在 pages/plans/index.js（单条已验证通路，避免两处各写一套）。
