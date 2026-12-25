@@ -158,6 +158,15 @@ const REGISTRY = {
     // R614：营业额同比 = (本月 − 去年同月) ÷ 去年同月 → 百分数（分子分母同为「分」，不是元→分换算）
     'PAREN|) * 100|#2': ['ratio', '营业额同比 → 百分数（供引擎 traffic 项判级）'],
   },
+  // R972 示范店：utils/demo/diag/* 为 cloudfunctions/getDiagnosis 纯函数的逐字节镜像
+  //   （同源由 check_demo_page E3-② 守），比率换算语义与云端登记逐项一致、均非元→分换算。
+  'utils/demo/diag/assemble.js': {
+    'PAREN|) * 100|#1': ['ratio', '镜像 assemble：营销费占营收比（分÷分）→ 百分数，供 indicatorRef 对照'],
+    'PAREN|) * 100|#2': ['ratio', '镜像 assemble：营业额同比 → 百分数（供引擎 traffic 项判级）'],
+  },
+  'utils/demo/diag/actions.js': {
+    'PAREN|) * 100|#1': ['ratio', '镜像 actions：处方句失血率 月均净亏损÷月营业额 → 百分数（仅展示填空）'],
+  },
   // R615 处方层：处方句里展示用的失血率，与引擎 loss 项 / R2 / 等级封顶同式。
   //   分子分母同为「分」，是比率不是元→分换算；只做字符串填空，不参与任何判定。
   'cloudfunctions/getDiagnosis/actions.js': {

@@ -6,6 +6,8 @@
 const store = require('./store');
 const seed = require('./seed');
 const indicatorRef = require('./cx_indicatorRef');
+const diagAssemble = require('./diag/assemble.js');
+const diagActions = require('./diag/actions.js');
 
 const DEMO_SHOP_ID = 'demo_shop';
 const DEMO_SHOP_NAME = '示范店 · 川湘小馆（虚拟）';
@@ -206,9 +208,9 @@ function getShopContext() {
     switches: { inventorySwitchOn: false, amortizeSwitchOn: true },
     takeaway_params: '',
     menu_dish_count: (st.cards || []).length + (st.combos || []).length,
-    pinned_cards: (st.cards || []).map((c) => c.card_code),
-    pinned_materials: [],
-    diag_facts: {},
+    pinned_cards: Array.isArray(st.pinnedCards) ? st.pinnedCards : (st.cards || []).map((c) => c.card_code),
+    pinned_materials: Array.isArray(st.pinnedMaterials) ? st.pinnedMaterials : [],
+    diag_facts: (st.diagFacts && typeof st.diagFacts === 'object') ? st.diagFacts : {},
     is_new_shop: false,
     role: 'owner',
     is_member: false,
@@ -775,6 +777,47 @@ function getPlan() {
   return { list: clone(plans) };
 }
 
+// ===== 深度诊断（真报告：本地镜像 assemble + 诊断引擎 + 处方层，零云调用）=====
+function getDiagnosis(payload) {
+  const st = store.getState();
+  const m = seed.calcAll(st).monthly;
+  const acc = {
+    month: st.month || '2026-07',
+    income_total_fen: m.incomeTotalFen,
+    expense_total_fen: m.expenseTotalFen,
+    gross_margin_pct: m.grossMarginRatePct,
+    total_factor_real_profit_fen: m.totalFactorRealProfitFen,
+    operation_ref_profit_fen: m.operationRefProfitFen,
+    direct_consume_fen: m.directConsumeFen,
+    fixed_items_fen: fixedItemsOf(st),
+    income_items: itemsOf(st, INC_MAP),
+    expense_items: itemsOf(st, EXP_MAP),
+  };
+  const df = (st.diagFacts && typeof st.diagFacts === 'object') ? st.diagFacts : {};
+  const shop = { biz_type: 'dining', city_tier: 'tier23', diag_facts: df };
+  const out = diagAssemble.assemble({ shop: shop, accounts: [acc] });
+  const plan = diagActions.buildActions({ diagnosis: out.diagnosis, derived: out.derived, input: out.input });
+  const mrRaw = df.member_ratio_pct;
+  const mrPct = (mrRaw === null || mrRaw === undefined || mrRaw === '') ? null : Number(mrRaw);
+  const mrOk = Number.isFinite(mrPct) ? mrPct : null;
+  const displayObj = {
+    memberRatioPct: mrOk,
+    memberRatioLevel: (indicatorRef.memberRatioOf(mrOk) || {}).level || 'na',
+  };
+  return {
+    shop_id: DEMO_SHOP_ID,
+    client_request_id: (payload && payload.client_request_id) || '',
+    tier: 'full',
+    locked: false,
+    diagnosis: out.diagnosis,
+    derived: out.derived,
+    basis: out.basis,
+    plan: plan,
+    display: displayObj,
+    elapsedMs: 1,
+  };
+}
+
 const handlers = {
   getShopContext: () => getShopContext(),
   getShopList: () => ({ shop_id: DEMO_SHOP_ID, list: [{ shop_id: DEMO_SHOP_ID, name: DEMO_SHOP_NAME, remark: '' }], free_limit: 10, used: 1, is_paid: true, hit_free_limit: false, client_request_id: '' }),
@@ -782,7 +825,20 @@ const handlers = {
   getLedger: (p) => getLedger(p),
   getMonthList: (p) => ({ list: [{ month: (p && p.month) || '2026-07' }], truncated: false }),
   getAmortSchedule: () => ({ lumps: [], assets: [], total_amount_fen: 0, amortize_switch_on: true, truncated: false }),
-  saveShopSetting: () => ({ ok: true }),
+  saveShopSetting: (p) => {
+    store.patch((s) => {
+      if (p && p.diag_facts && typeof p.diag_facts === 'object' && !Array.isArray(p.diag_facts)) {
+        if (!s.diagFacts || typeof s.diagFacts !== 'object') s.diagFacts = {};
+        Object.keys(p.diag_facts).forEach((k) => {
+          const v = p.diag_facts[k];
+          if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') s.diagFacts[k] = v;
+        });
+      }
+      if (p && Array.isArray(p.pinned_cards)) s.pinnedCards = p.pinned_cards.slice(0, 50);
+      if (p && Array.isArray(p.pinned_materials)) s.pinnedMaterials = p.pinned_materials.slice(0, 50);
+    });
+    return { ok: true, shop_id: DEMO_SHOP_ID };
+  },
   saveLedger: (p) => {
     store.patch((st) => {
       applyItems(st, p && p.income_items, INC_MAP, false);
@@ -807,6 +863,7 @@ const handlers = {
   calcSandbox: (p) => calcSandbox(p),
   savePlan: (p) => savePlan(p),
   getPlan: () => getPlan(),
+  getDiagnosis: (p) => getDiagnosis(p),
 };
 
 async function call(name, payload) {

@@ -72,9 +72,14 @@ const enginePairs = [
   ['utils/demo/engine_sandbox.js', 'cloudfunctions/calcSandbox/service.js'],
   ['utils/demo/cx_indicatorRef.js', 'cloudfunctions/calcSandbox/cx_indicatorRef.js'],
   ['utils/demo/combo_derive.js', 'cloudfunctions/common/comboDerive.js'],
+  ['utils/demo/diag/assemble.js', 'cloudfunctions/getDiagnosis/assemble.js'],
+  ['utils/demo/diag/actions.js', 'cloudfunctions/getDiagnosis/actions.js'],
+  ['utils/demo/diag/brief.js', 'cloudfunctions/getDiagnosis/brief.js'],
+  ['utils/demo/diag/cx_diagnosisEngine.js', 'cloudfunctions/getDiagnosis/cx_diagnosisEngine.js'],
+  ['utils/demo/diag/cx_indicatorRef.js', 'cloudfunctions/getDiagnosis/cx_indicatorRef.js'],
 ];
 const same = enginePairs.filter(([a, b]) => read(a) && read(a) === read(b));
-judge('E3-②', same.length === 5, '五份前端引擎/派生层与生产逐字节一致（' + same.length + '/5）');
+judge('E3-②', same.length === 10, '十份前端引擎/诊断纯函数与生产逐字节一致（' + same.length + '/10）');
 judge('E3-③', seed.ANCHORS.sandbox_break_even_fen === 4734545 && seed.ANCHORS.operationRefProfitFen === 916000,
   '月度 9,160 与沙盘 47,345.45 同店同账闭合');
 
@@ -277,6 +282,49 @@ await (async () => {
     && !('sandbox_draft_shop_demo_shop' in storage) && !('m3_cards_cats_shop_demo_shop' in storage)
     && ('sandbox_draft_shop_shop_real_A' in storage),
     '退出示范店：还原原 shop_id + 只清 demo_shop 命名空间缓存，真实店缓存不动');
+})();
+
+
+// ===== E7 深度诊断（真报告：本地镜像诊断引擎 + 补录回写 + 真结果页）=====
+await (async () => {
+  const demo = require('../utils/demo/enter.js');
+  const demoApi = require('../utils/demo/api.js');
+  const baseCloud = cloudCalls;
+  demo.enterDemo();
+
+  const d1 = await demoApi.call('getDiagnosis', { full: true });
+  const dg = d1.diagnosis || {};
+  judge('E7-①', d1.tier === 'full' && d1.locked === false
+    && Array.isArray(dg.metrics) && dg.metrics.length === 11
+    && typeof dg.score === 'number' && dg.score > 0
+    && d1.derived && d1.derived.month === '2026-07' && d1.derived.monthsUsed === 1
+    && cloudCalls === baseCloud,
+    '本地诊断引擎（demo）：tier=full、11 项指标、score=' + dg.score + '、覆盖=' + dg.coverage + '、零云调用');
+
+  const dr = mkPage('subpkg/biz/diag/result.js');
+  dr.onLoad(); dr.onShow();
+  await new Promise((r) => nativeST(r, 600));
+  judge('E7-②', dr.data.loading === false && !dr.data.errText && dr.data.locked === false
+    && (dr.data.inds || []).length === 11 && !!dr.data.scoreText,
+    '真实深度诊断结果页（demo）：渲染 11 项拆解 + 分数 ' + dr.data.scoreText + '，无报错');
+
+  // 补录页写 diag_facts → getShopContext 读回 → 诊断 display 变化
+  await demoApi.call('saveShopSetting', { diag_facts: { member_ratio_pct: 35, rating: 4.6, lease_months_left: 18 } });
+  const ctx = await demoApi.call('getShopContext', {});
+  const d2 = await demoApi.call('getDiagnosis', { full: true });
+  judge('E7-③', ctx.diag_facts && ctx.diag_facts.member_ratio_pct === 35
+    && d2.display && d2.display.memberRatioPct === 35 && d2.display.memberRatioLevel === 'ok'
+    && d2.derived.hasDiagFacts === true,
+    '补录 diag_facts 回写会话态：getShopContext 读回 35%，诊断 display 判 ok');
+
+  // 置顶偏好同样真落（saveShopSetting → getShopContext）
+  await demoApi.call('saveShopSetting', { pinned_cards: ['demo_combo_a'] });
+  const ctx2 = await demoApi.call('getShopContext', {});
+  judge('E7-④', Array.isArray(ctx2.pinned_cards) && ctx2.pinned_cards.length === 1 && ctx2.pinned_cards[0] === 'demo_combo_a',
+    '置顶卡片偏好（saveShopSetting）在会话态真生效');
+
+  demo.exitDemo();
+  judge('E7-⑤', cloudCalls === baseCloud, '诊断链（引擎+页面）云调用新增 = 0');
 })();
 
 // ===== DV 真变异回灌三条 =====

@@ -118,6 +118,22 @@ const COMBOS = [
   },
 ];
 
+// 示范店经营补录事实（深度诊断用；与其它样例数据同属一家虚拟店的客观情况，可在补录页改）
+const DIAG_FACTS = {
+  revenue_trend_feel: 'same',
+  rating: 4.6,
+  review_trend: 'stable',
+  business_district: 'stable',
+  lease_months_left: 18,
+  renew_increase_pct: 5,
+  debt_level: 'none',
+  cash_on_hand_fen: 15000000,
+  monthly_repay_fen: 0,
+  stored_balance_fen: 8000000,
+  food_safety_event: false,
+  member_ratio_pct: 28,
+};
+
 const TARGET_PROFIT_FEN = 1500000; // 目标月利润 15,000 元
 const VAR_RATE_PCT = 45;            // 综合变动率 45%（食材 35% + 营销 10%）
 const RENT_KEY = 'expense_store_rent';
@@ -140,6 +156,9 @@ function createInitialState() {
     cards: clone(CARDS),
     combos: clone(COMBOS),
     targetProfitFen: TARGET_PROFIT_FEN,
+    diagFacts: clone(DIAG_FACTS),
+    pinnedCards: null,
+    pinnedMaterials: [],
   };
   // 初始卡带净料成本快照（= 保存时点的原料价）：改原料价 ⇒ 卡标「旧价」，点同步才更新（与真店快照隔离同口径）
   for (const c of st.cards) {
@@ -296,7 +315,7 @@ function verifyAnchors() {
 module.exports = {
   verifyAnchors,
   SEED_VERSION, RULES_VERSION, RENT_KEY, VAR_RATE_PCT, ANCHORS,
-  INCOME_ITEMS, EXPENSE_ITEMS, MATERIALS, CARDS, COMBOS,
+  INCOME_ITEMS, EXPENSE_ITEMS, MATERIALS, CARDS, COMBOS, DIAG_FACTS,
   createInitialState, buildMonthlyInput, buildCardInput, buildSandboxInput,
   netUnitCostWan, calcAll, engineMonthly, engineBom, engineSandbox,
 };
