@@ -126,7 +126,7 @@ const DIRECT_CONSUME_FEN = 2200000; // 食材耗材消耗 22,000 元
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 function createInitialState() {
-  return {
+  const st = {
     isDemo: true,
     source: 'demo',
     demo_version: SEED_VERSION,
@@ -141,6 +141,13 @@ function createInitialState() {
     combos: clone(COMBOS),
     targetProfitFen: TARGET_PROFIT_FEN,
   };
+  // 初始卡带净料成本快照（= 保存时点的原料价）：改原料价 ⇒ 卡标「旧价」，点同步才更新（与真店快照隔离同口径）
+  for (const c of st.cards) {
+    for (const ln of (c.lines || [])) {
+      ln.net_wan = netUnitCostWan(st, ln.material);
+    }
+  }
+  return st;
 }
 
 function netUnitCostWan(state, materialKey) {
@@ -161,15 +168,25 @@ function buildMonthlyInput(state) {
   };
 }
 
+function lineWanOf(state, ln) {
+  // 快照优先（保存卡/同步时写入 net_wan）；否则实时按当前原料价派生（初始样例卡）
+  if (ln && ln.net_wan != null) return Number(ln.net_wan) || 0;
+  if (ln && ln.manual) return Number(ln.net_unit_cost) || 0;
+  return netUnitCostWan(state, ln && ln.material);
+}
+
 function buildCardInput(state, card) {
   return {
-    mode: 'A',
-    lossPct: card.loss_pct,
-    auxFen: card.aux_fen,
-    priceFen: card.price_fen,
+    mode: card.mode === 'B' ? 'B' : 'A',
+    lossPct: Number(card.loss_pct) || 0,
+    auxFen: Number(card.aux_fen) || 0,
+    priceFen: Number(card.price_fen) || 0,
+    batchOutput: Number(card.batch_output) || 0,
+    targetMarginPct: Number(card.target_margin_pct) || 0,
     lines: (card.lines || []).map((ln) => ({
       quantity: Number(ln.quantity) || 0,
-      net_unit_cost: netUnitCostWan(state, ln.material),
+      net_unit_cost: lineWanOf(state, ln),
+      line_kind: ln.line_kind || 'main',
     })),
   };
 }

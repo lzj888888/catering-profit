@@ -91,6 +91,11 @@ const REGISTRY = {
   'utils/demo/engine_sandbox.js': {
     'IDENT|n * 100|#1': ['ratio', '生产 calcSandbox 镜像：round2 反推派生量保留 2 位小数'],
   },
+  // R972 示范店本地后端：元→分（toFixed(10) 十进制安全）+ 套餐子卡成本 分→万分之一元（整数标度换算）。
+  'utils/demo/api.js': {
+    'IDENT|n * 100|#1': ['money', 'fenOfYuan：元→整数分（toFixed(10) 消浮点噪声，同 yuanToFen 口径）'],
+    'PAREN|) * 100|#1': ['scaled_int', 'comboOut：子卡单份成本（分）×100 → 万分之一元整数快照（calcBom net_unit_cost 同尺度）'],
+  },
   // R885 粘贴导入：元 → 整数分（入库单位），与云端 yuanToFen 同口径；Math.round 十进制安全。
   'utils/pasteParser.js': {
     'IDENT|amount * 100|#1': ['money', 'validateRows：清洗后的销售额（元）→ 整数分，Math.round 消浮点噪声'],

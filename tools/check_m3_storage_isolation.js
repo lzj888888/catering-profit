@@ -169,6 +169,9 @@ const CLASSES = {
   //   为什么必须缓存：getTempFileURL 只认 fileID，而 fileID 要靠 env/bucket 拼。
   SESSION_SCOPE: ['EXPORTED_FILES_KEY', 'BUCKET_KEY'],
   CLEAR: [''],                                                   // clearStorageSync()
+  // R972 示范店退出清理：只遍历删 key 含 `_shop_demo_shop` 的示范店命名空间缓存（真实店 key 不匹配、永不触碰），
+  //   由 check_demo_page E6-⑧ 真跑验证「只清 demo 的、真实店 key 仍在」。
+  DEMO_SWEEP: ['k'],
 };
 const ALLOWED = new Set(Object.values(CLASSES).flat());
 function normArg(a) { return String(a).trim(); }

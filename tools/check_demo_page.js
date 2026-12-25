@@ -82,6 +82,8 @@ judge('E3-③', seed.ANCHORS.sandbox_break_even_fen === 4734545 && seed.ANCHORS.
 const nativeST = setTimeout;
 let cloudCalls = 0;
 const toasts = [];
+const modals = [];
+const storage = {};
 const appStub = {
   globalData: { shop_id: 'shop_real_A', role: 'owner', demoMode: false, switches: {} },
   setShopContext(c) { this.globalData.shop_id = c.shop_id; this.globalData.shop_name = c.shop_name; },
@@ -90,10 +92,11 @@ global.getApp = () => appStub;
 global.wx = {
   cloud: { callFunction: (o) => { cloudCalls++; throw new Error('CLOUD_CALLED:' + (o && o.name)); } },
   setNavigationBarTitle: () => {}, showToast: (o) => toasts.push(o && o.title),
-  showModal: (o) => { if (o && o.success) o.success({ confirm: false }); },
+  showModal: (o) => { modals.push(String((o && (o.content || o.title)) || '')); if (o && o.success) o.success({ confirm: false }); },
   switchTab: () => {}, navigateTo: () => {}, navigateBack: () => {}, stopPullDownRefresh: () => {},
   getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
-  getStorageSync: () => '', setStorageSync: () => {}, removeStorageSync: () => {},
+  getStorageSync: (k) => storage[k], setStorageSync: (k, v) => { storage[k] = v; },
+  removeStorageSync: (k) => { delete storage[k]; }, getStorageInfoSync: () => ({ keys: Object.keys(storage) }),
   hideLoading: () => {}, showLoading: () => {},
   createSelectorQuery: () => ({ select: () => ({ boundingClientRect: () => ({ exec: () => {} }) }), exec: () => {} }),
   getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: 667 }),
@@ -179,6 +182,103 @@ judge('E5-④', sizes.length >= 5 && sizes.every((n) => n >= 28) && minH.length 
   '启动器字号 ≥28rpx / 按钮触控 ≥88rpx');
 judge('E5-⑤', termsA === termsB && termsA.length > 100000, 'terms 双副本逐字一致');
 
+
+// ===== E6 成本卡 / 套餐 / 原料库 / 沙盘（真页面桩真跑）=====
+await (async () => {
+  const demo = require('../utils/demo/enter.js');
+  const demoApi = require('../utils/demo/api.js');
+  const baseCloud = cloudCalls;
+
+  // 进入前在「真实店命名空间」与「demo 命名空间」各放一条本地缓存：退出只清 demo 的
+  storage['sandbox_draft_shop_shop_real_A'] = { v: 1 };
+  storage['sandbox_draft_shop_demo_shop'] = { v: 1 };
+  storage['m3_cards_cats_shop_demo_shop'] = ['热菜'];
+  demo.enterDemo();
+
+  // ① 成本卡列表（真页面）：4 张（3 单品 + 1 套餐），数字来自引擎
+  const cardList = mkPage('subpkg/biz/card/index.js');
+  cardList.onShow();
+  await new Promise((r) => nativeST(r, 400));
+  const rows = cardList.data.all || [];
+  const gRow = rows.find((c) => c.card_code === 'demo_gongbao');
+  const cbRow = rows.find((c) => c.card_code === 'demo_combo_a');
+  judge('E6-①', cardList.data.loading === false && cardList.data.loadError === false && rows.length === 4
+    && !!gRow && gRow.total_cost === '9.75' && gRow.margin === 65.18
+    && !!cbRow && cbRow.card_type === 3 && cbRow.total_cost === '13.77' && cbRow.margin === 42.63,
+    '真实成本卡列表（demo）：3 单品 + 1 套餐；宫保鸡丁 ¥9.75/65.18%，套餐 ¥13.77/42.63%');
+
+  // ② 成本卡编辑页（真页面）：回填 5 行明细 + 试算；改用量/售价保存 ⇒ 本地样例收下
+  const ce = mkPage('subpkg/biz/card/edit.js');
+  ce.onLoad({ card_code: 'demo_gongbao' });
+  await new Promise((r) => nativeST(r, 500));
+  const ceOk = ce.data.loading === false && ce.data.loadMissing === false && ce.data.name === '宫保鸡丁'
+    && (ce.data.lines || []).length === 5 && ce.data.previewCost === '9.75' && ce.data.priceYuan === '28.00'
+    && (ce.data.materials || []).length === 5;
+  ce.setData({ priceYuan: '30' });
+  ce.data.lines[0].qty = '250';
+  await ce.onSave();
+  await new Promise((r) => nativeST(r, 250));
+  const st1 = store.getState();
+  const gCard = st1.cards.find((c) => c.card_code === 'demo_gongbao');
+  const receipt = modals.slice(-1)[0] || '';
+  judge('E6-②', ceOk && gCard.price_fen === 3000 && gCard.lines[0].quantity === 250
+    && /11\.50/.test(receipt) && /18\.50/.test(receipt),
+    '真实成本卡编辑（demo）：回填 5 行 + 单份成本 9.75；改售价 30/鸡肉 250g 保存 ⇒ 成本 11.50 毛利 18.50');
+
+  // ③ 套餐编辑页（真页面）：回填 2 子卡行 + 顾客省/毛利
+  const cbe = mkPage('subpkg/biz/card/edit.js');
+  cbe.onLoad({ card_code: 'demo_combo_a' });
+  await new Promise((r) => nativeST(r, 500));
+  judge('E6-③', cbe.data.cardType === '3' && (cbe.data.comboLines || []).length === 2
+    && !!cbe.data.comboInsight && typeof cbe.data.comboInsight.customer_save_yuan === 'string',
+    '真实套餐编辑（demo）：回填 2 个子卡行 + 套餐洞察（顾客省/成本占比）');
+
+  // ④ 原料库列表/编辑 + 改原料价 ⇒ 卡标旧价（真值）⇒ 同步升版
+  const ml = mkPage('subpkg/biz/material/index.js');
+  ml.onShow();
+  await new Promise((r) => nativeST(r, 400));
+  const me = mkPage('subpkg/biz/material/edit.js');
+  me.onLoad({ id: 'chicken' });
+  await new Promise((r) => nativeST(r, 400));
+  const matOk = (ml.data.all || []).length === 5 && me.data.name === '鸡胸肉' && me.data.priceYuan === '15.00' && me.data.yield_rate === '90';
+  await demoApi.call('saveMaterial', { material: { id: 'chicken', name: '鸡胸肉', brand_spec: '', purchase_unit: '斤', base_unit: '克', entry_qty: 0, entry_unit: '', purchase_price_fen: 2000, convert_factor: 500, yield_rate: 90, category: 'meat', aliases: '[]', remark: '', std_key: '' } });
+  let cNow = await demoApi.call('getCostCard', {});
+  const staleCard = cNow.list.find((c) => c.card_code === 'demo_gongbao');
+  const staleOk = staleCard.price_stale === true && staleCard.total_cost_fen === 1150
+    && staleCard.current_cost_fen === 1442 && staleCard.current_margin_pct === 51.93;
+  const synced = await demoApi.call('syncCostCard', { card_code: 'demo_gongbao' });
+  const cAfter = await demoApi.call('getCostCard', {});
+  const freshCard = cAfter.list.find((c) => c.card_code === 'demo_gongbao');
+  const vers = await demoApi.call('getCardVersions', { card_code: 'demo_gongbao' });
+  judge('E6-④', matOk && staleOk && synced.new_version === 3 && synced.total_cost_fen === 1442
+    && freshCard.price_stale === false && vers.list.length >= 3,
+    '原料库真页面 5 条 + 改鸡胸肉 15→20：卡标旧价 11.50→应为 14.42（51.93%），同步升版并落版本历史');
+
+  // ⑤ 沙盘真页面：用 getLedger 预填 + calcSandbox 真算（矩阵档也真算）
+  const sb = mkPage('subpkg/tools/sandbox/index.js');
+  sb.onLoad(); sb.onShow();
+  await new Promise((r) => nativeST(r, 1600));
+  const sres = sb.data.result || {};
+  judge('E6-⑤', sb.data.loading === false && !!sb.data.result && sb.data.marginPct === 65
+    && /^3\d{4}\.\d{2}$/.test(String(sres.break_even_monthly || '')) && sres.has_target === false
+    && !!sb.data.m1Prefill && sb.data.m1Prefill.items.indexOf('rent') >= 0
+    && !!(sb.data.sensCard && sb.data.sensCard.ready),
+    '真实沙盘页（demo）：M1 账预填房租/人工/水电 → 引擎算出保本 ' + sres.break_even_monthly + '，毛利率试算卡就绪');
+
+  judge('E6-⑥', cloudCalls === baseCloud, '成本卡/套餐/原料/沙盘全链路新增云调用 = 0');
+  // 未接入口：统一「示范店暂不支持该操作」
+  let unsupported = '';
+  try { await demoApi.call('exportData', { scope: 'm3_cards', format: 'xlsx' }); } catch (e) { unsupported = (e && e.msg) || ''; }
+  judge('E6-⑦', unsupported === '示范店暂不支持该操作', '未接接口（导出等）统一提示「示范店暂不支持该操作」');
+
+  // 退出：还原原店 + 清 demo 命名空间草稿，真实店 key 不动
+  demo.exitDemo();
+  judge('E6-⑧', appStub.globalData.demoMode === false && appStub.globalData.shop_id === 'shop_real_A'
+    && !('sandbox_draft_shop_demo_shop' in storage) && !('m3_cards_cats_shop_demo_shop' in storage)
+    && ('sandbox_draft_shop_shop_real_A' in storage),
+    '退出示范店：还原原 shop_id + 只清 demo_shop 命名空间缓存，真实店缓存不动');
+})();
+
 // ===== DV 真变异回灌三条 =====
 function mutationRed(label, src, from, to, criterion) {
   const mutated = src.split(from).join(to);
@@ -195,6 +295,8 @@ mutationRed('改坏锚点', read('utils/demo/seed.js'), 'operationRefProfitFen: 
   (t) => t.includes('operationRefProfitFen: 916000'));
 mutationRed('删掉首页示范条', homeWxml, 'class="demo-bar"', 'class="x-demo-bar"',
   (t) => /class="demo-bar"/.test(t));
+mutationRed('本地后端偷发云调用', read('utils/demo/api.js'), 'async function call(name, payload) {', "async function call(name, payload) { wx.cloud.callFunction({ name });",
+  (t) => !/wx\.cloud|callFunction/.test(t));
 
 console.log('\n===== 示范店 1:1 守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) bad.forEach((b) => console.log('   ❌ ' + b));
