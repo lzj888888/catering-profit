@@ -86,12 +86,18 @@ const db = mkDb(SHOP);
 
   sec('C · 前端分流与上下文');
   const idx = read('pages/index/index.js');
-  check('C-① 首页对 cost_clerk 重定向到成本卡页且跳过 getLedger',
-    /role === 'cost_clerk'/.test(idx) && /redirectTo\(\{ url: '\/subpkg\/biz\/card\/index'/.test(idx));
+  check('C-① 首页对 cost_clerk switchTab 到 M3「菜品账」总入口（两处 onShow/onRetryLoad + 下拉刷新）',
+    (idx.match(/switchTab\(\{ url: '\/pages\/m3\/hub'/g) || []).length >= 2
+    && !/redirectTo\(\{ url: '\/subpkg\/biz\/card\/index'/.test(idx));
   const ctxSrc = read('cloudfunctions/getShopContext/index.js');
   check('C-② getShopContext 查成员店 + 下发 role/is_member + 成员绝不自动建档',
     /'members.user_id': userId/.test(ctxSrc) && /role: \(mem && mem\.role\)/.test(ctxSrc) && /is_member: true/.test(ctxSrc));
   check('C-③ app.setShopContext 保存 role', /globalData\.role = ctx\.role/.test(read('app.js')));
+  check('C-④ 成员身份优先：旧 shop_id 不匹配成员店时回退 rows[0]，绝不被拽回 owner 分支（防静默错库）',
+    /wantedId0 && rows\.find\(/.test(ctxSrc) && /\|\|\s*\(rows\[0\] \|\| null\)/.test(ctxSrc));
+  const mineSrc = read('pages/mine/index.js');
+  check('C-⑤ 接受邀请后先清旧 shop_id 再取上下文，并 switchTab 首页',
+    /globalData\.shop_id = ''/.test(mineSrc) && /wx\.switchTab\(\{ url: '\/pages\/index\/index'/.test(mineSrc));
 
   sec('D · 成员三件套与反恒真');
   const inv = read('cloudfunctions/memberInvite/index.js');

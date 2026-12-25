@@ -38,9 +38,13 @@ exports.main = async (event) => {
       'members.user_id': userId, 'members.status': 'active', is_deleted: false,
     }).limit(10).get();
     const rows = (mr && mr.data) || [];
-    memberShop = wantedId0
-      ? (rows.find((s) => (s.shop_id || s.id) === wantedId0) || null)
-      : (rows[0] || null);
+    // 🔴 R912 真机实证（2026-12-25）：前端 `utils/api.js::call` 会给**所有**云函数自动注入
+    //   `app.globalData.shop_id`。员工接受邀请那一刻，本地缓存的仍是「自己默认店」的 shop_id；
+    //   若严格按 wantedId0 过滤成员店，这里必然 miss ⇒ 掉到下方 owner 分支 ⇒ 员工又被指回自己的空店，
+    //   随后所有 M3 录入静默写进员工自己的店（老板端看不到，且无任何报错）。
+    //   ⇒ 成员身份优先：wantedId0 命中成员店则用之，否则一律回退第一条成员店，绝不被旧 shop_id 拽回 owner 分支。
+    memberShop = (wantedId0 && rows.find((s) => (s.shop_id || s.id) === wantedId0))
+      || (rows[0] || null);
   } catch (e) {
     memberShop = null;
   }

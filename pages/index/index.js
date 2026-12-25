@@ -86,11 +86,11 @@ Page({
     //   首页都会先闪一帧「暂时没取到本月数据」，下拉刷新才正常（R820 加的第四态兜住了文案，
     //   但兜的是症状：账本明明在，只是店还没取回来）。
     //   bootstrap 内部已 catch，不会 reject ⇒ then 一定执行，不会把账本请求饿死。
-    // 🔴 R912：成本录入员不进 M1 首页（第一屏就是营收/利润）⇒ 直接跳成本卡录入页，
-    //   且跳过 loadRefProfit（getLedger 对成员是 owner-only，调了必报错）。
+    // 🔴 R912：成本录入员不进 M1 首页（第一屏就是营收/利润）⇒ 直接进 M3「菜品账」总入口
+    //   （成本卡 + 原料进价 + 全部 M3 子模块），且跳过 loadRefProfit（getLedger 对成员是 owner-only）。
     this.bootstrap().then(() => {
       if (app.globalData && app.globalData.role === 'cost_clerk') {
-        wx.redirectTo({ url: '/subpkg/biz/card/index', fail: () => {} });
+        wx.switchTab({ url: '/pages/m3/hub', fail: () => {} });
         return;
       }
       this.loadRefProfit();
@@ -116,11 +116,11 @@ Page({
   },
 
   onRetryLoad() {
-    // 🔴 R912：成本录入员不进 M1 首页（第一屏就是营收/利润）⇒ 直接跳成本卡录入页，
-    //   且跳过 loadRefProfit（getLedger 对成员是 owner-only，调了必报错）。
+    // 🔴 R912：成本录入员不进 M1 首页（第一屏就是营收/利润）⇒ 直接进 M3「菜品账」总入口
+    //   （成本卡 + 原料进价 + 全部 M3 子模块），且跳过 loadRefProfit（getLedger 对成员是 owner-only）。
     this.bootstrap().then(() => {
       if (app.globalData && app.globalData.role === 'cost_clerk') {
-        wx.redirectTo({ url: '/subpkg/biz/card/index', fail: () => {} });
+        wx.switchTab({ url: '/pages/m3/hub', fail: () => {} });
         return;
       }
       this.loadRefProfit();
@@ -217,6 +217,12 @@ Page({
   // R193：全局开了 enablePullDownRefresh，但本页**没实现** ⇒ 下拉转圈、松手没反应（假刷新）。
   // 🔴 R835：与 onShow 同理必须串行（下拉刷新时 shop_id 可能刚被清空/换店）⇒ 先取店再取账。
   onPullDownRefresh() {
-    this.bootstrap().then(() => this.loadRefProfit()).then(() => wx.stopPullDownRefresh());
+    this.bootstrap().then(() => {
+      if (app.globalData && app.globalData.role === 'cost_clerk') {
+        wx.switchTab({ url: '/pages/m3/hub', fail: () => {} });
+        return;
+      }
+      return this.loadRefProfit();
+    }).then(() => wx.stopPullDownRefresh());
   },
 });

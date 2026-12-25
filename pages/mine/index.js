@@ -126,19 +126,25 @@ Page({
       success: (r) => {
         if (!r.confirm) return;
         const code = String(r.content || '').trim();
+        const app = getApp();
         api.call('memberAccept', { invite_code: code }).then(async () => {
+          // 🔴 R912 真机修正：加入成功后必须清掉本地旧 shop_id（员工自己默认店）再取上下文，
+          //   否则 api.call 自动注入旧店 ⇒ 成员店匹配 miss ⇒ 回落 owner 分支 ⇒ 后续录入静默写进自己空店。
+          if (app && app.globalData) app.globalData.shop_id = '';
           const ctx = await api.call('getShopContext', {});
-          getApp().setShopContext(ctx);
+          app.setShopContext(ctx);
           wx.showToast({ title: TERMS.memberRole.acceptDone, icon: 'none' });
           this.setData({ isOwner: false, isClerk: true });
-          wx.navigateTo({ url: '/subpkg/biz/card/index', fail: () => {} });
+          // switchTab 到首页（微信规定 tabBar 页只能用 switchTab；它同时关闭所有非 tabBar 页，
+          // 清掉加入前自己店留下的成本卡页栈），再由首页按 cost_clerk 分流到 M3 菜品账
+          wx.switchTab({ url: '/pages/index/index', fail: () => {} });
         }).catch((err) => api.toastError(err));
       },
     });
   },
 
-  // R912：员工端直达成本卡录入页
-  onMemberGoCard() { wx.navigateTo({ url: '/subpkg/biz/card/index', fail: () => {} }); },
+  // R912：员工端直达 M3「菜品账」总入口（成本卡 + 原料库 + 全部 M3 子模块）
+  onMemberGoCard() { wx.switchTab({ url: '/pages/m3/hub', fail: () => {} }); },
 
   // R912：暂停 / 恢复 / 收回成员（即时生效，每次请求实时查库）
   onMemberAction(e) {
