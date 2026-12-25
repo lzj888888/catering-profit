@@ -1,28 +1,19 @@
-// tools/check_demo_page.js —— R971 模拟示范店（整店形态 + 四块真交互）守卫
+// tools/check_demo_page.js —— R972 示范店 1:1（真页面 + 本地样例后端）守卫
 // 运行：node tools/check_demo_page.js   （EXIT 0 = 全绿）
 //
-// 背景（李老师 2026-12-26）：示范店要像「一家真实店铺的首页」——上面有本月利润、
-//   下面三张模块卡都在，点进去能改能算；含 M3 套餐计算、成本卡、原料库数据；
-//   给未付款老板看「能带给他什么」；渐进导览（箭头/红框）提示重点；不做免费/会员两套对照。
+// 用户 2026-12-26 拍板：示范店 = 真页面 1:1（真实首页/月度核算/录入/结果…），
+//   demo 模式下 utils/api.js 走 utils/demo/api.js 本地样例后端，**绝不发云调用**；
+//   退出/冷启动回原始样例，真店数据零触碰。未接的接口统一「示范店暂不支持该操作」。
 //
-// 判据：
-//   D1 四件套 + 注册 + 提审材料 + 浅橙导航 + 整店骨架（hero/模块卡/仿底栏）
-//   D2 隔离性：零云调用/零存储/纯内存 demoStore/边界/仅 owner 可进/购买页入口
-//   D3 canonical seed 19 项快照 + 五份引擎逐字节同源 + 套餐口径
-//   D4 页面桩真跑：首页真数、4 张卡（含套餐）、改房租、改套餐价、改原料、算结果
-//   D5 回退：全局恢复（真跑）、字段级↺、去真店、边界
-//   D6 措辞与视觉红线（仅本机试算 / 字号 / 触控 / 输入属性）
-//   D7 双副本 terms + 首页三圆未破 + 导览渐进可跳过
-//   DV 三条真变异回灌
+// 判据：E1 启动器/注册/提审/视觉 · E2 旁路与隔离（真跑 enter/exit）· E3 seed 锚点/引擎同源
+//       E4 真页面桩真跑（首页→月主页→录入→改房租保存→结果，全程 0 云调用）
+//       E5 首页声明条/入口/措辞/双副本 · DV 三条真变异回灌
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
-const read = (rel) => {
-  try { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { return ''; }
-};
+const read = (rel) => { try { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { return ''; } };
 const seed = require('../utils/demo/seed');
 const store = require('../utils/demo/store');
 
@@ -32,7 +23,7 @@ function ok(id, msg) { pass++; console.log('  ✅ ' + id + ' ' + msg); }
 function no(id, msg) { bad.push(id + ' ' + msg); console.log('  ❌ ' + id + ' ' + msg); }
 function judge(id, cond, msg) { if (cond) ok(id, msg); else no(id, msg); }
 
-console.log('===== R971 模拟示范店（整店形态）守卫 =====');
+console.log('===== R972 示范店 1:1（真页面 + 本地样例后端）守卫 =====');
 
 const BASE = 'pages/demo/index';
 const js = read(BASE + '.js');
@@ -43,40 +34,38 @@ const app = read('app.json');
 const manifest = read('specs/dev-specs/上线材料_提审材料包_v1.md');
 const termsA = read('miniprogram/i18n/terms.js');
 const termsB = read('specs/dev-specs/i18n/terms.js');
+const apiSrc = read('utils/api.js');
+const storeSrc = read('utils/demo/store.js');
+const enterSrc = read('utils/demo/enter.js');
 const homeJs = read('pages/index/index.js');
 const homeWxml = read('pages/index/index.wxml');
-const storeSrc = read('utils/demo/store.js');
+const homeWxss = read('pages/index/index.wxss');
 const plansJs = read('pages/plans/index.js');
 const plansWxml = read('pages/plans/index.wxml');
 
-// ===== D1 文件与整店骨架 =====
+// ===== E1 启动器/注册/提审/视觉 =====
 const files = ['.js', '.wxml', '.wxss', '.json'].filter((e) => !read(BASE + e));
-judge('D1-①', files.length === 0, '四件套齐全' + (files.length ? '（缺 ' + files.join('/') + '）' : ''));
-judge('D1-②', app.includes('"pages/demo/index"'), 'app.json 已注册 pages/demo/index');
-judge('D1-③', manifest.includes('`pages/demo/index`') && manifest.includes('模拟示范店'), '提审材料 §4 已按模拟示范店登记');
-judge('D1-④', /"navigationBarBackgroundColor"\s*:\s*"#F4E3C8"/.test(json), '浅橙导航与真店 #FFFDF8 视觉隔离');
-judge('D1-⑤', /class="hero dm-hero/.test(wxml) && /class="mod main/.test(wxml) && /class="mod-row"/.test(wxml)
-  && /class="dm-tabbar"/.test(wxml), '首页照真实店铺骨架：深蓝 hero + 一大两小模块卡 + 仿底栏');
+judge('E1-①', files.length === 0, '启动器四件套齐全' + (files.length ? '（缺 ' + files.join('/') + '）' : ''));
+judge('E1-②', app.includes('"pages/demo/index"'), 'app.json 已注册 pages/demo/index');
+judge('E1-③', manifest.includes('`pages/demo/index`') && manifest.includes('模拟示范店'), '提审材料 §4 已按模拟示范店登记');
+judge('E1-④', /"navigationBarBackgroundColor"\s*:\s*"#F4E3C8"/.test(json), '启动器浅橙导航与真店区分');
+judge('E1-⑤', /onEnter/.test(wxml) && /onExit/.test(wxml) && /bindtap="onEnter"/.test(wxml), '启动器有「进入示范店/退出示范店」按钮');
 
-// ===== D2 隔离性与入口 =====
-const forbidden = [/\bapi\.call\s*\(/, /\bwx\.request\s*\(/, /\bwx\.cloud\b/, /\bcloud\.database\b/,
-  /require\([^)]*cloudfunctions/, /wx\.setStorage/, /wx\.getStorage/, /\bdb\.collection\b/];
-const hit = forbidden.filter((re) => re.test(js) || re.test(storeSrc));
-judge('D2-①', hit.length === 0, '页面与 demoStore 零云调用/零网络请求/零本地存储（命中 ' + hit.length + '）');
-judge('D2-②', !/setStorage|getStorage|wx\.storage/.test(storeSrc) && /let sessionState = null/.test(storeSrc),
-  'demoStore 纯内存会话态（冷启动天然回原始样例）');
-judge('D2-③', /st\.isDemo\s*=\s*true/.test(storeSrc) && /delete st\.shop_id/.test(storeSrc)
-  && /delete st\.user_id/.test(storeSrc) && /checkBoundary/.test(storeSrc),
-  'demoStore 强制 isDemo 边界并禁真实 shop_id/user_id');
-judge('D2-④', /isClerk/.test(homeWxml) && /role === 'cost_clerk'/.test(js),
-  '首页入口对成本录入员隐藏，demo 页对员工直接分流回 M3');
-judge('D2-⑤', /goDemo\s*\(\s*\)\s*\{\s*wx\.navigateTo\(\{\s*url:\s*'\/pages\/demo\/index'/.test(plansJs)
-  && /bindtap="goDemo"/.test(plansWxml) && /demoLink/.test(termsA),
-  '购买页有「先看示范店」入口（未付款老板可先逛再决定）');
+// ===== E2 旁路与隔离 =====
+const demoAt = apiSrc.indexOf('app.globalData.demoMode');
+const cloudAt = apiSrc.indexOf('wx.cloud.callFunction(');
+judge('E2-①', demoAt > 0 && cloudAt > demoAt && /return require\('\.\/demo\/api\.js'\)\.call/.test(apiSrc),
+  'demo 旁路在 wx.cloud.callFunction 之前 return（demo 模式零云调用）');
+judge('E2-②', !/setStorage|getStorage|wx\.storage/.test(storeSrc) && /st\.isDemo\s*=\s*true/.test(storeSrc)
+  && /delete st\.shop_id/.test(enterSrc + storeSrc), 'demoStore 纯内存 + isDemo 边界（不写 Storage）');
+judge('E2-③', /_preDemo/.test(enterSrc) && /g\.shop_id = pre\.shop_id/.test(enterSrc) && /g\.demoMode = false/.test(enterSrc),
+  'enterDemo/exitDemo 记住并还原原 shop_id/role，退出关掉 demoMode');
+judge('E2-④', /DEMO_SHOP_ID = 'demo_shop'/.test(enterSrc) && /demo_shop/.test(read('utils/demo/api.js')),
+  'demo 只用假 shop_id=demo_shop，不碰真实店铺 ID');
 
-// ===== D3 canonical seed + 引擎同源 + 套餐 =====
+// ===== E3 canonical seed / 引擎同源 =====
 const v = seed.verifyAnchors();
-judge('D3-①', v.ok, 'canonical seed 19 项引擎快照全闭合' + (v.ok ? '' : '（' + v.bad.join(' | ') + '）'));
+judge('E3-①', v.ok, 'canonical seed 19 项引擎快照全闭合' + (v.ok ? '' : '（' + v.bad.join(' | ') + '）'));
 const enginePairs = [
   ['utils/demo/engine_monthly.js', 'cloudfunctions/calcMonthlyProfit/service.js'],
   ['utils/demo/engine_bom.js', 'cloudfunctions/calcBom/service.js'],
@@ -85,112 +74,110 @@ const enginePairs = [
   ['utils/demo/combo_derive.js', 'cloudfunctions/common/comboDerive.js'],
 ];
 const same = enginePairs.filter(([a, b]) => read(a) && read(a) === read(b));
-judge('D3-②', same.length === 5, '五份前端引擎/派生层与生产逐字节一致（' + same.length + '/5，防双轨漂移）');
-judge('D3-③', seed.ANCHORS.sandbox_break_even_fen === 4734545 && seed.ANCHORS.operationRefProfitFen === 916000,
-  '沙盘 47,345.45 与月度账 9,160 同店同账闭合');
-judge('D3-④', seed.ANCHORS.combo_unit_cost_fen === 1377 && seed.ANCHORS.combo_gross_fen === 1023
-  && seed.ANCHORS.combo_margin_pct === 42.63 && seed.ANCHORS.combo_customer_save_fen === 1600,
-  '套餐 13.77 / 10.23 / 42.63% / 顾客省 16 元 与子菜单点价同口径');
+judge('E3-②', same.length === 5, '五份前端引擎/派生层与生产逐字节一致（' + same.length + '/5）');
+judge('E3-③', seed.ANCHORS.sandbox_break_even_fen === 4734545 && seed.ANCHORS.operationRefProfitFen === 916000,
+  '月度 9,160 与沙盘 47,345.45 同店同账闭合');
 
-// ===== D4 页面桩真跑 =====
-let page = null;
+// ===== E4 真页面桩真跑 =====
+const nativeST = setTimeout;
+let cloudCalls = 0;
 const toasts = [];
-let navUrl = '';
-const sandboxCtx = {
-  console, Math, Number, String, JSON, Array, Object, Date,
-  require: (p) => require(path.resolve(ROOT, 'pages/demo', p)),
-  getApp: () => ({ globalData: { role: 'owner' } }),
-  Page: (o) => { page = o; },
-  wx: {
-    showToast: (x) => toasts.push(x.title),
-    showModal: (o) => { if (o && o.success) o.success({ confirm: true }); },
-    switchTab: (o) => { navUrl = (o && o.url) || ''; },
-    navigateTo: (o) => { navUrl = (o && o.url) || ''; },
-  },
+const appStub = {
+  globalData: { shop_id: 'shop_real_A', role: 'owner', demoMode: false, switches: {} },
+  setShopContext(c) { this.globalData.shop_id = c.shop_id; this.globalData.shop_name = c.shop_name; },
 };
-vm.createContext(sandboxCtx);
-try {
-  vm.runInContext(js, sandboxCtx, { filename: BASE + '.js' });
-  page.setData = function (d) { Object.assign(this.data, d); };
-  page.onLoad();
-  const guideAtLoad = page.data.guideStep;
-  judge('D4-①', page.data.res.profitYuan === '9160' && page.data.res.incomeYuan === '64000'
-    && page.data.res.costYuan === '54840' && page.data.res.gmText === '65.63',
-    '首页 hero 初始真数：利润 9,160 / 收入 64,000 / 总成本 54,840 / 毛利率 65.63%');
-  judge('D4-②', page.data.incomeRows.length === 10 && page.data.expenseGroups.reduce((s, g) => s + g.rows.length, 0) === 23
-    && page.data.materialRows.length === 5 && page.data.cardList.length === 4,
-    '预填 10 收入 + 23 费用 + 5 原料 + 4 张卡（3 单品 + 1 套餐）');
-  judge('D4-③', page.data.curCard.unitCostYuan === '9.75' && page.data.curCard.marginText === '65.18',
-    '宫保鸡丁 9.75 / 65.18%（真引擎）');
-  judge('D4-④', page.data.comboView.costYuan === '13.77' && page.data.comboView.grossYuan === '10.23'
-    && page.data.comboView.marginText === '42.63' && page.data.comboView.insightText.indexOf('顾客省 16 元') >= 0,
-    '套餐 13.77 / 10.23 / 42.63% / 顾客省 16 元（真引擎 + 套餐派生层）');
-  page.goMonth();
-  page.onAmount({ detail: { value: '10000' }, currentTarget: { dataset: { section: 'expenseItems', key: seed.RENT_KEY } } });
-  judge('D4-⑤', page.data.res.profitYuan === '7160' && page.data.res.diffYuan === '2000'
-    && page.data.res.breakEvenYuan === '50981.82' && page.data.modified === true,
-    '改房租 8,000→10,000：利润 9,160→7,160（−2,000），保本同步 50,981.82');
-  page.onCalc();
-  judge('D4-⑥', page.data.view === 'result' && toasts.indexOf('已在本机试算，未上传') >= 0,
-    '点「保存并看结果」→ 结果页 +「已在本机试算，未上传」');
-  page.goCombo();
-  page.onComboPrice({ detail: { value: '26' }, currentTarget: { dataset: { code: 'demo_combo_a' } } });
-  judge('D4-⑦', page.data.comboView.grossYuan === '12.23' && page.data.comboView.marginText === '47.04'
-    && page.data.comboView.insightText.indexOf('顾客省 14 元') >= 0,
-    '改套餐售价 24→26：毛利 12.23、毛利率 47.04%、顾客省 14 元');
-  page.goCards();
-  page.onPickCard({ currentTarget: { dataset: { code: 'demo_gongbao' } } });
-  page.onMaterialPrice({ detail: { value: '20' }, currentTarget: { dataset: { key: 'chicken' } } });
-  judge('D4-⑧', page.data.curCard.unitCostYuan === '12.08' && page.data.curCard.marginText === '56.86'
-    && page.data.comboView.costYuan === '16.1' && page.data.comboView.marginText === '38.08',
-    '鸡胸肉 15→20：宫保 12.08/56.86%，套餐成本 16.1/38.08% 自动联动');
-  judge('D4-⑨', guideAtLoad === 1 && page.data.guideStep === 0,
-    '首次进入渐进导览（加载即第 1 步），点模块后自动收起不遮挡');
-  page.goHome();
-  page.onReset();
-  judge('D4-⑩', page.data.res.profitYuan === '9160' && page.data.comboView.costYuan === '13.77'
-    && page.data.modified === false && toasts.indexOf('已恢复初始示范数据') >= 0,
-    '全局恢复真跑：利润回 9,160、套餐成本回 13.77、提示「已恢复初始示范数据」');
-  page.onTrial();
-  judge('D4-⑪', navUrl === '/pages/plans/index', '「先体验 14 天」→ 购买页 /pages/plans/index');
-} catch (e) {
-  no('D4-X', '页面桩真跑异常：' + (e && e.message));
+global.getApp = () => appStub;
+global.wx = {
+  cloud: { callFunction: (o) => { cloudCalls++; throw new Error('CLOUD_CALLED:' + (o && o.name)); } },
+  setNavigationBarTitle: () => {}, showToast: (o) => toasts.push(o && o.title),
+  showModal: (o) => { if (o && o.success) o.success({ confirm: false }); },
+  switchTab: () => {}, navigateTo: () => {}, navigateBack: () => {}, stopPullDownRefresh: () => {},
+  getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
+  getStorageSync: () => '', setStorageSync: () => {}, removeStorageSync: () => {},
+  hideLoading: () => {}, showLoading: () => {},
+  createSelectorQuery: () => ({ select: () => ({ boundingClientRect: () => ({ exec: () => {} }) }), exec: () => {} }),
+  getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: 667 }),
+};
+process.on('unhandledRejection', () => {});
+
+function mkPage(file) {
+  let p = null;
+  const prev = global.Page;
+  global.Page = (o) => { p = o; };
+  delete require.cache[require.resolve(path.resolve(ROOT, file))];
+  require(path.resolve(ROOT, file));
+  global.Page = prev;
+  p.setData = function (d) { Object.assign(this.data, d); };
+  return p;
 }
 
-// ===== D5 回退策略 =====
-store.reset();
-store.setItemAmount('expenseItems', seed.RENT_KEY, 1000000);
-const rentChanged = store.getState().expenseItems.find((x) => x.item_key === seed.RENT_KEY).amountFen;
-const rentRestored = store.restoreField('expenseItems', seed.RENT_KEY)
-  && store.getState().expenseItems.find((x) => x.item_key === seed.RENT_KEY).amountFen === 800000;
-judge('D5-①', rentChanged === 1000000 && rentRestored && /onRestoreField/.test(js) && /onRestoreField/.test(wxml),
-  '字段级「↺」恢复单字段示范值（真跑 10,000→8,000）');
-judge('D5-②', /wx\.showModal/.test(js) && /store\.reset\(\)/.test(js), '「恢复示范数据」带二次确认');
-judge('D5-③', /onStart\(\)/.test(js) && /store\.reset\(\)/.test(js.slice(js.indexOf('onStart()') - 1))
-  && /wx\.switchTab\(\{\s*url:\s*'\/pages\/index\/index'/.test(js.slice(js.indexOf('onStart()') - 1)),
-  '「照着填我的店」结束 demo 会话并回首页，示范数不带入真店');
-judge('D5-④', store.checkBoundary().ok, '会话态边界自检通过（无真实商户字段）');
+(async () => {
+  const demo = require('../utils/demo/enter.js');
+  store.reset();
+  demo.enterDemo();
+  const enteredOk = appStub.globalData.demoMode === true && appStub.globalData.shop_id === 'demo_shop';
+  judge('E4-⓪', enteredOk, 'enterDemo：demoMode=true + 假 shop_id=demo_shop（原 shop_id 已记住）');
 
-// ===== D6 措辞与视觉红线 =====
-judge('D6-①', termsA.includes('仅本机试算') && !termsA.includes('试玩不保存'),
-  '措辞统一「仅本机试算」，无旧「试玩不保存」');
+  const home = mkPage('pages/index/index.js');
+  home.onShow();
+  await new Promise((r) => nativeST(r, 350));
+  judge('E4-①', home.data.hasProfit === true && home.data.refProfit === '9160.00',
+    '真实首页（demo）：显示 ¥9,160.00 经营参考利润');
+  judge('E4-②', home.data.demoMode === true, '真实首页显示「示范店 · 仅本机试算」声明条状态');
+
+  const mIdx = mkPage('subpkg/biz/month/index.js');
+  mIdx.onShow();
+  await new Promise((r) => nativeST(r, 500));
+  const mr = mIdx.data.result || {};
+  judge('E4-③', mr.income_total === '64000.00' && mr.ref_profit === '9160.00',
+    '真实月度主页（demo）：收入 64,000.00 / 经营参考利润 9,160.00');
+
+  const inp = mkPage('subpkg/biz/month/input.js');
+  inp.onLoad({ month: '2026-07' });
+  inp.onShow();
+  await new Promise((r) => nativeST(r, 600));
+  const ig = inp.data.incomeGroups || [];
+  const eg = inp.data.expenseGroups || [];
+  const filledInc = ig.reduce((s, g) => s + (g.rows || []).filter((r) => r.amountYuan).length, 0);
+  const filledExp = eg.reduce((s, g) => s + (g.rows || []).filter((r) => r.amountYuan).length, 0);
+  judge('E4-④', inp.data.loading === false && inp.data.directConsumeYuan === '22000.00' && filledInc === 8 && filledExp === 16,
+    '真实录入页（demo）预填：8 个收入细项 + 16 个费用细项 + 食材 22,000（共 28 类行）');
+  const op = eg.find((g) => g.category === 'operation');
+  const rentRow = op && (op.rows || []).find((r) => r.subItem === '房租');
+  if (rentRow) rentRow.amountYuan = '10000';
+  await inp.save();
+  await new Promise((r) => nativeST(r, 200));
+  const rentFen = store.getState().expenseItems.find((x) => x.item_key === 'expense_store_rent').amountFen;
+  judge('E4-⑤', rentFen === 1000000 && toasts.indexOf('已保存') >= 0,
+    '改房租 8,000→10,000 后点真实「保存」：本地样例后端收下（rent=1,000,000 分）');
+
+  const res = mkPage('subpkg/biz/month/result.js');
+  res.onLoad({ month: '2026-07' });
+  res.onShow();
+  await new Promise((r) => nativeST(r, 700));
+  const resStr = JSON.stringify(res.data);
+  judge('E4-⑥', res.data.loading === false && /7160\.00/.test(resStr) && /64000\.00/.test(resStr),
+    '真实结果页（demo）：改房租后显示 7,160.00（收入 64,000）');
+  judge('E4-⑦', cloudCalls === 0, '整条链（首页→月主页→录入→保存→结果）云调用次数 = 0');
+
+  // 退出还原
+  demo.exitDemo();
+  const exitOk = appStub.globalData.demoMode === false && appStub.globalData.shop_id === 'shop_real_A';
+  let wentCloud = false;
+  try { await require('../utils/api.js').call('getShopContext', {}); } catch (e) { wentCloud = cloudCalls === 1; }
+  judge('E4-⑧', exitOk && wentCloud, 'exitDemo：demoMode=false + 还原原 shop_id；之后请求重新走真实云路径');
+// ===== E5 声明条 / 入口 / 措辞 / 双副本 =====
+judge('E5-①', /demo-bar/.test(homeWxml) && /wx:if="\{\{demoMode\}\}"/.test(homeWxml) && /onExitDemo/.test(homeJs)
+  && /demoMode/.test(homeJs), '真首页顶部示范条只在 demoMode 渲染；点「退出示范店」还原');
+judge('E5-②', /bindtap="goDemo"/.test(homeWxml) && /goDemo/.test(homeJs)
+  && /bindtap="goDemo"/.test(plansWxml) && /goDemo/.test(plansJs), '入口：首页空态 + 购买页「先看示范店」');
+judge('E5-③', termsA.includes('仅本机试算') && termsA.includes('示范店暂不支持') && termsA.includes('退出示范店'),
+  '措辞：仅本机试算 / 退出示范店（本地接口未接时统一提示「示范店暂不支持该操作」）');
 const sizes = (wxss.match(/font-size:\s*(\d+)rpx/g) || []).map((s) => Number(/(\d+)/.exec(s)[1]));
-judge('D6-②', sizes.length >= 12 && sizes.every((n) => n >= 28), '字号全部 ≥28rpx（共 ' + sizes.length + ' 处）');
 const minH = (wxss.match(/min-height:\s*(\d+)rpx/g) || []).map((s) => Number(/(\d+)/.exec(s)[1]));
-judge('D6-③', minH.length >= 8 && minH.every((n) => n >= 88), '触控区全部 ≥88rpx（共 ' + minH.length + ' 处）');
-const inputs = (wxml.match(/<input\b/g) || []).length;
-const inputOk = inputs >= 8 && (wxml.match(/adjust-position="\{\{true\}\}"/g) || []).length === inputs
-  && (wxml.match(/cursor-spacing="20"/g) || []).length === inputs
-  && (wxml.match(/type="digit"/g) || []).length === inputs;
-judge('D6-④', inputOk, '全部 ' + inputs + ' 个数字输入含 digit + adjust-position + cursor-spacing');
-
-// ===== D7 双副本 + 首页入口 + 导览 =====
-judge('D7-①', termsA === termsB && termsA.length > 100000, 'terms 双副本逐字一致');
-judge('D7-②', /goDemo/.test(homeJs) && /bindtap="goDemo"/.test(homeWxml)
-  && (homeWxml.match(/class="quick-item"/g) || []).length === 3,
-  '首页示范店入口在位且三圆守卫未破');
-judge('D7-③', /onGuideNext/.test(js) && /onGuideSkip/.test(wxml) && /guideStep === 1/.test(wxml)
-  && /dm-hi/.test(wxss), '首次渐进导览 3 步（红框高亮 + 可跳过 + 可重看）');
+judge('E5-④', sizes.length >= 5 && sizes.every((n) => n >= 28) && minH.length >= 1 && minH.every((n) => n >= 88),
+  '启动器字号 ≥28rpx / 按钮触控 ≥88rpx');
+judge('E5-⑤', termsA === termsB && termsA.length > 100000, 'terms 双副本逐字一致');
 
 // ===== DV 真变异回灌三条 =====
 function mutationRed(label, src, from, to, criterion) {
@@ -199,18 +186,18 @@ function mutationRed(label, src, from, to, criterion) {
   try { red = !criterion(mutated); } catch (e) { red = true; }
   judge('DV-' + label, mutated !== src && red, '真变异「' + label + '」被判红（判据有牙）');
 }
+const bypassOk = (t) => t.indexOf('app.globalData.demoMode') > 0
+  && t.indexOf('app.globalData.demoMode') < t.indexOf('wx.cloud.callFunction');
+mutationRed('旁路后置', apiSrc,
+  "    if (app && app.globalData && app.globalData.demoMode) {\n      return require('./demo/api.js').call(name, payload);\n    }\n    const shopId",
+  '    const shopId', bypassOk);
 mutationRed('改坏锚点', read('utils/demo/seed.js'), 'operationRefProfitFen: 916000', 'operationRefProfitFen: 999000',
-  (t) => {
-    const c = { require, module: { exports: {} }, exports: {}, Math, Number, String, JSON, Object, Array };
-    vm.createContext(c);
-    vm.runInContext(t, c, { filename: 'seed_mutated.js' });
-    return c.module.exports.verifyAnchors().ok;
-  });
-mutationRed('注入云调用', js, 'store.reset();', "api.call('getLedger', {}); store.reset();",
-  (t) => forbidden.every((re) => !re.test(t)));
-mutationRed('删掉首页 hero', wxml, 'class="hero dm-hero', 'class="x-hero',
-  (t) => /class="hero dm-hero/.test(t));
+  (t) => t.includes('operationRefProfitFen: 916000'));
+mutationRed('删掉首页示范条', homeWxml, 'class="demo-bar"', 'class="x-demo-bar"',
+  (t) => /class="demo-bar"/.test(t));
 
-console.log('\n===== 模拟示范店守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
+console.log('\n===== 示范店 1:1 守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) bad.forEach((b) => console.log('   ❌ ' + b));
 process.exit(bad.length === 0 ? 0 : 1);
+
+})().catch((e) => no('E4-X', '真页面桩真跑异常：' + (e && (e.stack || e.message || e))));

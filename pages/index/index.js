@@ -52,9 +52,12 @@ Page({
       cur: TERMS.ui.currencySymbol,
       // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
       dataTruncated: TERMS.ui.dataTruncated,
+      demoBar: TERMS.card.demoEntry.bar,
+      demoExit: TERMS.card.demoEntry.exitShort,
     },
     shopName: '',
     isClerk: false,
+    demoMode: false,
     loading: true,
     // ── R207 头卡数据区 ──
     curMonth: ui.nowMonth(),
@@ -111,10 +114,21 @@ Page({
       if (ctx.no_shop) shopGuard.promptNoShop();
       this.setData({ shopName: ctx.shop_name || '', loading: false });
       this.setData({ isClerk: !!(app && app.globalData && app.globalData.role === 'cost_clerk') });
+      this.setData({ demoMode: !!(app && app.globalData && app.globalData.demoMode) });
     } catch (e) {
       // 店铺上下文取数失败同样进错误态（不再只弹一闪而过的 toast），由 wxml 的「重试」出口重拉
       this.setData({ loading: false, hasProfit: false, profitKnown: false, loadError: true });
       wx.showToast({ title: (e && e.msg) || TERMS.ui.loadFailed, icon: 'none' });
+    }
+  },
+
+  // R972：退出示范店 —— 还原真实店铺并重拉首页（示范数据不进真店）
+  onExitDemo() {
+    const a2 = getApp();
+    if (a2 && a2.globalData && a2.globalData.demoMode) {
+      require('../../utils/demo/enter.js').exitDemo();
+      this.setData({ demoMode: false });
+      this.bootstrap().then(() => this.loadRefProfit());
     }
   },
 

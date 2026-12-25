@@ -292,3 +292,28 @@
 .hero-col-num { font-size: 32rpx; color: #FFFFFF; font-weight: 600; margin-top: 4rpx; }
 
 /* R805 的单独入口卡已在 R806 合并进 `.entry`（上方），此段样式随之删除 —— 留着就是给后人一个假线索 */
+
+/* R972：示范店（demo 模式）顶部声明条 —— 真店不渲染 */
+.demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin: 0 0 16rpx 0;
+  padding: 0 20rpx;
+  min-height: 88rpx;
+  background: #F4E3C8;
+  border: 1rpx solid #DFC79E;
+  border-radius: 14rpx;
+  box-sizing: border-box;
+}
+.demo-bar-t { flex: 1; min-width: 0; font-size: 28rpx; font-weight: 600; color: #8A4E12; line-height: 1.4; }
+.demo-bar-x {
+  flex: 0 0 auto;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  padding: 0 12rpx;
+  font-size: 28rpx;
+  color: #1E3A5F;
+  font-weight: 600;
+}

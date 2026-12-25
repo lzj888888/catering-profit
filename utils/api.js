@@ -13,6 +13,11 @@ module.exports = {
    */
   async call(name, payload) {
     const app = getApp && getApp();
+    // 🔴 R972 示范店 1:1：demo 模式只走本地样例后端，**绝不发云调用**（必须在 wx.cloud.callFunction 之前 return）。
+    //   非 demo 模式行为逐字不变。真店数据零触碰（假 shop_id='demo_shop'，云端归属校验也兜底）。
+    if (app && app.globalData && app.globalData.demoMode) {
+      return require('./demo/api.js').call(name, payload);
+    }
     const shopId = (app && app.globalData && app.globalData.shop_id) || (payload && payload.shop_id) || '';
     const body = Object.assign({ shop_id: shopId }, payload || {});
     let res;
