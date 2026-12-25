@@ -83,6 +83,15 @@ const db = mkDb(SHOP);
     !granted.some((fn) => /^(getLedger|saveLedger|calcMonthlyProfit|getDiagnosis|exportData|memberInvite|memberManage|applyRefund)$/.test(fn)));
   check('B-③ syncCostCard（批量同步旧价）维持 owner-only，不放行成员',
     /assertShopOwner\(db, shopId, userId\)/.test(read('cloudfunctions/syncCostCard/index.js')));
+  // 🔴 2026-12-25 真机事故守卫：calcBom 曾只替换了调用行、漏改顶部解构 ⇒
+  //   `assertShopAccess is not defined` ⇒ 云函数抛 -501000 Function code exception caught（门禁全绿真机照炸）。
+  const missingImport = allFns.filter((fn) => {
+    const s = read('cloudfunctions/' + fn + '/index.js');
+    return /await assertShopAccess\(/.test(s)
+      && !/const\s*\{[^}]*\bassertShopAccess\b[^}]*\}\s*=\s*common;/.test(s.slice(0, s.indexOf('exports.main')));
+  });
+  check('B-④ 所有调用 assertShopAccess 的函数都在顶部解构导入（防 ReferenceError 真机炸）',
+    missingImport.length === 0, missingImport.join(',') || '全部已导入');
 
   sec('C · 前端分流与上下文');
   const idx = read('pages/index/index.js');

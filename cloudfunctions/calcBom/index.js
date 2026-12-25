@@ -13,7 +13,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
-const { resolveAuth, assertShopOwner } = common;
+const { resolveAuth, assertShopAccess } = common;
 const { ERROR_CODES, ok, fail } = common;
 const { calcCostCard } = require('./service');
 const { validateInput } = require('./validate');
