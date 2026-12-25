@@ -80,7 +80,8 @@ console.log('===== 5. 静态形状守卫 =====');
 const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
 const body = src.slice(src.indexOf('exports.main'));
 const at = (s) => body.indexOf(s);
-check('顺序：resolveAuth → assertShopOwner → validateInput', at('resolveAuth') < at('assertShopOwner') && at('assertShopOwner') < at('validateInput'));
+// R912：成本录入员放行 m3_edit ⇒ 本函数用 assertShopAccess 替代 assertShopOwner（owner-only 语义仍是默认兜底）
+check('顺序：resolveAuth → assertShopAccess(m3_edit) → validateInput', at('resolveAuth') < at('assertShopAccess') && at('assertShopAccess') < at('validateInput'));
 // 🔴 R298 修**判据过窄**（不是源码错）：原判据把入口钉死成字面量 `da.list(`，而本查询是
 //   **版本模型**（`shop_cost_card` 只 INSERT 不 UPDATE，一卡的版本数随保存次数增长）⇒ 已改走
 //   `da.listAll(`（分页取全）。判据要判的**语义**是"按 shop_id + card_code 双条件过滤"，

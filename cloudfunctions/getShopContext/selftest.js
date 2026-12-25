@@ -113,6 +113,8 @@ const NON_KEY_ALLOW = {
   'm3_material_tpl': 'exportData 的导出 scope 名（原料导入模板，免费），不是 switch_key 取值',
   // R896nr：标准配方卡导出 scope —— 按数据权属分档（自录数据免费/成本毛利付费），不是 switch_key 取值。
   'm3_recipe_detail': 'exportData 的导出 scope 名（标准配方卡），不是 switch_key 取值',
+  // R912：assertShopAccess 的 action 白名单名（成本录入员只能 m3_edit），不是 switch_key 取值。
+  'm3_edit': 'assertShopAccess 的角色 action 名（非 switch_key）',
 };
 const registered = new Set(Object.keys(REPO_SWITCH_KEYS));
 // 词表 ⊇ 写侧键值（fail-closed：写侧加了新键却没进词表 ⇒ 红）

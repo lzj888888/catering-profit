@@ -97,6 +97,13 @@ const EXEMPT_WRITE = new Map([
   // M2v1.2（多方案存储）：getPlan 是**只读**函数，唯一写 = 惰性清理（顺手物理删同 sandbox_id 中 delete_at 超期 >30 天的软删旧版本）——
   //   「删已标记删除的过期行」天然幂等（重复执行无害：目标行已物理删则 no-op）。契约 §4 该行鉴权 = `user+shop`（未标 +幂等）。
   ['getPlan', '只读函数；唯一写是惰性清理超期软删的旧版本（物理删已 is_deleted 的过期行，重复执行无害）'],
+  // ——— R912 成本录入员三件套：状态机/一次性码，无金额与权益发放 ———
+  ['memberInvite', '生成 6 位一次性邀请码（15 分钟 TTL + 每小时最多 5 次频率保护），**天然非幂等**：'
+    + '重复调用只会多占一个待接受邀请坑位，不改成员绑定、不碰金额/权益/订单；状态机由 invite_expire_at 与 RATE_MAX 兜住'],
+  ['memberAccept', '一次性邀请码绑定：接受后**立即清码**（invite_code="", status=active），重放必然因码失效返回'
+    + '「邀请码无效或已过期」⇒ 天然一次性；身份只来自云端 OPENID，不发放金额/权益'],
+  ['memberManage', 'list 只读；paused/resume/revoke 都是对 shop.members 的**覆盖式赋终态**（status 终值），'
+    + '重复执行终态相同；不新增实体、不改金额/权益，动作写 audit_log 留痕'],
 ]);
 
 // I7 用：源码里给 audit_log 写了**非空** idempotency_key、却从不查重的函数。

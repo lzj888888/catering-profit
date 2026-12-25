@@ -65,7 +65,9 @@ check('A-① assertShopOwner 存在且函数体可提取', fnBody(A.code, 'asser
 check('A-② 单源文件体积非退化（≥ 60 行，防扫空/截断）',
   A.code.split(/\r?\n/).length >= 60, '实际 ' + A.code.split(/\r?\n/).length + ' 行');
 
-const body = fnBody(A.code, 'assertShopOwner') || '';
+// R912：三路查询抽到单源 findShop()，assertShopOwner / assertShopAccess 共用它 ⇒
+//   判据改为「assertShopOwner 内联三路」或「findShop 单源三路」二选一，判据强度不降（仍要求三路同体）。
+const body = (fnBody(A.code, 'assertShopOwner') || '') + '\n' + (fnBody(A.code, 'findShop') || '');
 
 // ===== A. where 兜底路径在位 =====
 const hasWhereFallback = /collection\(\s*['"]shop['"]\s*\)\s*\.where\(/.test(body)
