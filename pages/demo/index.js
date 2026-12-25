@@ -16,7 +16,7 @@ function fenToYuan(fen) {
 function yuanToFen(v) {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) return -1;
-  return Math.round(Number((n * 100).toFixed(0)));
+  return Math.round(Number((n * 100).toFixed(10)));
 }
 function pctText(v) {
   return String(Math.round((Number(v) || 0) * 100) / 100);
