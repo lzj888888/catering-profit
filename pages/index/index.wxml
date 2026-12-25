@@ -48,7 +48,7 @@
         <view class="hero-lab">{{t.heroNoData}}</view>
         <view class="hero-hint">{{t.heroNoDataHint}}</view>
         <!-- A 方案：空态次级入口，先看示范店怎么填、出什么报表；不占主按钮 C 位、不动三圆 -->
-        <view class="hero-demo" bindtap="goDemo" hover-class="none">{{t.heroDemo}} ›</view>
+        <view class="hero-demo" wx:if="{{!isClerk}}" bindtap="goDemo" hover-class="none">{{t.heroDemo}} ›</view>
       </view>
       <view class="hero-figure" wx:else>
         <view class="hero-lab">{{profitTitle}}</view>

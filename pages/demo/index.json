@@ -1,5 +1,7 @@
 {
   "usingComponents": {},
   "navigationBarTitleText": "示范店",
+  "navigationBarBackgroundColor": "#F4E3C8",
+  "navigationBarTextStyle": "black",
   "enablePullDownRefresh": false
 }

@@ -1,33 +1,30 @@
-// tools/check_demo_page.js —— 示范店（A 方案）守卫
+// tools/check_demo_page.js —— 模拟示范店（R969 三司终裁）守卫
 // 运行：node tools/check_demo_page.js   （EXIT 0 = 全绿）
 //
-// 背景（李老师 2026-12-25）：
-//   「让老板填写他的店铺之前，看下示范店是怎么填的，能出哪些报表等等，
-//     要不然没填数字，他完全无感的」。
-//   落地形态 = 只读静态样例页 pages/demo/index，绝不内置共享示范店：
-//     · 零云函数、零请求、零写库、零配额/权益污染；
-//     · 数字锚定验收单一真相源 specs/dev-specs/prototype/seed_data.js（S1/S3/S4），
-//       保证「怎么填 → 出什么报表」与真实引擎同口径，不是随手编的假数；
-//     · 页首页尾显式标注示例，不进入任何真实店铺。
+// 背景：李老师 2026-12-25「模拟一家店铺的感觉……有数字，点按钮出结果，完全像填在真实店铺」。
+//   三司终裁 A 方案：本地交互沙盒店，canonical seed + 三份生产纯引擎即时重算，
+//   零云函数/零写库/零本地存储，浅橙视觉隔离，显式恢复 + 冷启动自动还原。
 //
 // 判据：
-//   D1 四件套齐全 + app.json 注册 + 提审材料 §4 登记
-//   D2 静态性：页面零 api.call / wx.request / wx.cloud / 写库调用
-//   D3 数字锚点 ≡ seed_data.js S1/S3/S4 真值（从源文件实读，不只比字符串）
-//   D4 入口接线：首页空态 goDemo + showcase onDemo → /pages/demo/index
-//   D5 显式示例声明（页首 badge + 页尾 foot）且 WXML 真渲染
-//   D6 视觉红线：字号 ≥28rpx、CTA min-height ≥88rpx
-//   D7 terms 双副本逐字一致
-//   DV 反恒真：抹掉数字 / 抹掉入口 / 注入云调用，三条变异必须各判红一次
+//   D1 四件套 + app.json + 提审材料 + 浅橙导航栏
+//   D2 隔离性：页面零云调用/零网络请求/零写库/零本地存储；demoStore 纯内存且带 isDemo 边界
+//   D3 canonical seed 自洽（verifyAnchors）+ 四份前端引擎与生产逐字节一致
+//   D4 页面桩真跑：初始数字 + 改房租 8,000→10,000 利润 7,160 + 改鸡胸肉 15→20 成本 12.08
+//   D5 回退策略：全局恢复（二次确认）+ 字段级「↺」+ 离开 reset + 冷启动纯内存
+//   D6 措辞与视觉：仅本机试算、无旧「试玩不保存」、字号 ≥28rpx、触控 ≥88rpx
+//   D7 双副本 terms 一致 + 入口仅 owner 可见
+//   DV 真变异回灌三条，必须各判红一次
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => {
   try { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { return ''; }
 };
-const seed = require('../specs/dev-specs/prototype/seed_data.js');
+const seed = require('../utils/demo/seed');
+const store = require('../utils/demo/store');
 
 let pass = 0;
 const bad = [];
@@ -35,7 +32,7 @@ function ok(id, msg) { pass++; console.log('  ✅ ' + id + ' ' + msg); }
 function no(id, msg) { bad.push(id + ' ' + msg); console.log('  ❌ ' + id + ' ' + msg); }
 function judge(id, cond, msg) { if (cond) ok(id, msg); else no(id, msg); }
 
-console.log('===== A 方案 · 示范店只读样例守卫 =====');
+console.log('===== R969 模拟示范店守卫 =====');
 
 const BASE = 'pages/demo/index';
 const js = read(BASE + '.js');
@@ -48,99 +45,126 @@ const termsA = read('miniprogram/i18n/terms.js');
 const termsB = read('specs/dev-specs/i18n/terms.js');
 const homeJs = read('pages/index/index.js');
 const homeWxml = read('pages/index/index.wxml');
-const scJs = read('pages/showcase/index.js');
-const scWxml = read('pages/showcase/index.wxml');
+const storeSrc = read('utils/demo/store.js');
 
-// ===== D1 四件套 + 注册 + 提审材料 =====
+// ===== D1 文件与视觉隔离 =====
 const files = ['.js', '.wxml', '.wxss', '.json'].filter((e) => !read(BASE + e));
 judge('D1-①', files.length === 0, '四件套齐全' + (files.length ? '（缺 ' + files.join('/') + '）' : ''));
 judge('D1-②', app.includes('"pages/demo/index"'), 'app.json 已注册 pages/demo/index');
-judge('D1-③', manifest.includes('`pages/demo/index`'), '提审材料 §4 已登记示范店页');
-judge('D1-④', /"navigationBarTitleText"\s*:\s*"示范店"/.test(json), '页面标题为「示范店」');
+judge('D1-③', manifest.includes('`pages/demo/index`') && manifest.includes('模拟示范店'), '提审材料 §4 已按模拟示范店登记');
+judge('D1-④', /"navigationBarBackgroundColor"\s*:\s*"#F4E3C8"/.test(json), '浅橙导航与真店 #FFFDF8 视觉隔离');
 
-// ===== D2 静态性（页面零云调用/零请求/零写库）=====
+// ===== D2 隔离性 =====
 const forbidden = [/\bapi\.call\s*\(/, /\bwx\.request\s*\(/, /\bwx\.cloud\b/, /\bcloud\.database\b/,
-  /require\([^)]*cloudfunctions/, /wx\.setStorage/, /\bdb\.collection\b/];
-const hit = forbidden.filter((re) => re.test(js));
-judge('D2-①', hit.length === 0, '页面零云函数 / 零网络请求 / 零写库（命中 ' + hit.length + ' 处）');
-judge('D2-②', /require\([^)]*miniprogram\/i18n\/terms\.js/.test(js) && /TERMS\.card\.demoPage/.test(js),
-  '文案与数字全部取自 TERMS.card.demoPage 单源');
-judge('D2-③', /wx\.switchTab\s*\(\s*\{\s*url:\s*'\/pages\/index\/index'/.test(js),
-  '底部 CTA 只回首页开始填自己的店（tabBar 页用 switchTab）');
-judge('D2-④', wxml.includes('{{sections}}') && wxml.includes('{{reports}}') && !/<input\b/.test(wxml),
-  'WXML 纯展示三段对照与报表清单，零输入控件');
+  /require\([^)]*cloudfunctions/, /wx\.setStorage/, /wx\.getStorage/, /\bdb\.collection\b/];
+const hit = forbidden.filter((re) => re.test(js) || re.test(storeSrc));
+judge('D2-①', hit.length === 0, '页面与 demoStore 零云调用/零网络请求/零本地存储（命中 ' + hit.length + '）');
+judge('D2-②', !/setStorage|getStorage|wx\.storage/.test(storeSrc) && /let sessionState = null/.test(storeSrc),
+  'demoStore 纯内存会话态（冷启动天然回原始样例，无缓存残留）');
+judge('D2-③', /st\.isDemo\s*=\s*true/.test(storeSrc) && /delete st\.shop_id/.test(storeSrc)
+  && /delete st\.user_id/.test(storeSrc) && /checkBoundary/.test(storeSrc),
+  'demoStore 强制 isDemo 边界并禁真实 shop_id/user_id');
+judge('D2-④', /isClerk/.test(homeWxml) && /role === 'cost_clerk'/.test(js),
+  '首页入口对成本录入员隐藏，demo 页对员工直接分流回 M3');
 
-// ===== D3 数字锚点 ≡ seed_data.js S1/S3/S4 真值 =====
-const termsText = termsA;
-const anchors = [
-  ['S1 总收入', seed.S1.expected.income, '64,000'],
-  ['S1 总费用', seed.S1.expected.expense, '32,840'],
-  ['S1 毛利', seed.S1.expected.gross, '42,000'],
-  ['S1 经营参考利润', seed.S1.expected.bizRef, '9,160'],
-  ['S3 宫保鸡丁成本', seed.S3.cards.gongbao.expected.total, '9.75'],
-  ['S3 宫保鸡丁毛利', seed.S3.cards.gongbao.expected.gross, '18.25'],
-  ['S3 宫保鸡丁毛利率', seed.S3.cards.gongbao.expected.margin, '65.18'],
-  ['S4 固定支出', seed.S4.expected.fixed, '21,300'],
-  ['S4 保本月营业额', seed.S4.expected.breakEvenMonthly, '38,727.27'],
-  ['S4 保本日均', seed.S4.expected.breakEvenDaily, '1,290.91'],
-  ['S4 目标月营业额', seed.S4.expected.targetMonthly, '66,000'],
-  ['S4 目标日均', seed.S4.expected.targetDaily, '2,200'],
+// ===== D3 canonical seed 自洽 + 引擎同源 =====
+const v = seed.verifyAnchors();
+judge('D3-①', v.ok, 'canonical seed 15 项引擎快照全闭合' + (v.ok ? '' : '（' + v.bad.join(' | ') + '）'));
+const enginePairs = [
+  ['utils/demo/engine_monthly.js', 'cloudfunctions/calcMonthlyProfit/service.js'],
+  ['utils/demo/engine_bom.js', 'cloudfunctions/calcBom/service.js'],
+  ['utils/demo/engine_sandbox.js', 'cloudfunctions/calcSandbox/service.js'],
+  ['utils/demo/cx_indicatorRef.js', 'cloudfunctions/calcSandbox/cx_indicatorRef.js'],
 ];
-let anchorOk = 0;
-for (const [label, truth, shown] of anchors) {
-  const truthOk = Number.isFinite(Number(truth)) && (Number(truth) > 0);
-  if (truthOk && termsText.includes(shown)) anchorOk++;
-  else no('D3-' + label, '真值 ' + truth + ' / 文案「' + shown + '」未对上');
+const same = enginePairs.filter(([a, b]) => read(a) && read(a) === read(b));
+judge('D3-②', same.length === 4, '四份前端引擎与生产引擎逐字节一致（' + same.length + '/4，防双轨漂移）');
+judge('D3-③', seed.ANCHORS.sandbox_break_even_fen === 4734545 && seed.ANCHORS.operationRefProfitFen === 916000,
+  '沙盘 47,345.45 与月度账 9,160 同店同账闭合（R969 上线阻断项已修）');
+
+// ===== D4 页面桩真跑 =====
+let page = null;
+const toasts = [];
+const sandboxCtx = {
+  console, Math, Number, String, JSON, Array, Object, Date,
+  require: (p) => require(path.resolve(ROOT, 'pages/demo', p)),
+  getApp: () => ({ globalData: { role: 'owner' } }),
+  Page: (o) => { page = o; },
+  wx: { showToast: (x) => toasts.push(x.title), showModal: () => {}, switchTab: () => {} },
+};
+vm.createContext(sandboxCtx);
+try {
+  vm.runInContext(js, sandboxCtx, { filename: BASE + '.js' });
+  page.setData = function (d) { Object.assign(this.data, d); };
+  page.onLoad();
+  judge('D4-①', page.data.result.profitYuan === '9160' && page.data.result.incomeYuan === '64000'
+    && page.data.result.breakEvenYuan === '47345.45', '初始即显示真数：利润 9,160 / 收入 64,000 / 保本 47,345.45');
+  judge('D4-②', page.data.incomeRows.length === 10 && page.data.expenseGroups.reduce((s, g) => s + g.rows.length, 0) === 23
+    && page.data.materialRows.length === 5 && page.data.cardChips.length === 3,
+    '录入 10 收入 + 23 费用 + 5 原料 + 3 成本卡全预填');
+  judge('D4-③', page.data.card.unitCostYuan === '9.75' && page.data.card.marginText === '65.18',
+    '成本卡宫保鸡丁 9.75 / 65.18% 由真引擎算出');
+  page.onAmount({ detail: { value: '10000' }, currentTarget: { dataset: { section: 'expenseItems', key: seed.RENT_KEY } } });
+  judge('D4-④', page.data.result.profitYuan === '7160' && page.data.result.diffYuan === '2000'
+    && page.data.sandbox.breakEvenYuan === '50981.82' && page.data.guided === true,
+    '改房租 8,000→10,000：利润 9,160→7,160（−2,000），沙盘保本同步联动');
+  page.onMaterialPrice({ detail: { value: '20' }, currentTarget: { dataset: { key: 'chicken' } } });
+  judge('D4-⑤', page.data.card.unitCostYuan === '12.08', '鸡胸肉 15→20 元/斤，宫保鸡丁成本 9.75→12.08（真引擎重算）');
+  page.onCalc();
+  judge('D4-⑥', toasts.indexOf('已在本机试算，未上传') >= 0 && page.data.tab === 'result',
+    '点「保存并看结果」→ 出结果页 +「已在本机试算，未上传」');
+} catch (e) {
+  no('D4-X', '页面桩真跑异常：' + (e && e.message));
 }
-judge('D3-∑', anchorOk === anchors.length, '12 项展示数字全部锚定 seed_data.js 真值（' + anchorOk + '/' + anchors.length + '）');
-// 毛利率 42000/64000 = 65.625% → 展示 65.6%
-judge('D3-GM', Math.abs(seed.S1.expected.grossMargin - 65.625) < 1e-6 && termsText.includes('65.6%'),
-  '毛利率 65.6% 与 S1 65.625% 四舍五入一致');
 
-// ===== D4 入口接线 =====
-judge('D4-①', /goDemo\s*\(\s*\)\s*\{\s*wx\.navigateTo\(\{\s*url:\s*'\/pages\/demo\/index'/.test(homeJs)
-  && /bindtap="goDemo"/.test(homeWxml), '首页空态「先看示范店」入口接线完整');
-judge('D4-②', /onDemo\s*\(\s*\)\s*\{\s*wx\.navigateTo\(\{\s*url:\s*'\/pages\/demo\/index'/.test(scJs)
-  && /bindtap="onDemo"/.test(scWxml), '「能算什么」末屏示范店入口接线完整');
-judge('D4-③', (homeWxml.match(/class="quick-item"/g) || []).length === 3,
-  '首页三圆未被示范店入口破坏（仍为 3 个）');
+// ===== D5 回退策略 =====
+store.reset();
+judge('D5-①', /wx\.showModal/.test(js) && /ctaResetConfirm/.test(js) && /store\.reset\(\)/.test(js),
+  '全局「恢复示范数据」带二次确认 + 一次性 reset');
+store.reset();
+store.setItemAmount('expenseItems', seed.RENT_KEY, 1000000);
+const rentChanged = store.getState().expenseItems.find((x) => x.item_key === seed.RENT_KEY).amountFen;
+const rentRestored = store.restoreField('expenseItems', seed.RENT_KEY)
+  && store.getState().expenseItems.find((x) => x.item_key === seed.RENT_KEY).amountFen === 800000;
+judge('D5-②', /onRestoreField/.test(js) && /onRestoreField/.test(wxml) && rentChanged === 1000000 && rentRestored,
+  '字段级「↺」恢复单字段示范值（真跑 8,000→10,000→8,000）');
+judge('D5-③', /onStart\(\)/.test(js) && /store\.reset\(\)/.test(js.slice(js.indexOf('onStart()'))),
+  '「照着填我的店」结束 demo 会话并回首页，示范数不带入真店');
+judge('D5-④', store.checkBoundary().ok, '会话态边界自检通过（无真实商户字段）');
 
-// ===== D5 显式示例声明 =====
-const m = /demoPage:\s*\{([\s\S]*?)\n    \},/.exec(termsText);
-judge('D5-①', !!m, 'TERMS.card.demoPage 定义可解析');
-const demoBlock = m ? m[1] : '';
-judge('D5-②', /badge:\s*'[^']*示例[^']*'/.test(demoBlock) && /foot:\s*'[^']*示例[^']*'/.test(demoBlock),
-  '页首 badge 与页尾 foot 均显式声明示例数据');
-judge('D5-③', wxml.includes('{{t.badge}}') && wxml.includes('{{t.foot}}'),
-  'WXML 真渲染 badge 与 foot（不是只写在文案里）');
-
-// ===== D6 视觉红线 =====
+// ===== D6 措辞与视觉红线 =====
+judge('D6-①', termsA.includes('仅本机试算') && !termsA.includes('试玩不保存'),
+  '措辞统一「仅本机试算」，旧「试玩不保存」已废止');
 const sizes = (wxss.match(/font-size:\s*(\d+)rpx/g) || []).map((s) => Number(/(\d+)/.exec(s)[1]));
-judge('D6-①', sizes.length >= 4 && sizes.every((n) => n >= 28),
-  '字号全部 ≥28rpx（共 ' + sizes.length + ' 处）');
-const cta = (/\.dm-cta\s*\{([^}]*)\}/.exec(wxss) || [])[1] || '';
-judge('D6-②', /min-height:\s*(\d+)rpx/.test(cta) && Number(/min-height:\s*(\d+)rpx/.exec(cta)[1]) >= 88,
-  '主按钮 min-height ≥88rpx（AD-G2）');
+judge('D6-②', sizes.length >= 8 && sizes.every((n) => n >= 28), '字号全部 ≥28rpx（共 ' + sizes.length + ' 处）');
+const minH = (wxss.match(/min-height:\s*(\d+)rpx/g) || []).map((s) => Number(/(\d+)/.exec(s)[1]));
+judge('D6-③', minH.length >= 4 && minH.every((n) => n >= 88), '触控区全部 ≥88rpx（共 ' + minH.length + ' 处）');
+judge('D6-④', (wxml.match(/type="digit"/g) || []).length >= 5, '金额与用量输入均为 digit 键盘');
 
-// ===== D7 双副本逐字一致 =====
-judge('D7', termsA === termsB && termsA.length > 100000,
-  'miniprogram/i18n/terms.js ≡ specs/dev-specs/i18n/terms.js 逐字一致');
+// ===== D7 双副本 + 入口 =====
+judge('D7-①', termsA === termsB && termsA.length > 100000, 'terms 双副本逐字一致');
+judge('D7-②', /goDemo|bindtap="goDemo"/.test(homeJs + homeWxml)
+  && (homeWxml.match(/class="quick-item"/g) || []).length === 3,
+  '首页示范店入口在位且三圆守卫未破');
 
-// ===== DV 反恒真：三条真变异回灌，必须各判红一次 =====
+// ===== DV 真变异回灌三条 =====
 function mutationRed(label, src, from, to, criterion) {
   const mutated = src.split(from).join(to);
-  const changed = mutated !== src;
   let red = false;
   try { red = !criterion(mutated); } catch (e) { red = true; }
-  judge('DV-' + label, changed && red, '真变异「' + label + '」被判红（判据有牙）');
+  judge('DV-' + label, mutated !== src && red, '真变异「' + label + '」被判红（判据有牙）');
 }
-mutationRed('抹掉数字锚点', termsText, '64,000', '99,999',
-  (t) => anchors.every(([, , shown]) => t.includes(shown)));
-mutationRed('注入云调用', js, "wx.switchTab({ url: '/pages/index/index'", "api.call('getLedger', {})",
+mutationRed('改坏锚点', read('utils/demo/seed.js'), 'operationRefProfitFen: 916000', 'operationRefProfitFen: 999000',
+  (t) => {
+    const c = { require, module: { exports: {} }, exports: {}, Math, Number, String, JSON, Object, Array };
+    vm.createContext(c);
+    vm.runInContext(t, c, { filename: 'seed_mutated.js' });
+    return c.module.exports.verifyAnchors().ok;
+  });
+mutationRed('注入云调用', js, "store.reset();\n    wx.switchTab", "api.call('getLedger', {});\n    wx.switchTab",
   (t) => forbidden.every((re) => !re.test(t)));
-mutationRed('抹掉首页入口', homeWxml, 'bindtap="goDemo"', '',
-  (t) => /bindtap="goDemo"/.test(t));
+mutationRed('抹掉首屏引导', wxml, 'dm-guide-box', '',
+  (t) => /dm-guide-box/.test(t));
 
-console.log('\n===== 示范店守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
+console.log('\n===== 模拟示范店守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) bad.forEach((b) => console.log('   ❌ ' + b));
 process.exit(bad.length === 0 ? 0 : 1);

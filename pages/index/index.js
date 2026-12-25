@@ -54,6 +54,7 @@ Page({
       dataTruncated: TERMS.ui.dataTruncated,
     },
     shopName: '',
+    isClerk: false,
     loading: true,
     // ── R207 头卡数据区 ──
     curMonth: ui.nowMonth(),
@@ -109,6 +110,7 @@ Page({
       //   否则在设置页改完店铺名回首页会看到旧名 —— 那是「页面读缓存」的回退。
       if (ctx.no_shop) shopGuard.promptNoShop();
       this.setData({ shopName: ctx.shop_name || '', loading: false });
+      this.setData({ isClerk: !!(app && app.globalData && app.globalData.role === 'cost_clerk') });
     } catch (e) {
       // 店铺上下文取数失败同样进错误态（不再只弹一闪而过的 toast），由 wxml 的「重试」出口重拉
       this.setData({ loading: false, hasProfit: false, profitKnown: false, loadError: true });

@@ -1,137 +1,128 @@
-/* pages/demo/index.wxss —— 示范店（与 showcase / help 同一套皮肤）
- * 深蓝头 + 米底 + 白卡 + 描金编号；字号一律 ≥28rpx（AD-G1），
- * 底部主按钮 min-height ≥88rpx（AD-G2）。 */
+/* pages/demo/index.wxss —— R969 模拟示范店（本地交互沙盒）
+ * 🔴 浅橙顶栏是**视觉隔离**（不是美观）：与真店深蓝头明显不同，防老板误以为已记账。
+ * 字号一律 ≥28rpx（AD-G1）；按钮与输入框触控区 ≥88rpx（AD-G2）。 */
 .dm-page {
   min-height: 100vh;
   background: #F6F3EC;
-  padding-bottom: calc(56rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(60rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
-/* ---------- 头 ---------- */
-.dm-hero { background: #1E3A5F; padding: 40rpx 36rpx 44rpx; }
+.dm-top { background: #F4E3C8; padding: 28rpx 32rpx 30rpx; border-bottom: 2rpx solid #E2C79B; }
 .dm-badge {
   display: inline-block;
   padding: 8rpx 20rpx;
-  border: 1rpx solid #D9C7A3;
+  border: 1rpx solid #B97A2E;
   border-radius: 999rpx;
   font-size: 28rpx;
-  color: #F0E3C6;
+  color: #8A4E12;
+  background: #FFF7E8;
 }
-.dm-title {
-  margin-top: 22rpx;
-  font-size: 46rpx;
-  line-height: 1.35;
+.dm-shop { margin-top: 18rpx; font-size: 40rpx; font-weight: 600; color: #4A2F14; line-height: 1.3; }
+.dm-lead { margin-top: 10rpx; font-size: 28rpx; color: #6B4B29; line-height: 1.6; }
+.dm-guide-box {
+  margin: 20rpx 28rpx 0;
+  padding: 22rpx 26rpx;
+  background: #FFF2D6;
+  border: 2rpx solid #D9A962;
+  border-radius: 16rpx;
+  font-size: 32rpx;
   font-weight: 600;
-  color: #FFFFFF;
-}
-.dm-lead {
-  margin-top: 14rpx;
-  font-size: 28rpx;
-  line-height: 1.7;
-  color: #D5E2EF;
-}
-
-/* ---------- 填什么 → 出什么 ---------- */
-.dm-sec { margin: 28rpx 28rpx 0; }
-.dm-sec-head {
-  display: flex;
-  align-items: flex-start;
-  padding: 0 8rpx 18rpx;
-}
-.dm-sec-no {
-  flex: 0 0 auto;
-  width: 66rpx;
-  font-size: 40rpx;
-  line-height: 1.2;
-  font-weight: 600;
-  color: #C6A976;
-}
-.dm-sec-bd { flex: 1; min-width: 0; }
-.dm-sec-t { font-size: 34rpx; font-weight: 600; color: #1E3A5F; line-height: 1.35; }
-.dm-sec-sub {
-  margin-top: 6rpx;
-  font-size: 28rpx;
-  color: #6B6157;
+  color: #8A4E12;
   line-height: 1.5;
 }
 
+/* 四个分区 */
+.dm-tabs { display: flex; background: #FFFDF8; border-bottom: 1rpx solid #E8E2D8; }
+.dm-tab {
+  flex: 1;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: 30rpx;
+  color: #6B6157;
+  border-bottom: 4rpx solid transparent;
+  box-sizing: border-box;
+}
+.dm-tab.on { color: #1E3A5F; font-weight: 600; border-bottom-color: #C68A3E; background: #FFF9ED; }
+
+.dm-sec-t { margin: 28rpx 28rpx 8rpx; font-size: 32rpx; font-weight: 600; color: #1E3A5F; }
+.dm-row {
+  display: flex;
+  align-items: center;
+  margin: 0 28rpx;
+  padding: 0 22rpx;
+  min-height: 88rpx;
+  background: #FFFDF8;
+  border-bottom: 1rpx solid #EFEAE0;
+  box-sizing: border-box;
+}
+.dm-row-k { flex: 1; min-width: 0; font-size: 28rpx; color: #4A433B; }
+.dm-input {
+  flex: 0 0 200rpx;
+  min-height: 88rpx;
+  font-size: 30rpx;
+  text-align: right;
+  color: #1E3A5F;
+  font-weight: 600;
+}
+.dm-input.hot { background: #FFF2D6; border-radius: 8rpx; }
+.dm-row-u { flex: 0 0 auto; margin-left: 10rpx; font-size: 28rpx; color: #8A7F73; }
+.dm-row-r {
+  flex: 0 0 72rpx;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: 32rpx;
+  color: #B97A2E;
+}
+
+/* 结果卡 */
+.dm-res-hero { margin: 20rpx 28rpx; padding: 28rpx; background: #1E3A5F; border-radius: 18rpx; }
+.dm-res-hero.sm { margin: 16rpx 0; }
+.dm-res-lab { font-size: 28rpx; color: #D5E2EF; }
+.dm-res-num { margin-top: 8rpx; font-size: 48rpx; font-weight: 600; color: #FFFFFF; }
+.dm-res-plain { margin-top: 12rpx; font-size: 28rpx; color: #F0E3C6; line-height: 1.55; }
+.dm-diff { margin-top: 8rpx; font-size: 30rpx; font-weight: 600; color: #FFD8A8; }
 .dm-panel {
+  margin: 16rpx 28rpx 0;
+  padding: 20rpx 24rpx;
   background: #FFFDF8;
   border: 1rpx solid #E8E2D8;
   border-radius: 18rpx;
-  padding: 24rpx 26rpx 20rpx;
 }
-.dm-panel.out {
-  margin-top: 14rpx;
-  border-color: #D9C7A3;
-  background: #FFFBF2;
-}
-.dm-panel-t {
+.dm-panel .dm-row { margin: 0; padding: 0; }
+.dm-line { display: flex; justify-content: space-between; padding: 14rpx 0; font-size: 30rpx; color: #4A433B; }
+.dm-line.strong { font-weight: 600; color: #1E3A5F; border-top: 1rpx dashed #E2D7C2; }
+.dm-k { color: #4A433B; }
+.dm-v { color: #1E3A5F; font-weight: 600; text-align: right; }
+.dm-note { font-size: 30rpx; line-height: 1.65; color: #1E3A5F; }
+.dm-hint { margin: 12rpx 32rpx 0; font-size: 28rpx; line-height: 1.6; color: #8A7F73; }
+
+/* 成本卡切换 */
+.dm-cards { display: flex; flex-wrap: wrap; margin: 16rpx 28rpx 0; }
+.dm-chip {
+  margin: 0 14rpx 14rpx 0;
+  padding: 0 24rpx;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 16rpx;
+  background: #FFFDF8;
+  border: 1rpx solid #E8E2D8;
   font-size: 30rpx;
-  font-weight: 600;
-  color: #1E3A5F;
-  padding-bottom: 12rpx;
-  border-bottom: 1rpx solid #EDE7DC;
-}
-.dm-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  padding: 12rpx 0 0;
-  font-size: 28rpx;
-  line-height: 1.5;
-}
-.dm-line-k { color: #4A433B; flex: 1; min-width: 180rpx; }
-.dm-line-v { color: #1E3A5F; font-weight: 600; text-align: right; }
-.dm-line-v.strong { font-size: 32rpx; }
-.dm-line-d {
-  flex: 0 0 100%;
-  font-size: 28rpx;
-  color: #8A7F73;
-  line-height: 1.5;
-}
-.dm-hint {
-  margin-top: 16rpx;
-  padding-top: 14rpx;
-  border-top: 1rpx dashed #E2D7C2;
-  font-size: 28rpx;
-  line-height: 1.65;
   color: #4A433B;
 }
-.dm-entry {
-  margin-top: 10rpx;
-  font-size: 28rpx;
-  line-height: 1.5;
-  color: #8A7F73;
-}
+.dm-chip.on { background: #FFF2D6; border-color: #D9A962; color: #8A4E12; font-weight: 600; }
 
-/* ---------- 报表清单 ---------- */
-.dm-reports {
-  margin: 40rpx 28rpx 0;
-  padding: 26rpx;
-  background: #FFFDF8;
-  border: 1rpx solid #E8E2D8;
-  border-radius: 18rpx;
-}
-.dm-rep-t { font-size: 34rpx; font-weight: 600; color: #1E3A5F; margin-bottom: 8rpx; }
-.dm-rep { padding: 16rpx 0 0; font-size: 28rpx; line-height: 1.6; }
-.dm-rep-k { font-weight: 600; color: #1E3A5F; }
-.dm-rep-v { color: #4A433B; }
-
-.dm-foot {
-  margin: 28rpx 36rpx 0;
-  font-size: 28rpx;
-  line-height: 1.65;
-  color: #8A7F73;
-}
-.dm-cta {
+/* 底部双出口 */
+.dm-primary, .dm-ghost {
   margin: 28rpx 28rpx 0;
   min-height: 88rpx;
   line-height: 88rpx;
-  background: #1E3A5F;
-  color: #FFFFFF;
   font-size: 32rpx;
   font-weight: 600;
   border-radius: 18rpx;
 }
+.dm-primary { background: #1E3A5F; color: #FFFFFF; }
+.dm-ghost { background: #FFFDF8; color: #8A4E12; border: 1rpx solid #D9A962; }
+.dm-foot-bar { margin-top: 12rpx; }

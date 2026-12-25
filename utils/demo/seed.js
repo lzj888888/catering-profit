@@ -1,0 +1,244 @@
+// utils/demo/seed.js —— 示范店 canonical seed（R969 三司终裁）
+//
+// 🔴 这不是 seed_data.js 的搬运：S1/S3/S4 是三份独立验收场景，直接拼成「同一家店」
+//    会算出 9,160（月度账）与 13,900（沙盘）两个互相打架的利润（豆包 R969 实锤）。
+//    本文件另立一份**同店同账自洽**的示范店数据，所有结果由前端同步的三份生产纯引擎派生，
+//    绝不写死任何计算结果。金额一律「分」整数。
+//
+// 闭合关系（收入 640,000 分 = 6,400 元? 不，64,000 元 = 6,400,000 分）：
+//   收入 64,000 元 − 食材 22,000 元 − 费用 32,840 元 = 经营参考利润 9,160 元
+//   沙盘：变动率 45%（食材 35% + 营销 10%）× 64,000 = 28,800 = 食材 22,000 + 营销变动 6,800
+//         固定成本 = 费用 32,840 − 营销变动 6,800 = 26,040
+//         ⇒ 保本 26,040 ÷ 55% = 47,345.45；目标(15,000) = 74,618.18
+//   房租改 8,000 → 10,000：固定成本 +2,000 ⇒ 利润 9,160 → 7,160，沙盘同步跟随。
+const engineMonthly = require('./engine_monthly');
+const engineBom = require('./engine_bom');
+const engineSandbox = require('./engine_sandbox');
+
+const SEED_VERSION = 'demo_20261225_r969_v1';
+const RULES_VERSION = 'cash_v2';
+
+// 收入 10 项（S1 同口径，元→分）
+const INCOME_ITEMS = [
+  { item_key: 'income_dine_cash', item_name: '现金', amountFen: 800000 },
+  { item_key: 'income_dine_wepay', item_name: '微信支付宝', amountFen: 2500000 },
+  { item_key: 'income_dine_stored', item_name: '储值消费', amountFen: 500000 },
+  { item_key: 'income_dine_groupon', item_name: '团购券核销', amountFen: 300000 },
+  { item_key: 'income_dine_credit', item_name: '企业挂账消费', amountFen: 200000 },
+  { item_key: 'income_takeaway_goods', item_name: '商品总价', amountFen: 1800000 },
+  { item_key: 'income_takeaway_pack', item_name: '打包费', amountFen: 50000 },
+  { item_key: 'income_takeaway_subsidy', item_name: '商家活动补贴', amountFen: 150000 },
+  { item_key: 'income_other_scrap', item_name: '废品变卖', amountFen: 20000 },
+  { item_key: 'income_other_premade', item_name: '预制菜零售', amountFen: 80000 },
+];
+
+// 费用四大类 22 项（S1 同口径）；营销变动部分 6,800 元对应沙盘 10% 变动率
+const EXPENSE_ITEMS = [
+  { item_key: 'expense_store_rent', item_name: '房租', amountFen: 800000 },
+  { item_key: 'expense_store_property', item_name: '物业', amountFen: 50000 },
+  { item_key: 'expense_store_water', item_name: '水费', amountFen: 20000 },
+  { item_key: 'expense_store_electric', item_name: '电费', amountFen: 80000 },
+  { item_key: 'expense_store_gas', item_name: '燃气费', amountFen: 60000 },
+  { item_key: 'expense_store_trash', item_name: '垃圾清运', amountFen: 10000 },
+  { item_key: 'expense_store_broadband', item_name: '宽带', amountFen: 10000 },
+  { item_key: 'expense_store_other', item_name: '门店其他', amountFen: 0 },
+  { item_key: 'expense_labor_wage', item_name: '工资', amountFen: 1200000 },
+  { item_key: 'expense_labor_social', item_name: '社保', amountFen: 150000 },
+  { item_key: 'expense_labor_dorm', item_name: '住宿', amountFen: 80000 },
+  { item_key: 'expense_labor_meal', item_name: '工作餐', amountFen: 50000 },
+  { item_key: 'expense_labor_uniform', item_name: '工服', amountFen: 20000 },
+  { item_key: 'expense_labor_other', item_name: '人工其他', amountFen: 0 },
+  { item_key: 'expense_market_takeout_commission', item_name: '外卖平台佣金', amountFen: 360000, variable: true },
+  { item_key: 'expense_market_takeout_delivery', item_name: '外卖配送费', amountFen: 120000, variable: true },
+  { item_key: 'expense_market_takeout_subsidy', item_name: '外卖活动补贴', amountFen: 150000, variable: true },
+  { item_key: 'expense_market_takeout_delivery_sub', item_name: '配送服务费', amountFen: 30000, variable: true },
+  { item_key: 'expense_market_takeout_promote', item_name: '外卖推广费', amountFen: 44000, variable: false },
+  { item_key: 'expense_market_groupbuy_commission', item_name: '团购平台佣金', amountFen: 20000, variable: true },
+  { item_key: 'expense_market_other', item_name: '营销其他', amountFen: 0 },
+  { item_key: 'expense_other_bookkeeping', item_name: '记账费', amountFen: 30000 },
+  { item_key: 'expense_other_misc', item_name: '其他支出', amountFen: 0 },
+];
+
+// 原料库 5 条（S3 同口径；购买单位斤、换算 500g、出成率%）
+const MATERIALS = [
+  { key: 'chicken', name: '鸡胸肉', unit: '斤', purchase_price_fen: 1500, convert_factor: 500, yield_pct: 90 },
+  { key: 'peanut', name: '花生米', unit: '斤', purchase_price_fen: 1000, convert_factor: 500, yield_pct: 100 },
+  { key: 'chili', name: '干辣椒', unit: '斤', purchase_price_fen: 2000, convert_factor: 500, yield_pct: 100 },
+  { key: 'aromatics', name: '葱姜蒜', unit: '斤', purchase_price_fen: 500, convert_factor: 500, yield_pct: 100 },
+  { key: 'oil', name: '调料油', unit: '斤', purchase_price_fen: 1000, convert_factor: 500, yield_pct: 100 },
+];
+
+// 成本卡 3 张（mode A 单份；quantity 单位 g；净料成本快照由原料库实时派生）
+const CARDS = [
+  {
+    card_code: 'demo_gongbao', name: '宫保鸡丁', category: '热菜',
+    loss_pct: 5, aux_fen: 50, price_fen: 2800,
+    lines: [
+      { material: 'chicken', quantity: 200 },
+      { material: 'peanut', quantity: 50 },
+      { material: 'chili', quantity: 10 },
+      { material: 'aromatics', quantity: 30 },
+      { material: 'oil', quantity: 20 },
+    ],
+  },
+  {
+    card_code: 'demo_yuxiang', name: '鱼香肉丝', category: '热菜',
+    loss_pct: 4, aux_fen: 50, price_fen: 2600,
+    lines: [
+      { material: 'chicken', quantity: 180 },
+      { material: 'chili', quantity: 8 },
+      { material: 'aromatics', quantity: 40 },
+      { material: 'oil', quantity: 25 },
+      { material: 'peanut', quantity: 30 },
+    ],
+  },
+  {
+    card_code: 'demo_peanut', name: '凉拌花生米', category: '凉菜',
+    loss_pct: 3, aux_fen: 20, price_fen: 1200,
+    lines: [
+      { material: 'peanut', quantity: 150 },
+      { material: 'chili', quantity: 5 },
+      { material: 'aromatics', quantity: 20 },
+      { material: 'oil', quantity: 15 },
+    ],
+  },
+];
+
+const TARGET_PROFIT_FEN = 1500000; // 目标月利润 15,000 元
+const VAR_RATE_PCT = 45;            // 综合变动率 45%（食材 35% + 营销 10%）
+const RENT_KEY = 'expense_store_rent';
+const DIRECT_CONSUME_FEN = 2200000; // 食材耗材消耗 22,000 元
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+function createInitialState() {
+  return {
+    isDemo: true,
+    source: 'demo',
+    demo_version: SEED_VERSION,
+    rules_version: RULES_VERSION,
+    month: '2026-07',
+    shop_name: '示范店 · 川湘小馆（虚拟）',
+    incomeItems: clone(INCOME_ITEMS),
+    expenseItems: clone(EXPENSE_ITEMS),
+    directConsumeFen: DIRECT_CONSUME_FEN,
+    materials: clone(MATERIALS),
+    cards: clone(CARDS),
+    targetProfitFen: TARGET_PROFIT_FEN,
+  };
+}
+
+function netUnitCostWan(state, materialKey) {
+  const m = (state.materials || []).find((x) => x.key === materialKey);
+  if (!m) return 0;
+  return engineBom.netUnitCostWan(m.purchase_price_fen, m.convert_factor, m.yield_pct);
+}
+
+function buildMonthlyInput(state) {
+  return {
+    incomeItems: state.incomeItems,
+    expenseItems: state.expenseItems,
+    directConsumeFen: Number(state.directConsumeFen) || 0,
+    amortizeFen: 0,
+    lumpSumFen: 0,
+    inventorySwitchOn: false,
+    pendingSettlementFen: 0,
+  };
+}
+
+function buildCardInput(state, card) {
+  return {
+    mode: 'A',
+    lossPct: card.loss_pct,
+    auxFen: card.aux_fen,
+    priceFen: card.price_fen,
+    lines: (card.lines || []).map((ln) => ({
+      quantity: Number(ln.quantity) || 0,
+      net_unit_cost: netUnitCostWan(state, ln.material),
+    })),
+  };
+}
+
+// 沙盘与月度账同源：固定成本 = 当前总费用 − 营销变动部分；变动率按 45% 锁死
+function buildSandboxInput(state) {
+  const totalExpense = (state.expenseItems || []).reduce((s, it) => s + (Number(it.amountFen) || 0), 0);
+  const variableExpense = (state.expenseItems || []).reduce(
+    (s, it) => s + (it.variable ? (Number(it.amountFen) || 0) : 0), 0);
+  const fixedFen = Math.max(0, totalExpense - variableExpense);
+  return {
+    cityTier: 2, bizType: 'chinese',
+    buildItems: [],
+    fixedItems: [{ key: 'demo_fixed', fen: fixedFen }],
+    varItems: [{ key: 'demo_market_var', pct: 10 }],
+    grossMarginPct: 100 - VAR_RATE_PCT + 10, // 100 - 55 = 45 ⇒ foodCostPct 35 + platformPct 10 = 45
+    targetProfitFen: Number(state.targetProfitFen) || 0,
+    expectedRevenueFen: 0,
+    validDays: 30,
+  };
+}
+
+function calcAll(state) {
+  const monthly = engineMonthly.calcMonthlyProfit(buildMonthlyInput(state));
+  const cards = (state.cards || []).map((c) => {
+    const r = engineBom.calcCostCard(buildCardInput(state, c));
+    return { card_code: c.card_code, name: c.name, ...r };
+  });
+  const sandbox = engineSandbox.calcSandbox(buildSandboxInput(state));
+  return { monthly, cards, sandbox };
+}
+
+// 唯一快照锚点：与 R969 终裁 §2 逐项对齐，供门禁锁定，防引擎/样例漂移
+const ANCHORS = {
+  incomeTotalFen: 6400000,
+  expenseTotalFen: 3284000,
+  directConsumeFen: 2200000,
+  grossProfitFen: 4200000,
+  grossMarginRatePct: 65.625,
+  operationRefProfitFen: 916000,
+  gongbao_unit_cost_fen: 975,
+  gongbao_gross_profit_fen: 1825,
+  gongbao_gross_margin_pct: 65.18,
+  sandbox_fixed_fen: 2604000,
+  sandbox_var_pct: 45,
+  sandbox_break_even_fen: 4734545,
+  sandbox_target_fen: 7461818,
+  rentBumpProfitFen: 716000,
+  sandboxTargetDailyFen: 248727,
+};
+
+// 引擎快照自检：任一锚点漂移立即返回失败明细，供门禁 fail-closed
+function verifyAnchors() {
+  const r = calcAll(createInitialState());
+  const actual = {
+    incomeTotalFen: r.monthly.incomeTotalFen,
+    expenseTotalFen: r.monthly.expenseTotalFen,
+    directConsumeFen: r.monthly.directConsumeFen,
+    grossProfitFen: r.monthly.grossProfitFen,
+    grossMarginRatePct: r.monthly.grossMarginRatePct,
+    operationRefProfitFen: r.monthly.operationRefProfitFen,
+    gongbao_unit_cost_fen: r.cards[0].unit_cost_fen,
+    gongbao_gross_profit_fen: r.cards[0].gross_profit_fen,
+    gongbao_gross_margin_pct: r.cards[0].gross_margin_pct,
+    sandbox_fixed_fen: r.sandbox.fixed_total_fen,
+    sandbox_var_pct: r.sandbox.composite_var_rate_pct,
+    sandbox_break_even_fen: r.sandbox.break_even_monthly_fen,
+    sandbox_target_fen: r.sandbox.target_monthly_fen,
+    sandboxTargetDailyFen: r.sandbox.target_daily_fen,
+  };
+  const st2 = createInitialState();
+  st2.expenseItems.find((x) => x.item_key === RENT_KEY).amountFen += 200000;
+  actual.rentBumpProfitFen = calcAll(st2).monthly.operationRefProfitFen;
+  const bad = [];
+  for (const k of Object.keys(ANCHORS)) {
+    if (actual[k] !== ANCHORS[k]) bad.push(k + ':' + actual[k] + '≠' + ANCHORS[k]);
+  }
+  return { ok: bad.length === 0, bad, actual };
+}
+
+module.exports = {
+  verifyAnchors,
+  SEED_VERSION, RULES_VERSION, RENT_KEY, VAR_RATE_PCT, ANCHORS,
+  INCOME_ITEMS, EXPENSE_ITEMS, MATERIALS, CARDS,
+  createInitialState, buildMonthlyInput, buildCardInput, buildSandboxInput,
+  netUnitCostWan, calcAll, engineMonthly, engineBom, engineSandbox,
+};

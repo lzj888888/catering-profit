@@ -1,53 +1,152 @@
-<!-- pages/demo/index.wxml —— 示范店（只读静态样例，A 方案）
-     让老板在填自己店之前，先看见「怎么填 → 出什么报表」。
-     🔴 全页零云函数、零请求、零写库、零计算；所有数字取自验收单一真相源
-        specs/dev-specs/prototype/seed_data.js（S1/S3/S4），只演示填法，不算进任何真实店铺。 -->
+<!-- pages/demo/index.wxml —— R969 模拟示范店（本地交互沙盒）
+     零云函数、零网络请求、零写库、零本地存储；数字由 canonical seed + 三份生产纯引擎派生。
+     浅橙顶栏 + 常驻「仅本机试算」横幅，与真实店铺视觉隔离，绝不让老板误以为已记账。 -->
 <view class="dm-page">
-  <view class="dm-hero">
+  <view class="dm-top">
     <view class="dm-badge">{{t.badge}}</view>
-    <view class="dm-title">{{t.headTitle}}</view>
-    <view class="dm-lead">{{t.headLead}}</view>
+    <view class="dm-shop">{{t.shopName}}</view>
+    <view class="dm-lead">{{t.lead}}</view>
   </view>
 
-  <!-- 三段「怎么填 → 出什么」对照 -->
-  <view class="dm-sec" wx:for="{{sections}}" wx:key="no">
-    <view class="dm-sec-head">
-      <text class="dm-sec-no">{{item.no}}</text>
-      <view class="dm-sec-bd">
-        <view class="dm-sec-t">{{item.title}}</view>
-        <view class="dm-sec-sub">{{item.sub}}</view>
+  <view class="dm-tabs">
+    <view class="dm-tab {{tab === item.key ? 'on' : ''}}" wx:for="{{tabList}}" wx:key="key"
+          data-key="{{item.key}}" bindtap="onTab" hover-class="none">{{item.name}}</view>
+  </view>
+
+  <!-- ========== 月度账 ========== -->
+  <view wx:if="{{tab === 'month'}}">
+    <view class="dm-guide-box" wx:if="{{!guided}}">{{t.guide}}</view>
+
+    <view class="dm-sec-t">{{t.incomeTitle}}</view>
+    <view class="dm-row" wx:for="{{incomeRows}}" wx:key="item_key">
+      <view class="dm-row-k">{{item.item_name}}</view>
+      <input class="dm-input {{item.hot ? 'hot' : ''}}" type="digit" value="{{item.yuan}}"
+             data-section="incomeItems" data-key="{{item.item_key}}" bindinput="onAmount" />
+      <view class="dm-row-u">{{t.yuan}}</view>
+      <view class="dm-row-r" data-section="incomeItems" data-key="{{item.item_key}}"
+            bindtap="onRestoreField" hover-class="none">{{t.restoreOne}}</view>
+    </view>
+
+    <block wx:for="{{expenseGroups}}" wx:for-item="g" wx:key="title">
+      <view class="dm-sec-t">{{g.title}}</view>
+      <view class="dm-row" wx:for="{{g.rows}}" wx:for-item="it" wx:key="item_key">
+        <view class="dm-row-k">{{it.item_name}}</view>
+        <input class="dm-input {{it.hot ? 'hot' : ''}}" type="digit" value="{{it.yuan}}"
+               data-section="expenseItems" data-key="{{it.item_key}}" bindinput="onAmount" />
+        <view class="dm-row-u">{{t.yuan}}</view>
+        <view class="dm-row-r" data-section="expenseItems" data-key="{{it.item_key}}"
+              bindtap="onRestoreField" hover-class="none">{{t.restoreOne}}</view>
       </view>
+    </block>
+
+    <view class="dm-sec-t">{{t.materialCostTitle}}</view>
+    <view class="dm-row">
+      <view class="dm-row-k">{{t.materialCostTitle}}</view>
+      <input class="dm-input" type="digit" value="{{directYuan}}" data-top="directConsumeFen" bindinput="onTopAmount" />
+      <view class="dm-row-u">{{t.yuan}}</view>
+      <view class="dm-row-r" data-section="top" data-key="directConsumeFen"
+            bindtap="onRestoreField" hover-class="none">{{t.restoreOne}}</view>
+    </view>
+
+    <button class="dm-primary" bindtap="onCalc" hover-class="none">{{t.ctaCalc}}</button>
+    <view class="dm-hint">{{t.ctaCalcHint}}</view>
+  </view>
+
+  <!-- ========== 结果 ========== -->
+  <view wx:elif="{{tab === 'result'}}">
+    <view class="dm-sec-t">{{t.resultTitle}}</view>
+    <view class="dm-res-hero">
+      <view class="dm-res-lab">{{t.resultProfit}}</view>
+      <view class="dm-res-num">{{result.profitYuan}} {{t.yuan}}</view>
+      <view class="dm-diff" wx:if="{{result.diffYuan !== ''}}">{{result.diffLab}} {{result.diffYuan}} {{t.yuan}}</view>
+      <view class="dm-res-plain">{{result.plain}}</view>
     </view>
 
     <view class="dm-panel">
-      <view class="dm-panel-t">{{item.fillTitle}}</view>
-      <view class="dm-line" wx:for="{{item.fills}}" wx:for-item="f" wx:key="k">
-        <view class="dm-line-k">{{f.k}}</view>
-        <view class="dm-line-v">{{f.v}}</view>
-        <view class="dm-line-d" wx:if="{{f.d}}">{{f.d}}</view>
-      </view>
+      <view class="dm-line"><view class="dm-k">{{t.resultIncome}}</view><view class="dm-v">{{result.incomeYuan}} {{t.yuan}}</view></view>
+      <view class="dm-line"><view class="dm-k">{{t.resultMaterial}}</view><view class="dm-v">{{result.materialYuan}} {{t.yuan}}</view></view>
+      <view class="dm-line"><view class="dm-k">{{t.resultExpense}}</view><view class="dm-v">{{result.expenseYuan}} {{t.yuan}}</view></view>
+      <view class="dm-line"><view class="dm-k">{{t.resultGross}}</view><view class="dm-v">{{result.grossYuan}} {{t.yuan}} · {{result.gmText}}{{t.pct}}</view></view>
+      <view class="dm-line"><view class="dm-k">{{t.resultBreakeven}}</view><view class="dm-v">{{result.breakEvenYuan}} {{t.yuan}}</view></view>
     </view>
 
-    <view class="dm-panel out">
-      <view class="dm-panel-t">{{item.outTitle}}</view>
-      <view class="dm-line" wx:for="{{item.outs}}" wx:for-item="o" wx:key="k">
-        <view class="dm-line-k">{{o.k}}</view>
-        <view class="dm-line-v strong">{{o.v}}</view>
-      </view>
-      <view class="dm-hint">{{item.outHint}}</view>
-      <view class="dm-entry">{{item.entry}}</view>
-    </view>
+    <view class="dm-sec-t">{{t.diagTitle}}</view>
+    <view class="dm-panel"><view class="dm-note">{{result.diag}}</view></view>
+    <view class="dm-hint">{{t.resultNote}} {{t.diagHint}}</view>
+    <button class="dm-primary" bindtap="onCalc" hover-class="none">{{t.ctaCalc}}</button>
+    <view class="dm-hint">{{t.ctaCalcHint}}</view>
   </view>
 
-  <!-- 能出的报表清单 -->
-  <view class="dm-reports">
-    <view class="dm-rep-t">{{t.reportsTitle}}</view>
-    <view class="dm-rep" wx:for="{{reports}}" wx:key="k">
-      <view class="dm-rep-k">{{item.k}}</view>
-      <view class="dm-rep-v">{{item.v}}</view>
+  <!-- ========== 成本卡 ========== -->
+  <view wx:elif="{{tab === 'card'}}">
+    <view class="dm-sec-t">{{t.cardTitle}}</view>
+    <view class="dm-hint">{{t.cardHint}}</view>
+    <view class="dm-cards">
+      <view class="dm-chip {{curCard === item.card_code ? 'on' : ''}}" wx:for="{{cardChips}}" wx:key="card_code"
+            data-code="{{item.card_code}}" bindtap="onPickCard" hover-class="none">{{item.name}}</view>
     </view>
+
+    <view class="dm-panel" wx:if="{{card}}">
+      <view class="dm-res-hero sm">
+        <view class="dm-res-lab">{{card.name}}</view>
+        <view class="dm-res-num">{{card.unitCostYuan}} {{t.yuan}}</view>
+        <view class="dm-res-plain">{{t.cardCost}} {{card.unitCostYuan}} · {{t.cardGross}} {{card.grossYuan}} · {{t.cardMargin}} {{card.marginText}}{{t.pct}}</view>
+      </view>
+      <view class="dm-row" wx:for="{{card.lines}}" wx:key="material">
+        <view class="dm-row-k">{{item.name}}</view>
+        <input class="dm-input" type="digit" value="{{item.yuan}}" data-code="{{card.card_code}}"
+               data-index="{{index}}" bindinput="onCardLine" />
+        <view class="dm-row-u">{{t.cardUnit}}</view>
+        <view class="dm-row-r" data-section="cards" data-key="{{card.card_code}}"
+              bindtap="onRestoreField" hover-class="none">{{t.restoreOne}}</view>
+      </view>
+      <view class="dm-row"><view class="dm-row-k">{{t.cardPrice}}</view>
+        <input class="dm-input" type="digit" value="{{card.priceYuan}}" data-code="{{card.card_code}}"
+               data-field="price_fen" bindinput="onCardField" /><view class="dm-row-u">{{t.yuan}}</view></view>
+      <view class="dm-row"><view class="dm-row-k">{{t.cardAux}}</view>
+        <input class="dm-input" type="digit" value="{{card.auxYuan}}" data-code="{{card.card_code}}"
+               data-field="aux_fen" bindinput="onCardField" /><view class="dm-row-u">{{t.yuan}}</view></view>
+      <view class="dm-row"><view class="dm-row-k">{{t.cardLoss}}</view>
+        <input class="dm-input" type="digit" value="{{card.lossText}}" data-code="{{card.card_code}}"
+               data-field="loss_pct" bindinput="onCardField" /><view class="dm-row-u">{{t.pct}}</view></view>
+    </view>
+    <button class="dm-primary" bindtap="onCalc" hover-class="none">{{t.ctaCalc}}</button>
+    <view class="dm-hint">{{t.ctaCalcHint}}</view>
   </view>
 
-  <view class="dm-foot">{{t.foot}}</view>
-  <button class="dm-cta" bindtap="onStart" hover-class="none">{{t.cta}}</button>
+  <!-- ========== 沙盘与原料 ========== -->
+  <view wx:else>
+    <view class="dm-sec-t">{{t.sandboxTitle}}</view>
+    <view class="dm-hint">{{t.sandboxHint}}</view>
+    <view class="dm-panel">
+      <view class="dm-line"><view class="dm-k">{{t.sandboxFixed}}</view><view class="dm-v">{{sandbox.fixedYuan}} {{t.yuan}}</view></view>
+      <view class="dm-line"><view class="dm-k">{{t.sandboxVar}}</view><view class="dm-v">{{sandbox.varText}}{{t.pct}}</view></view>
+      <view class="dm-row"><view class="dm-row-k">{{t.sandboxTarget}}</view>
+        <input class="dm-input" type="digit" value="{{sandbox.targetYuan}}" data-top="targetProfitFen" bindinput="onTopAmount" />
+        <view class="dm-row-u">{{t.yuan}}</view></view>
+      <view class="dm-line strong"><view class="dm-k">{{t.sandboxBreakEven}}</view><view class="dm-v">{{sandbox.breakEvenYuan}} {{t.yuan}}</view></view>
+      <view class="dm-line strong"><view class="dm-k">{{t.sandboxTargetRev}}</view><view class="dm-v">{{sandbox.targetRevYuan}} {{t.yuan}}</view></view>
+    </view>
+
+    <view class="dm-sec-t">{{t.materialTitle}}</view>
+    <view class="dm-hint">{{t.materialHint}}</view>
+    <view class="dm-panel">
+      <view class="dm-row" wx:for="{{materialRows}}" wx:key="key">
+        <view class="dm-row-k">{{item.name}}</view>
+        <input class="dm-input" type="digit" value="{{item.yuan}}" data-key="{{item.key}}" bindinput="onMaterialPrice" />
+        <view class="dm-row-u">{{t.materialPrice}}</view>
+        <view class="dm-row-r" data-section="materials" data-key="{{item.key}}"
+              bindtap="onRestoreField" hover-class="none">{{t.restoreOne}}</view>
+      </view>
+    </view>
+    <button class="dm-primary" bindtap="onCalc" hover-class="none">{{t.ctaCalc}}</button>
+    <view class="dm-hint">{{t.ctaCalcHint}}</view>
+  </view>
+
+  <!-- 底部常驻双出口 -->
+  <view class="dm-foot-bar">
+    <button class="dm-ghost" bindtap="onReset" hover-class="none">{{t.ctaReset}}</button>
+    <button class="dm-primary" bindtap="onStart" hover-class="none">{{t.ctaStart}}</button>
+  </view>
+  <view class="dm-hint">{{t.ctaStartHint}}</view>
 </view>
