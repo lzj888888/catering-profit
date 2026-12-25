@@ -932,6 +932,31 @@ function getPlan() {
   return { list: clone(plans) };
 }
 
+// ===== 菜品复盘：示范店没有销量表（不造假销量）→ 返回如实空态（页面显示「还没有数据」与导入引导）=====
+function getDishReview(payload) {
+  return {
+    shop_id: DEMO_SHOP_ID, tier: 'full',
+    mapping: [],
+    range: { from: '', to: '', days: 0, covered_days: 0, has_interval: false, has_unknown: false },
+    dine_in: [],
+    takeaway: null,
+    unmatched: [],
+    no_cost: [],
+    dup_names: [],
+    zero_qty: [],
+    totals: { qty: 0, amountFen: 0, dishCount: 0, unmatchedCount: 0 },
+    coverageA: { pct: 0 },
+    coverageC: { pct: 0, madeRevenueFen: 0, buffetRevenueFen: 0, retailRevenueFen: 0, matchedMadeRevenueFen: 0 },
+    buffet: {
+      revenueFen: 0, meals: 0, perCapitaPriceFen: 0, perCapitaCostFen: null, grossMarginPct: null,
+      benchCostLowFen: 0, benchCostMidFen: 0, benchCostHighFen: 0,
+      actualRatePct: null, actualFlagCode: '', actualRateText: '',
+    },
+    truncated: false,
+    client_request_id: (payload && payload.client_request_id) || '',
+  };
+}
+
 // ===== 深度诊断（真报告：本地镜像 assemble + 诊断引擎 + 处方层，零云调用）=====
 function getDiagnosis(payload) {
   const st = store.getState();
@@ -1085,6 +1110,7 @@ const handlers = {
   savePlan: (p) => savePlan(p),
   getPlan: () => getPlan(),
   getDiagnosis: (p) => getDiagnosis(p),
+  getDishReview: (p) => getDishReview(p),
 };
 
 async function call(name, payload) {

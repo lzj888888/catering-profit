@@ -301,7 +301,7 @@ const CASES = [
   // D6（2026-10-27 拍板）：透视表按人工过滤（fixLabor 生效，不再被覆盖）—— 11 条 = P2 + A4 + B1 + C2 + E2
   { key: 'check_m2_matrix_pivot', rel: 'tools/check_m2_matrix_pivot.js' }, // 16 条（含 R913ae 看板 5 条）（P 前置加载 + A 真实 buildPivot 按人工过滤/cells 两态相异 + B 回退第一档 + C 源锚锁 R534/删条件回退 + E 自失效）
   { key: 'check_cost_clerk', rel: 'tools/check_cost_clerk.js' }, // 29 条（R912 成本录入员：A 鉴权语义 10 + B 白名单边界 3 + C 前端分流 3 + D 成员三件套/反恒真 4 + E 服务端字段保护 4）
-  { key: 'check_demo_page', rel: 'tools/check_demo_page.js' }, // 57 条（R972 示范店 1:1：E1 启动器 5 + E2 旁路隔离 4 + E3 seed/引擎+诊断镜像同源 3 + E4 首页→月度→录入→结果桩真跑 9 + E5 声明条/入口/措辞/双副本 5 + E6 成本卡/套餐/原料/沙盘桩真跑 8 + E7 深度诊断真报告 5 + E8 行业对照/团购/外卖/促销/矩阵/设置/影响面/订单/切店 9 + E9 库存/归档清空/摊销台账/版本/导入选择变更 5 + DV 真变异 4）
+  { key: 'check_demo_page', rel: 'tools/check_demo_page.js' }, // 58 条（R972 示范店 1:1：E1 启动器 5 + E2 旁路隔离 4 + E3 seed/引擎+诊断镜像同源 3 + E4 首页→月度→录入→结果桩真跑 9 + E5 声明条/入口/措辞/双副本 5 + E6 成本卡/套餐/原料/沙盘桩真跑 8 + E7 深度诊断真报告 5 + E8 行业对照/团购/外卖/促销/矩阵/设置/影响面/订单/切店 9 + E9 库存/归档清空/摊销台账/版本/导入选择变更 5 + E10 菜品复盘空态 1 + DV 真变异 4）
   { key: 'check_diag_engine', rel: 'tools/check_diag_engine.js' }, // 73 条（E/J/F/S 各组；R966 加 S-⑧ 体验档 resolveGrantKind 行为级判据；R789 加 T 组 2 条：商圈/借贷枚举不许漏进 note —— 真机在「最该动的 3 件」里看到 heavy/slight_down）
   // 2-D 批次（2026-11-05）：M1 三字段 + A11 摊销三件套 + A20 补录通道 —— 32 条 = S2 + A7 + B7 + C4 + D9 + E1 + 下界自证 2
   { key: 'check_m1_extra_fields', rel: 'tools/check_m1_extra_fields.js' }, // 32 条（含 4 条反面断言：禁参考利润 / 禁 ?0 兜底 / 禁裸键 / 禁中文枚举进载荷；变异复核 3/3 点名转红）

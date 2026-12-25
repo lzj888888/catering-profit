@@ -516,6 +516,23 @@ await (async () => {
   demo.exitDemo();
 })();
 
+
+// ===== E10 菜品复盘（无销量表 ⇒ 如实空态，不造假销量）=====
+await (async () => {
+  const demo = require('../utils/demo/enter.js');
+  const baseCloud = cloudCalls;
+  const tBase = toasts.length;
+  demo.enterDemo();
+  const dr = mkPage('pages/m3/dishreview/index.js');
+  if (dr.onLoad) dr.onLoad({});
+  if (dr.onShow) dr.onShow();
+  await new Promise((r) => nativeST(r, 800));
+  judge('E10-①', dr.data.loading === false && dr.data.empty === true
+    && /共 0 天/.test(String(dr.data.rangeText || '')) && toasts.length === tBase && cloudCalls === baseCloud,
+    '真实菜品复盘页（demo）：无销量表 → 如实空态「共 0 天」，不造假销量、零云调用');
+  demo.exitDemo();
+})();
+
 // ===== DV 真变异回灌三条 =====
 function mutationRed(label, src, from, to, criterion) {
   const mutated = src.split(from).join(to);
