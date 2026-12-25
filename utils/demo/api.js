@@ -177,7 +177,7 @@ function getLedger(payload) {
   const rentPct = pctOfInd('rent');
   const rentDaysEquiv = (rentPct != null) ? Math.round(rentPct * 30 / 100 * 10 + 1e-9) / 10 : null;
   const indicatorsOut = indicators.map((r) => (r && r.key === 'grossMargin')
-    ? Object.assign({}, r, { level: 'neutral', redline: null, redlineHit: false })
+    ? Object.assign({}, r, { lo: 50, hi: 55, level: 'neutral', redline: null, redlineHit: false })
     : r);
   const fx = indicatorRef.toFixedFen(byInd);
   return {

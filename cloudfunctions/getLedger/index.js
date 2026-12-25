@@ -306,9 +306,10 @@ exports.main = async (event) => {
   const _rentPct = pctOfInd('rent');
   // 🔴 R956（跑数发现）：pct 是百分数（房租 10% ⇒ 10），不是小数 ⇒ 必须 ÷100（10% ⇒ 3.0 天、12% ⇒ 3.6 天）
   const rentDaysEquiv = (_rentPct != null) ? Math.round(_rentPct * 30 / 100 * 10 + 1e-9) / 10 : null;
-  // 🔴 R952：毛利率退出硬判定 —— M1 指标对照里毛利率固定中性（不告警、不命中红线），保留数值/带
+  // 🔴 R975（最后版统一 C2）：毛利率退出硬判定、只做展示参考 —— 行内区间同步为 50~55
+  //   （≥55 优秀 / 50–55 可对照 / <50 偏低；与诊断依据「展示参考 50/55」同一套，不再显示 BANDS 的 50~62）
   const indicatorsOut = indicators.map((r) => (r && r.key === 'grossMargin')
-    ? Object.assign({}, r, { level: 'neutral', redline: null, redlineHit: false })
+    ? Object.assign({}, r, { lo: 50, hi: 55, level: 'neutral', redline: null, redlineHit: false })
     : r);
 
   // ===== R845：本月变更记录（按需查，默认零成本）=====

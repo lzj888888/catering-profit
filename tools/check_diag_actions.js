@@ -105,10 +105,12 @@ sec('B 五条硬标准（防退化成正确的废话）');
   ok('B-⑧b 【顺序】第一条必须是「先做」级（页面桩实测：净利率项丢分最多却是 later，不重排会让老板第一眼看到最不急的那条）',
     plan.actions.length === 0 || plan.actions[0].level === 'now',
     plan.actions.map((a) => a.level).join(' > ') || '无动作');
-  // 🔴 R776：房租三档改从引擎 BIZ_HARD 取（优秀/健康/警戒），不再用 RENT_WARN_HI（那是 BANDS 上沿）。
-  ok('B-⑨ 【房租三档单源】处方层不得硬编码房租数字，必须取引擎 BIZ_HARD（健康线 + 警戒线）',
+  // 🔴 R975（最后版统一）：处方层房租参考带上限/警戒线也从 indicatorRef bandOf/redlineOf（含城市系数）取，不硬编码。
+  ok('B-⑨ 【房租阈值单源】处方层不硬编码房租数字，按城市取 indicatorRef bandOf/redlineOf（参考带上限 + 警戒线）',
     !/rentWarnPct\s*=\s*15/.test(read('cloudfunctions/getDiagnosis/actions.js'))
-    && /BIZ_HARD/.test(read('cloudfunctions/getDiagnosis/actions.js'))
+    && /rentHealthOf\(input\.bizType,\s*input\.cityTier\)/.test(read('cloudfunctions/getDiagnosis/actions.js'))
+    && /bandOf/.test(read('cloudfunctions/getDiagnosis/actions.js'))
+    && /redlineOf/.test(read('cloudfunctions/getDiagnosis/actions.js'))
     && /rentDangerPct/.test(read('cloudfunctions/getDiagnosis/actions.js')));
 
   // 🔴 B-⑩/B-⑪（R775）：处方层是**第二个**算「能撑几个月」的地方（第三个是分档 tier）。

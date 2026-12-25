@@ -34,25 +34,39 @@
 //   批次 3 校准 BANDS 时**不要顺手改这里**，两者是两层语义。
 const _IR = require('./indicatorRef');
 const _BANDS_FOR_WARN = _IR.BANDS;
-const _RENT_BASE_EXCELLENT = { fastfood: 12, dining: 13, hotpot: 11, cafe: 18, other: 13 };
 const BIZ_KEYS = ['fastfood', 'dining', 'hotpot', 'cafe', 'other'];
-// 🔴 R952（R951 终裁）：BIZ_HARD 从 indicatorRef 单源派生，不再手抄（改带值/阈值自动跟随）。
-//   · laborWarn = 人工参考带上沿（22；打分时仍乘城市系数）—— 与 check_indicator_ref F-② 同口径
-//   · rentHealthy = 房租参考带上沿（12）；rentWarn = 房租红线基准（15）
-//   · threeCostWarn = THREE_COST.warn（统一 90）
-//   · rentBase = 智库 02 册「优秀线」（乘城市系数）—— 智库经验值，非参考带，保留本地表
-//   · grossMarginHealthy 已停用（毛利率退出硬判定/硬评分，2026-12-21）
+// 🔴 R975（最后版统一 · R950/R951+R954）：诊断与「查看结果 · 同行基准」共用 indicatorRef 单源。
+//   · 参考带 / 红线 / 城市系数全部运行时由 `bandOf(biz, key, city)` + `redlineOf(key, city)` 派生，
+//     不再保留独立的「优秀线」表（旧 rentBase 13% 高于带上沿 12% ⇒ 同一 12.5% 一边偏高一边优秀）。
+//   · 档位与 M1 同词：≤下沿 优秀 / 带内 合理 / 超上沿 偏高 / 超上沿×1.25 过高；超过红线另行按指标红线命中。
+//   · 评分曲线也按 (lo, hi, 红线) 三段：带内 100→80、超上沿到红线 80→40、过红线 40→0（红线×1.3）。
+//   · BIZ_HARD 保留字段（基准城市、未乘系数）只作单源派生核对与旧调用兼容；实际判定一律走带/红线函数。
+//   · grossMarginHealthy 已停用（毛利率退出硬判定/硬评分，仅展示参考 50/55）。
 const BIZ_HARD = BIZ_KEYS.reduce((acc, k) => {
   const b = _BANDS_FOR_WARN[k] || _BANDS_FOR_WARN.other;
   acc[k] = {
     laborWarn: b.labor[1],
-    rentBase: _RENT_BASE_EXCELLENT[k],
     rentHealthy: b.rent[1],
     rentWarn: _IR.REDLINE.rent,
     threeCostWarn: (_IR.THREE_COST[k] || _IR.THREE_COST.other).warn,
   };
   return acc;
 }, {});
+const _COST_TIER_TXT = { good: '优秀', ok: '合理', warn: '偏高', bad: '过高', na: '未判定' };
+function _costScore(v, band, rl) {
+  const lo = band.lo, hi = band.hi;
+  const red = (rl != null && rl > hi) ? rl : hi * 1.25;
+  if (v <= lo) return 100;
+  if (v <= hi) return Math.round(lerp(v, lo, 100, hi, 80));
+  if (v <= red) return Math.round(lerp(v, hi, 80, red, 40));
+  return Math.max(0, Math.round(lerp(v, red, 40, red * 1.3, 0)));
+}
+function _costRangeOf(biz, key, city) {
+  const b = biz && BIZ_KEYS.indexOf(biz) >= 0 ? biz : 'other';
+  const band = _IR.bandOf(b, key, city || 'tier23');
+  const rl = _IR.redlineOf(key, city || 'tier23');
+  return { band: band, rl: rl, coef: band && band.coef != null ? band.coef : 1 };
+}
 // 房租警戒 = 参考带上沿（BANDS.rent[1]）× 城市系数。取上沿而非基准值：
 // "基准"是行业中心，超过它只是"偏高"，超过**上沿**才是"不合理"。
 // 🔴 A16（2026-11-05）教训：这里原是**手抄的数**（15/15/15/18/15），而 A16 把
@@ -64,9 +78,9 @@ const RENT_WARN_HI = BIZ_KEYS.reduce((acc, k) => {
   acc[k] = row.rent[1];
   return acc;
 }, {});
-// 城市系数（§12.4 已拍板，闭卷不再议）：房租 [D4] 1.2/1.0/0.75；人工 [E1] 1.15/1.0/0.85
-const RENT_COEF = { tier1: 1.2, tier2: 1.0, tier3: 0.75 };
-const LABOR_COEF = { tier1: 1.15, tier2: 1.0, tier3: 0.85 };
+// 城市系数（与 indicatorRef.CITY_TIERS 同一套键，供兼容导出；运行时由 bandOf/redlineOf 使用）
+const RENT_COEF = { tier1: 1.2, tier23: 1.0, county: 0.75 };
+const LABOR_COEF = { tier1: 1.15, tier23: 1.0, county: 0.85 };
 
 // ===== 二、可扛上限与安全下限（**按智库分业态校准**）=====
 // 🔴 R612（2026-11-06 李老师拍板）：原先这里是**全业态统一经验值**（连亏 6 月 / 现金 3 月 /
@@ -329,43 +343,35 @@ const METRICS = [
       return { score: Math.round(s), note: `毛利率 ${gm.toFixed(1)}%（仅展示，不计分）`, basis: '展示参考 50/55：不计分、不硬判、不触发处方' };
     },
   },
-  // 6 人工成本率 7 —— ≤警戒 100；警戒→2 倍警戒 线性降 0（警戒乘城市系数）
+  // 6 人工成本率 7 —— 与 M1 同行基准同源：参考带 [lo,hi] × 人工城市系数、红线 25 × 人工系数
   {
     key: 'labor', label: '人工成本率', weight: 7, kind: 'auto',
     score: (i) => {
       const v = num(i.laborCostRatePct);
       if (v === null) return { score: null, note: '缺人工成本率', basis: '' };
-      const hard = BIZ_HARD[i.bizType] || BIZ_HARD.other;
-      const coef = LABOR_COEF[i.cityTier] == null ? 1 : LABOR_COEF[i.cityTier];
-      const warn = hard.laborWarn * coef;
-      const s = v <= warn ? 100 : (v >= warn * 2 ? 0 : lerp(v, warn, 100, warn * 2, 0));
-      return { score: Math.round(s), note: `人工成本率 ${v.toFixed(1)}%`, basis: `本业态警戒 ${warn.toFixed(1)}%（含城市系数 ${coef}）` };
+      const t = _costRangeOf(i.bizType, 'labor', i.cityTier);
+      const band = t.band;
+      const lv = _IR.levelOf(v, band.lo, band.hi, 'cost');
+      return {
+        score: _costScore(v, band, t.rl),
+        note: `人工成本率 ${v.toFixed(1)}%（${_COST_TIER_TXT[lv] || ''}）`,
+        basis: `本业态参考带 ${band.lo.toFixed(1)}–${band.hi.toFixed(1)}%（含城市系数 ${t.coef}）、警戒线 ${Number(t.rl).toFixed(1)}%`,
+      };
     },
   },
-  // 7 房租负担 10 —— ≤警戒 100；超警戒线性降（警戒 = 参考带上沿 × 城市系数）
+  // 7 房租负担 10 —— 与 M1 同行基准同源：参考带 [lo,hi] × 房租城市系数、红线 15 × 房租系数
   {
     key: 'rent', label: '房租负担', weight: 10, kind: 'auto',
     score: (i) => {
       const v = num(i.rentRatePct);
       if (v === null) return { score: null, note: '缺房租占比', basis: '' };
-      // 🔴 R776：四档曲线（智库 02 册 3.1）。改前是「≤15×系数 得满分」，等于把**健康线**当满分线、
-      //   且让城市系数作用在健康线上（一线 18% 竟能拿满分）——那是"该警戒判成健康"。
-      //   现在：优秀线（乘系数）满分 → 健康线 55 分 → 警戒线 25 分 → 警戒×1.6 归零。
-      const coef = RENT_COEF[i.cityTier] == null ? 1 : RENT_COEF[i.cityTier];
-      const hard = BIZ_HARD[i.bizType] || BIZ_HARD.other;
-      const excellent = hard.rentBase * coef;   // 优秀线：唯一乘城市系数的档
-      const healthy = hard.rentHealthy;         // 健康线：不乘
-      const warn = hard.rentWarn;               // 警戒线：不乘
-      let s;
-      if (v <= excellent) s = 100;
-      else if (v <= healthy) s = lerp(v, excellent, 100, healthy, 55);
-      else if (v <= warn) s = lerp(v, healthy, 55, warn, 25);
-      else s = Math.max(0, lerp(v, warn, 25, warn * 1.6, 0));
-      const tier = v <= excellent ? '优秀' : (v <= healthy ? '健康' : (v <= warn ? '偏高' : '警戒'));
+      const t = _costRangeOf(i.bizType, 'rent', i.cityTier);
+      const band = t.band;
+      const lv = _IR.levelOf(v, band.lo, band.hi, 'cost');
       return {
-        score: Math.round(s),
-        note: `房租占比 ${v.toFixed(1)}%（${tier}）`,
-        basis: `本业态优秀线 ${excellent.toFixed(1)}%（含城市系数 ${coef}）、健康线 ${healthy}%、警戒线 ${warn}%`,
+        score: _costScore(v, band, t.rl),
+        note: `房租占比 ${v.toFixed(1)}%（${_COST_TIER_TXT[lv] || ''}）`,
+        basis: `本业态参考带 ${band.lo.toFixed(1)}–${band.hi.toFixed(1)}%（含城市系数 ${t.coef}）、警戒线 ${Number(t.rl).toFixed(1)}%`,
       };
     },
   },

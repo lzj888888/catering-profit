@@ -530,6 +530,23 @@ await (async () => {
   judge('E10-①', dr.data.loading === false && dr.data.empty === true
     && /共 0 天/.test(String(dr.data.rangeText || '')) && toasts.length === tBase && cloudCalls === baseCloud,
     '真实菜品复盘页（demo）：无销量表 → 如实空态「共 0 天」，不造假销量、零云调用');
+
+  // E10-② R975 最后版统一：同行基准（getLedger.indicators）与深度诊断（11 项）重叠口径同数、同档、同词
+  const demoApi2 = require('../utils/demo/api.js');
+  const lg9 = await demoApi2.call('getLedger', { month: '2026-07' });
+  const dg9 = await demoApi2.call('getDiagnosis', { full: true });
+  const gm9 = (lg9.indicators || []).find((x) => x.key === 'grossMargin') || {};
+  const rent9 = (lg9.indicators || []).find((x) => x.key === 'rent') || {};
+  const labor9 = (lg9.indicators || []).find((x) => x.key === 'labor') || {};
+  const dm9 = (k) => (dg9.diagnosis.metrics || []).find((m) => m.key === k) || {};
+  judge('E10-②', gm9.lo === 50 && gm9.hi === 55 && gm9.level === 'neutral'
+    && rent9.level === 'warn' && labor9.level === 'warn'
+    && /偏高/.test(dm9('rent').note || '') && /偏高/.test(dm9('labor').note || '')
+    && /50\/55/.test(dm9('grossMargin').basis || '')
+    && /参考带 9\.0–12\.0%/.test(dm9('rent').basis || '') && /警戒线 15\.0%/.test(dm9('rent').basis || '')
+    && /参考带 17\.0–22\.0%/.test(dm9('labor').basis || '') && /警戒线 25\.0%/.test(dm9('labor').basis || '')
+    && !/优秀线/.test(dm9('rent').basis || ''),
+    'R975 最后版统一（demo）：同行基准与诊断同源同档 —— 毛利率 50~55 中性；房租 12.5%、人工 23.4% 两侧均判「偏高」');
   demo.exitDemo();
 })();
 

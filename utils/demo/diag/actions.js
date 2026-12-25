@@ -39,19 +39,21 @@ const num = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-// 🔴 阈值单源：房租三档从引擎 BIZ_HARD 取，不许在处方层另抄数字。
-//   `./common` 是 sync_common 生成的扁平副本，云端每函数独立包内能 require 到。
-//   🔴 R776：改前这里返回的是「15 × 城市系数」，两个错一起犯：
-//     ① 15% 在智库裁决里是**健康线**，不是警戒线（警戒 18%）——文案把健康说成警戒；
-//     ② 城市系数只该作用**优秀档**，乘在健康线上会让一线健康线变 18%（等于放宽）。
-const ENG = require('./common').diagnosisEngine;
-function rentHealthOf(bizType) {
-  const hard = (ENG.BIZ_HARD && (ENG.BIZ_HARD[bizType] || ENG.BIZ_HARD.other)) || {};
-  // 字段级兜底（不是整体兜底）：cx 副本未同步时 hard 存在但新字段缺失，
-  // 只做整体兜底会让模板输出「健康线 undefined%」，随后被带数校验拦掉 ⇒ 整条动作消失。
+// 🔴 阈值单源（R975 最后版统一）：房租参考带上限 + 警戒线全部由 indicatorRef 的 bandOf/redlineOf 派生，
+//   与 M1「同行基准」和诊断「房租负担」项同一套数（含城市系数：一线 ×1.2 / 二三线 ×1.0 / 县城 ×0.75）。
+//   不再读引擎里的基准常量，也不在处方层另抄数字。
+const _COMMON = require('./common');
+const ENG = _COMMON.diagnosisEngine;
+const _IR = _COMMON.indicatorRef;
+function rentHealthOf(bizType, cityTier) {
+  const b = (ENG && ENG.BIZ_KEYS && ENG.BIZ_KEYS.indexOf(bizType) >= 0) ? bizType : 'other';
+  const city = cityTier || 'tier23';
+  const band = _IR && _IR.bandOf ? _IR.bandOf(b, 'rent', city) : null;
+  const rl = _IR && _IR.redlineOf ? _IR.redlineOf('rent', city) : null;
+  // 字段级兜底：band/rl 缺失时回落「通用带基准 × 默认城市系数」，宁可不出数也不编 0
   return {
-    healthy: hard.rentHealthy == null ? 15 : hard.rentHealthy,
-    warn: hard.rentWarn == null ? 18 : hard.rentWarn,
+    healthy: band && band.hi != null ? band.hi : 12,
+    warn: rl != null ? rl : 15,
   };
 }
 
@@ -70,8 +72,8 @@ const RULES = [
   {
     key: 'rent', ruleId: 'V钱-3', level: 'now', needs: ['rentPct', 'rentWarnPct'],
     when: (m) => m.hasData && m.score !== null && m.score < 80,
-    // 🔴 R776：说清"健康线"与"警戒线"两个数，不再把健康线叫警戒线
-    text: (f) => `房租占营业额 ${f.rentPct}%，同业态健康线 ${f.rentWarnPct}%、警戒线 ${f.rentDangerPct}%。`
+    // R975：与同行基准同词 —— 参考带上限 / 警戒线（均随城市系数）
+    text: (f) => `房租占营业额 ${f.rentPct}%，同业态参考带上限 ${f.rentWarnPct}%、警戒线 ${f.rentDangerPct}%。`
       + `先拿近几个月流水跟房东谈降租；谈不动就把目标放在提坪效（延长高峰时段、翻台或外卖）。`,
     boundary: '若租约还剩很久且是自建/自有房产，谈降租这条不适用，只看坪效。',
   },
@@ -196,7 +198,7 @@ function buildActions(d) {
   const burnFen = num(input.avgMonthlyNetLossFen);
   const cashFen = num(input.cashOnHandFen);
   const grossPct = num(input.foodCostRatePct);
-  const rentTier = rentHealthOf(input.bizType);   // 引擎 BIZ_HARD：健康线/警戒线（均不乘城市系数）
+  const rentTier = rentHealthOf(input.bizType, input.cityTier);   // indicatorRef 单源：参考带上限/警戒线（均随城市系数）
   const rentWarnPct = rentTier.healthy;
   const rentDangerPct = rentTier.warn;
   // 🔴 R775：**现金流出必须与引擎 `outflowOf` 同源**。

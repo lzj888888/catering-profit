@@ -294,33 +294,49 @@ check('E-⑱ 城市系数真生效：一线人工/房租警戒上抬后，同一
       && !r7Zero.redlineHit.some((r) => r.code === 'R7'),
     `空白=${r7Blank ? '未判定✓' : '✗'} / 填0=${r7Zero.redlineHit.length === 0 ? '不命中✓' : '✗'}`);
 
-  // ===== N 段（R776）：房租四档曲线 + 城市系数只作用优秀档 =====
+  // ===== N 段（R975 最后版统一）：房租/人工曲线与 M1 同行基准同源（indicatorRef bandOf+redlineOf）=====
   const RENT_BASE = {
     bizType: 'fastfood', revenueFen: 10000000, netProfitFen: 200000, avgMonthlyNetLossFen: -200000,
     cashOnHandFen: 50000000, lossMonths: 0, foodCostRatePct: 35, laborCostRatePct: 18,
   };
-  const rentScore = (city, pct) => E.evaluateDiagnosis(Object.assign({}, RENT_BASE, { cityTier: city, rentRatePct: pct }))
+  const rentScore = (city, pct, biz) => E.evaluateDiagnosis(Object.assign({}, RENT_BASE, { bizType: biz || 'fastfood', cityTier: city, rentRatePct: pct }))
     .metrics.find((m) => m.key === 'rent');
 
-  const r12 = rentScore('tier2', 12), r15 = rentScore('tier2', 15), r18 = rentScore('tier2', 18);
-  // 🔴 R952：rentBase=12 / rentHealthy=12（带上沿）/ rentWarn=15（红线基准）
-  check('N-① 🔴 房租四档曲线：二线快餐 12%（优秀=健康）100 分 / 15%（警戒）25 分 / 18%（超警戒）17 分',
-    r12.score === 100 && r15.score === 25 && r18.score === 17,
-    `${r12.score}/${r15.score}/${r18.score}`);
+  // 快餐 [8,12]、红线 15：≤8 优秀 100 / 12 合理 80 / 15 偏高 40 / 18 过高 13（连续单调）
+  const r8 = rentScore('tier23', 8), r12 = rentScore('tier23', 12), r15 = rentScore('tier23', 15), r18 = rentScore('tier23', 18);
+  check('N-① 🔴 房租三段曲线（与同行基准同源）：快餐二三线 8%⇒100 / 12%⇒80 / 15%⇒40 / 18%⇒13，且档位词与 M1 同词',
+    r8.score === 100 && r12.score === 80 && r15.score === 40 && r18.score === 13
+      && /优秀/.test(r8.note) && /合理/.test(r12.note) && /偏高/.test(r15.note) && /过高/.test(r18.note)
+      && /参考带 8\.0–12\.0%/.test(r12.basis) && /警戒线 15\.0%/.test(r12.basis),
+    `8/12/15/18 ⇒ ${r8.score}/${r12.score}/${r15.score}/${r18.score}；15%注=${r15.note}`);
 
-  // 反证：若有人把健康线也乘城市系数，一线 15% 会变 100 分（改前就是这个错）
-  const r1st15 = rentScore('tier1', 15);
-  check('N-② 🔴 城市系数只作用优秀档：一线 15% 与二线 15% 必须同分（都 55），不得因为一线就满分',
-    r1st15.score === r15.score, `一线=${r1st15.score} 二线=${r15.score}`);
-  check('N-③ 优秀档确实乘了系数：一线 14% ⇒ 100 分（优秀线 12×1.2=14.4，二线同值只有 35 分）',
-    rentScore('tier1', 14).score === 100 && rentScore('tier2', 14).score === 35,
-    `一线14%=${rentScore('tier1', 14).score} 二线14%=${rentScore('tier2', 14).score}`);
+  // 城市系数现在作用于整个带与红线（不再只作用一个独立「优秀线」）：一线 15% 在带[9.6,14.4]外→偏高 73；二三线 15%触红线 40
+  const r1st15 = rentScore('tier1', 15), r2nd15 = r15;
+  check('N-② 🔴 城市系数作用于整套阈值（非只优秀档）：一线快餐 15%⇒偏高 73 分（带 9.6–14.4/红线 18），二三线同值命中红线 40 分',
+    r1st15.score === 73 && /偏高/.test(r1st15.note) && r2nd15.score === 40 && r1st15.score > r2nd15.score,
+    `一线15%=${r1st15.score}(${r1st15.note}) / 二三线15%=${r2nd15.score}`);
 
-  // 茶饮单独放宽：22% 仍算健康（55 分），若用餐饮的 15% 去卡会直接判死
-  const cafe22 = E.evaluateDiagnosis(Object.assign({}, RENT_BASE, { bizType: 'cafe', cityTier: 'tier2', rentRatePct: 22 }))
-    .metrics.find((m) => m.key === 'rent');
-  // 🔴 R952：茶饮房租带 9–22→9–12（与其余业态同线慎用），22% 不再算健康
-  check('N-④ 茶饮不再单独放宽：22% 得 6 分（健康线 12 / 警戒 15 已统一收紧）', cafe22.score === 6, String(cafe22.score));
+  // 不再存在独立优秀线（旧 13% 高于带上沿 12 的矛盾已消失）：14% 一线=带内合理 82、二三线=超上沿偏高 53，均非 100
+  const r1st14 = rentScore('tier1', 14), r2nd14 = rentScore('tier23', 14);
+  check('N-③ 已删除独立「优秀线」表：一线 14%⇒合理 82 / 二三线 14%⇒偏高 53（不再出现一线 14% 满分）',
+    r1st14.score === 82 && /合理/.test(r1st14.note) && r2nd14.score === 53 && /偏高/.test(r2nd14.note)
+      && !/_RENT_BASE_EXCELLENT/.test(require('fs').readFileSync(path.join(ROOT, 'cloudfunctions/common/diagnosisEngine.js'), 'utf8')),
+    `一线14%=${r1st14.score}(${r1st14.note}) / 二三线14%=${r2nd14.score}(${r2nd14.note})`);
+
+  // 与 M1 同行基准同源对拍：正餐二三线 房租 12.5% / 人工 23.4% 两侧必须同档（偏高）+ 茶饮房租 22% 判过高 0 分
+  const IR = require(path.join(ROOT, 'cloudfunctions/common/indicatorRef.js'));
+  const dg2 = E.evaluateDiagnosis(Object.assign({}, RENT_BASE, {
+    bizType: 'dining', cityTier: 'tier23', rentRatePct: 12.5, laborCostRatePct: 23.4,
+  }));
+  const rentLv = (dg2.metrics.find((m) => m.key === 'rent').note.match(/（(.+?)）/) || [])[1];
+  const laborLv = (dg2.metrics.find((m) => m.key === 'labor').note.match(/（(.+?)）/) || [])[1];
+  const m1Txt = { good: '优秀', ok: '合理', warn: '偏高', bad: '过高' };
+  const rb = IR.bandOf('dining', 'rent', 'tier23'), lb = IR.bandOf('dining', 'labor', 'tier23');
+  const cafe22 = rentScore('tier23', 22, 'cafe');
+  check('N-④ 🔴 与 M1 同行基准逐项同档：正餐二三线 房租 12.5%/人工 23.4% 诊断与 M1 都判「偏高」；茶饮房租 22%⇒过高 0 分',
+    rentLv === m1Txt[IR.levelOf(12.5, rb.lo, rb.hi, 'cost')] && laborLv === m1Txt[IR.levelOf(23.4, lb.lo, lb.hi, 'cost')]
+      && rentLv === '偏高' && laborLv === '偏高' && cafe22.score === 0 && /过高/.test(cafe22.note),
+    `诊断=${rentLv}/${laborLv}；M1=${m1Txt[IR.levelOf(12.5, rb.lo, rb.hi, 'cost')]}/${m1Txt[IR.levelOf(23.4, lb.lo, lb.hi, 'cost')]}；茶饮22%=${cafe22.score}(${cafe22.note})`);
 }
 
 // ---------- M 组：R614 营收趋势换源（防「客流人次」偷偷回到判据里）----------
