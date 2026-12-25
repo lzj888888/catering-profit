@@ -217,12 +217,12 @@ Page({
   // R193：全局开了 enablePullDownRefresh，但本页**没实现** ⇒ 下拉转圈、松手没反应（假刷新）。
   // 🔴 R835：与 onShow 同理必须串行（下拉刷新时 shop_id 可能刚被清空/换店）⇒ 先取店再取账。
   onPullDownRefresh() {
-    this.bootstrap().then(() => {
-      if (app.globalData && app.globalData.role === 'cost_clerk') {
-        wx.switchTab({ url: '/pages/m3/hub', fail: () => {} });
-        return;
-      }
-      return this.loadRefProfit();
-    }).then(() => wx.stopPullDownRefresh());
+    // R912：成员下拉刷新只刷上下文并留在 M3 菜品账，绝不调 owner-only 的 getLedger
+    if (app.globalData && app.globalData.role === 'cost_clerk') {
+      this.bootstrap().then(() => wx.switchTab({ url: '/pages/m3/hub', fail: () => {} }))
+        .then(() => wx.stopPullDownRefresh());
+      return;
+    }
+    this.bootstrap().then(() => this.loadRefProfit()).then(() => wx.stopPullDownRefresh());
   },
 });
