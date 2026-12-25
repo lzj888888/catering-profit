@@ -24,7 +24,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
-const { resolveAuth, assertShopOwner, genId } = common;
+const { resolveAuth, assertShopAccess, genId } = common;
 const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { nowUtc } = common.utilTime;
@@ -94,7 +94,7 @@ exports.main = async (event) => {
   const userId = auth.user.id;
 
   const shopId = event && event.shop_id;
-  const owner = await assertShopOwner(db, shopId, userId);
+  const owner = await assertShopAccess(db, shopId, userId, 'm3_edit');
   if (owner.error) return fail(owner.error, owner.msg);
 
   // ===== 2. 校验 =====
@@ -119,6 +119,10 @@ exports.main = async (event) => {
   if (rl.limited) return fail(rl.code);
 
   // ===== 3.5. M3.7（批次 P0）软删分支：软删该 card_code 所有版本（is_deleted=true，历史版本不物理删）=====
+  // 🔴 R912：成本录入员做死「删除」，只能录/改配方与原料，不可删老板的成本卡。
+  if (v.card._delete && owner.role && owner.role !== 'owner') {
+    return fail(ERROR_CODES.FORBIDDEN, '成本录入员不可删除成本卡');
+  }
   if (v.card._delete) {
     const cardsRes = await da.listIncludingDeleted('shop_cost_card', { shop_id: shopId, card_code: v.card.card_code });
     const versions = (cardsRes && cardsRes.data) || [];
@@ -261,6 +265,19 @@ exports.main = async (event) => {
       }
     }
     snap.lines = mergedLines;
+  }
+
+  // 🔴 R912 成本录入员字段保护（写侧）：成员不得改售价/促销价。
+  //   成本卡是版本模型（只 INSERT 不 UPDATE），若简单把成员的 priceFen 清零会抹掉老板已设售价；
+  //   故服务端沿用该 card_code 最新版的 price_list / price_promo 覆盖入参，引擎、落库、毛利同源一致。
+  if (owner.role && owner.role !== 'owner') {
+    const existRes = await da.list('shop_cost_card', { shop_id: shopId, card_code: card.card_code });
+    let latest = null;
+    for (const c of ((existRes && existRes.data) || [])) {
+      if (!latest || (c.version || 0) > (latest.version || 0)) latest = c;
+    }
+    card.priceFen = latest && latest.price_list != null ? latest.price_list : 0;
+    card.activityPriceFen = latest && latest.price_promo != null ? latest.price_promo : 0;
   }
 
   // ===== 6. 循环引用预检（仅半成品"生产/引用半成品"参与；命中即拒、不入库）=====

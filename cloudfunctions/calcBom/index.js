@@ -1,7 +1,7 @@
 // cloudfunctions/calcBom/index.js —— 批次 3 · POC2 BOM 两层 + 快照成本（Controller 层 · 纯计算锚点）
 //
 // 分层归属：
-//   Controller：过批次 0 鉴权中间件（resolveAuth + assertShopOwner）→ 参数校验/清洗
+//   Controller：过批次 0 鉴权中间件（resolveAuth + assertShopAccess）→ 参数校验/清洗
 //               → 把干净数据传给 Service 纯引擎 → 返回计算输出。
 //   Service   ：calcBom/service.js，纯函数，不碰云与前端请求（POC2 锚点）。
 //
@@ -27,7 +27,7 @@ exports.main = async (event) => {
   const userId = auth.user.id;
 
   const shopId = event && event.shop_id;
-  const owner = await assertShopOwner(db, shopId, userId);
+  const owner = await assertShopAccess(db, shopId, userId, 'm3_edit');
   if (owner.error) return fail(owner.error, owner.msg);
 
   // ===== 2. 参数校验 / 清洗 =====

@@ -8,7 +8,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
-const { resolveAuth, assertShopOwner } = common;
+const { resolveAuth, assertShopAccess } = common;
 const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { comboInsight } = common.comboDerive;         // M3.16 套餐（派生层单源）
@@ -36,7 +36,7 @@ exports.main = async (event) => {
   const userId = auth.user.id;
 
   const shopId = event && event.shop_id;
-  const owner = await assertShopOwner(db, shopId, userId);
+  const owner = await assertShopAccess(db, shopId, userId, 'm3_edit');
   if (owner.error) return fail(owner.error, owner.msg);
 
   // ===== 2. 校验 =====
@@ -184,6 +184,15 @@ exports.main = async (event) => {
           };
         });
       out.combo = comboInsight(subCards, out.price_fen, out.total_cost_fen);
+    }
+    // 🔴 R912 成本录入员字段保护（服务端唯一防线）：成员只看「菜名→配料→原料进价→单份成本」，
+    //   售价/促销价/毛利/反算售价/套餐省钱测算一律不下发（R912 三条红线：利润 · 成本结构 · 诊断）。
+    //   前端隐藏只做体验，绝不能替代本处剥离；owner 分支一字不动。
+    if (owner.role && owner.role !== 'owner') {
+      for (const k of ['price_fen', 'price_promo_fen', 'gross_profit_fen', 'gross_margin_pct',
+        'reverse_price_fen', 'current_margin_pct', 'combo']) {
+        delete out[k];
+      }
     }
     list.push(out);
   }

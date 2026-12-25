@@ -165,6 +165,10 @@ App({
     this.globalData.switches = ctx.switches || { inventorySwitchOn: false, amortizeSwitchOn: false };
     // R215：无店铺态与「已加载」标志 —— 单源写入点就在这里（页面不得各自判断）
     this.globalData.no_shop = !!ctx.no_shop;
+    // R912：角色由 getShopContext 权威下发（owner | cost_clerk）；前端只做展示与首页分流，
+    //       真正的安全边界在云函数 assertShopAccess（默认 owner-only）。
+    this.globalData.role = ctx.role || 'owner';
+    this.globalData.is_member = !!ctx.is_member;
     this.globalData.shopLoaded = true;
   },
 });

@@ -166,8 +166,8 @@ async function autoProvision(ctx, db, audit) {
  *   ⚠️ 守卫 `tools/check_shop_read_by_bizkey.js` 会同时核「单源里有 `shop_id` 与 `id` 两段兜底」
  *     +「单源里不再出现裸 `doc(shopId)` 形态」。
  */
-async function assertShopOwner(db, shopId, userId) {
-  if (!shopId) return { error: ERROR_CODES.INVALID_PARAM };
+async function findShop(db, shopId) {
+  if (!shopId) return null;
 
   // ① 快路径：按文档 `_id` 查（新建且 `_id` 恰好等于业务键时命中）
   let shop = null;
@@ -205,14 +205,48 @@ async function assertShopOwner(db, shopId, userId) {
       shop = null;
     }
   }
+  return shop;
+}
 
+async function assertShopOwner(db, shopId, userId) {
+  if (!shopId) return { error: ERROR_CODES.INVALID_PARAM };
+  const shop = await findShop(db, shopId);
   if (!shop || shop.is_deleted) return { error: ERROR_CODES.RESOURCE_NOT_FOUND };
   if (shop.user_id !== userId) return { error: ERROR_CODES.FORBIDDEN }; // 🔴 越权拦截本体，必须保留
   return { error: null, data: shop };
 }
 
+// ===== R912 / 2026-12-25 成本录入员：单源模块级鉴权 =====
+// 🔴 设计纪律（两条，别破坏）：
+//   1. **不传 action = owner-only** ⇒ 现有 35 个 assertShopOwner 调用点一行不改，老板端行为 100% 不变；
+//      只给 M3 录入那几个函数传 action='m3_edit'，其余接口默认拒绝（fail-closed）。
+//   2. **owner 先判、成员后判** ⇒ 一条 revoked 成员记录绝不可能把老板自己锁死。
+//   成员存在 `shop.members[]`（不另建集合/索引：纯新增字段、零迁移、每店天然隔离、一次读 shop 就够）。
+//   状态：invited（待接受，绑定 invite_code）| active | paused | revoked；收回用 paused 不物理删。
+const ROLE_ACTIONS = Object.freeze({
+  cost_clerk: ['m3_edit'],
+});
+
+function activeMemberOf(shop, userId) {
+  const arr = (shop && Array.isArray(shop.members)) ? shop.members : [];
+  return arr.find((m) => m && m.user_id === userId && m.status === 'active') || null;
+}
+
+async function assertShopAccess(db, shopId, userId, action) {
+  if (!shopId) return { error: ERROR_CODES.INVALID_PARAM };
+  const shop = await findShop(db, shopId);
+  if (!shop || shop.is_deleted) return { error: ERROR_CODES.RESOURCE_NOT_FOUND };
+  if (shop.user_id === userId) return { error: null, data: shop, role: 'owner', shop };
+  if (!action) return { error: ERROR_CODES.FORBIDDEN };
+  const member = activeMemberOf(shop, userId);
+  if (!member) return { error: ERROR_CODES.FORBIDDEN };
+  const allowed = ROLE_ACTIONS[member.role] || [];
+  if (allowed.indexOf(action) < 0) return { error: ERROR_CODES.FORBIDDEN };
+  return { error: null, data: shop, role: member.role, member, shop };
+}
+
 module.exports = {
-  resolveAuth, assertShopOwner, genId,
+  resolveAuth, assertShopOwner, assertShopAccess, findShop, activeMemberOf, ROLE_ACTIONS, genId,
   defaultShopId, defaultEntitlementId,
   // 供测试与调用点复用（避免各处自写正则）
   isDuplicateKeyError,

@@ -7,7 +7,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
-const { resolveAuth, assertShopOwner } = common;
+const { resolveAuth, assertShopAccess } = common;
 const { ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { docToOutput } = require('./service');
@@ -22,7 +22,7 @@ exports.main = async (event) => {
   const userId = auth.user.id;
 
   const shopId = event && event.shop_id;
-  const owner = await assertShopOwner(db, shopId, userId);
+  const owner = await assertShopAccess(db, shopId, userId, 'm3_edit');
   if (owner.error) return fail(owner.error, owner.msg);
 
   // ===== 2. 参数校验 =====

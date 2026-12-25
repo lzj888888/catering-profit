@@ -4823,6 +4823,30 @@ const TERMS = {
   },
 
   // ===== 二十二、批次 5 付费全流程文案 =====
+
+  // ===== R912 成本录入员（角色/成员管理）=====
+  memberRole: {
+    title: '成本录入员',
+    ownerHint: '邀请员工帮你录菜品和原料成本；看不到营业收入、利润和深度诊断',
+    inviteBtn: '生成邀请码',
+    inviteCode: '邀请码 {code}，15 分钟内有效。让员工在自己微信里点「加入店铺」输入。',
+    membersLabel: '已加入成员',
+    empty: '暂无成员',
+    statusActive: '录入中',
+    statusPaused: '已暂停',
+    statusRevoked: '已收回',
+    pauseBtn: '暂停',
+    resumeBtn: '恢复',
+    revokeBtn: '收回',
+    acceptTitle: '加入店铺',
+    acceptPh: '请输入 6 位邀请码',
+    acceptOk: '加入',
+    acceptDone: '已加入，可直接录成本卡',
+    clerkHint: '你负责录入菜品与原料成本，看不到营业收入与利润',
+    goCard: '去录成本卡',
+    actionConfirm: '确认变更该成员状态？',
+  },
+
   pay: {
     // 🔴 提审期交易闸门（featureFlags.PAYWALL_ENABLED=false）唯一出口文案。
     //   口径：**不报价、不提支付、不给客服**；只说"完善中 + 哪些还能免费用"。

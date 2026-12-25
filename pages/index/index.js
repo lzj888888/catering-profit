@@ -86,7 +86,15 @@ Page({
     //   首页都会先闪一帧「暂时没取到本月数据」，下拉刷新才正常（R820 加的第四态兜住了文案，
     //   但兜的是症状：账本明明在，只是店还没取回来）。
     //   bootstrap 内部已 catch，不会 reject ⇒ then 一定执行，不会把账本请求饿死。
-    this.bootstrap().then(() => this.loadRefProfit());
+    // 🔴 R912：成本录入员不进 M1 首页（第一屏就是营收/利润）⇒ 直接跳成本卡录入页，
+    //   且跳过 loadRefProfit（getLedger 对成员是 owner-only，调了必报错）。
+    this.bootstrap().then(() => {
+      if (app.globalData && app.globalData.role === 'cost_clerk') {
+        wx.redirectTo({ url: '/subpkg/biz/card/index', fail: () => {} });
+        return;
+      }
+      this.loadRefProfit();
+    });
   },
 
   async bootstrap() {
@@ -108,7 +116,15 @@ Page({
   },
 
   onRetryLoad() {
-    this.bootstrap().then(() => this.loadRefProfit());
+    // 🔴 R912：成本录入员不进 M1 首页（第一屏就是营收/利润）⇒ 直接跳成本卡录入页，
+    //   且跳过 loadRefProfit（getLedger 对成员是 owner-only，调了必报错）。
+    this.bootstrap().then(() => {
+      if (app.globalData && app.globalData.role === 'cost_clerk') {
+        wx.redirectTo({ url: '/subpkg/biz/card/index', fail: () => {} });
+        return;
+      }
+      this.loadRefProfit();
+    });
   },
 
   /**

@@ -52,6 +52,8 @@ Page({
       nicknameLabel: TERMS.exp.nicknameLabel,
       nicknamePh: TERMS.exp.nicknamePh,
       avatarSaved: TERMS.exp.avatarSaved,
+      // R912：成本录入员 / 成员管理
+      memberRole: TERMS.memberRole,
     },
     shopName: '',
     userId: '',
@@ -62,6 +64,11 @@ Page({
     avatarUrl: '',
     nickname: '',
     loadingLogout: false,
+    isOwner: true,
+    isClerk: false,
+    members: [],
+    pendingInvites: 0,
+    inviteCode: '',
   },
 
   // 🔴 R215：本页是 tabBar 页 ⇒ 冷启动直达时补拉店铺上下文（无店铺态会弹引导并返回 null）。
@@ -78,8 +85,80 @@ Page({
       userId: (app.globalData && app.globalData.user_id) || '',
       avatarUrl: wx.getStorageSync('user_avatar') || '',
       nickname: wx.getStorageSync('user_nickname') || '',
+      isOwner: (app.globalData && app.globalData.role) !== 'cost_clerk',
+      isClerk: !!(app.globalData && app.globalData.role === 'cost_clerk'),
     });
     this.loadMember();
+    if (this.data.isOwner) this.loadMembers();
+  },
+
+  // R912：老板端成员列表（仅 owner 可调；成员端不调，避免 owner-only 拒绝弹错）
+  async loadMembers() {
+    try {
+      const d = await api.call('memberManage', { action: 'list' });
+      this.setData({ members: (d && d.members) || [], pendingInvites: Number(d && d.pending_invites) || 0 });
+    } catch (e) { /* 静默：老版本云函数未部署时不影响「我的」页其它入口 */ }
+  },
+
+  // R912：生成 6 位一次性邀请码（15 分钟有效）
+  onInvite() {
+    api.call('memberInvite', {}).then((d) => {
+      const code = String((d && d.invite_code) || '');
+      this.setData({ inviteCode: code });
+      wx.showModal({
+        title: TERMS.memberRole.title,
+        content: String(TERMS.memberRole.inviteCode || '').replace('{code}', code),
+        showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f',
+      });
+      this.loadMembers();
+    }).catch((err) => api.toastError(err));
+  },
+
+  // R912：员工用邀请码加入店铺（身份只来自云端 OPENID）
+  onAccept() {
+    wx.showModal({
+      title: TERMS.memberRole.acceptTitle,
+      editable: true,
+      placeholderText: TERMS.memberRole.acceptPh,
+      confirmText: TERMS.memberRole.acceptOk,
+      cancelText: TERMS.buttons.cancel,
+      confirmColor: '#1e3a5f',
+      success: (r) => {
+        if (!r.confirm) return;
+        const code = String(r.content || '').trim();
+        api.call('memberAccept', { invite_code: code }).then(async () => {
+          const ctx = await api.call('getShopContext', {});
+          getApp().setShopContext(ctx);
+          wx.showToast({ title: TERMS.memberRole.acceptDone, icon: 'none' });
+          this.setData({ isOwner: false, isClerk: true });
+          wx.navigateTo({ url: '/subpkg/biz/card/index', fail: () => {} });
+        }).catch((err) => api.toastError(err));
+      },
+    });
+  },
+
+  // R912：员工端直达成本卡录入页
+  onMemberGoCard() { wx.navigateTo({ url: '/subpkg/biz/card/index', fail: () => {} }); },
+
+  // R912：暂停 / 恢复 / 收回成员（即时生效，每次请求实时查库）
+  onMemberAction(e) {
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const act = ds.act;
+    const uid = ds.uid;
+    if (!act || !uid) return;
+    wx.showModal({
+      title: TERMS.memberRole.title,
+      content: TERMS.memberRole.actionConfirm,
+      confirmText: TERMS.buttons.submit,
+      cancelText: TERMS.buttons.cancel,
+      confirmColor: '#1e3a5f',
+      success: (r) => {
+        if (!r.confirm) return;
+        api.call('memberManage', { action: act, member_user_id: uid })
+          .then(() => this.loadMembers())
+          .catch((err) => api.toastError(err));
+      },
+    });
   },
 
   // 🔴 R932：会员状态条（免费版｜能记账、看参考利润和保本点 → 会员多拿 3 类分析；会员版｜有效期至…）

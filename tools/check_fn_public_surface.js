@@ -50,7 +50,7 @@ const ANCHOR_AUTHED = ['getShopContext', 'saveCostCard', 'getLedger'];   // 必�
 // 用户鉴权（**生产形态**：解构导入后直接 await 取返回值的 .error 判失败）
 // ⚠️ 不能只写 `assertShopOwner(` —— `smokeTest` 里有一处 `common.assertShopOwner(db, ...)` 的
 //    **探针式调用**（断言函数自身行为、不取 data）⇒ 裸匹配会把它误判成"有鉴权"（R215 实测假阴性）。
-const USER_AUTH_RE = /resolveAuth\s*\(|=\s*await\s+assertShopOwner\s*\(/;
+const USER_AUTH_RE = /resolveAuth\s*\(|=\s*await\s+(assertShopOwner|assertShopAccess)\s*\(/;
 // admin 鉴权（来自 ./adminAuth 派生：requireAuth(loginLog, user, token) + requireRole(role, [...])）
 const ADMIN_AUTH_RE = /requireAuth\s*\(|requireRole\s*\(/;
 // 来源校验：取调用方上下文 + 用它判 OPENID 并 return 拒绝
@@ -214,7 +214,7 @@ const contractRows = contractAuthByFn(docLines);
 const shopAuthFns = contractRows.filter((r) => /shop/i.test(r.auth)).map((r) => r.fn).filter((n) => withIdx.includes(n));
 check('E-① 契约「鉴权」列含 shop 的函数数 ≥ 24（解析器非退化）', shopAuthFns.length >= 24, '实测 ' + shopAuthFns.length + ' 个');
 // 生产形态归属校验（与 A 组同口径：解构导入后直接 await 取返回值）
-const OWNER_PROD_RE = /=\s*await\s+assertShopOwner\s*\(/;
+const OWNER_PROD_RE = /=\s*await\s+(assertShopOwner|assertShopAccess)\s*\(/;
 function hasOwnerCheck(fn) {
   const p = path.join(CF, fn, 'index.js');
   if (!fs.existsSync(p)) return false;

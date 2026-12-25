@@ -10,7 +10,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
 const common = require('./common');                 // 扁平派生副本（sync_common 生成）
-const { resolveAuth, assertShopOwner } = common;
+const { resolveAuth, assertShopAccess } = common;
 const { ERROR_CODES, ok, fail } = common;
 const { makeAdapter } = common.dataAdapter;
 const { checkQuota } = require('./service');
@@ -40,7 +40,7 @@ exports.main = async (event) => {
   //    —— 修前：调用者 B + shop_A ⇒ `{code:'SUCCESS', used:3}`（= A 店的卡数）。
   //  ⚠️ `shop_cost_card` 没有 `user_id` 字段，成本卡维度**只能按 shop_id 计数**
   //     （见本文件头注与 service.js），所以归属校验在这里不是可选项，是**唯一**的隔离手段。
-  const owner = await assertShopOwner(db, shopId, userId);
+  const owner = await assertShopAccess(db, shopId, userId, 'm3_edit');
   if (owner.error) return fail(owner.error, owner.msg);
 
   // ===== 2.5. 读免费配额配置（唯一真相源 feature_permissions.plan_free.limits）=====

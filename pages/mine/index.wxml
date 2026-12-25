@@ -17,6 +17,44 @@
     <view class="card-title">{{shopName || t.shopName}}</view>
   </view>
 
+  <!-- 🔴 R912：成本录入员 / 成员管理（老板端生成邀请码、暂停/恢复/收回；员工端显示角色与入口） -->
+  <view class="card2" wx:if="{{isClerk}}">
+    <view class="cell">
+      <text class="lbl">{{t.memberRole.title}}</text>
+      <text class="val muted">{{t.memberRole.statusActive}}</text>
+    </view>
+    <view class="id-hint muted">{{t.memberRole.clerkHint}}</view>
+    <view class="cell" bindtap="onMemberGoCard">
+      <text class="lbl">{{t.memberRole.goCard}}</text>
+      <text class="val muted">›</text>
+    </view>
+  </view>
+
+  <view class="card2" wx:if="{{isOwner}}">
+    <view class="cell">
+      <text class="lbl">{{t.memberRole.title}}</text>
+      <text class="val muted">{{t.memberRole.membersLabel}}</text>
+    </view>
+    <view class="id-hint muted">{{t.memberRole.ownerHint}}</view>
+    <view class="cell" bindtap="onAccept">
+      <text class="lbl">{{t.memberRole.acceptTitle}}</text>
+      <text class="val muted">›</text>
+    </view>
+    <view class="cell" bindtap="onInvite">
+      <text class="lbl">{{t.memberRole.inviteBtn}}</text>
+      <text class="val muted">›</text>
+    </view>
+    <block wx:for="{{members}}" wx:key="user_id">
+      <view class="cell">
+        <text class="lbl">{{item.user_id}}</text>
+        <text class="val muted" wx:if="{{item.status === 'active'}}">{{t.memberRole.statusActive}} · {{t.memberRole.pauseBtn}}</text>
+        <text class="val muted" wx:elif="{{item.status === 'paused'}}">{{t.memberRole.statusPaused}} · {{t.memberRole.resumeBtn}}</text>
+        <text class="val muted" wx:else>{{t.memberRole.statusRevoked}}</text>
+        <text class="val muted" wx:if="{{item.status === 'active' || item.status === 'paused'}}" bindtap="onMemberAction" data-act="{{item.status === 'active' ? 'paused' : 'resume'}}" data-uid="{{item.user_id}}" style="margin-left:16rpx;">›</text>
+      </view>
+    </block>
+  </view>
+
   <!-- 🔴 R858：我的 ID —— 售后凭据。老板找客服时报这串，我能直接查到他，
        不用靠昵称猜、不用来回问。只显示 user_id，不显示 openid。 -->
   <view class="card2" wx:if="{{userId}}">

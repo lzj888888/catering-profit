@@ -149,4 +149,10 @@ module.exports = {
   cardAccessOf: require('./cardAccess').cardAccessOf,
   isCardReadonly: require('./cardAccess').isCardReadonly,
   CARD_GRACE_DAYS: require('./cardAccess').CARD_GRACE_DAYS,
+
+  // R912 · 成本录入员单源鉴权（owner 直通 + 成员按 action 白名单放行；不传 action = owner-only）
+  assertShopAccess: require('./auth').assertShopAccess,
+  findShop: require('./auth').findShop,
+  activeMemberOf: require('./auth').activeMemberOf,
+  ROLE_ACTIONS: require('./auth').ROLE_ACTIONS,
 };

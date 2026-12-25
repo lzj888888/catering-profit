@@ -28,6 +28,47 @@ exports.main = async (event) => {
 
   const da = makeAdapter(db);
 
+  // 🔴 R912（成本录入员）：先查「我作为 active 成员加入的店」——成员**绝不**走 owner 的自动建档分支，
+  //   否则员工首次打开会自己长出一家空店，随后所有 M3 录入都写进自己的空店（静默错库）。
+  //   多店成员用 wantedId 锁定目标店；单店成员取第一条。命中即返回同形出参 + role/is_member。
+  const wantedId0 = v.shop_id || '';
+  let memberShop = null;
+  try {
+    const mr = await db.collection('shop').where({
+      'members.user_id': userId, 'members.status': 'active', is_deleted: false,
+    }).limit(10).get();
+    const rows = (mr && mr.data) || [];
+    memberShop = wantedId0
+      ? (rows.find((s) => (s.shop_id || s.id) === wantedId0) || null)
+      : (rows[0] || null);
+  } catch (e) {
+    memberShop = null;
+  }
+  if (memberShop) {
+    const mem = common.activeMemberOf(memberShop, userId);
+    const sid = memberShop.shop_id || memberShop.id;
+    const swRes = await da.list('shop_switch', { shop_id: sid });
+    const swRows = (swRes && swRes.data) || [];
+    return ok({
+      user_id: userId,
+      shop_id: sid,
+      shop_name: memberShop.name || '',
+      shop_remark: memberShop.remark || '',
+      no_shop: false,
+      switches: switchesFromRows(swRows),
+      takeaway_params: takeawayParamsFromRows(swRows),
+      menu_dish_count: menuDishCountFromRows(swRows),
+      pinned_cards: Array.isArray(memberShop.pinned_cards) ? memberShop.pinned_cards : [],
+      pinned_materials: Array.isArray(memberShop.pinned_materials) ? memberShop.pinned_materials : [],
+      diag_facts: (memberShop.diag_facts && typeof memberShop.diag_facts === 'object' && !Array.isArray(memberShop.diag_facts))
+        ? memberShop.diag_facts : {},
+      is_new_shop: false,
+      role: (mem && mem.role) || 'cost_clerk',
+      is_member: true,
+      client_request_id: v.input.client_request_id || '',
+    });
+  }
+
   // ===== 2. 取店铺（**仅**「从未建过店」的新用户才自动建档）=====
   // 🔴 R470：**必须认调用方传的 shop_id**。
   //   原来只取「该用户名下第一家」（data[0]）⇒ 前端切店铺只是本地改了 shop_id，云端每次仍回第一家
@@ -81,6 +122,8 @@ exports.main = async (event) => {
         pinned_materials: [],
         no_shop: true,
         is_new_shop: false,
+        role: 'owner',
+        is_member: false,
         client_request_id: v.input.client_request_id || '',
       });
     }
@@ -138,6 +181,8 @@ exports.main = async (event) => {
     diag_facts: (shop.diag_facts && typeof shop.diag_facts === 'object' && !Array.isArray(shop.diag_facts))
       ? shop.diag_facts : {},
     is_new_shop: created,
+    role: 'owner',
+    is_member: false,
     client_request_id: v.input.client_request_id || '',
   });
 };
