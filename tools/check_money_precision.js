@@ -74,6 +74,23 @@ const MIN_ASSERT = 30;        // 断言数下界（实测值的保守下沿）
 //   🔴 登记失效（键在面内已不存在）也让判红 —— 与 `check_idempotency.js::EXEMPT_KEY` 同款机制。
 // ============================================================================
 const REGISTRY = {
+  // ===== R970 模拟示范店：本地交互沙盒 + 四份生产引擎逐字镜像（逐条登记，不放宽扫描面）=====
+  'pages/demo/index.js': {
+    'IDENT|n * 100|#1': ['money', '示范店元→分输入：NaN 容错后按十进制 toFixed(0) 取整到分'],
+    'PAREN|) * 100|#1': ['ratio', 'fenToYuan：分→元展示字符串，再取整去小数尾零（无量纲展示）'],
+  },
+  'utils/demo/engine_bom.js': {
+    'IDENT|yuan * 100|#1': ['money', '生产 calcBom 镜像：行净料成本（元）→ 整数分'],
+    'IDENT|detailSumYuan * 100|#1': ['money', '生产 calcBom 镜像：明细高精度合计（元）→ 整数分'],
+    'IDENT|rawTotalYuan * 100|#1': ['money', '生产 calcBom 镜像：原辅料合计（元）→ 整数分'],
+  },
+  'utils/demo/engine_monthly.js': {
+    'PAREN|) * 100|#1': ['ratio', '生产 calcMonthlyProfit 镜像：毛利率（分÷分）→ 百分数'],
+    'PAREN|) * 100|#2': ['ratio', '生产 calcMonthlyProfit 镜像：rounded2 百分数保留 2 位小数'],
+  },
+  'utils/demo/engine_sandbox.js': {
+    'IDENT|n * 100|#1': ['ratio', '生产 calcSandbox 镜像：round2 反推派生量保留 2 位小数'],
+  },
   // R885 粘贴导入：元 → 整数分（入库单位），与云端 yuanToFen 同口径；Math.round 十进制安全。
   'utils/pasteParser.js': {
     'IDENT|amount * 100|#1': ['money', 'validateRows：清洗后的销售额（元）→ 整数分，Math.round 消浮点噪声'],

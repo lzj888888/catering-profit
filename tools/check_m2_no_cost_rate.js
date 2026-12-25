@@ -117,6 +117,11 @@ let hardFiles = [];
 for (const r of HARD_ROOTS) { const d = path.join(ROOT, r); if (fs.existsSync(d)) walk(d, hardFiles); }
 if (fs.existsSync(path.join(ROOT, TERMS_MIRROR_REL))) hardFiles.push(TERMS_MIRROR_REL);
 hardFiles = [...new Set(hardFiles)].sort();
+// R970：utils/demo/engine_* 与 cx_indicatorRef 是生产引擎的只读逐字镜像
+// （由 check_demo_page D3-② 守与 cloudfunctions/ 逐字节一致），属引擎实现面而非对外文案面，
+// 与 weak 面的 cloudfunctions/ 同类；不影响 seed.js / store.js / pages/demo 的口径守卫。
+const ENGINE_MIRROR_RE = /^utils\/demo\/(engine_|cx_indicatorRef)/;
+hardFiles = hardFiles.filter((f) => !ENGINE_MIRROR_RE.test(f));
 
 const readRel = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
