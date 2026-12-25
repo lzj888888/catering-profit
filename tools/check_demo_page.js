@@ -88,6 +88,7 @@ const nativeST = setTimeout;
 let cloudCalls = 0;
 const toasts = [];
 const modals = [];
+let modalConfirm = false;
 const storage = {};
 const appStub = {
   globalData: { shop_id: 'shop_real_A', role: 'owner', demoMode: false, switches: {} },
@@ -97,7 +98,7 @@ global.getApp = () => appStub;
 global.wx = {
   cloud: { callFunction: (o) => { cloudCalls++; throw new Error('CLOUD_CALLED:' + (o && o.name)); } },
   setNavigationBarTitle: () => {}, showToast: (o) => toasts.push(o && o.title),
-  showModal: (o) => { modals.push(String((o && (o.content || o.title)) || '')); if (o && o.success) o.success({ confirm: false }); },
+  showModal: (o) => { modals.push(String((o && (o.content || o.title)) || '')); const c = modalConfirm; modalConfirm = false; if (o && o.success) o.success({ confirm: c, cancel: !c }); },
   switchTab: () => {}, navigateTo: () => {}, navigateBack: () => {}, stopPullDownRefresh: () => {},
   getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
   getStorageSync: (k) => storage[k], setStorageSync: (k, v) => { storage[k] = v; },
@@ -415,6 +416,102 @@ await (async () => {
   // ⑨ 本批页面新增云调用 = 0
   judge('E8-⑨', cloudCalls === baseCloud,
     '行业对照/团购/外卖/促销/矩阵/设置/影响面/订单/切店 全链新增云调用 = 0');
+
+  demo.exitDemo();
+})();
+
+
+// ===== E9 月度子页与成本卡周边（库存盘点/归档清空/摊销台账/版本/导入）=====
+await (async () => {
+  const demo = require('../utils/demo/enter.js');
+  const demoApi = require('../utils/demo/api.js');
+  const baseCloud = cloudCalls;
+  const toastBase = toasts.length;
+  demo.enterDemo();
+
+  // ① 库存盘点页（真页面）：开库存口径 → 填期初/采购/期末 → 倒轧消耗 22,000
+  await demoApi.call('saveShopSetting', { switches: { inventory: true } });
+  const inv = mkPage('subpkg/biz/month/inventory.js');
+  inv.onLoad({ month: '2026-07' });
+  inv.onShow();
+  await new Promise((r) => nativeST(r, 500));
+  await demoApi.call('saveLedger', { month: '2026-07', inventory: { opening_fen: 500000, purchase_fen: 2500000, closing_fen: 800000 }, stock_take_done: true, direct_consume_fen: 0 });
+  const inv2 = mkPage('subpkg/biz/month/inventory.js');
+  inv2.onLoad({ month: '2026-07' });
+  inv2.onShow();
+  await new Promise((r) => nativeST(r, 500));
+  const lgInv = await demoApi.call('getLedger', { month: '2026-07' });
+  judge('E9-①', inv.data.loading === false && inv.data.inventorySwitchOn === true
+    && inv2.data.openingYuan === '5000.00' && inv2.data.purchaseYuan === '25000.00' && inv2.data.closingYuan === '8000.00'
+    && inv2.data.realConsumeYuan === '22000.00' && lgInv.result.real_consume_fen === 2200000 && lgInv.stock_take_done === true,
+    '真实库存盘点页（demo）：5,000+25,000−8,000 ⇒ 倒轧消耗 22,000.00，getLedger 读回一致');
+
+  // ② 月度主页归档 / 取消归档 / 清空（真页面，确认弹窗走确认分支）
+  const mi2 = mkPage('subpkg/biz/month/index.js');
+  mi2.onShow();
+  await new Promise((r) => nativeST(r, 600));
+  modalConfirm = true; mi2.onArchive();
+  await new Promise((r) => nativeST(r, 400));
+  const lgArch = await demoApi.call('getLedger', { month: '2026-07' });
+  modalConfirm = true; mi2.onUnarchive();
+  await new Promise((r) => nativeST(r, 400));
+  const lgUn = await demoApi.call('getLedger', { month: '2026-07' });
+  modalConfirm = true; mi2.onClearMonth();
+  await new Promise((r) => nativeST(r, 600));
+  const lgClr = await demoApi.call('getLedger', { month: '2026-07' });
+  judge('E9-②', lgArch.is_archive === true && lgUn.is_archive === false
+    && lgClr.account_id === '' && lgClr.result.income_total_fen === 0,
+    '真实月度主页（demo）：扎账→已归档、取消扎账→恢复、清空本月→未建档（收入 0）');
+
+  // ③ 摊销台账：新增一笔装修 120,000 摊 36 期（2026-05 起）⇒ 本月摊 3,333.33；参考利润 9,160 不变、真实利润 5,826.67
+  demo.exitDemo(); demo.enterDemo();
+  const ae = mkPage('subpkg/biz/month/assetEdit.js');
+  ae.onLoad({ kind: 'amort', month: '2026-07' });
+  await new Promise((r) => nativeST(r, 300));
+  ae.setData({ name: '门店装修', amountYuan: '120000', startMonth: '2026-05', totalMonths: '36', assetKind: 'decor' });
+  await ae.onSave();
+  await new Promise((r) => nativeST(r, 300));
+  const amPage = mkPage('subpkg/biz/month/amortize.js');
+  amPage.onLoad({ month: '2026-07' });
+  amPage.onShow();
+  await new Promise((r) => nativeST(r, 500));
+  const lgAm = await demoApi.call('getLedger', { month: '2026-07' });
+  const aeEdit = mkPage('subpkg/biz/month/assetEdit.js');
+  aeEdit.onLoad({ kind: 'amort', month: '2026-07', asset_id: (amPage.data.assets || [])[0] && amPage.data.assets[0].asset_id });
+  await new Promise((r) => nativeST(r, 400));
+  const a0 = (amPage.data.assets || [])[0] || {};
+  judge('E9-③', amPage.data.loading === false && (amPage.data.assets || []).length === 1
+    && a0.name === '门店装修' && a0.amountYuan === '3333.33' && a0.paid_months === 3 && a0.total_periods === 36
+    && lgAm.result.operation_ref_profit_fen === 916000 && lgAm.result.total_factor_real_profit_fen === 582667
+    && lgAm.result.effective_amortize_fen === 333333
+    && aeEdit.data.name === '门店装修' && aeEdit.data.amountYuan === '120000.00' && aeEdit.data.startMonth === '2026-05',
+    '真实摊销台账（demo）：新增装修 12 万/36 期（2026-05 起）→ 本月摊 3,333.33，参考利润 9,160 不变、真实利润 5,826.67');
+
+  // ④ 成本卡版本历史页（真页面）：改价保存后显示 2 版
+  await demoApi.call('saveCostCard', { card: { card_code: 'demo_gongbao', name: '宫保鸡丁', category: '热菜', mode: 'A', lines: [{ material_id: 'chicken', qty: 200 }, { material_id: 'peanut', qty: 50 }, { material_id: 'chili', qty: 10 }, { material_id: 'aromatics', qty: 30 }, { material_id: 'oil', qty: 20 }], loss_pct: 5, auxYuan: 0.5, priceYuan: 30, aliases: [], specs: [] } });
+  const ver = mkPage('subpkg/biz/card/version.js');
+  ver.onLoad({ card_code: 'demo_gongbao' });
+  if (ver.onShow) ver.onShow();
+  await new Promise((r) => nativeST(r, 500));
+  const vl = ver.data.list || [];
+  judge('E9-④', ver.data.loading === false && vl.length === 2
+    && vl[0].version === 2 && vl[0].total_cost === '9.75' && vl[1].version === 1 && vl[1].total_cost === '9.75',
+    '真实成本卡版本页（demo）：改价后 2 个版本（v2 / v1 各 ¥9.75，价格 30 生效）');
+
+  // ⑤ 配方导入页 / 原料选择页 / 月度变更记录页：正常打开、0 云调用
+  const toastBase2 = toasts.length;
+  const imp = mkPage('subpkg/biz/card/import.js');
+  imp.onLoad();
+  if (imp.onShow) imp.onShow();
+  const pk = mkPage('subpkg/biz/material/pick.js');
+  pk.onLoad({ idx: 0 });
+  if (pk.onShow) pk.onShow();
+  const chg = mkPage('subpkg/biz/month/changes.js');
+  chg.onLoad({ month: '2026-07' });
+  if (chg.onShow) chg.onShow();
+  await new Promise((r) => nativeST(r, 500));
+  judge('E9-⑤', toasts.length === toastBase2 && cloudCalls === baseCloud,
+    '配方导入页 / 原料选择页 / 月度变更页（demo）：正常打开，无报错提示、新增云调用 = 0');
 
   demo.exitDemo();
 })();

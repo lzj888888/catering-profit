@@ -134,6 +134,10 @@ const DIAG_FACTS = {
   member_ratio_pct: 28,
 };
 
+// 示范店摊销台账：默认空（不造假历史/假摊销，首页与沙盘保持 9,160 / 47,345.45 的既有闭合口径）；
+//   老板可在真实「摊销台账 / 新增资产」页自己加一笔，月度真实利润与资产页当场真算。
+const ASSETS = [];
+
 const TARGET_PROFIT_FEN = 1500000; // 目标月利润 15,000 元
 const VAR_RATE_PCT = 45;            // 综合变动率 45%（食材 35% + 营销 10%）
 const RENT_KEY = 'expense_store_rent';
@@ -155,6 +159,12 @@ function createInitialState() {
     cityTier: 'tier23',
     switches: { inventorySwitchOn: false, amortizeSwitchOn: true },
     takeawayParams: '',
+    inventory: { openingFen: 0, purchaseFen: 0, closingFen: 0 },
+    stockTakeDone: false,
+    isArchive: false,
+    archivedAt: 0,
+    monthCleared: false,
+    assets: clone(ASSETS),
     incomeItems: clone(INCOME_ITEMS),
     expenseItems: clone(EXPENSE_ITEMS),
     directConsumeFen: DIRECT_CONSUME_FEN,
@@ -181,14 +191,86 @@ function netUnitCostWan(state, materialKey) {
   return engineBom.netUnitCostWan(m.purchase_price_fen, m.convert_factor, m.yield_pct);
 }
 
-function buildMonthlyInput(state) {
+function monthIndex(ym) { const p = String(ym || '').split('-').map(Number); return p[0] * 12 + (p[1] - 1); }
+function fmtMonthIdx(idx) {
+  const n = Number(idx);
+  if (!Number.isFinite(n)) return '';
+  const y = Math.floor(n / 12); const m = (n % 12) + 1;
+  return y + '-' + (m < 10 ? '0' + m : String(m));
+}
+function assetValueOf(a) { return Number(a && (a.value_fen != null ? a.value_fen : a.total_value)) || 0; }
+function amountForMonth(asset, month) {
+  if (!asset || asset.mode === 'lump' || !asset.start_month) return 0;
+  const start = monthIndex(asset.start_month);
+  const naturalEnd = start + (Number(asset.total_months) || 0) - 1;
+  let end = naturalEnd;
+  if (asset.terminate_month) { const t = monthIndex(asset.terminate_month); if (t < naturalEnd) end = t; }
+  const mi = monthIndex(month);
+  if (mi < start || mi > end) return 0;
+  const k = mi - start + 1, N = end - start + 1;
+  const tv = assetValueOf(asset);
+  const base = asset.total_months > 0 ? Math.round(tv / asset.total_months) : 0;
+  if (k < N) return base;
+  if (end === naturalEnd) return tv - base * (N - 1);
+  return base;
+}
+function disposalLossForMonth(assets, month) {
+  let sum = 0;
+  for (const a of (assets || [])) {
+    if (!a || a.mode === 'lump' || !a.start_month || !a.terminate_month) continue;
+    const start = monthIndex(a.start_month);
+    const naturalEnd = start + (Number(a.total_months) || 0) - 1;
+    const term = monthIndex(a.terminate_month);
+    if (term < start || !(term < naturalEnd) || term !== monthIndex(month)) continue;
+    const paidPeriods = term - start + 1;
+    const base = a.total_months > 0 ? Math.round(a.total_value / a.total_months) : 0;
+    const residual = assetValueOf(a) - base * paidPeriods;
+    if (residual > 0) sum += residual;
+  }
+  return sum;
+}
+function amortOfMonth(state, month) {
+  const list = (state.assets || []).filter((a) => a && !a.is_deleted);
+  let amort = 0; let lump = 0;
+  for (const a of list) {
+    if (a.mode === 'lump') { if (a.start_month === month) lump += Number(a.value_fen) || 0; }
+    else amort += amountForMonth(a, month);
+  }
+  return { amortizeFen: amort, lumpSumFen: lump, disposalLossFen: disposalLossForMonth(list, month) };
+}
+function progressOf(asset, month) {
+  const start = monthIndex(asset.start_month);
+  const naturalEnd = start + (Number(asset.total_months) || 1) - 1;
+  let end = naturalEnd;
+  if (asset.terminate_month) { const t = monthIndex(asset.terminate_month); if (t < naturalEnd) end = t; }
+  const mi = monthIndex(month);
+  const paidMonths = mi < start ? 0 : (Math.min(mi, end) - start + 1);
+  let paidFen = 0;
+  for (let k = start; k <= Math.min(mi, end); k++) paidFen += amountForMonth(asset, fmtMonthIdx(k));
+  const termIdx = asset.terminate_month ? monthIndex(asset.terminate_month) : null;
+  const terminated = (termIdx !== null && !Number.isNaN(termIdx) && termIdx <= mi) || (naturalEnd < mi);
+  return {
+    paid_months: paidMonths,
+    total_periods: asset.total_months,
+    paid_fen: paidFen,
+    remaining_fen: terminated ? 0 : (assetValueOf(asset) - paidFen),
+    terminated: terminated,
+    end_month: fmtMonthIdx(end),
+  };
+}
+
+function buildMonthlyInput(state, monthOpt) {
+  const inv = state.inventory || {};
+  const month = monthOpt || state.month || '2026-07';
+  const am = amortOfMonth(state, month);
   return {
     incomeItems: state.incomeItems,
     expenseItems: state.expenseItems,
     directConsumeFen: Number(state.directConsumeFen) || 0,
-    amortizeFen: 0,
-    lumpSumFen: 0,
-    inventorySwitchOn: false,
+    amortizeFen: am.amortizeFen + am.disposalLossFen,
+    lumpSumFen: am.lumpSumFen,
+    inventorySwitchOn: !!(state.switches && state.switches.inventorySwitchOn),
+    inventory: { openingFen: Number(inv.openingFen) || 0, purchaseFen: Number(inv.purchaseFen) || 0, closingFen: Number(inv.closingFen) || 0 },
     pendingSettlementFen: 0,
   };
 }
@@ -321,7 +403,8 @@ function verifyAnchors() {
 module.exports = {
   verifyAnchors,
   SEED_VERSION, RULES_VERSION, RENT_KEY, VAR_RATE_PCT, ANCHORS,
-  INCOME_ITEMS, EXPENSE_ITEMS, MATERIALS, CARDS, COMBOS, DIAG_FACTS,
+  INCOME_ITEMS, EXPENSE_ITEMS, MATERIALS, CARDS, COMBOS, DIAG_FACTS, ASSETS,
+  monthIndex, fmtMonthIdx, assetValueOf, amountForMonth, disposalLossForMonth, amortOfMonth, progressOf,
   createInitialState, buildMonthlyInput, buildCardInput, buildSandboxInput,
   netUnitCostWan, calcAll, engineMonthly, engineBom, engineSandbox,
 };

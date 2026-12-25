@@ -145,8 +145,9 @@ function fixedItemsOf(st) {
 
 function getLedger(payload) {
   const st = store.getState();
-  const m = seed.engineMonthly.calcMonthlyProfit(seed.buildMonthlyInput(st));
   const month = (payload && payload.month) || '2026-07';
+  const m = seed.engineMonthly.calcMonthlyProfit(seed.buildMonthlyInput(st, month));
+  const amMonth = seed.amortOfMonth(st, month);
   const bizType = st.bizType || 'dining';
   const cityTier = st.cityTier || 'tier23';
   const expSnake = itemsOf(st, EXP_MAP);
@@ -188,25 +189,29 @@ function getLedger(payload) {
       labor: fx.labor != null ? fx.labor : null,
       utility: fx.utility != null ? fx.utility : null,
     },
-    account_id: 'demo_acc_' + month,
-    is_archive: false,
-    archived_at: 0,
+    account_id: st.monthCleared ? '' : ('demo_acc_' + month),
+    is_archive: !!st.isArchive,
+    archived_at: Number(st.archivedAt) || 0,
     switch_source: 'live',
     income_items: itemsOf(st, INC_MAP),
     expense_items: itemsOf(st, EXP_MAP),
     direct_consume_fen: Number(st.directConsumeFen) || 0,
-    inventory: { opening_fen: 0, purchase_fen: 0, closing_fen: 0 },
-    stock_take_done: false,
+    inventory: {
+      opening_fen: Number((st.inventory || {}).openingFen) || 0,
+      purchase_fen: Number((st.inventory || {}).purchaseFen) || 0,
+      closing_fen: Number((st.inventory || {}).closingFen) || 0,
+    },
+    stock_take_done: !!st.stockTakeDone,
     opening_auto: false,
     opening_source_month: '',
     opening_prev_fen: 0,
-    amortize_fen: 0,
-    disposal_loss_fen: 0,
-    amort_extra: { switch_on: true, this_fen: 0, remaining_periods: 0, end_month: '', after_profit_fen: null, profit_basis: 'total_factor' },
+    amortize_fen: m.amortizeFen,
+    disposal_loss_fen: amMonth.disposalLossFen,
+    amort_extra: { switch_on: true, this_fen: m.effectiveAmortizeFen, remaining_periods: 0, end_month: '', after_profit_fen: null, profit_basis: 'total_factor' },
     traffic: { this_month: null, old_customer: null, member_sales_fen: null, repeat_rate_pct: null, member_ratio_pct: null, member_ratio_level: 'na' },
-    lump_sum_fen: 0,
-    effective_lump_sum_fen: 0,
-    switches: { inventorySwitchOn: false, amortizeSwitchOn: true },
+    lump_sum_fen: m.lumpSumFen,
+    effective_lump_sum_fen: m.effectiveLumpSumFen,
+    switches: { inventorySwitchOn: !!(st.switches && st.switches.inventorySwitchOn), amortizeSwitchOn: true },
     result: {
       income_total_fen: m.incomeTotalFen,
       expense_total_fen: m.expenseTotalFen,
@@ -231,6 +236,89 @@ function getLedger(payload) {
     truncated: false,
     client_request_id: (payload && payload.client_request_id) || '',
   };
+}
+
+function getAmortSchedule(payload) {
+  const st = store.getState();
+  const month = (payload && payload.month) || st.month || '2026-07';
+  const all = (st.assets || []).filter((x) => x && !x.is_deleted);
+  const amortSrc = all.filter((x) => x.mode !== 'lump' && x.start_month);
+  const assets = amortSrc.map((x) => {
+    const a = Object.assign({}, x, { total_value: x.value_fen });
+    const prog = seed.progressOf(a, month);
+    return {
+      asset_id: x.asset_id, name: x.name || '', value_fen: Number(x.value_fen) || 0,
+      start_month: x.start_month, total_months: Number(x.total_months) || 0,
+      terminate_month: x.terminate_month || '', group_id: x.group_id || '', batch_seq: x.batch_seq || 1,
+      asset_kind: x.asset_kind || '',
+      paid_months: prog.paid_months, total_periods: prog.total_periods, paid_fen: prog.paid_fen,
+      remaining_fen: prog.remaining_fen, terminated: prog.terminated, end_month: prog.end_month,
+    };
+  });
+  const lumps = all.filter((x) => x.mode === 'lump' && x.start_month === month).map((x) => ({
+    item_id: x.asset_id, name: x.name || '', amount_fen: Number(x.value_fen) || 0, month: x.start_month,
+  }));
+  const details = assets.map((a) => ({
+    asset_id: a.asset_id, name: a.name,
+    amount_fen: seed.amountForMonth(Object.assign({}, a, { total_value: a.value_fen }), month),
+  }));
+  const disposal = seed.disposalLossForMonth(all, month);
+  const total = details.reduce((s2, x) => s2 + (Number(x.amount_fen) || 0), 0) + disposal;
+  return {
+    shop_id: DEMO_SHOP_ID, month: month,
+    assets: assets,
+    lumps: lumps,
+    lump_total_fen: lumps.reduce((s2, x) => s2 + (Number(x.amount_fen) || 0), 0),
+    is_archive: !!st.isArchive,
+    amortize_switch_on: true, switch_source: 'live',
+    total_amount_fen: total,
+    disposal_loss_fen: disposal,
+    recomputed_total_fen: total,
+    caliber_drift_fen: 0,
+    details: details,
+    truncated: false,
+    client_request_id: (payload && payload.client_request_id) || '',
+  };
+}
+
+function saveAsset(payload) {
+  const a = (payload && payload.asset) || {};
+  const st0 = store.getState();
+  if (st0.isArchive) {
+    const e = { code: 'ARCHIVED_LOCKED', msg: '已归档的月份不能改摊销台账，请先取消归档' };
+    throw e;
+  }
+  if (a.delete) {
+    const id = a.asset_id;
+    store.patch((st) => { st.assets = (st.assets || []).filter((x) => x.asset_id !== id); });
+    return { shop_id: DEMO_SHOP_ID, asset_id: id, deleted: true, client_request_id: (payload && payload.client_request_id) || '' };
+  }
+  const valueFen = Math.max(0, Math.round(Number(a.value_fen) || 0));
+  let id = a.asset_id || '';
+  store.patch((st) => {
+    st.assets = st.assets || [];
+    if (id) {
+      const hit = st.assets.find((x) => x.asset_id === id);
+      if (!hit) invalid('资产不存在或已删除');
+      hit.name = String(a.name || hit.name || '').trim();
+      hit.value_fen = valueFen;
+      hit.start_month = a.start_month || hit.start_month;
+      hit.total_months = Math.max(1, Number(a.total_months) || hit.total_months || 1);
+      hit.mode = a.mode === 'lump' ? 'lump' : 'amort';
+      hit.asset_kind = a.asset_kind != null ? a.asset_kind : (hit.asset_kind || '');
+      hit.terminate_month = a.terminate_month != null ? a.terminate_month : (hit.terminate_month || '');
+      if (a.group_id) { hit.group_id = a.group_id; hit.batch_seq = a.batch_seq || 1; }
+    } else {
+      id = 'demo_asset_' + Date.now().toString(36) + (++seq);
+      st.assets.push({
+        asset_id: id, name: String(a.name || '').trim(), value_fen: valueFen,
+        start_month: a.start_month || '2026-07', total_months: Math.max(1, Number(a.total_months) || 1),
+        mode: a.mode === 'lump' ? 'lump' : 'amort', asset_kind: a.asset_kind || '',
+        terminate_month: a.terminate_month || '', group_id: a.group_id || '', batch_seq: a.batch_seq || 1,
+      });
+    }
+  });
+  return { shop_id: DEMO_SHOP_ID, asset_id: id, start_month: a.start_month || '', client_request_id: (payload && payload.client_request_id) || '' };
 }
 
 function getShopContext() {
@@ -906,8 +994,9 @@ const handlers = {
   },
   payQueryEntitlement: () => ({ is_active: true, expire_at: Date.now() + 365 * 86400000, days_left: 365, source: 'demo', plans: [] }),
   getLedger: (p) => getLedger(p),
-  getMonthList: (p) => ({ list: [{ month: (p && p.month) || '2026-07' }], truncated: false }),
-  getAmortSchedule: () => ({ lumps: [], assets: [], total_amount_fen: 0, amortize_switch_on: true, truncated: false }),
+  getMonthList: () => ({ list: store.getState().monthCleared ? [] : [{ month: store.getState().month || '2026-07' }], truncated: false }),
+  getAmortSchedule: (p) => getAmortSchedule(p),
+  saveAsset: (p) => saveAsset(p),
   saveShopSetting: (p) => {
     store.patch((s) => {
       if (p && p.diag_facts && typeof p.diag_facts === 'object' && !Array.isArray(p.diag_facts)) {
@@ -933,14 +1022,53 @@ const handlers = {
     return { ok: true, shop_id: DEMO_SHOP_ID };
   },
   saveLedger: (p) => {
+    const st0 = store.getState();
+    if (st0.isArchive && !(p && p.archive_override)) {
+      const e = { code: 'ARCHIVED_LOCKED', msg: '已归档的月份不能修改，请先取消归档' };
+      throw e;
+    }
     store.patch((st) => {
       applyItems(st, p && p.income_items, INC_MAP, false);
       applyItems(st, p && p.expense_items, EXP_MAP, true);
       if (p && typeof p.direct_consume_fen === 'number') {
         st.directConsumeFen = Math.max(0, Math.round(p.direct_consume_fen));
       }
+      if (p && p.inventory && typeof p.inventory === 'object') {
+        const inv = st.inventory || {};
+        if (typeof p.inventory.opening_fen === 'number') inv.openingFen = Math.max(0, Math.round(p.inventory.opening_fen));
+        if (typeof p.inventory.purchase_fen === 'number') inv.purchaseFen = Math.max(0, Math.round(p.inventory.purchase_fen));
+        if (typeof p.inventory.closing_fen === 'number') inv.closingFen = Math.max(0, Math.round(p.inventory.closing_fen));
+        st.inventory = inv;
+      }
+      if (p && typeof p.stock_take_done === 'boolean') st.stockTakeDone = p.stock_take_done;
+      st.monthCleared = false;
     });
     return { account_id: 'demo_acc_' + ((p && p.month) || '2026-07'), month: (p && p.month) || '2026-07', saved: true };
+  },
+  archiveMonth: (p) => {
+    const month = (p && p.month) || '2026-07';
+    const val = !!(p && p.archive);
+    store.patch((s) => {
+      s.isArchive = val;
+      s.archivedAt = val ? Date.now() : 0;
+    });
+    return { shop_id: DEMO_SHOP_ID, month: month, is_archive: val, archived: val, need_resave: false, client_request_id: (p && p.client_request_id) || '' };
+  },
+  clearMonth: (p) => {
+    const st0 = store.getState();
+    if (st0.isArchive) {
+      const e = { code: 'ARCHIVED_LOCKED', msg: '已归档的月份不能清空，请先取消归档' };
+      throw e;
+    }
+    store.patch((s) => {
+      for (const it of (s.incomeItems || [])) it.amountFen = 0;
+      for (const it of (s.expenseItems || [])) it.amountFen = 0;
+      s.directConsumeFen = 0;
+      s.inventory = { openingFen: 0, purchaseFen: 0, closingFen: 0 };
+      s.stockTakeDone = false;
+      s.monthCleared = true;
+    });
+    return { shop_id: DEMO_SHOP_ID, month: (p && p.month) || '2026-07', cleared: true, client_request_id: (p && p.client_request_id) || '' };
   },
   checkQuota: () => {
     const n = (store.getState().cards || []).length + (store.getState().combos || []).length;
