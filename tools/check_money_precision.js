@@ -88,6 +88,10 @@ const REGISTRY = {
     'PAREN|) * 100|#1': ['ratio', '生产 calcMonthlyProfit 镜像：毛利率（分÷分）→ 百分数'],
     'PAREN|) * 100|#2': ['ratio', '生产 calcMonthlyProfit 镜像：rounded2 百分数保留 2 位小数'],
   },
+  'utils/demo/combo_derive.js': {
+    'PAREN|) * 100|#1': ['scaled_int', '生产 comboDerive 镜像：fenToWan() 整数分 ×100 → 万分之元，精确'],
+    'PAREN|) * 100|#2': ['ratio', '生产 comboDerive 镜像：otherSharePct 保留 2 位小数'],
+  },
   'utils/demo/engine_sandbox.js': {
     'IDENT|n * 100|#1': ['ratio', '生产 calcSandbox 镜像：round2 反推派生量保留 2 位小数'],
   },

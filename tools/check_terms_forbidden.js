@@ -68,6 +68,9 @@ const EXEMPT = [
   { path: 'TERMS.card.showcaseCta.btns[0].desc', word: '盈利',
     by: '李老师（2026-12-17 定稿详情页）', date: '2026-12-17',
     reason: 'R927d：末屏入口指向「月度盈利核算」模块，须用老板在首页看到的名字（同 R545）。' },
+  { path: 'TERMS.card.demoPage.home.modMonthT', word: '盈利',
+    by: '李老师（2026-12-26 授权 WorkBuddy 定示范店文案）', date: '2026-12-26',
+    reason: 'R971：示范店首页三张模块卡照搬真实首页，模块正名「月度盈利核算」引用（同 R545，不扩词义）。' },
 ];
 
 // ===== 待裁决：真实冲突，我方无权自决 —— 打印 ⚠️ 不判红，等李老师拍板 =====

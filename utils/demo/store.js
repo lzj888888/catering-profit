@@ -108,6 +108,15 @@ function setCardField(cardCode, field, fen) {
   return true;
 }
 
+function setComboPrice(cardCode, fen) {
+  const n = Number(fen);
+  if (!Number.isFinite(n) || n <= 0) return false;
+  const combo = (getState().combos || []).find((x) => x.card_code === cardCode);
+  if (!combo) return false;
+  patch(() => { combo.price_fen = Math.round(n); });
+  return true;
+}
+
 // 边界自检（供页面与门禁调用）
 function checkBoundary() {
   const st = getState();
@@ -127,6 +136,6 @@ function markEntered() {
 
 module.exports = {
   getState, reset, patch, restoreField,
-  setItemAmount, setMaterialPrice, setCardLine, setCardField,
+  setItemAmount, setMaterialPrice, setCardLine, setCardField, setComboPrice,
   checkBoundary, markEntered,
 };

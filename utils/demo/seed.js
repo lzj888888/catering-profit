@@ -14,6 +14,7 @@
 const engineMonthly = require('./engine_monthly');
 const engineBom = require('./engine_bom');
 const engineSandbox = require('./engine_sandbox');
+const comboDerive = require('./combo_derive');
 
 const SEED_VERSION = 'demo_20261225_r969_v1';
 const RULES_VERSION = 'cash_v2';
@@ -104,6 +105,19 @@ const CARDS = [
   },
 ];
 
+// 套餐样例（M3.16 引用型成本卡：套餐行喂给同一个 calcCostCard）
+const COMBOS = [
+  {
+    card_code: 'demo_combo_a',
+    name: '双拼套餐（宫保鸡丁+凉拌花生米）',
+    price_fen: 2400,
+    subs: [
+      { card_code: 'demo_gongbao', quantity: 1 },
+      { card_code: 'demo_peanut', quantity: 1 },
+    ],
+  },
+];
+
 const TARGET_PROFIT_FEN = 1500000; // 目标月利润 15,000 元
 const VAR_RATE_PCT = 45;            // 综合变动率 45%（食材 35% + 营销 10%）
 const RENT_KEY = 'expense_store_rent';
@@ -124,6 +138,7 @@ function createInitialState() {
     directConsumeFen: DIRECT_CONSUME_FEN,
     materials: clone(MATERIALS),
     cards: clone(CARDS),
+    combos: clone(COMBOS),
     targetProfitFen: TARGET_PROFIT_FEN,
   };
 }
@@ -177,14 +192,32 @@ function buildSandboxInput(state) {
   };
 }
 
+function calcCombos(state, cards) {
+  return (state.combos || []).map((cb) => {
+    const subs = (cb.subs || []).map((sub) => {
+      const c = (state.cards || []).find((x) => x.card_code === sub.card_code) || {};
+      const cr = (cards || []).find((x) => x.card_code === sub.card_code) || {};
+      return {
+        card_code: sub.card_code, name: c.name || '', quantity: Number(sub.quantity) || 0,
+        unit_cost_fen: Number(cr.unit_cost_fen) || 0, price_fen: Number(c.price_fen) || 0, version: 1,
+      };
+    });
+    const lines = comboDerive.buildComboLines(subs);
+    const r = engineBom.calcCostCard({ mode: 'A', lossPct: 0, auxFen: 0, priceFen: cb.price_fen, lines });
+    const insight = comboDerive.comboInsight(subs, cb.price_fen, r.unit_cost_fen);
+    return { card_code: cb.card_code, name: cb.name, price_fen: cb.price_fen, subs, insight, ...r };
+  });
+}
+
 function calcAll(state) {
   const monthly = engineMonthly.calcMonthlyProfit(buildMonthlyInput(state));
   const cards = (state.cards || []).map((c) => {
     const r = engineBom.calcCostCard(buildCardInput(state, c));
-    return { card_code: c.card_code, name: c.name, ...r };
+    return { card_code: c.card_code, name: c.name, price_fen: c.price_fen, ...r };
   });
+  const combos = calcCombos(state, cards);
   const sandbox = engineSandbox.calcSandbox(buildSandboxInput(state));
-  return { monthly, cards, sandbox };
+  return { monthly, cards, combos, sandbox };
 }
 
 // 唯一快照锚点：与 R969 终裁 §2 逐项对齐，供门禁锁定，防引擎/样例漂移
@@ -203,6 +236,10 @@ const ANCHORS = {
   sandbox_break_even_fen: 4734545,
   sandbox_target_fen: 7461818,
   rentBumpProfitFen: 716000,
+  combo_unit_cost_fen: 1377,
+  combo_gross_fen: 1023,
+  combo_margin_pct: 42.63,
+  combo_customer_save_fen: 1600,
   sandboxTargetDailyFen: 248727,
 };
 
@@ -224,6 +261,10 @@ function verifyAnchors() {
     sandbox_break_even_fen: r.sandbox.break_even_monthly_fen,
     sandbox_target_fen: r.sandbox.target_monthly_fen,
     sandboxTargetDailyFen: r.sandbox.target_daily_fen,
+    combo_unit_cost_fen: r.combos[0].unit_cost_fen,
+    combo_gross_fen: r.combos[0].gross_profit_fen,
+    combo_margin_pct: r.combos[0].gross_margin_pct,
+    combo_customer_save_fen: r.combos[0].insight.customerSaveFen,
   };
   const st2 = createInitialState();
   st2.expenseItems.find((x) => x.item_key === RENT_KEY).amountFen += 200000;
@@ -238,7 +279,7 @@ function verifyAnchors() {
 module.exports = {
   verifyAnchors,
   SEED_VERSION, RULES_VERSION, RENT_KEY, VAR_RATE_PCT, ANCHORS,
-  INCOME_ITEMS, EXPENSE_ITEMS, MATERIALS, CARDS,
+  INCOME_ITEMS, EXPENSE_ITEMS, MATERIALS, CARDS, COMBOS,
   createInitialState, buildMonthlyInput, buildCardInput, buildSandboxInput,
   netUnitCostWan, calcAll, engineMonthly, engineBom, engineSandbox,
 };

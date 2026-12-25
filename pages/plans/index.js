@@ -52,6 +52,7 @@ Page({
       tagSingle: P.tagSingle,
       validNote: P.validNote,
       trialNote: P.trialNote,
+      demoLink: P.demoLink,
     },
   },
 
@@ -176,4 +177,6 @@ Page({
   },
 
   goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
+  // R971：未付款老板先逛示范店，再决定开不开
+  goDemo() { wx.navigateTo({ url: '/pages/demo/index' }); },
 });

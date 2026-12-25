@@ -57,6 +57,7 @@
       <view class="plan-foot-line">{{t.noAutoRenew}}</view>
       <view class="plan-foot-line">{{t.refundShort}}</view>
       <view class="plan-foot-link" bindtap="goPricing">收费说明 ›</view>
+      <view class="plan-foot-demo" bindtap="goDemo" hover-class="none">{{t.demoLink}}</view>
     </view>
   </block>
 </view>
