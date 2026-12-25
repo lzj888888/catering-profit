@@ -36,6 +36,7 @@ Page({
       heroRefLabel: TERMS.ui.heroRefLabel,
       heroNoData: TERMS.ui.heroNoData,
       heroNoDataHint: TERMS.ui.heroNoDataHint,
+      heroDemo: TERMS.ui.heroDemo,
       // R820：取数失败第四态（逐键登记，否则 page-terms 判 WXML 取到空串）
       heroLoadError: TERMS.ui.heroLoadError,
       heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
@@ -212,6 +213,8 @@ Page({
   //   弹窗 = 关掉就找不回、也不能返回（李老师：「点进去分别是各是各，然后能带返回」）。
   goShowcase() { wx.navigateTo({ url: '/pages/showcase/index' }); },
   goHelp() { wx.navigateTo({ url: '/pages/help/index' }); },
+  // A 方案：空态「先看示范店怎么填」→ 静态只读样例页（零云函数）
+  goDemo() { wx.navigateTo({ url: '/pages/demo/index' }); },
 
 
   // R193：全局开了 enablePullDownRefresh，但本页**没实现** ⇒ 下拉转圈、松手没反应（假刷新）。

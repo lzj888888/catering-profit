@@ -1,0 +1,53 @@
+<!-- pages/demo/index.wxml —— 示范店（只读静态样例，A 方案）
+     让老板在填自己店之前，先看见「怎么填 → 出什么报表」。
+     🔴 全页零云函数、零请求、零写库、零计算；所有数字取自验收单一真相源
+        specs/dev-specs/prototype/seed_data.js（S1/S3/S4），只演示填法，不算进任何真实店铺。 -->
+<view class="dm-page">
+  <view class="dm-hero">
+    <view class="dm-badge">{{t.badge}}</view>
+    <view class="dm-title">{{t.headTitle}}</view>
+    <view class="dm-lead">{{t.headLead}}</view>
+  </view>
+
+  <!-- 三段「怎么填 → 出什么」对照 -->
+  <view class="dm-sec" wx:for="{{sections}}" wx:key="no">
+    <view class="dm-sec-head">
+      <text class="dm-sec-no">{{item.no}}</text>
+      <view class="dm-sec-bd">
+        <view class="dm-sec-t">{{item.title}}</view>
+        <view class="dm-sec-sub">{{item.sub}}</view>
+      </view>
+    </view>
+
+    <view class="dm-panel">
+      <view class="dm-panel-t">{{item.fillTitle}}</view>
+      <view class="dm-line" wx:for="{{item.fills}}" wx:for-item="f" wx:key="k">
+        <view class="dm-line-k">{{f.k}}</view>
+        <view class="dm-line-v">{{f.v}}</view>
+        <view class="dm-line-d" wx:if="{{f.d}}">{{f.d}}</view>
+      </view>
+    </view>
+
+    <view class="dm-panel out">
+      <view class="dm-panel-t">{{item.outTitle}}</view>
+      <view class="dm-line" wx:for="{{item.outs}}" wx:for-item="o" wx:key="k">
+        <view class="dm-line-k">{{o.k}}</view>
+        <view class="dm-line-v strong">{{o.v}}</view>
+      </view>
+      <view class="dm-hint">{{item.outHint}}</view>
+      <view class="dm-entry">{{item.entry}}</view>
+    </view>
+  </view>
+
+  <!-- 能出的报表清单 -->
+  <view class="dm-reports">
+    <view class="dm-rep-t">{{t.reportsTitle}}</view>
+    <view class="dm-rep" wx:for="{{reports}}" wx:key="k">
+      <view class="dm-rep-k">{{item.k}}</view>
+      <view class="dm-rep-v">{{item.v}}</view>
+    </view>
+  </view>
+
+  <view class="dm-foot">{{t.foot}}</view>
+  <button class="dm-cta" bindtap="onStart" hover-class="none">{{t.cta}}</button>
+</view>

@@ -1,0 +1,137 @@
+/* pages/demo/index.wxss —— 示范店（与 showcase / help 同一套皮肤）
+ * 深蓝头 + 米底 + 白卡 + 描金编号；字号一律 ≥28rpx（AD-G1），
+ * 底部主按钮 min-height ≥88rpx（AD-G2）。 */
+.dm-page {
+  min-height: 100vh;
+  background: #F6F3EC;
+  padding-bottom: calc(56rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+/* ---------- 头 ---------- */
+.dm-hero { background: #1E3A5F; padding: 40rpx 36rpx 44rpx; }
+.dm-badge {
+  display: inline-block;
+  padding: 8rpx 20rpx;
+  border: 1rpx solid #D9C7A3;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  color: #F0E3C6;
+}
+.dm-title {
+  margin-top: 22rpx;
+  font-size: 46rpx;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+.dm-lead {
+  margin-top: 14rpx;
+  font-size: 28rpx;
+  line-height: 1.7;
+  color: #D5E2EF;
+}
+
+/* ---------- 填什么 → 出什么 ---------- */
+.dm-sec { margin: 28rpx 28rpx 0; }
+.dm-sec-head {
+  display: flex;
+  align-items: flex-start;
+  padding: 0 8rpx 18rpx;
+}
+.dm-sec-no {
+  flex: 0 0 auto;
+  width: 66rpx;
+  font-size: 40rpx;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #C6A976;
+}
+.dm-sec-bd { flex: 1; min-width: 0; }
+.dm-sec-t { font-size: 34rpx; font-weight: 600; color: #1E3A5F; line-height: 1.35; }
+.dm-sec-sub {
+  margin-top: 6rpx;
+  font-size: 28rpx;
+  color: #6B6157;
+  line-height: 1.5;
+}
+
+.dm-panel {
+  background: #FFFDF8;
+  border: 1rpx solid #E8E2D8;
+  border-radius: 18rpx;
+  padding: 24rpx 26rpx 20rpx;
+}
+.dm-panel.out {
+  margin-top: 14rpx;
+  border-color: #D9C7A3;
+  background: #FFFBF2;
+}
+.dm-panel-t {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1E3A5F;
+  padding-bottom: 12rpx;
+  border-bottom: 1rpx solid #EDE7DC;
+}
+.dm-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 12rpx 0 0;
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+.dm-line-k { color: #4A433B; flex: 1; min-width: 180rpx; }
+.dm-line-v { color: #1E3A5F; font-weight: 600; text-align: right; }
+.dm-line-v.strong { font-size: 32rpx; }
+.dm-line-d {
+  flex: 0 0 100%;
+  font-size: 28rpx;
+  color: #8A7F73;
+  line-height: 1.5;
+}
+.dm-hint {
+  margin-top: 16rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx dashed #E2D7C2;
+  font-size: 28rpx;
+  line-height: 1.65;
+  color: #4A433B;
+}
+.dm-entry {
+  margin-top: 10rpx;
+  font-size: 28rpx;
+  line-height: 1.5;
+  color: #8A7F73;
+}
+
+/* ---------- 报表清单 ---------- */
+.dm-reports {
+  margin: 40rpx 28rpx 0;
+  padding: 26rpx;
+  background: #FFFDF8;
+  border: 1rpx solid #E8E2D8;
+  border-radius: 18rpx;
+}
+.dm-rep-t { font-size: 34rpx; font-weight: 600; color: #1E3A5F; margin-bottom: 8rpx; }
+.dm-rep { padding: 16rpx 0 0; font-size: 28rpx; line-height: 1.6; }
+.dm-rep-k { font-weight: 600; color: #1E3A5F; }
+.dm-rep-v { color: #4A433B; }
+
+.dm-foot {
+  margin: 28rpx 36rpx 0;
+  font-size: 28rpx;
+  line-height: 1.65;
+  color: #8A7F73;
+}
+.dm-cta {
+  margin: 28rpx 28rpx 0;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  background: #1E3A5F;
+  color: #FFFFFF;
+  font-size: 32rpx;
+  font-weight: 600;
+  border-radius: 18rpx;
+}

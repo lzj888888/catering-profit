@@ -65,6 +65,8 @@
       </view>
       <text class="sc-cta-go">›</text>
     </view>
+    <!-- A 方案：示范店入口（独立静态只读页，不改 cta.btns 三条路） -->
+    <view class="sc-demo" bindtap="onDemo" hover-class="none">{{cta.demoLink}} ›</view>
     <view class="sc-cta-foot">{{cta.foot}}</view>
   </view>
 </view>

@@ -16,6 +16,11 @@ Page({
     cta: TERMS.card.showcaseCta,
   },
 
+  // A 方案：示范店（静态只读样例，先看怎么填再动手）
+  onDemo() {
+    wx.navigateTo({ url: '/pages/demo/index' });
+  },
+
   // 末屏三个入口：按「最想弄清哪件事」分，各对应一个模块。
   // ⚠️ tabBar 页必须 switchTab（navigateTo 到 tabBar 页会静默失败、点了没反应）。
   onGo(e) {

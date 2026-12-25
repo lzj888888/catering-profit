@@ -97,6 +97,15 @@
 .hero-num { font-size: 48rpx; font-weight: 800; color: #fff; letter-spacing: 0.4rpx; }
 /* R683：`.hero-unit`（金额后的「元」字）已删 —— 与 `¥` 前缀重复，见 index.wxml 注释。 */
 .hero-hint { font-size: 28rpx; color: #a9c1da; line-height: 1.5; }
+/* A 方案：空态次级入口（示范店），触控区 ≥88rpx，不用颜色抢主 CTA */
+.hero-demo {
+  margin-top: 12rpx;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  font-size: 28rpx;
+  color: #f0e3c6;
+  border-bottom: 1rpx solid rgba(240, 227, 198, 0.45);
+}
 /* 出口按钮：有数据 = 「查看明细」描边款；空态 = 「录入本月经营数据」实心款占住 C 位 */
 .hero-cta {
   flex: 0 0 auto;
