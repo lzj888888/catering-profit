@@ -112,10 +112,12 @@ const db = mkDb(SHOP);
   const inv = read('cloudfunctions/memberInvite/index.js');
   const acc = read('cloudfunctions/memberAccept/index.js');
   const man = read('cloudfunctions/memberManage/index.js');
-  check('D-① memberInvite owner-only（不传 action）+ 6 位码 + 15 分钟有效 + 频率保护',
-    /assertShopAccess\(db, shopId, userId\)/.test(inv) && /15 \* 60 \* 1000/.test(inv) && /RATE_MAX/.test(inv));
+  check('D-① memberInvite owner-only（不传 action）+ 6 位码 + 24 小时有效 + 频率保护',
+    /assertShopAccess\(db, shopId, userId\)/.test(inv) && /24 \* 60 \* 60 \* 1000/.test(inv) && /RATE_MAX/.test(inv));
   check('D-①b 限流只统计未过期邀请码（过期废码自动释放额度，不锁 1 小时）',
     /invite_expire_at\) \|\| 0\) > now/.test(inv) && !/RATE_WINDOW_MS/.test(inv));
+  check('D-①c 老板端「复制邀请码」一键复制 6 位数字发微信',
+    /setClipboardData\(\{\s*data: code/.test(mineSrc) && /confirmText: TERMS\.memberRole\.copyBtn/.test(mineSrc));
   check('D-② memberAccept 只认云端 OPENID 且接受后清码',
     /resolveAuth\(ctx, db\)/.test(acc) && /invite_code: ''/.test(acc));
   check('D-③ memberManage 只软状态切换（paused/resume/revoke）',

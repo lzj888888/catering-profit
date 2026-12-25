@@ -9,7 +9,7 @@ const common = require('./common');
 const { resolveAuth, assertShopAccess, findShop, ERROR_CODES, ok, fail } = common;
 const { nowUtc } = common.utilTime;
 
-const CODE_TTL_MS = 15 * 60 * 1000;   // 15 分钟有效
+const CODE_TTL_MS = 24 * 60 * 60 * 1000; // 24 小时有效（2026-12-25 李老师定：老板有空时生成一次，员工下班前输都行，不用卡时间反复生成）
 // 🔴 R912 真机优化（2026-12-25）：原口径「1 小时内所有 invited 记录 ≥5 即拒」会让连点几次生成的
 //   已过期废码白占额度整整 1 小时（李老师实测被锁，需清库才恢复）。改为**只统计未过期的有效邀请码**：
 //   同时最多 5 个有效码，过期自动释放额度，防刷强度不变、误伤归零。

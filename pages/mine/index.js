@@ -100,7 +100,7 @@ Page({
     } catch (e) { /* 静默：老版本云函数未部署时不影响「我的」页其它入口 */ }
   },
 
-  // R912：生成 6 位一次性邀请码（15 分钟有效）
+  // R912：生成 6 位一次性邀请码（24 小时有效，一键复制发微信给员工）
   onInvite() {
     api.call('memberInvite', {}).then((d) => {
       const code = String((d && d.invite_code) || '');
@@ -108,7 +108,17 @@ Page({
       wx.showModal({
         title: TERMS.memberRole.title,
         content: String(TERMS.memberRole.inviteCode || '').replace('{code}', code),
-        showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f',
+        confirmText: TERMS.memberRole.copyBtn,
+        cancelText: TERMS.buttons.cancel,
+        confirmColor: '#1e3a5f',
+        success: (r) => {
+          if (!r.confirm || !code) return;
+          // 只复制 6 位数字，老板直接粘到微信发给员工
+          wx.setClipboardData({
+            data: code,
+            success: () => wx.showToast({ title: TERMS.memberRole.copied, icon: 'none' }),
+          });
+        },
       });
       this.loadMembers();
     }).catch((err) => api.toastError(err));
