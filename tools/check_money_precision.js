@@ -95,6 +95,7 @@ const REGISTRY = {
   'utils/demo/api.js': {
     'IDENT|n * 100|#1': ['money', 'fenOfYuan：元→整数分（toFixed(10) 消浮点噪声，同 yuanToFen 口径）'],
     'PAREN|) * 100|#1': ['scaled_int', 'comboOut：子卡单份成本（分）×100 → 万分之一元整数快照（calcBom net_unit_cost 同尺度）'],
+    'PAREN|) * 100|#2': ['ratio', 'getLedger 行业对照：营销费占营收比 分÷分 → 百分数（与云端 getLedger 同口径）'],
   },
   // R885 粘贴导入：元 → 整数分（入库单位），与云端 yuanToFen 同口径；Math.round 十进制安全。
   'utils/pasteParser.js': {

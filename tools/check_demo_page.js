@@ -327,6 +327,98 @@ await (async () => {
   judge('E7-⑤', cloudCalls === baseCloud, '诊断链（引擎+页面）云调用新增 = 0');
 })();
 
+
+// ===== E8 其余计算类真页面（行业对照/团购/外卖/促销/矩阵/设置/影响面/订单/切店）=====
+await (async () => {
+  const demo = require('../utils/demo/enter.js');
+  const demoApi = require('../utils/demo/api.js');
+  const baseCloud = cloudCalls;
+  const toastBase = toasts.length;
+  demo.enterDemo();
+
+  // ① 月度结果页行业对照（真页面）：5 项指标 + 三项成本率 + 固定三费 + 房租≈天数
+  const res2 = mkPage('subpkg/biz/month/result.js');
+  res2.onLoad({ month: '2026-07' });
+  res2.onShow();
+  await new Promise((r) => nativeST(r, 800));
+  judge('E8-①', (res2.data.inds || []).length === 5 && !!(res2.data.threeView && res2.data.threeView.show)
+    && !!res2.data.rentDaysText && !!res2.data.scope,
+    '真实月度结果页（demo）行业对照：5 项指标 + 三项成本率 + 房租≈' + (res2.data.rentDaysText || '').replace(/[^0-9.]/g, '') + ' 天');
+
+  // ② 团购渠道页（真页面，纯试算）
+  const gp = mkPage('subpkg/biz/groupon/index.js');
+  gp.onLoad();
+  await new Promise((r) => nativeST(r, 500));
+  judge('E8-②', gp.data.loading === false && gp.data.loadError === false && (gp.data.dishes || []).length === 4,
+    '真实团购渠道页（demo）：候选 4 张卡（3 单品 + 1 套餐），可试算到手');
+
+  // ③ 外卖渠道页（真页面，参数读 getShopContext、保存走 saveShopSetting）
+  const tw2 = mkPage('subpkg/biz/takeaway/index.js');
+  tw2.onLoad();
+  await new Promise((r) => nativeST(r, 600));
+  await demoApi.call('saveShopSetting', { takeaway_params: JSON.stringify({ platform_rate: 0.2 }) });
+  const ctxTw = await demoApi.call('getShopContext', {});
+  judge('E8-③', tw2.data.loading === false && !!tw2.data.params
+    && ctxTw.takeaway_params.indexOf('platform_rate') >= 0,
+    '真实外卖渠道页（demo）：参数真实回填，saveShopSetting 落会话态并可读回');
+
+  // ④ 促销 / 涨价压测页（真页面，纯前端本地计算）
+  const pr2 = mkPage('subpkg/tools/promo/index.js');
+  pr2.onLoad();
+  const st2 = mkPage('subpkg/tools/promo/stress.js');
+  st2.onLoad({});
+  await new Promise((r) => nativeST(r, 250));
+  judge('E8-④', typeof pr2.data.marginPct !== 'undefined' && toasts.length === toastBase,
+    '真实促销页 / 涨价压测页（demo）：正常打开、无报错提示');
+
+  // ⑤ 场景矩阵页（真页面，matrix 分支真算）
+  const mx = mkPage('subpkg/tools/sandbox/matrix.js');
+  mx.onLoad({ mode: 'forward' });
+  await new Promise((r) => nativeST(r, 500));
+  judge('E8-⑤', mx.data.mode === 'forward' && mx.data.loading !== true && toasts.length === toastBase,
+    '真实场景矩阵页（demo）：forward 模式打开无报错');
+
+  // ⑥ 店铺设置页（真页面）：改名保存 → getShopContext / getShopList 读回
+  const se2 = mkPage('subpkg/tools/shop/setting.js');
+  se2.onShow();
+  await new Promise((r) => nativeST(r, 300));
+  se2.setData({ shopName: '川湘小馆·观音桥店' });
+  await se2.onSave();
+  await new Promise((r) => nativeST(r, 150));
+  const ctxSe = await demoApi.call('getShopContext', {});
+  const listSe = await demoApi.call('getShopList', {});
+  judge('E8-⑥', se2.data.loading === false && ctxSe.shop_name === '川湘小馆·观音桥店'
+    && listSe.list[0].name === '川湘小馆·观音桥店' && toasts.slice(toastBase).indexOf('已保存') >= 0,
+    '真实店铺设置页（demo）：改名保存 → 上下文/店铺列表同步读回');
+
+  // ⑦ 原料变动影响面（真页面；先把鸡胸肉改 20）
+  await demoApi.call('saveMaterial', { material: { id: 'chicken', name: '鸡胸肉', brand_spec: '', purchase_unit: '斤', base_unit: '克', entry_qty: 0, entry_unit: '', purchase_price_fen: 2000, convert_factor: 500, yield_rate: 90, category: 'meat', aliases: '[]', remark: '', std_key: '' } });
+  const im2 = mkPage('subpkg/tools/metrics/impact.js');
+  im2.onLoad({ material_id: 'chicken' });
+  await new Promise((r) => nativeST(r, 600));
+  const aff = im2.data.affected || [];
+  const affG = aff.find((a) => a.name === '宫保鸡丁') || {};
+  judge('E8-⑦', im2.data.loading === false && aff.length === 2
+    && affG.old_cost === '9.75' && affG.new_cost === '12.08' && affG.old_margin === '65.2' && affG.new_margin === '56.9',
+    '真实原料影响面页（demo）：鸡胸肉 15→20 ⇒ 宫保 9.75→12.08、毛利 65.2%→56.9%（另 1 道菜）');
+
+  // ⑧ 订单页（空列表不算错）+ 切店页（只有 1 家虚拟店）
+  const od2 = mkPage('subpkg/tools/pay/orders.js');
+  od2.onShow();
+  const sw2 = mkPage('subpkg/tools/shop/switch.js');
+  sw2.onShow();
+  await new Promise((r) => nativeST(r, 600));
+  judge('E8-⑧', od2.data.loading === false && od2.data.loadError === false && (od2.data.orders || []).length === 0
+    && sw2.data.loading === false && (sw2.data.list || []).length === 1 && sw2.data.list[0].name === '川湘小馆·观音桥店',
+    '真实订单页（demo）空列表无报错；真实切店页（demo）显示唯一虚拟店（随改名同步）');
+
+  // ⑨ 本批页面新增云调用 = 0
+  judge('E8-⑨', cloudCalls === baseCloud,
+    '行业对照/团购/外卖/促销/矩阵/设置/影响面/订单/切店 全链新增云调用 = 0');
+
+  demo.exitDemo();
+})();
+
 // ===== DV 真变异回灌三条 =====
 function mutationRed(label, src, from, to, criterion) {
   const mutated = src.split(from).join(to);

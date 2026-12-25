@@ -147,11 +147,47 @@ function getLedger(payload) {
   const st = store.getState();
   const m = seed.engineMonthly.calcMonthlyProfit(seed.buildMonthlyInput(st));
   const month = (payload && payload.month) || '2026-07';
+  const bizType = st.bizType || 'dining';
+  const cityTier = st.cityTier || 'tier23';
+  const expSnake = itemsOf(st, EXP_MAP);
+  const expCamel = expSnake.map((g) => ({
+    category: g.category, name: g.name, amountFen: 0,
+    subItems: g.sub_items.map((si) => ({ subItem: si.sub_item, amountFen: si.amount_fen })),
+  }));
+  const byInd = indicatorRef.sumByTag(expCamel);
+  const incomeTotal = m.incomeTotalFen;
+  const indicators = indicatorRef.m1IndicatorsOf(indicatorRef.evaluateIndicators({
+    bizKey: bizType,
+    cityKey: cityTier,
+    revenueFen: incomeTotal,
+    fixedFen: indicatorRef.toFixedFen(byInd),
+    grossMarginPct: incomeTotal > 0 ? m.grossMarginRatePct : null,
+    platformPct: (byInd.mkt != null && incomeTotal > 0) ? (byInd.mkt / incomeTotal) * 100 : null,
+  }));
+  const indByKey = {};
+  indicators.forEach((r) => { indByKey[r.key] = r; });
+  const pctOfInd = (k) => (indByKey[k] ? indByKey[k].pct : null);
+  const threeCost = indicatorRef.threeCostOf(bizType, {
+    grossMarginPct: pctOfInd('grossMargin'), rentPct: pctOfInd('rent'), laborPct: pctOfInd('labor'),
+  });
+  const fixedFees = indicatorRef.fixedFeesOf({
+    rentPct: pctOfInd('rent'), laborPct: pctOfInd('labor'), energyPct: pctOfInd('energy'),
+  });
+  const rentPct = pctOfInd('rent');
+  const rentDaysEquiv = (rentPct != null) ? Math.round(rentPct * 30 / 100 * 10 + 1e-9) / 10 : null;
+  const indicatorsOut = indicators.map((r) => (r && r.key === 'grossMargin')
+    ? Object.assign({}, r, { level: 'neutral', redline: null, redlineHit: false })
+    : r);
+  const fx = indicatorRef.toFixedFen(byInd);
   return {
     shop_id: DEMO_SHOP_ID,
     month: month,
     changes: [],
-    fixed_items_fen: fixedItemsOf(st),
+    fixed_items_fen: {
+      rent: fx.rent != null ? fx.rent : null,
+      labor: fx.labor != null ? fx.labor : null,
+      utility: fx.utility != null ? fx.utility : null,
+    },
     account_id: 'demo_acc_' + month,
     is_archive: false,
     archived_at: 0,
@@ -187,11 +223,11 @@ function getLedger(payload) {
       profit_caliber_version: 1,
     },
     feature_unlocked: { real_profit: true, break_even: true, industry: true },
-    indicators: [],
-    three_cost: null,
-    fixed_fees: null,
-    rent_days_equiv: null,
-    indicator_scope: { biz_type: 'chinese', city_tier: 2, is_default_scope: false },
+    indicators: indicatorsOut,
+    three_cost: threeCost,
+    fixed_fees: fixedFees,
+    rent_days_equiv: rentDaysEquiv,
+    indicator_scope: { biz_type: bizType, city_tier: cityTier, is_default_scope: false },
     truncated: false,
     client_request_id: (payload && payload.client_request_id) || '',
   };
@@ -202,11 +238,13 @@ function getShopContext() {
   return {
     user_id: 'demo_user',
     shop_id: DEMO_SHOP_ID,
-    shop_name: DEMO_SHOP_NAME,
-    shop_remark: '',
+    shop_name: st.shopName || DEMO_SHOP_NAME,
+    shop_remark: st.shopRemark || '',
     no_shop: false,
-    switches: { inventorySwitchOn: false, amortizeSwitchOn: true },
-    takeaway_params: '',
+    switches: st.switches || { inventorySwitchOn: false, amortizeSwitchOn: true },
+    takeaway_params: st.takeawayParams || '',
+    biz_type: st.bizType || 'dining',
+    city_tier: st.cityTier || 'tier23',
     menu_dish_count: (st.cards || []).length + (st.combos || []).length,
     pinned_cards: Array.isArray(st.pinnedCards) ? st.pinnedCards : (st.cards || []).map((c) => c.card_code),
     pinned_materials: Array.isArray(st.pinnedMaterials) ? st.pinnedMaterials : [],
@@ -632,6 +670,35 @@ function calcBom(payload) {
 }
 
 function syncCostCard(payload) {
+  // R973：原料变动影响面（dry_run 只读预览，不写库不改卡）
+  if (payload && payload.dry_run) {
+    const st0 = store.getState();
+    const mid = payload.material_id;
+    const mat = (st0.materials || []).find((m) => m.key === mid);
+    const computed0 = seed.calcAll(st0);
+    const affected = [];
+    for (const card of (st0.cards || [])) {
+      if (!(card.lines || []).some((l) => l.material === mid)) continue;
+      const oldC = computed0.cards.find((x) => x.card_code === card.card_code) || {};
+      const liveC = liveCardCalc(st0, card);
+      const oldM = Number(card.price_fen) > 0 ? Number(oldC.gross_margin_pct) : null;
+      const newM = Number(card.price_fen) > 0 ? Number(liveC.gross_margin_pct) : null;
+      affected.push({
+        card_code: card.card_code, name: card.name || '', price_fen: Number(card.price_fen) || 0,
+        old_total_cost_fen: Number(oldC.unit_cost_fen) || 0,
+        new_total_cost_fen: Number(liveC.unit_cost_fen) || 0,
+        old_gross_margin_pct: oldM, new_gross_margin_pct: newM,
+        below_band: false, band_floor_pct: 0, is_semi: false,
+      });
+    }
+    return {
+      shop_id: DEMO_SHOP_ID, dry_run: true,
+      material_id: mat ? mat.key : mid,
+      material_name: mat ? (mat.name || '') : '',
+      affected: affected,
+      client_request_id: (payload && payload.client_request_id) || '',
+    };
+  }
   const code = payload && payload.card_code;
   if (!code) invalid('card_code 必填');
   const st = store.getState();
@@ -820,7 +887,23 @@ function getDiagnosis(payload) {
 
 const handlers = {
   getShopContext: () => getShopContext(),
-  getShopList: () => ({ shop_id: DEMO_SHOP_ID, list: [{ shop_id: DEMO_SHOP_ID, name: DEMO_SHOP_NAME, remark: '' }], free_limit: 10, used: 1, is_paid: true, hit_free_limit: false, client_request_id: '' }),
+  getShopList: () => {
+    const s0 = store.getState();
+    return { shop_id: DEMO_SHOP_ID, list: [{ shop_id: DEMO_SHOP_ID, name: s0.shopName || DEMO_SHOP_NAME, remark: s0.shopRemark || '' }], free_limit: 10, used: 1, is_paid: true, hit_free_limit: false, client_request_id: '' };
+  },
+  payOrderList: () => ({ shop_id: DEMO_SHOP_ID, list: [], truncated: false }),
+  manageShop: (p) => {
+    const op = (p && p.op) || '';
+    if (op === 'stats') return { shop_id: (p && p.target_shop_id) || DEMO_SHOP_ID, months: 1, truncated: false };
+    if (op === 'reset') { store.reset(); resetSession(); return { shop_id: (p && p.target_shop_id) || DEMO_SHOP_ID, months: 1 }; }
+    if (op === 'rename') {
+      const nm = String((p && p.name) || '').trim();
+      if (!nm) invalid('店名必填');
+      store.patch((s) => { s.shopName = nm; });
+      return { shop_id: (p && p.target_shop_id) || DEMO_SHOP_ID, name: nm };
+    }
+    err('示范店只有这一家虚拟店，暂不支持该操作');
+  },
   payQueryEntitlement: () => ({ is_active: true, expire_at: Date.now() + 365 * 86400000, days_left: 365, source: 'demo', plans: [] }),
   getLedger: (p) => getLedger(p),
   getMonthList: (p) => ({ list: [{ month: (p && p.month) || '2026-07' }], truncated: false }),
@@ -836,6 +919,16 @@ const handlers = {
       }
       if (p && Array.isArray(p.pinned_cards)) s.pinnedCards = p.pinned_cards.slice(0, 50);
       if (p && Array.isArray(p.pinned_materials)) s.pinnedMaterials = p.pinned_materials.slice(0, 50);
+      if (p && typeof p.name === 'string' && p.name.trim()) s.shopName = p.name.trim();
+      if (p && typeof p.remark === 'string') s.shopRemark = p.remark;
+      if (p && typeof p.takeaway_params === 'string') s.takeawayParams = p.takeaway_params.slice(0, 2000);
+      if (p && p.switches && typeof p.switches === 'object') {
+        if (typeof p.switches.inventory === 'boolean') s.switches.inventorySwitchOn = p.switches.inventory;
+        if (typeof p.switches.inventorySwitchOn === 'boolean') s.switches.inventorySwitchOn = p.switches.inventorySwitchOn;
+        if (typeof p.switches.amortize === 'boolean') s.switches.amortizeSwitchOn = p.switches.amortize;
+      }
+      if (p && typeof p.biz_type === 'string' && indicatorRef.BIZ_KEYS.indexOf(p.biz_type) >= 0) s.bizType = p.biz_type;
+      if (p && typeof p.city_tier === 'string' && indicatorRef.CITY_KEYS.indexOf(p.city_tier) >= 0) s.cityTier = p.city_tier;
     });
     return { ok: true, shop_id: DEMO_SHOP_ID };
   },
