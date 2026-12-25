@@ -308,7 +308,7 @@ Page({
     });
   },
   onTrial() {
-    wx.navigateTo({ url: T.ctaTrialPath, fail: () => {} });
+    wx.navigateTo({ url: '/pages/plans/index', fail: () => {} });
   },
   onStart() {
     // 结束本次 demo 会话并回首页；真店保持原样，示范数字绝不带入

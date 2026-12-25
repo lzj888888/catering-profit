@@ -166,7 +166,7 @@
     </view>
 
     <view class="dm-card">
-      <view class="dm-line strong"><view class="dm-k">{{result.breakeven}}</view><view class="dm-v">{{res.breakEvenYuan}} {{t.yuan}}</view></view>
+      <view class="dm-line strong"><view class="dm-k">{{result.breakevenLab}}</view><view class="dm-v">{{res.breakEvenYuan}} {{t.yuan}}</view></view>
     </view>
 
     <view class="dm-card">
@@ -298,7 +298,7 @@
                data-top="targetProfitFen" bindinput="onTopAmount" />
         <view class="dm-row-u">{{t.yuan}}</view>
       </view>
-      <view class="dm-line strong"><view class="dm-k">{{sandbox.breakeven}}</view><view class="dm-v">{{sandboxView.breakEvenYuan}} {{t.yuan}}</view></view>
+      <view class="dm-line strong"><view class="dm-k">{{sandbox.breakevenLab}}</view><view class="dm-v">{{sandboxView.breakEvenYuan}} {{t.yuan}}</view></view>
       <view class="dm-line strong"><view class="dm-k">{{sandbox.targetRev}}</view><view class="dm-v">{{sandboxView.targetRevYuan}} {{t.yuan}}</view></view>
     </view>
     <view class="dm-hint">{{sandbox.note}}</view>
