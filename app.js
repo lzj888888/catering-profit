@@ -1,9 +1,16 @@
 // 批次 0 §2.11：wx.cloud.init 只允许从 config/env.js 取值（core/06 §1.3.1 铁律）。
 // ❌ 禁止在此硬编码 'catering-dev' / 'catering-prod' 等环境 ID 字面量。
-// 批次 7 §2.10（隐私合规硬门槛）：首次启动隐私协议弹窗 + onNeedPrivacyAuthorization 回调。
-//   · 同会话最多弹 2 次，拒绝后不反复骚扰；
-//   · 未同意前不调用隐私相关接口（本工具仅 wx.cloud，无手机号/位置等敏感接口）；
-//   · 文案取自 miniprogram/i18n/terms.js（不硬编码）。
+// R978（隐私授权按需化）：首启**不弹**隐私窗，不注册 wx.onNeedPrivacyAuthorization，
+//   也不在启动时调 getPrivacySetting / requirePrivacyAuthorize。
+//   · 合规要求管的是「首次调用隐私接口前让用户同意」，不是「一进首页就弹」；
+//   · 本工具启动路径只有 wx.cloud / 店铺账本查询，不碰剪贴板等隐私接口；
+//   · 首次真正调用 wx.setClipboardData / wx.getClipboardData 等隐私接口时，微信会
+//     主动弹出官方《用户隐私保护指引》一次（基础库 2.32.3+ 默认启用，无需 __usePrivacyCheck__），
+//     用户同意后按官方记录放行，拒绝后 10 秒内不重复打扰；
+//   · 协议查看入口保留在「我的」，欢迎卡底部亦提供「隐私说明」直开官方协议。
+//   · 历史事故：原实现首启 getPrivacySetting 弹一次 → 点同意后调 requirePrivacyAuthorize
+//     再触发 onNeedPrivacyAuthorization 弹第二次，且自绘 showModal 的 resolve 假报 agree-btn
+//     没有对应的 <button open-type="agreePrivacyAuthorization"> 点击凭据。整体移除即为根治。
 // 上线前适配（2026-09-18）：G4 热更新 / G7 场景值留痕 / G8 断网提示。
 const env = require('./miniprogram/config/env.js');
 
@@ -21,7 +28,6 @@ App({
     no_shop: false,
     // R215：本次会话是否已弹过「还没有店铺」引导（避免在三个 tab 间来回切时重复打扰）
     noShopPrompted: false,
-    privacyAsked: 0,      // 本会话已弹隐私协议次数（≤2，§2.10）
     launchScene: '',      // G7：启动场景值（扫码/分享/搜索进），留痕供来源归因
     updatePromptedVersion: '', // G4：本会话已提示更新的版本号（同一版本只提示一次）
   },
@@ -32,7 +38,6 @@ App({
     } else {
       console.error('[cloud] wx.cloud 未就绪');
     }
-    this.setupPrivacy();
     this.setupUpdate();     // G4
     this.setupNetwork();    // G8
     this.recordScene(options); // G7
@@ -85,73 +90,6 @@ App({
         const TERMS = require('./miniprogram/i18n/terms.js').TERMS;
         wx.showToast({ title: TERMS.exp.offlineBody, icon: 'none', duration: 2000 });
       }
-    });
-  },
-
-  // 隐私合规（批次 7 §2.10）：
-  //   1) getPrivacySetting 判断是否需授权；
-  //   2) onNeedPrivacyAuthorization 注册回调，在系统触发时弹出我们的引导弹窗；
-  //   3) requirePrivacyAuthorize 主动拉起授权（首启需授权时）；
-  //   4) 同会话最多 2 次；未同意不阻塞（本工具可跳过，功能按免费档展示）。
-  setupPrivacy() {
-    const app = this;
-    // 注册系统隐私回调（组件/接口被调用时系统触发）
-    if (wx.onNeedPrivacyAuthorization) {
-      wx.onNeedPrivacyAuthorization((resolve) => {
-        app.askPrivacy(resolve);
-      });
-    }
-    // 首启：查询是否需要授权（有隐私接口调用史时系统返回 need）
-    if (wx.getPrivacySetting) {
-      wx.getPrivacySetting({
-        success: (res) => {
-          if (res && res.needAuthorization) app.askPrivacy(null);
-        },
-        fail: () => { /* 低版本/无权限时静默跳过，不阻塞启动 */ },
-      });
-    }
-  },
-
-  // 弹出隐私协议引导（同会话 ≤2 次；不绑定其他业务，可跳过）
-  askPrivacy(resolve) {
-    const app = this;
-    if (app.globalData.privacyAsked >= 2) {
-      // 🔴 R838：到上限也不能再谎报 agree（原实现回 disagree 是对的，这里保留并补 buttonId，
-      //   让系统侧拿到一个明确值，而不是空字符串）。
-      if (typeof resolve === 'function') resolve({ event: 'disagree', buttonId: 'disagree' });
-      return;
-    }
-    app.globalData.privacyAsked += 1;
-    const TERMS = require('./miniprogram/i18n/terms.js').TERMS;
-    wx.showModal({
-      title: TERMS.exp.privacyTitle,
-      content: TERMS.exp.privacyDesc,
-      confirmText: TERMS.exp.privacyAgree,
-      cancelText: TERMS.exp.privacyDisagree,
-      confirmColor: '#1e3a5f',
-      success: (r) => {
-        if (r.confirm) {
-          // 🔴 R838：这里原来「先 resolve({agree}) 再顺手 requirePrivacyAuthorize({fail:()=>{}})」——
-          //   等于**先向系统谎报"用户同意了"，再去真问系统**，而且真问的结果被空吞。
-          //   后果（审计 §三-6 / L7-02 那条）：老板在自绘弹窗点了「同意」，接口却仍报未授权，
-          //   而且他不知道为什么 —— 变成一个"我明明点了同意还是用不了"的死结。
-          //   ⇒ 现在把 resolve 挂在**系统的真实结果**上：只有 requirePrivacyAuthorize 成功才回 agree。
-          if (wx.requirePrivacyAuthorize) {
-            wx.requirePrivacyAuthorize({
-              success: () => { if (typeof resolve === 'function') resolve({ event: 'agree', buttonId: 'agree' }); },
-              fail: () => { if (typeof resolve === 'function') resolve({ event: 'disagree', buttonId: 'disagree' }); },
-            });
-            return;
-          }
-          // 低版本没有该 API：只能按用户意图回，且**不谎称已授权**（无法验证就不冒充）
-          if (typeof resolve === 'function') resolve({ event: 'agree', buttonId: 'agree' });
-        } else if (typeof resolve === 'function') {
-          resolve({ event: 'disagree', buttonId: 'disagree' });
-        }
-      },
-      fail: () => {
-        if (typeof resolve === 'function') resolve({ event: 'disagree', buttonId: 'disagree' });
-      },
     });
   },
 

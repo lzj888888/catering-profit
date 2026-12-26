@@ -1,19 +1,26 @@
-// tools/check_privacy_authorize_flow.js —— 第 322 套件（R838）
+// tools/check_privacy_authorize_flow.js —— 第 322 套件（R838 立 / R978 重写）
 //
-// 守：**不得向系统谎报「用户已同意隐私授权」。**
+// 守：**首启不弹隐私窗、不向系统谎报「用户已同意隐私授权」。**
 //
-// 事故原状（app.js askPrivacy，R838 修）：
-//   用户点自绘弹窗的「同意」后，代码先 `resolve({buttonId:'agree'})` 告诉系统「他同意了」，
-//   再顺手调 `wx.requirePrivacyAuthorize({ fail: () => {} })` 去真问系统 —— 而且真问的结果被空吞。
-//   ⇒ 系统那边按「已同意」处理，实际授权状态可能是「未同意」，
-//     于是老板会遇到「我明明点了同意，选文件/剪贴板还是用不了」，而且无从排查
-//     （失败被空吞，控制台也没有）。审计 §三-6 / L7-02 判的就是这条。
+// 历史：
+//   · R838 修「先 resolve({agree}) 再顺手 requirePrivacyAuthorize」的先斩后奏与空吞 fail；
+//   · R978 实测扫码进入弹两次的根因：app.onLaunch 调 wx.getPrivacySetting 主动弹一次自绘窗，
+//     点「同意继续」后又调 wx.requirePrivacyAuthorize，在已注册 onNeedPrivacyAuthorization 的情况下
+//     立刻再触发一次回调 ⇒ 弹第二次；且自绘 showModal 的 resolve({buttonId:'agree-btn'})
+//     没有对应的 <button open-type="agreePrivacyAuthorization"> 点击凭据，基础库并不认。
 //
-// 判据（8 条）：
-//   A 结构：resolve({event:'agree'}) 必须位于 requirePrivacyAuthorize 的 success 回调内
-//   B 反空吞：不得出现 `requirePrivacyAuthorize({ fail: () => {} })` / `fail: () => {}` 形态
-//   C 语义：resolve 的 event 不得是空串（空 event 等于没表态）
-//   D 反恒真：把代码改回「先 agree 再问系统」或「空吞 fail」，判据必须判红
+// R978 定案（官方文档《小程序隐私协议开发指南》§六「官方隐私弹窗」）：
+//   · 首启零隐私调用（无 getPrivacySetting / onNeedPrivacyAuthorization / requirePrivacyAuthorize）；
+//   · 首次真正调用 wx.setClipboardData / wx.getClipboardData 等隐私接口时，微信主动弹官方弹窗一次，
+//     用户同意后记录授权状态、后续接口放行；拒绝后 10 秒内不重复打扰；
+//   · 协议查看入口保留在「我的」与欢迎卡底部「隐私说明」，只调 wx.openPrivacyContract，不索权。
+//
+// 判据（10 条）：
+//   A 结构 2：旧机制三件套彻底移除 + onLaunch 只做云初始化/更新/网络/场景留痕
+//   B 入口 2：「我的」保留 openPrivacyContract + 协议文案仍走 TERMS 单源
+//   C 按需 2：业务剪贴板调用面在场（隐私弹窗由真实隐私接口触发）+ 欢迎卡不索权
+//   D 反恒真 4：把 onNeedPrivacyAuthorization / getPrivacySetting / requirePrivacyAuthorize
+//              任一回灌到 app.js，或摘掉「我的」的 openPrivacyContract，必须各判红一次
 
 const fs = require('fs');
 const path = require('path');
@@ -23,13 +30,10 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 let pass = 0, fail = 0;
 const ok = (m, c, d) => { if (c) { pass++; console.log('  ✅ ' + m + (d ? '  (' + d + ')' : '')); } else { fail++; console.log('  ❌ ' + m + (d ? '  (' + d + ')' : '')); } };
 
-const SRC = read('app.js');
-
-// 抽出 askPrivacy 函数体（本守卫的扫描面，抽不到就 fail-closed）
+function stripComments(x) {
+  return x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
 function fnBody(src, name) {
-  // 🔴 必须匹配「行首的定义」，不能用 indexOf(name+'(') —— app.js 里还有 `app.askPrivacy(resolve)`
-  //   这样的**调用**，indexOf 会先命中调用点，抽出错误的片段（本守卫第一版就栽在这，
-  //   抽出 39 字节的碎片 ⇒ 8 条判据连锁误报）。
   const re = new RegExp('\\n\\s*' + name + '\\s*\\([^)]*\\)\\s*\\{');
   const m = re.exec(src);
   if (!m) return '';
@@ -42,63 +46,66 @@ function fnBody(src, name) {
   }
   return '';
 }
-// 🔴 必须先剥注释再判 —— 本守卫第一版没剥，结果被我**自己的注释**判红：
-//   第 133 行注释里写着「原来是这样：requirePrivacyAuthorize({fail:()=>{}})」，
-//   正则直接命中那句注释，得出「代码里还有空吞」的假结论。
-//   ⇒ 判源码的守卫一律先 stripComments（`//` 前不能是 `:`，否则会吃掉 https://）。
-function stripComments(x) {
-  return x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+const APP = stripComments(read('app.js'));
+const MINE = stripComments(read('pages/mine/index.js'));
+const IDX = stripComments(read('pages/index/index.js'));
+const IDX_WXML = stripComments(read('pages/index/index.wxml'));
+const { TERMS } = require(path.join(ROOT, 'miniprogram/i18n/terms.js'));
+
+const judge = (appSrc, mineSrc, idxSrc, idxWxml) => {
+  const OLD = ['onNeedPrivacyAuthorization', 'getPrivacySetting', 'requirePrivacyAuthorize', 'setupPrivacy', 'askPrivacy', 'privacyAsked'];
+  const noOldAPI = OLD.every((k) => appSrc.indexOf(k) < 0);
+  const launch = fnBody(appSrc, 'onLaunch');
+  const launchClean = launch.length > 80
+    && launch.indexOf('wx.cloud.init') >= 0
+    && launch.indexOf('showModal') < 0
+    && OLD.every((k) => launch.indexOf(k) < 0);
+  const hasContract = mineSrc.indexOf('wx.openPrivacyContract') >= 0;
+  const termsOk = !!TERMS.exp.privacyTitle && !!TERMS.exp.privacyDesc
+    && mineSrc.indexOf('TERMS.exp.privacyTitle') >= 0
+    && mineSrc.indexOf('TERMS.exp.privacyDesc') >= 0;
+  const idxWantsContract = !!(TERMS.welcome && TERMS.welcome.privacyLink)
+    && idxSrc.indexOf('wx.openPrivacyContract') >= 0
+    && idxWxml.indexOf('onWelcomePrivacy') >= 0;
+  const noAgreeBtn = idxWxml.indexOf('agreePrivacyAuthorization') < 0
+    && idxWxml.indexOf('privacyAgree') < 0;
+  return { noOldAPI, launchClean, hasContract, termsOk, idxWantsContract, noAgreeBtn };
+};
+const r = judge(APP, MINE, IDX, IDX_WXML);
+
+console.log('===== A · 结构：首启隐私机制彻底移除 =====');
+ok('A-① app.js 不含 onNeedPrivacyAuthorization / getPrivacySetting / setupPrivacy / askPrivacy',
+  r.noOldAPI && APP.indexOf('privacyAsked') < 0);
+ok('A-② onLaunch 只做 cloud.init + 更新/网络/场景留痕，零隐私弹窗', r.launchClean,
+  '长度 ' + fnBody(APP, 'onLaunch').length);
+
+console.log('\n===== B · 合规入口：官方协议查看入口与文案单源保留 =====');
+ok('B-① 「我的」保留 wx.openPrivacyContract（协议查看入口）', r.hasContract);
+ok('B-② 协议标题/说明走 TERMS.exp 单源，不硬编码', r.termsOk);
+
+console.log('\n===== C · 按需：隐私授权首次调用隐私接口时由官方弹窗触发 =====');
+ok('C-① 欢迎卡「隐私说明」只开官方协议（openPrivacyContract），不索权', r.idxWantsContract && r.noAgreeBtn);
+ok('C-② 业务隐私接口（剪贴板）仍真实在场，官方弹窗有触发面',
+  ['utils/paywall.js', 'pages/mine/index.js', 'pages/m3/dishreview/index.js']
+    .every((f) => /wx\.(set|get)ClipboardData/.test(read(f))));
+
+console.log('\n===== D · 反恒真：回灌旧机制或摘掉协议入口，必须判红 =====');
+const mutants = [
+  { name: 'D-① 回灌 onNeedPrivacyAuthorization ⇒ 判红',
+    app: APP.replace('  onLaunch(options) {', '  onLaunch(options) {\n    wx.onNeedPrivacyAuthorization(() => {});'), mine: MINE, expect: 'noOldAPI' },
+  { name: 'D-② 回灌 getPrivacySetting 首启查询 ⇒ 判红',
+    app: APP.replace('  onLaunch(options) {', '  onLaunch(options) {\n    wx.getPrivacySetting({});'), mine: MINE, expect: 'noOldAPI' },
+  { name: 'D-③ 回灌 requirePrivacyAuthorize ⇒ 判红',
+    app: APP.replace('  onLaunch(options) {', '  onLaunch(options) {\n    wx.requirePrivacyAuthorize({});'), mine: MINE, expect: 'noOldAPI' },
+  { name: 'D-④ 摘掉「我的」的 openPrivacyContract ⇒ 判红',
+    app: APP, mine: MINE.split('wx.openPrivacyContract').join('wx.showToast'), expect: 'hasContract' },
+];
+for (const m of mutants) {
+  const j = judge(m.app, m.mine, IDX, IDX_WXML);
+  ok(m.name, (m.app !== APP || m.mine !== MINE) && j[m.expect] === false,
+    '命中=' + (m.app !== APP || m.mine !== MINE) + ' 判红=' + (j[m.expect] === false));
 }
-const body = stripComments(fnBody(SRC, 'askPrivacy'));
-
-console.log('===== A · 扫描面（抽不到函数体 ⇒ 下面全绿也不算数）=====');
-ok('A-① app.js 抽到 askPrivacy 函数体', body.length > 200, '长度 ' + body.length);
-ok('A-② 函数体内确实调用了 requirePrivacyAuthorize', /requirePrivacyAuthorize/.test(body));
-
-console.log('\n===== B · 反空吞：系统的回答必须被接住 =====');
-ok('B-① 不存在 `requirePrivacyAuthorize({ fail: () => {} })` 空吞形态',
-  !/requirePrivacyAuthorize\(\s*\{\s*fail\s*:\s*\(\s*\)\s*=>\s*\{\s*\}/.test(body),
-  '命中为空吞' + (/requirePrivacyAuthorize\(\s*\{\s*fail\s*:\s*\(\s*\)\s*=>\s*\{\s*\}/.test(body) ? '（命中）' : '（未命中）'));
-ok('B-② requirePrivacyAuthorize 同时给了 success 与 fail',
-  /requirePrivacyAuthorize/.test(body) && /success\s*:/.test(body) && /fail\s*:/.test(body));
-
-console.log('\n===== C · 语义：event 必须是明确表态，不能是空串 =====');
-ok("C-① 不存在 event 为空串的空表态", !/event\s*:\s*''/.test(body));
-ok('C-② agree 与 disagree 两种表态都出现（不是单边）',
-  /event\s*:\s*'agree'/.test(body) && /event\s*:\s*'disagree'/.test(body));
-
-console.log('\n===== D · 顺序：agree 必须挂在系统的 success 里，不能在它之前 =====');
-(function () {
-  // 🔴 判据直击事故本质：原来**先** resolve agree、**后**才 requirePrivacyAuthorize（先斩后奏）。
-  //   所以只要「agree 表态」的文本位置晚于「真问系统」的调用位置，就说明顺序是对的。
-  //   （第一版写成「success..fail 区间内」，结果被嵌套的两层 success/fail 绕晕 —— 判据要盯病症，别盯句式。）
-  const iReq = body.indexOf('requirePrivacyAuthorize({');
-  const iAgree = body.indexOf("event: 'agree'");
-  ok('D-① agree 表态在「真问系统」之后（不是先斩后奏）',
-    iReq >= 0 && iAgree > iReq, 'requirePrivacyAuthorize@' + iReq + ' agree@' + iAgree);
-}());
-
-console.log('\n===== E · 反恒真：把两种坏改法写回去，必须判红 =====');
-(function () {
-  // 判据函数（与上面同一套规则，用于变异对照）
-  const judge = (b) => {
-    if (!/requirePrivacyAuthorize/.test(b)) return false;
-    if (/requirePrivacyAuthorize\(\s*\{\s*fail\s*:\s*\(\s*\)\s*=>\s*\{\s*\}/.test(b)) return false;
-    if (/event\s*:\s*''/.test(b)) return false;
-    const iReq = b.indexOf('requirePrivacyAuthorize({');
-    const iAgree = b.indexOf("event: 'agree'");
-    return iReq >= 0 && iAgree > iReq;
-  };
-  ok('E-① 真源码判为合规', judge(body) === true);
-  // 变异体：把「回 agree」整个去掉（模拟「永远只会回 disagree」）
-  //   ⚠️ 不能只删 success 里那一处 —— 低版本兜底分支还有一处 agree，
-  //   judge 仍能命中它，会得出「删了也没事」的假结论（本守卫第二版就栽在这）。
-  const mut1 = body.replace(/event: 'agree'/g, "event: 'disagree'");
-  ok('E-② 永不回 agree ⇒ 判红', mut1 !== body && judge(mut1) === false, '变异命中=' + (mut1 !== body));
-  const mut2 = body.replace(/fail: \(\) => \{ if \(typeof resolve === 'function'\) resolve\(\{ event: 'disagree', buttonId: 'disagree' \}\); \}/,
-    'fail: () => {}').replace(/event\s*:\s*'disagree'/g, "event: ''");
-  ok('E-③ 空吞 fail + 空表态 ⇒ 判红', mut2 !== body && judge(mut2) === false, '变异命中=' + (mut2 !== body));
-}());
 
 console.log(`\n===== 隐私授权流程守卫结果：${pass} 通过 / ${fail} 失败 =====`);
 process.exit(fail === 0 ? 0 : 1);

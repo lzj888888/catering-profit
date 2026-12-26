@@ -145,3 +145,59 @@
   </view>
 </view>
 <view wx:else class="container"><view class="muted">{{t.loading}}</view></view>
+
+<!-- ============================================================
+     R978 · 首次进入欢迎卡（立场层，本机只出现一次）
+     · 只讲「怕什么 / 我们替你解决什么 / 第一步往哪走」，不列模块、不复述首页三卡；
+     · 隐私授权完全分开：本卡「隐私说明」只打开官方协议，不索权、不默认勾选；
+       首次真正调用剪贴板等隐私接口时，由微信官方弹窗弹一次；
+     · 文案全部走 TERMS.welcome（data.t 映射），页面零硬编码。
+     ============================================================ -->
+<view class="welcome-mask" wx:if="{{showWelcome}}" bindtap="onWelcomeMaskTap">
+  <view class="welcome-card" catchtap="onWelcomeCardTap">
+    <view class="welcome-head">
+      <view class="welcome-brand">{{t.wbrand}}</view>
+      <view class="welcome-slogan">{{t.wslogan}}</view>
+      <view class="welcome-lead">{{t.wlead}}</view>
+    </view>
+
+    <view class="welcome-body">
+      <view class="welcome-pain">
+        <view class="welcome-num">1</view>
+        <view class="welcome-pain-bd">
+          <view class="welcome-pain-t">{{t.wp1t}}</view>
+          <view class="welcome-pain-d">{{t.wp1d}}</view>
+        </view>
+      </view>
+      <view class="welcome-pain">
+        <view class="welcome-num">2</view>
+        <view class="welcome-pain-bd">
+          <view class="welcome-pain-t">{{t.wp2t}}</view>
+          <view class="welcome-pain-d">{{t.wp2d}}</view>
+        </view>
+      </view>
+      <view class="welcome-pain">
+        <view class="welcome-num">3</view>
+        <view class="welcome-pain-bd">
+          <view class="welcome-pain-t">{{t.wp3t}}</view>
+          <view class="welcome-pain-d">{{t.wp3d}}</view>
+        </view>
+      </view>
+
+      <view class="welcome-demo">
+        <view class="welcome-demo-t">{{t.wdemot}}</view>
+        <view class="welcome-demo-b">{{t.wdemob}}</view>
+      </view>
+
+      <view class="welcome-btns">
+        <view class="welcome-btn primary" bindtap="onWelcomeDemo" hover-class="none">{{t.wbtndemo}}</view>
+        <view class="welcome-btn second" bindtap="onWelcomeStart" hover-class="none">{{t.wbtnstart}}</view>
+      </view>
+
+      <view class="welcome-foot">
+        <view class="welcome-service">{{t.wservice}}</view>
+        <view class="welcome-privacy" bindtap="onWelcomePrivacy" hover-class="none">{{t.wprivacy}}</view>
+      </view>
+    </view>
+  </view>
+</view>

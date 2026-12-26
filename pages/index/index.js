@@ -54,10 +54,27 @@ Page({
       dataTruncated: TERMS.ui.dataTruncated,
       demoBar: TERMS.card.demoEntry.bar,
       demoExit: TERMS.card.demoEntry.exitShort,
+      // ── R978 首次进入欢迎卡（立场层；文案单源 TERMS.welcome，页面零硬编码）──
+      wbrand: TERMS.welcome.brand,
+      wslogan: TERMS.welcome.slogan,
+      wlead: TERMS.welcome.lead,
+      wp1t: TERMS.welcome.pain1T,
+      wp1d: TERMS.welcome.pain1D,
+      wp2t: TERMS.welcome.pain2T,
+      wp2d: TERMS.welcome.pain2D,
+      wp3t: TERMS.welcome.pain3T,
+      wp3d: TERMS.welcome.pain3D,
+      wdemot: TERMS.welcome.demoTitle,
+      wdemob: TERMS.welcome.demoBody,
+      wbtndemo: TERMS.welcome.btnDemo,
+      wbtnstart: TERMS.welcome.btnStart,
+      wservice: TERMS.welcome.serviceTip,
+      wprivacy: TERMS.welcome.privacyLink,
     },
     shopName: '',
     isClerk: false,
     demoMode: false,
+    showWelcome: false, // R978：本机首次进入弹产品欢迎卡（一次），与隐私授权完全分开
     loading: true,
     // ── R207 头卡数据区 ──
     curMonth: ui.nowMonth(),
@@ -86,6 +103,7 @@ Page({
 
   onShow() {
     this.setData({ curMonth: ui.nowMonth() });
+    // R978：仅在 bootstrap 之后由 maybeShowWelcome() 决定（成员/示范店分流）
     // 🔴 R835：这里必须**串行**。api.call 从 app.globalData.shop_id 注入 shop_id，
     //   冷启动时该值还是空的 ⇒ getLedger 被 validate 判 INVALID_PARAM ⇒ 每次冷启动
     //   首页都会先闪一帧「暂时没取到本月数据」，下拉刷新才正常（R820 加的第四态兜住了文案，
@@ -94,11 +112,63 @@ Page({
     // 🔴 R912：成本录入员不进 M1 首页（第一屏就是营收/利润）⇒ 直接进 M3「菜品账」总入口
     //   （成本卡 + 原料进价 + 全部 M3 子模块），且跳过 loadRefProfit（getLedger 对成员是 owner-only）。
     this.bootstrap().then(() => {
+      this.maybeShowWelcome();
       if (app.globalData && app.globalData.role === 'cost_clerk') {
         wx.switchTab({ url: '/pages/m3/hub', fail: () => {} });
         return;
       }
       this.loadRefProfit();
+    });
+  },
+
+  // ===== R978 · 首次进入欢迎卡（本机只弹一次；不索权、不包装隐私同意）=====
+  // 为什么放这里而不是 app.onLaunch：欢迎卡要看 role/demoMode 分流，
+  //   且必须在 bootstrap 取回店铺上下文之后，避免成员一闪而过。
+  maybeShowWelcome() {
+    const g = (app && app.globalData) || {};
+    if (g.demoMode || g.role === 'cost_clerk') return;
+    let seen = '';
+    try { seen = wx.getStorageSync('welcome_shown_r978') || ''; } catch (e) { /* 存储不可用时宁可不打扰 */ }
+    if (seen === '1') return;
+    this.setData({ showWelcome: true });
+  },
+
+  dismissWelcome() {
+    try { wx.setStorageSync('welcome_shown_r978', '1'); } catch (e) { /* 不影响跳转 */ }
+    this.setData({ showWelcome: false });
+  },
+
+  onWelcomeMaskTap() { this.dismissWelcome(); },
+  onWelcomeCardTap() {}, // catchtap：点卡内不穿透到遮罩
+
+  // 进示范店 = 直接开 demo 模式回首页（真页面 + 本地样例后端；顶部自带「退出示范店」）
+  onWelcomeDemo() {
+    this.dismissWelcome();
+    require('../../utils/demo/enter.js').enterDemo();
+    wx.switchTab({ url: '/pages/index/index', fail: () => {} });
+  },
+
+  // 直接录自己的账 = 关欢迎卡进月度核算页
+  onWelcomeStart() {
+    this.dismissWelcome();
+    this.goMonth();
+  },
+
+  // 隐私说明只打开官方《用户隐私保护指引》，不索权、不默认勾选、不混入欢迎按钮
+  onWelcomePrivacy() {
+    if (wx.openPrivacyContract) {
+      wx.openPrivacyContract({ fail: () => this.welcomePrivacyFallback() });
+      return;
+    }
+    this.welcomePrivacyFallback();
+  },
+  welcomePrivacyFallback() {
+    wx.showModal({
+      title: TERMS.exp.privacyTitle,
+      content: TERMS.exp.privacyDesc,
+      showCancel: false,
+      confirmText: TERMS.buttons.gotIt,
+      confirmColor: '#1e3a5f',
     });
   },
 

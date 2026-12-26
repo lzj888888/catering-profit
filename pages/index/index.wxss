@@ -317,3 +317,102 @@
   color: #1E3A5F;
   font-weight: 600;
 }
+
+/* ============================================================
+ * R978 · 首次进入欢迎卡（立场层）
+ * 沿用本页设计系统：深蓝主色 #1E3A5F、暖白卡面 #FFFDF8、暖米底 #F6F3EC、
+ *   浅黄缀色 #EFE2C8、纯色无渐变；字号 ≥28rpx、触控区 ≥88rpx（45 岁老板可读性）。
+ * 与隐私授权无关：卡内「隐私说明」只是协议入口，不出现同意/授权按钮。
+ * ============================================================ */
+.welcome-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  background: rgba(20, 30, 45, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx;
+  box-sizing: border-box;
+}
+.welcome-card {
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #FFFDF8;
+  border-radius: 20rpx;
+  box-shadow: 0 18rpx 48rpx rgba(20, 30, 45, 0.28);
+  box-sizing: border-box;
+}
+.welcome-head {
+  background: #1E3A5F;
+  border-radius: 20rpx 20rpx 0 0;
+  padding: 30rpx 32rpx 28rpx;
+  color: #FFFFFF;
+}
+.welcome-brand { font-size: 28rpx; color: #A9C1DA; }
+.welcome-slogan { font-size: 44rpx; font-weight: 800; margin-top: 6rpx; letter-spacing: 0.6rpx; }
+.welcome-lead { font-size: 28rpx; color: #D9E5F2; line-height: 1.55; margin-top: 14rpx; }
+.welcome-body { padding: 24rpx 32rpx 30rpx; }
+.welcome-pain { display: flex; align-items: flex-start; gap: 18rpx; margin-bottom: 18rpx; }
+.welcome-num {
+  flex: 0 0 48rpx;
+  width: 48rpx;
+  height: 48rpx;
+  line-height: 48rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: #EFE2C8;
+  color: #7A4E12;
+  font-size: 28rpx;
+  font-weight: 700;
+  margin-top: 2rpx;
+}
+.welcome-pain-bd { flex: 1; min-width: 0; }
+.welcome-pain-t { font-size: 32rpx; font-weight: 700; color: #1E3A5F; line-height: 1.35; }
+.welcome-pain-d { font-size: 28rpx; color: #5E6C7A; line-height: 1.5; margin-top: 4rpx; }
+.welcome-demo {
+  background: #F4E3C8;
+  border: 1rpx solid #DFC79E;
+  border-radius: 14rpx;
+  padding: 20rpx 22rpx;
+  margin: 22rpx 0 24rpx;
+}
+.welcome-demo-t { font-size: 30rpx; font-weight: 700; color: #8A4E12; }
+.welcome-demo-b { font-size: 28rpx; color: #6A5338; line-height: 1.55; margin-top: 8rpx; }
+.welcome-btns { display: flex; gap: 16rpx; }
+.welcome-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+.welcome-btn.primary { background: #1E3A5F; color: #FFFFFF; }
+.welcome-btn.second { background: #FFFDF8; color: #1E3A5F; border: 2rpx solid #1E3A5F; }
+.welcome-foot {
+  margin-top: 20rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #EDE6D8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.welcome-service { flex: 1; min-width: 0; font-size: 28rpx; color: #776C5E; line-height: 1.45; }
+.welcome-privacy {
+  flex: 0 0 auto;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  padding: 0 8rpx;
+  font-size: 28rpx;
+  color: #1E3A5F;
+  text-decoration: underline;
+}

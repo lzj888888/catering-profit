@@ -167,7 +167,9 @@ const CLASSES = {
   // R723：会话级导出清单（注销时按它删文件）；不是店铺业务数据，故不按 shop 拼。
   // consumeStore.BUCKET_KEY：云存储的 env/bucket 缓存（**与店无关**，同一环境所有店共用）。
   //   为什么必须缓存：getTempFileURL 只认 fileID，而 fileID 要靠 env/bucket 拼。
-  SESSION_SCOPE: ['EXPORTED_FILES_KEY', 'BUCKET_KEY'],
+  // R978：首页首次欢迎卡「本机只显示一次」标记——设备级偏好，与店铺无关，故不按 shop 拼
+  //   （切店不该重弹欢迎卡；欢迎卡也不展示任何店铺数据）。
+  SESSION_SCOPE: ['EXPORTED_FILES_KEY', 'BUCKET_KEY', 'welcome_shown_r978'],
   CLEAR: [''],                                                   // clearStorageSync()
   // R972 示范店退出清理：只遍历删 key 含 `_shop_demo_shop` 的示范店命名空间缓存（真实店 key 不匹配、永不触碰），
   //   由 check_demo_page E6-⑧ 真跑验证「只清 demo 的、真实店 key 仍在」。
