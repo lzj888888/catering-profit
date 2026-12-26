@@ -1,21 +1,22 @@
-// tools/check_takeaway_actual.js ——【R716】外卖页「本单实收」（可选输入）
+// tools/check_takeaway_actual.js ——【R976】外卖页「只认商家实收」唯一口径守卫
 // 运行：node tools/check_takeaway_actual.js      （EXIT 0 = 全绿）
 //
-// 背景（R715 报告建议 1 / 李老师 2026-11-12「不知怎么填数字…入错了数字怎么办」）：
-//   外卖页此前只有一个「标准单应付」= 成本卡售价 × 份数 + 打包费 + 顾客配送费。
-//   外卖普遍在堂食价上加 2~5 元、还有满减/折扣 ⇒ 实收几乎永远不等于这个估算值，
-//   老板拿到的是"估的利润"。而老板手上确实有一个真数：外卖后台「订单详情 → 预计收入」。
+// 背景（李老师 2026-12-26 拍板 · 方案 B）：
+//   「成本卡给的是成本，外卖的收入只有商家实收一个来源」——
+//   旧设计里「用成本卡售价（堂食价）估算顾客支付」+ 佣金/配送/补贴/瀑布/到手率/总额法 整套已砍掉。
+//   新口径三句话：
+//     ① 本单菜品/套餐只取成本（成本卡的「单份成本」），不取成本卡售价；
+//     ② 收入只认「商家实收」（必填）——没填/填 0 不出利润数，直说先填实收；
+//     ③ 这单赚多少 = 商家实收 − 菜品成本 − 包材成本；目标利润反算 = 它的逆运算。
 //
-// 本守卫守四件事（每件都是"写起来容易、错起来静默"）：
-//   ① 填了实收 ⇒ 只认它，**不再逐项扣费**（重复扣一次，利润平白少一截，零报错）
-//   ② 填了实收 ⇒ **不给到手率**（分母是标准单，加价单会算出 >100%，看着像 bug）
-//   ③ 填了实收 ⇒ **不画瀑布**（各项占比重加起来对不上 100%，条会自相矛盾）
-//   ④ 填了实收 ⇒ 总额法标 available:false 且出**空串不出 '0.00'**
-//      （0.00 会被读成"总额法算出来是 0"，而真相是"这套输入下算不了"）
-//
-// 另外守边界：填 0 / 负数 / 读不成的字，都**不许**被当成"这单实收 0 元"。
-//
-// 方法：页面桩真跑 `onCalc`（同一份生产源码，不是副本）+ 纯函数级变异回灌。
+// 本守卫守什么（都是"写起来容易、错起来静默"）：
+//   A · 输入链路真跑：没填实收不出数；填了按实收 − 成本 − 包材
+//   B · 成本卡售价绝不进收入（哪怕 dishes 里带着 price_fen，利润一分不动）；页面/术语不再出现堂食价/加价/满减/标准单应付
+//   C · 套餐按成本算（is_combo 标签 + 套餐成本来自成本卡）
+//   D · 边界：负号 / 千分位 / 读不成的字 ⇒ 拒算（不静默按 0 算出一个假利润）
+//   E · 反算互逆：想赚 15 ⇒ 实收 28；按 28 算回来利润正好 15
+//   F · 模板/术语：不再渲染估算分支与瀑布/到手率/总额法
+//   G · 变异回灌（改坏页面/引擎，断言必须转红）
 'use strict';
 
 const fs = require('fs');
@@ -32,23 +33,20 @@ function ok(name, cond, extra) {
   else { problems.push(name + (extra ? '（' + extra + '）' : '')); console.log('❌ ' + name + (extra ? '（' + extra + '）' : '')); }
 }
 
-// ===================== 页面桩 =====================
-let cfg = null;
+const toasts = [];
+const modals = [];
 
-/** 加载页面源码（mutateSrc 可改源码，用于变异；绝不落盘） */
 function loadPage(mutateSrc, derivePatch) {
-  cfg = null;
+  let cfg = null;
   let src = fs.readFileSync(PAGE_FILE, 'utf8');
   if (mutateSrc) src = mutateSrc(src);
   global.Page = (c) => { cfg = c; };
-  const store = {};
   global.getApp = () => ({ globalData: { shop_id: 'shop_test' } });
   global.wx = {
-    getStorageSync: (k) => store[k],
-    setStorageSync: (k, v) => { store[k] = v; },
-    showToast: () => {}, showModal: () => {},
+    showToast: (o) => toasts.push(String((o && o.title) || '')),
+    showModal: (o) => modals.push(String((o && o.content) || '')),
     navigateTo: () => {}, redirectTo: () => {}, navigateBack: () => {}, switchTab: () => {},
-    cloud: { callFunction: async () => ({ result: { ok: true, data: {} } }) },
+    cloud: { callFunction: async () => ({ result: { code: 'SUCCESS', data: { is_active: true, expire_at: 0 } } }) },
   };
   const fakeRequire = (p) => {
     const abs = /^[./]/.test(p) ? path.resolve(PAGE_DIR, p) : p;
@@ -62,310 +60,277 @@ function loadPage(mutateSrc, derivePatch) {
   return cfg;
 }
 
-// 基线：一单「麻辣香锅」成本卡售价 32 元 / 成本 12 元，1 份。
-// 平台参数故意都填成非零，才能验出「有没有重复扣」。
-const BASE = {
-  commission_mode: 'rate', commission_rate: '15', commission_min_yuan: '', commission_fixed_yuan: '',
-  delivery_fee_yuan: '3.2', delivery_subsidy_yuan: '', promo_yuan: '2',
-  pack_fee_yuan: '2', delivery_customer_yuan: '', actual_receipt_yuan: '',
-  s_user: { amount_yuan: '', payer: '' }, s_merchant: { amount_yuan: '', payer: 'merchant' },
-};
-
-/** 真跑一次「计算」。paramsPatch 覆盖基线参数。 */
-async function run(paramsPatch, opt) {
-  const o = opt || {};
-  const c = loadPage(o.mutateSrc, o.derivePatch);
+/** 基线：麻辣香锅 成本 12.00（成本卡单份成本）+ 包材 1.00；成本卡「售价」字段故意带 9999 作诱饵。 */
+function mkPage(mutateSrc, derivePatch) {
+  const c = loadPage(mutateSrc, derivePatch);
   const p = Object.assign({}, c);
   p.data = JSON.parse(JSON.stringify(c.data));
-  p.setData = function (patch) { for (const k in patch) this.data[k] = patch[k]; };
-  p.data.items = [{ rid: 'r1', card_id: 'C1', name: '麻辣香锅', qty: '1' }];
-  p.data.packs = [{ rid: 'p1', material_id: '', qty: '0', unit_price_yuan: '' }];
-  p.data.dishes = [{ card_id: 'C1', name: '麻辣香锅', price_fen: 3200, unit_cost_fen: 1200, card_type: 1 }];
-  p.data.params = JSON.parse(JSON.stringify(BASE));
-  Object.assign(p.data.params, paramsPatch || {});
-  p.data.targetProfitYuan = '5';
-  p.data.mode = 'cash';
-  let threw = null;
-  try { await p.onCalc(); } catch (e) { threw = e; }
-  if (threw) throw threw;
+  p.setData = function (patch, cb) {
+    Object.keys(patch).forEach((k) => { this.data[k] = patch[k]; });
+    if (cb) cb();
+  };
+  p.data.dishes = [
+    { card_id: 'C1', name: '麻辣香锅', card_type: 1, unit_cost_fen: 1200, price_fen: 9999 },
+    { card_id: 'C2', name: '双拼套餐', card_type: 3, unit_cost_fen: 1377, price_fen: 2400 },
+  ];
+  p.data.items = [{ rid: 'r1', card_id: 'C1', card_name: '麻辣香锅', qty: '1' }];
+  p.data.packs = [{ rid: 'p1', qty: '1', unit_price_yuan: '1' }];
+  p.data.actualReceiptYuan = '';
+  p.data.targetProfitYuan = '';
   return p;
 }
 
-const yuan = (s) => Number(s);
-const fen = (s) => Math.round(Number(s) * 100);
-
 (async function main() {
+  // ===================== A · 实收唯一口径（真跑 onCalc） =====================
+  console.log('\n===== A · 输入链路（真跑 onCalc，不 grep） =====');
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    await p.onCalc();
+    ok('A-① 不填实收 ⇒ 不出利润数（view 仍为 null），不拿成本卡售价估一个"看起来合理"的利润',
+      p.data.view === null, 'view=' + JSON.stringify(p.data.view));
+    ok('A-② 不填实收 ⇒ 真机可见提示点明先填商家实收（不是静默无反应）',
+      modals.some((m) => m.indexOf('商家实收') >= 0), modals.slice(-1)[0] || '(无弹窗)');
+  }
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '0';
+    await p.onCalc();
+    ok('A-③ 实收填 0 ⇒ 视为没填（0 不是"这单白干"，不出 −13 的假利润）',
+      p.data.view === null && modals.some((m) => m.indexOf('商家实收') >= 0),
+      'view=' + JSON.stringify(p.data.view));
+  }
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '26';
+    await p.onCalc();
+    ok('A-④ 填实收 26 ⇒ 结果只出实收/菜品成本/包材成本/这单赚多少四个数',
+      !!p.data.view && Object.keys(p.data.view).sort().join(',') === 'dish_cost,pack_cost,profit,receipt',
+      JSON.stringify(p.data.view));
+    ok('A-⑤ 填实收 26 ⇒ 这单赚多少 = 26.00 − 12.00(菜) − 1.00(包材) = 13.00',
+      !!p.data.view && p.data.view.receipt === '26.00' && p.data.view.dish_cost === '12.00'
+        && p.data.view.pack_cost === '1.00' && p.data.view.profit === '13.00',
+      p.data.view && p.data.view.profit);
+  }
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '22.5';
+    await p.onCalc();
+    ok('A-⑥ 填 22.5 ⇒ 实收 22.50、利润 9.50（元→分无浮点丢位）',
+      !!p.data.view && p.data.view.receipt === '22.50' && p.data.view.profit === '9.50',
+      p.data.view && (p.data.view.receipt + '/' + p.data.view.profit));
+  }
 
-// ===================== A · 输入链路真跑 =====================
-console.log('\n===== A · 输入链路（真跑 onCalc，不 grep） =====');
+  // ===================== B · 成本卡售价绝不进收入 =====================
+  console.log('\n===== B · 成本卡售价（堂食价）不参与外卖收入 =====');
+  {
+    const p = mkPage();
+    p.data.dishes[0].price_fen = 0;
+    p.data.actualReceiptYuan = '26';
+    await p.onCalc();
+    const p2 = mkPage();
+    p2.data.dishes[0].price_fen = 9999;
+    p2.data.actualReceiptYuan = '26';
+    await p2.onCalc();
+    ok('B-① 成本卡「售价」字段 0 vs 9999 ⇒ 利润一分不变（证明售价没进收入口径）',
+      p.data.view && p2.data.view && p.data.view.profit === p2.data.view.profit && p.data.view.profit === '13.00',
+      p.data.view.profit + ' vs ' + p2.data.view.profit);
+  }
+  {
+    const D = require(DERIVE_FILE);
+    const r0 = D.calcTakeawayOrder(
+      { items: [{ card_id: 'C1', qty: 1 }], packs: [{ qty: 1, unit_price_fen: 100 }], params: { actual_receipt_fen: 2600 } },
+      () => ({ price_fen: 0, unit_cost_fen: 1200, card_type: 1, name: '麻辣香锅' }));
+    const r1 = D.calcTakeawayOrder(
+      { items: [{ card_id: 'C1', qty: 1 }], packs: [{ qty: 1, unit_price_fen: 100 }], params: { actual_receipt_fen: 2600 } },
+      () => ({ price_fen: 9999, unit_cost_fen: 1200, card_type: 1, name: '麻辣香锅' }));
+    ok('B-② 引擎层同样成立：实收口径下 price_fen 0 vs 9999 ⇒ 利润均为 13.00',
+      r0.cash.profit_fen === 1300 && r1.cash.profit_fen === 1300,
+      r0.cash.profit_fen + ' vs ' + r1.cash.profit_fen);
+  }
+  {
+    const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.ledger.takeaway;
+    const W = fs.readFileSync(path.join(PAGE_DIR, 'index.wxml'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const J = fs.readFileSync(PAGE_FILE, 'utf8');
+    ok('B-③ 页面与术语不再出现 堂食价 / 外卖加价 / 满减 / 标准单应付 / dishPriceNote',
+      !/堂食价|外卖加价|满减|标准单应付|dishPriceNote/.test(W)
+      && !/堂食价|外卖加价|满减|标准单应付/.test(J.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'))
+      && T.dishPriceNote === undefined && T.stdPayment === undefined);
+  }
 
-{
-  const p = await run({});
-  ok('A-① 不填实收 ⇒ is_actual 为假（走原来的估算路径）', p.data.view.is_actual === false,
-    'is_actual=' + p.data.view.is_actual);
-  ok('A-② 不填实收 ⇒ 顾客支付 = 32 + 打包费 2 = 34.00（口径未被改动）',
-    p.data.view.payment === '34.00', 'payment=' + p.data.view.payment);
-  ok('A-③ 不填实收 ⇒ 估算实收 = 34 − 佣金 4.8 − 配送 3.2 − 推广 2 = 24.00（H1 口径仍在）',
-    p.data.view.receipt === '24.00', 'receipt=' + p.data.view.receipt);
-}
+  // ===================== C · 套餐按成本算 =====================
+  console.log('\n===== C · 套餐（一单组成项）同样只取成本 =====');
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.items = [{ rid: 'r2', card_id: 'C2', card_name: '双拼套餐', qty: '1' }];
+    p.data.packs = [{ rid: 'p1', qty: '1', unit_price_yuan: '0' }];
+    p.data.actualReceiptYuan = '24';
+    await p.onCalc();
+    ok('C-① 套餐成本 13.77 + 实收 24 ⇒ 这单赚 10.23（24 − 13.77）',
+      !!p.data.view && p.data.view.dish_cost === '13.77' && p.data.view.profit === '10.23',
+      p.data.view && (p.data.view.dish_cost + '/' + p.data.view.profit));
+    ok('C-② 逐行成本明细：套餐行带 is_combo 标记、name 来自成本卡',
+      (p.data.costRows || []).length === 1 && p.data.costRows[0].is_combo === true
+        && p.data.costRows[0].name === '双拼套餐' && p.data.costRows[0].line_cost === '13.77',
+      JSON.stringify(p.data.costRows));
+  }
 
-{
-  const p = await run({ actual_receipt_yuan: '26' });
-  ok('A-④ 填 26 ⇒ is_actual 为真', p.data.view.is_actual === true, 'is_actual=' + p.data.view.is_actual);
-  ok('A-⑤ 填 26 ⇒ 商家实收显示 26.00（用的是填的数，不是估算的 24.00）',
-    p.data.view.receipt === '26.00', 'receipt=' + p.data.view.receipt);
-  ok('A-⑥ 填 26 ⇒ 利润 = 26.00 − 菜 12.00 = 14.00',
-    p.data.view.profit === '14.00', 'profit=' + p.data.view.profit);
-}
+  // ===================== D · 边界：读不成 / 负数 =====================
+  console.log('\n===== D · 边界（不能把读不成的数按 0 算出一个假利润） =====');
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '-26';
+    await p.onCalc();
+    ok('D-① 实收填负数 ⇒ 拒算（badAmountCount>0、不出数、弹窗点名金额读不成）',
+      p.data.view === null && p.data.badAmountCount === 1 && modals.length > 0,
+      'view=' + JSON.stringify(p.data.view) + ' bad=' + p.data.badAmountCount);
+  }
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '1,200';
+    await p.onCalc();
+    ok('D-② 实收填「1,200」⇒ 拒算，不静默按 0 实收算',
+      p.data.view === null && p.data.badAmountCount === 1,
+      'bad=' + p.data.badAmountCount);
+  }
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '26';
+    p.data.items[0].qty = '1,5';
+    await p.onCalc();
+    ok('D-③ 份数填「1,5」⇒ 拒算（badQtyCount>0），不把这份菜按 0 份算',
+      p.data.view === null && p.data.badQtyCount === 1,
+      'badQty=' + p.data.badQtyCount);
+  }
 
-{
-  // 元→分不能丢精度：22.5 元 = 2250 分（历史上多处犯过 round(22.5*100)=2250 但浮点写成 2249）
-  const p = await run({ actual_receipt_yuan: '22.5' });
-  ok('A-⑦ 填 22.5 ⇒ 分 2250、实收 22.50（元→分无浮点丢位）',
-    p.data.view.receipt === '22.50' && p.data.result.cash.actual_receipt_fen === 2250,
-    'receipt=' + p.data.view.receipt + ' fen=' + p.data.result.cash.actual_receipt_fen);
-}
+  // ===================== E · 目标利润反算互逆 =====================
+  console.log('\n===== E · 目标利润反算（实收口径逆运算，互逆） =====');
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '26';
+    p.data.targetProfitYuan = '15';
+    await p.onReverse();
+    ok('E-① 想这单赚 15 ⇒ 实收至少 28.00（15 + 菜 12 + 包材 1）',
+      p.data.reverseResultYuan === '28.00', p.data.reverseResultYuan);
+    const p2 = mkPage();
+    p2.data.actualReceiptYuan = '28';
+    await p2.onCalc();
+    ok('E-② 互逆：按反算出的 28 当实收算回来 ⇒ 这单赚 15.00',
+      !!p2.data.view && p2.data.view.profit === '15.00', p2.data.view && p2.data.view.profit);
+  }
+  {
+    toasts.length = 0; modals.length = 0;
+    const p = mkPage();
+    p.data.actualReceiptYuan = '26';
+    await p.onReverse();
+    ok('E-③ 没填想赚多少 ⇒ 不出反算数，提示要先填（不让 0 目标悄悄算出成本价当"答案"）',
+      p.data.reverseResultYuan === ''
+        && toasts.concat(modals).some((m) => m.indexOf('想赚多少') >= 0),
+      p.data.reverseResultYuan + ' / ' + (toasts.concat(modals).slice(-1)[0] || ''));
+  }
+  {
+    const D = require(DERIVE_FILE);
+    const need = D.requiredReceipt({ dish_cost_fen: 1200, pack_cost_fen: 100, target_profit_fen: 1500 });
+    const back = D.calcTakeawayOrder(
+      { items: [{ card_id: 'C1', qty: 1 }], packs: [{ qty: 1, unit_price_fen: 100 }], params: { actual_receipt_fen: need } },
+      () => ({ price_fen: 0, unit_cost_fen: 1200, card_type: 1 })).cash.profit_fen;
+    ok('E-④ 引擎层互逆：requiredReceipt → 回带 calcTakeawayOrder ⇒ 利润正好 1500 分；目标 0 时返回 0',
+      need === 2800 && back === 1500 && D.requiredReceipt({ dish_cost_fen: 1200, pack_cost_fen: 100, target_profit_fen: 0 }) === 0,
+      'need=' + need + ' back=' + back);
+  }
 
-// ===================== B · 不重复扣费 =====================
-console.log('\n===== B · 填了实收就不再逐项扣费 =====');
-
-{
-  const p = await run({ actual_receipt_yuan: '26' });
-  const c = p.data.result.cash;
-  ok('B-① 利润恒等于「实收 − 菜成本 − 包材」',
-    c.profit_fen === c.receipt_fen - c.dish_cost_fen - c.pack_cost_fen,
-    c.profit_fen + ' === ' + c.receipt_fen + ' − ' + c.dish_cost_fen + ' − ' + c.pack_cost_fen);
-  ok('B-② 利润里**没有**再减佣金（否则 14.00 会变成 9.20）',
-    c.profit_fen === 1400, 'profit_fen=' + c.profit_fen);
-}
-
-{
-  // 把佣金率从 15% 改成 60%：填了实收 ⇒ 利润必须一分不动
-  const a = await run({ actual_receipt_yuan: '26', commission_rate: '15' });
-  const b = await run({ actual_receipt_yuan: '26', commission_rate: '60' });
-  ok('B-③ 填了实收 ⇒ 改佣金率 15%→60%，利润一分不变（费率确实没参与）',
-    a.data.result.cash.profit_fen === b.data.result.cash.profit_fen,
-    a.data.result.cash.profit_fen + ' vs ' + b.data.result.cash.profit_fen);
-  // 反恒真：不填实收时，同一个改动**必须**让利润变 —— 否则 B-③ 可能是"两边都不动"的假绿
-  const c = await run({ commission_rate: '15' });
-  const d = await run({ commission_rate: '60' });
-  ok('B-④ 反恒真：不填实收 ⇒ 改佣金率利润必须变（证明 B-③ 不是因为费率根本没接上）',
-    c.data.result.cash.profit_fen !== d.data.result.cash.profit_fen,
-    c.data.result.cash.profit_fen + ' vs ' + d.data.result.cash.profit_fen);
-}
-
-// ===================== C · 不给错的数 =====================
-console.log('\n===== C · 填了实收就不给到手率 / 不画瀑布 =====');
-
-{
-  const p = await run({ actual_receipt_yuan: '26' });
-  ok('C-① 填了实收 ⇒ 到手率为 null（不留旧值，不给假百分比）',
-    p.data.view.receipt_rate === null, 'receipt_rate=' + JSON.stringify(p.data.view.receipt_rate));
-  ok('C-② 填了实收 ⇒ 瀑布为 null（各项占比重加对不上 100%，画出来自相矛盾）',
-    p.data.view.waterfall === null, 'waterfall=' + JSON.stringify(p.data.view.waterfall));
-  ok('C-③ 填了实收 ⇒ rate_low 为假（null 不能被隐式判成"低于 70%"）',
-    p.data.view.rate_low === false, 'rate_low=' + p.data.view.rate_low);
-}
-
-{
-  // 加价场景：成本卡 32 元，外卖卖 38 元。到手率若硬算 = 38/34 = 112%，必须不许出现
-  const p = await run({ actual_receipt_yuan: '38' });
-  ok('C-④ 加价单（实收 38 > 标准单 34）⇒ 到手率仍是 null，不会算出 112% 这种"像 bug"的数',
-    p.data.view.receipt_rate === null, 'receipt_rate=' + JSON.stringify(p.data.view.receipt_rate));
-}
-
-{
-  const p = await run({});
-  ok('C-⑤ 反恒真：不填实收 ⇒ 到手率必须有值（证明 C-① 不是"永远为 null"）',
-    typeof p.data.view.receipt_rate === 'number' && p.data.view.receipt_rate > 0,
-    'receipt_rate=' + p.data.view.receipt_rate);
-  ok('C-⑥ 反恒真：不填实收 ⇒ 瀑布必须存在（证明 C-② 不是"永远为 null"）',
-    !!p.data.view.waterfall && p.data.view.waterfall.items.length > 0,
-    p.data.view.waterfall ? p.data.view.waterfall.items.length + ' 段' : 'null');
-}
-
-// ===================== D · 总额法不凑数 =====================
-console.log('\n===== D · 填了实收 ⇒ 总额法标不可用，且出空串不出 0.00 =====');
-
-{
-  const p = await run({ actual_receipt_yuan: '26' });
-  ok('D-① 填了实收 ⇒ accrual.available 为 false',
-    p.data.result.accrual.available === false, 'available=' + p.data.result.accrual.available);
-  ok('D-② 总额法三个数是 null，不是 0（拿标准单凑数会给出第二个"都不准"的利润）',
-    p.data.result.accrual.revenue_fen === null && p.data.result.accrual.expense_fen === null
-    && p.data.result.accrual.profit_fen === null,
-    JSON.stringify([p.data.result.accrual.revenue_fen, p.data.result.accrual.expense_fen, p.data.result.accrual.profit_fen]));
-  ok('D-③ 页面拿到的是**空串**不是 "0.00"（"0.00" 会被读成"总额法算出来是 0"）',
-    p.data.view.revenue === '' && p.data.view.expense === '' && p.data.view.profit_accrual === '',
-    JSON.stringify([p.data.view.revenue, p.data.view.expense, p.data.view.profit_accrual]));
-}
-
-{
-  const p = await run({});
-  ok('D-④ 反恒真：不填实收 ⇒ accrual.available 为真且两口径利润恒等（T-h 不许被这次改动破坏）',
-    p.data.result.accrual.available === true
-    && p.data.result.cash.profit_fen === p.data.result.accrual.profit_fen,
-    'cash=' + p.data.result.cash.profit_fen + ' accrual=' + p.data.result.accrual.profit_fen);
-  ok('D-⑤ 反恒真：不填实收 ⇒ 总额法三个数都有值（证明 D-② 不是"从来都是 null"）',
-    typeof p.data.result.accrual.revenue_fen === 'number'
-    && typeof p.data.result.accrual.profit_fen === 'number',
-    'revenue=' + p.data.result.accrual.revenue_fen);
-}
-
-// ===================== E · 边界：0 / 负数 / 读不成 =====================
-console.log('\n===== E · 边界（不能把 0 当"这单实收 0 元"） =====');
-
-{
-  const p0 = await run({ actual_receipt_yuan: '0' });
-  ok('E-① 填 0 ⇒ 视为未填，走估算（0 不等于"这单白干"）',
-    p0.data.view.is_actual === false && p0.data.view.receipt === '24.00',
-    'is_actual=' + p0.data.view.is_actual + ' receipt=' + p0.data.view.receipt);
-  const pn = await run({ actual_receipt_yuan: '-26' });
-  // 页面层：负数被判「不可读」⇒ 拒算（不产出任何数）。绝不会用负数算出一个"赚更多"的假数。
-  ok('E-② 填负数 ⇒ 拒算（不产出数，也不静默退回估算）',
-    !pn.data.view && pn.data.badAmountCount > 0,
-    'view=' + JSON.stringify(pn.data.view) + ' badAmountCount=' + pn.data.badAmountCount);
-  // 纯函数层：就算别的入口绕过页面直接送负数进来，也必须夹到 0（当成没填）
-  const D = require(path.join(ROOT, 'utils/takeawayDerive.js'));
-  const r = D.calcTakeawayOrder(
-    { items: [{ card_id: 'C1', qty: 1 }], packs: [], params: { actual_receipt_fen: -2600 } },
-    () => ({ price_fen: 3200, unit_cost_fen: 1200, card_type: 1 }));
-  ok('E-②b 纯函数层：直接送 -2600 分 ⇒ is_actual 为假（夹紧在计算单源里，不靠调用方自觉）',
-    r.cash.is_actual === false, 'is_actual=' + r.cash.is_actual);
-  const pe = await run({ actual_receipt_yuan: '' });
-  ok('E-③ 留空 ⇒ 视为未填（默认状态必须是"没填"）',
-    pe.data.view.is_actual === false, 'is_actual=' + pe.data.view.is_actual);
-}
-
-{
-  // 读不成的字：checkAmounts 抓到 ⇒ onCalc 拒算。绝不能静默按估算给数（老板以为按实收算了）
-  const p = await run({ actual_receipt_yuan: '' });
-  const before = p.data.view.receipt;
-  p.data.params.actual_receipt_yuan = '22.5元';
-  await p.onCalc();
-  ok('E-④ 填「22.5元」这类读不成的数 ⇒ 拒算，不静默退回估算（否则老板以为按实收算了）',
-    p.data.view.receipt === before && p.data.badAmountCount > 0,
-    'receipt 保持 ' + p.data.view.receipt + '，badAmountCount=' + p.data.badAmountCount);
-}
-
-// ===================== F · 模板与文案 =====================
-console.log('\n===== F · 模板与文案（防"逻辑对了但没显示 / 显示了但条件反了"） =====');
-
-const wxml = fs.readFileSync(path.join(PAGE_DIR, 'index.wxml'), 'utf8');
-const jsSrc = fs.readFileSync(PAGE_FILE, 'utf8');
-
-ok('F-① 输入框绑到 actual_receipt_yuan（且是 digit 键盘）',
-  /type="digit"[^>]*data-field="actual_receipt_yuan"/.test(wxml), '');
-ok('F-② 到手率那一行带 `!view.is_actual` 条件（否则实测模式仍会印出一行 null%）',
-  /wx:if="\{\{!view\.is_actual\}\}"[^>]*>[\s\S]{0,200}?t\.receiptRate/.test(wxml), '');
-ok('F-③ 总额法三行包在 accrual_available 分支里',
-  /wx:if="\{\{view\.accrual_available\}\}"/.test(wxml) && /wx:if="\{\{!view\.accrual_available\}\}"/.test(wxml), '');
-ok('F-④ 填了实收时「顾客支付」改标「标准单应付」（留着旧标签，老板会拿它跟顾客实付对）',
-  /view\.is_actual \? t\.stdPayment : t\.payment/.test(wxml), '');
-ok('F-⑤ 实收输入框进了金额体检表（否则「22.5元」静默变 0，退回估算且零报错）',
-  /actual_receipt_yuan:\s*p\.actual_receipt_yuan/.test(jsSrc), '');
-ok('F-⑥ 实收进了 buildOrder 传参（不传就永远算不到）',
-  /actual_receipt_fen:\s*fen\(p\.actual_receipt_yuan\)/.test(jsSrc), '');
-ok('F-⑦ 默认参数里实收是空串（默认必须是「没填」，不能是 "0"）',
-  /actual_receipt_yuan:\s*''/.test(jsSrc), '');
-
-{
+  // ===================== F · 模板 / 术语（防"逻辑对了但显示了旧的"） =====================
+  console.log('\n===== F · 模板与术语 =====');
+  const wxml = fs.readFileSync(path.join(PAGE_DIR, 'index.wxml'), 'utf8');
+  const wxmlPlain = wxml.replace(/<!--[\s\S]*?-->/g, ' ');
+  const jsSrc = fs.readFileSync(PAGE_FILE, 'utf8');
   const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.ledger.takeaway;
-  const keys = ['actualTitle', 'actualLabel', 'actualPh', 'actualNote', 'actualModeTip',
-    'accrualUnavailable', 'stdPayment', 'itemGrossActualNote'];
-  const bad = keys.filter((k) => typeof T[k] !== 'string' || !T[k].length);
-  ok('F-⑧ 八个新文案键都在且非空（漏一个就是真机静默空白）', bad.length === 0, bad.join(',') || '全在');
-  ok('F-⑨ 说明里点明「不是顾客付了多少」——填错的后果是利润虚高一倍，一句都不能省',
-    /不是顾客付了多少/.test(T.actualNote || ''), '');
-}
+  ok('F-① 实收框绑到 actualReceiptYuan（digit 键盘）',
+    /type="digit"[^>]*value="\{\{actualReceiptYuan\}\}"[^>]*bindinput="onActual"/.test(wxml));
+  ok('F-② 估算分支已整体移除（wxml 无 is_actual / waterfall / 到手率 / 总额法 / 费用明细折叠）',
+    !/is_actual|waterfall|receiptRate|more-body|paramsOpen|paramsFoldTitle/.test(wxmlPlain));
+  ok('F-③ 实收输入框进了金额体检表（否则「22.5元」静默变 0）',
+    /actual_receipt_yuan:\s*this\.data\.actualReceiptYuan/.test(jsSrc));
+  ok('F-④ 实收进了 buildOrder 传参（actual_receipt_fen）且不含任何估算参数',
+    /actual_receipt_fen:\s*actualFen/.test(jsSrc)
+    && !/commission_rate|listed_price|s_merchant/.test(jsSrc.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')));
+  ok('F-⑤ 默认实收是空串（默认必须是「没填」，不能是 "0" 或"估算值"）',
+    /actualReceiptYuan:\s*''/.test(jsSrc) && T.needActualTip.length > 0);
+  ok('F-⑥ 说明里点明「不是顾客付了多少」（填错就是把顾客付款当利润，一句都不能省）',
+    /不是顾客付了多少/.test(T.actualNote || ''));
+  ok('F-⑦ 页面 t:{} 登记的键都在 terms 里有值（漏登记 / 键被删 = 真机静默空白）',
+    (() => {
+      const keys = [...jsSrc.matchAll(/^\s+(\w+): TK\.(\w+),/gm)].map((m) => m[2]);
+      return keys.length >= 10 && keys.every((k) => typeof T[k] === 'string' && T[k].length > 0);
+    })());
+  ok('F-⑧ 估算期术语键整体删除（防止换成别的页面悄悄接回去）',
+    ['modeCash', 'modeAccrual', 'moreCaliber', 'commissionBaseNote', 'commissionMode', 'deliveryFee',
+      'promoFee', 'packFee', 'subsidyTitle', 'payment', 'receiptRate', 'wfTitle', 'revenue', 'expense']
+      .every((k) => T[k] === undefined));
 
-{
-  // 逐行毛利之和 > 本单利润，这是填了实收后必然出现的矛盾数字，必须配解释，否则老板当 bug 报
-  const p = await run({ actual_receipt_yuan: '26' });
-  const lineGross = p.data.result.lines.reduce((s, l) => s + l.gross_profit_fen, 0);
-  ok('F-⑩ 事实核验：实测模式下逐行毛利之和（20.00）确实大于本单利润（14.00）',
-    lineGross > p.data.result.cash.profit_fen,
-    '行毛利和=' + (lineGross / 100).toFixed(2) + ' vs 利润=' + (p.data.result.cash.profit_fen / 100).toFixed(2));
-  ok('F-⑪ 这个矛盾配有说明，且只在实测模式出现（估算模式下两者一致，不需要解释）',
-    /class="muted" wx:if="\{\{view\.is_actual\}\}"[^>]*>\{\{t\.itemGrossActualNote\}\}/.test(wxml), '');
-  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.ledger.takeaway;
-  ok('F-⑫ 说明讲清了原因（「没扣平台抽成」），不是含糊的"仅供参考"',
-    /没扣平台抽成/.test(T.itemGrossActualNote || ''), '');
-}
+  // ===================== G · 变异回灌（证明判据有牙） =====================
+  console.log('\n===== G · 变异回灌（改坏页面/引擎，断言必须转红） =====');
+  {
+    // 变异 1：删掉"实收必填"闸门 ⇒ 不填实收也会算出 −13.00 的假利润
+    const p = mkPage((src) => src.replace(
+      'if (!(order.params.actual_receipt_fen > 0)) { api.say(TK.needActualTip); return; }',
+      'if (false) { return; }'));
+    await p.onCalc();
+    ok('G-① 变异「删掉实收必填闸门」⇒ 不填实收也产出 −13.00 假利润（A-① 会转红）',
+      p.data.view !== null && p.data.view.profit === '-13.00',
+      'view=' + JSON.stringify(p.data.view));
+  }
+  {
+    // 变异 2：引擎忽略实收（退回按估算）⇒ 利润不再是 13.00
+    const src = fs.readFileSync(DERIVE_FILE, 'utf8');
+    const from = 'const receipt = isActual ? actualReceipt : estimatedReceipt;';
+    if (src.indexOf(from) < 0) throw new Error('变异未命中: ' + from);
+    const mut = src.replace(from, 'const receipt = estimatedReceipt;');
+    const mod = { exports: {} };
+    new Function('module', 'exports', 'require', '__dirname', '__filename', mut)(
+      mod, mod.exports, require, path.join(ROOT, 'utils'), DERIVE_FILE);
+    const D2 = mod.exports;
+    const p = mkPage(null, () => D2);
+    p.data.actualReceiptYuan = '26';
+    await p.onCalc();
+    ok('G-② 变异「引擎忽略实收」⇒ 利润变 −13.00（A-⑤ 会转红）',
+      !!p.data.view && p.data.view.profit !== '13.00' && p.data.view.profit === '-13.00',
+      p.data.view && p.data.view.profit);
+  }
+  {
+    // 变异 3：view.profit 错拿成菜品成本 ⇒ 显示 12.00 而不是 13.00
+    const p = mkPage((src) => src.replace(
+      'profit: api.fenToYuan(result.cash.profit_fen),',
+      'profit: api.fenToYuan(result.cash.dish_cost_fen),'));
+    p.data.actualReceiptYuan = '26';
+    await p.onCalc();
+    ok('G-③ 变异「利润显示成菜品成本」⇒ view.profit=12.00 不等于 13.00（A-⑤ 会转红）',
+      !!p.data.view && p.data.view.profit === '12.00', p.data.view && p.data.view.profit);
+  }
+  {
+    // 变异 4：把反算结果漏加成本（错误公式）⇒ 15 而不是 28
+    const p = mkPage((src) => src.replace(
+      'const needFen = requiredReceipt({\n      dish_cost_fen: cur.cash.dish_cost_fen,\n      pack_cost_fen: cur.cash.pack_cost_fen,\n      target_profit_fen: targetFen,\n    });',
+      'const needFen = targetFen;'));
+    p.data.actualReceiptYuan = '26';
+    p.data.targetProfitYuan = '15';
+    await p.onReverse();
+    ok('G-④ 变异「反算漏加成本」⇒ 反算数变 15.00 不等于 28.00（E-① 会转红）',
+      p.data.reverseResultYuan === '15.00', p.data.reverseResultYuan);
+  }
 
-// ===================== G · 变异回灌（证明上面不是假绿） =====================
-console.log('\n===== G · 变异回灌（改坏计算层，断言必须转红并点名） =====');
-
-function deriveMutated(fromRe, toRe) {
-  const src = fs.readFileSync(DERIVE_FILE, 'utf8');
-  const mut = src.replace(fromRe, toRe);
-  if (mut === src) throw new Error('变异未命中：' + fromRe);
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', '__dirname', '__filename', mut)(
-    mod, mod.exports, require, path.join(ROOT, 'utils'), DERIVE_FILE);
-  return mod.exports;
-}
-
-{
-  // 变异 1：实收被忽略（回到"只认估算"）⇒ B-②/C-① 必须红
-  const D = deriveMutated(
-    'const receipt = isActual ? actualReceipt : estimatedReceipt;',
-    'const receipt = estimatedReceipt;');
-  const p = await run({ actual_receipt_yuan: '26' }, { derivePatch: () => D });
-  ok('G-① 变异「实收被忽略」⇒ 利润变回 12.00（断言能抓住这个人最容易写错的地方）',
-    p.data.result.cash.profit_fen === 1200, 'profit=' + p.data.result.cash.profit_fen + '（期望 1200 = 估算值）');
-}
-
-{
-  // 变异 2：到手率条件去掉 !isActual ⇒ 实测模式会印出一个百分比
-  const D = deriveMutated(
-    'const receiptRate = (!isActual && payment > 0) ? Math.round((receipt / payment) * 10000) / 100 : null;',
-    'const receiptRate = payment > 0 ? Math.round((receipt / payment) * 10000) / 100 : null;');
-  const p = await run({ actual_receipt_yuan: '26' }, { derivePatch: () => D });
-  ok('G-② 变异「到手率不判实测模式」⇒ 凭空印出 26/34=76.47%，断言转红',
-    p.data.result.cash.receipt_rate !== null, 'receipt_rate=' + p.data.result.cash.receipt_rate);
-}
-
-{
-  // 变异 3：边界判据 >0 改成 >=0 ⇒ 填 0 会被当成"实收 0 元"，利润变负
-  const D = deriveMutated(
-    'const isActual = actualReceipt > 0;',
-    'const isActual = actualReceipt >= 0;');
-  const p = await run({ actual_receipt_yuan: '0' }, { derivePatch: () => D });
-  ok('G-③ 变异「0 也算填了」⇒ is_actual 变真、利润算出 −12.00，断言转红',
-    p.data.view.is_actual === true, 'is_actual=' + p.data.view.is_actual + ' profit=' + p.data.view.profit);
-}
-
-{
-  // 变异 4：总额法照常出数（不标不可用）⇒ 页面会印 0.00 或第二个假利润
-  const D = deriveMutated(
-    'const accrualAvailable = !isActual;',
-    'const accrualAvailable = true;');
-  const p = await run({ actual_receipt_yuan: '26' }, { derivePatch: () => D });
-  ok('G-④ 变异「总额法照常出数」⇒ available 变真、页面印出第二个利润，断言转红',
-    p.data.result.accrual.available === true && p.data.view.revenue !== '',
-    'available=' + p.data.result.accrual.available + ' revenue=' + p.data.view.revenue);
-}
-
-{
-  // 变异 5：页面模板去掉 is_actual 条件（逻辑对但显示错）—— 静态判据必须抓到。
-  // 判据分两步：① 变异真的发生了；② F-② 用的那条正则在变异体上**确实不匹配**。
-  // 只查①的话，"判据恒真"这种病会被漏掉（改坏了它居然还绿）。
-  const F2RE = /wx:if="\{\{!view\.is_actual\}\}"[^>]*>[\s\S]{0,200}?t\.receiptRate/;
-  const wBad = wxml.replace(
-    /<view class="cell" wx:if="\{\{!view\.is_actual\}\}"><text class="lbl">\{\{t\.receiptRate\}\}/,
-    '<view class="cell"><text class="lbl">{{t.receiptRate}}');
-  ok('G-⑤ 变异「模板去掉到手率条件」⇒ 变异生效且 F-② 判据转红（判据不是恒真）',
-    wBad !== wxml && !F2RE.test(wBad),
-    '变异生效=' + (wBad !== wxml) + '，判据在变异体上=' + (F2RE.test(wBad) ? '仍绿（假绿！）' : '已转红'));
-}
-
-// ===================== 收尾 =====================
-console.log('\n============================================================');
-const total = pass + problems.length;
-console.log('===== 外卖页「本单实收」守卫结果：' + pass + ' 通过 / ' + problems.length + ' 失败 =====');
-if (problems.length) process.exit(1);
-process.exit(0);
+  console.log('\n============================================================');
+  console.log('===== 外卖页「实收唯一口径」守卫结果：' + pass + ' 通过 / ' + problems.length + ' 失败 =====');
+  if (problems.length) process.exit(1);
+  process.exit(0);
 })().catch((e) => {
   console.error('\n💥 守卫自身异常：' + (e && e.stack || e));
   process.exit(1);

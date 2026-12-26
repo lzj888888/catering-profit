@@ -53,7 +53,9 @@ check('B-③ 外卖「算」免费：onCalc 内不拦 openPaywall，仅 fetchEnt
   (() => {
     const i = TK.indexOf('async onCalc()');
     if (i < 0) return false;
-    const body = TK.slice(i, i + 2500);
+    // 取到下一个方法边界为止（R976 页面精简后固定 2500 字窗口会越界扫到邻居方法的 openPaywall —— 判据抽取问题，非页面语义）
+    const ends = [TK.indexOf('onUnlockItems()', i), TK.indexOf('async onReverse()', i)].filter((x) => x > i);
+    const body = TK.slice(i, ends.length ? Math.min.apply(null, ends) : i + 2500);
     return body.indexOf('fetchEntitlement') >= 0 && body.indexOf('openPaywall(') < 0;
   })());
 check('B-④ 团购永久免费：groupon 页代码不调 openPaywall（剥注释后）',
@@ -70,9 +72,9 @@ const { TERMS } = require(path.join(ROOT, 'miniprogram/i18n/terms.js'));
 const PP = TERMS.card.pricingPage;
 const paidTxt = (PP.paidItems || []).join('|');
 const freeTxt = (PP.freeItems || []).join('|');
-check('C-② 权益清单付费项=真实收费点（成本卡>20 / 复盘完整毛利排行 / 外卖逐行毛利与挂牌价反算），不再写「订单保存」',
+check('C-② 权益清单付费项=真实收费点（成本卡>20 / 复盘完整毛利排行 / 外卖逐行成本与目标利润反算），不再写「订单保存」',
   paidTxt.indexOf('成本卡超过 20 道') >= 0 && paidTxt.indexOf('菜品复盘完整毛利排行') >= 0
-  && paidTxt.indexOf('外卖逐行毛利明细与挂牌价反算') >= 0 && paidTxt.indexOf('订单保存') < 0, paidTxt.slice(0, 90));
+  && paidTxt.indexOf('外卖逐行成本明细与目标利润反算') >= 0 && paidTxt.indexOf('订单保存') < 0, paidTxt.slice(0, 90));
 check('C-③ 免费项写明外卖/团购单笔试算 + 复盘销量前 10 与覆盖率',
   freeTxt.indexOf('外卖/团购单笔试算') >= 0 && freeTxt.indexOf('销量前 10') >= 0);
 check('C-④ 锁卡免费行不再写「日均」，统一「盈亏平衡点」',
@@ -82,8 +84,9 @@ check('C-⑤ 锁卡收费项叫「同行基准」（不再叫 同行对照/行�
 const PW = TERMS.paywall;
 check('C-⑥ saveLimit 文案=成本卡免费 20 道（不再写「1 家店铺」「菜品数量有限」）',
   PW.saveLimit.content.indexOf('20 道') >= 0 && PW.saveLimit.content.indexOf('1 家店铺') < 0);
-check('C-⑦ takeaway 文案=试算汇总免费、逐行毛利明细与挂牌价反算属会员',
-  PW.takeaway.content.indexOf('试算和汇总免费看') >= 0 && PW.takeaway.content.indexOf('逐行毛利明细') >= 0);
+check('C-⑦ takeaway 文案=试算汇总免费、逐行成本明细与目标利润反算属会员',
+  PW.takeaway.content.indexOf('试算和汇总免费看') >= 0 && PW.takeaway.content.indexOf('逐行成本明细') >= 0
+  && PW.takeaway.content.indexOf('目标利润反算') >= 0);
 check('C-⑧ dishreview 文案=免费销量前 10+覆盖率、完整毛利排行属会员',
   PW.dishreview.content.indexOf('销量前 10') >= 0 && PW.dishreview.content.indexOf('完整毛利排行') >= 0);
 check('C-⑨ real_profit 文案按 R931 新边界（参考利润/费用结构/盈亏平衡点免费）',

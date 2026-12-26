@@ -1,27 +1,17 @@
-// tools/check_takeaway_semantics.js —— R715 · 外卖页「词不达意 / 填不了 / 改不回」守卫
+// tools/check_takeaway_semantics.js —— 外卖页「词不达意 / 方向相反 / 已砍估算不复活」守卫（R715 起，R976 重写）
 //
-// 李老师（2026-11-12）：「各个语义这个解释，你看看词不达意的地方有没有…有没有让大家
-// 觉得很模糊、不知怎么填数字、数字不知怎么往里入…包括入错了数字怎么办，表格导错了
-// 这个时候我们怎么纠正」。
+// 李老师 2026-12-26 拍板（方案 B）：「成本卡给的是成本，外卖的收入只有商家实收一个来源」。
+//   → 本页只做三件事：选菜/套餐（只取成本卡的单份成本）→ 填商家实收 → 这单赚多少 = 实收 − 菜品成本 − 包材成本。
+//   旧设计里「用成本卡售价当外卖价」的整套（堂食价备注 / 标准单应付 / 佣金 / 配送 / 补贴 / 瀑布 / 到手率 /
+//   总额法 / 外卖实付价 / 费用明细折叠）整体删除，本守卫防它复活。
 //
-// 审下来三条真问题，全在 subpkg/biz/takeaway/index 这一页：
-//
-// ① **同一样东西两个名字、方向相反**：`包材`（成本）vs `打包费`（收入）、
-//    `配送服务费`（商家付）vs `配送费·顾客承担`（顾客付）。
-//    老板语言里"包材"和"打包费"就是同一个餐盒 ⇒ 两处都填一次，利润被算成两倍，
-//    而且两个数单看都"对"，没有任何一处报错。
-// ② **「顾客支付」用成本卡售价算，页面从没说过**。外卖普遍加价、还有满减，
-//    实收几乎总不等于这个数。老板会以为系统算错，或照它定价。
-//    （对照：团购页有「团购价（顾客实付）」输入框 + `如 88` 例子占位，做对了。）
-// ③ **同一份销量数据两个导入入口，清除入口只在一个页面**：`clearSalesBills` 的
-//    UI 在 `pages/m3/dishreview`，而本页 import tab 也能导 —— 从本页导错的人
-//    找不到任何回头路，本页也不说数据清在哪。
-//
-// ⚠️ 判据为什么是"语义"而不是"字面比对"：
-//    字面比对（`assert txt === '打包费·顾客付（元）'`）会把合法改写也判红，
-//    久而久之没人敢动文案，守卫就退化成橡皮章。这里判的是**方向词是否存在**
-//    （成本侧必须自述"成本/你买"，收入侧必须自述"顾客"），
-//    换一种说法只要还说清了方向就仍然通过。
+// 守四组：
+//   A · 方向词（包材 = 你买的餐盒，算成本；不再有「打包费·顾客付 / 配送费·顾客承担」这类收入项）
+//   B · 菜品卡售价口径 → 已砍：页面不得出现 堂食价/外卖加价/满减/标准单应付，菜品行只显示「每份成本」
+//   C · 例子占位：实收占位给出「去哪抄」；费率例子占位（commissionRatePh 等）已删
+//   D · 销量导入已从本页移除（防复活）· E · t:{} 登记齐全 · X · 反恒真
+//   S · 说明块视觉重量（不得回退成不透明色块）
+//   R976 · 估算整套已砍 + 唯一收入入口 = 商家实收 + 反算 = requiredReceipt
 //
 // 运行：node tools/check_takeaway_semantics.js
 
@@ -34,10 +24,10 @@ const TK = TERMS.ledger.takeaway;
 
 const PAGE_JS = path.join(ROOT, 'subpkg/biz/takeaway/index.js');
 const PAGE_WXML = path.join(ROOT, 'subpkg/biz/takeaway/index.wxml');
-const HINT_TOOL = path.join(ROOT, 'tools/check_hint_fold.js');
 const SRC = fs.readFileSync(PAGE_JS, 'utf8');
 const W = fs.readFileSync(PAGE_WXML, 'utf8');
-const HINT_SRC = fs.readFileSync(HINT_TOOL, 'utf8');
+const W_PLAIN = W.replace(/<!--[\s\S]*?-->/g, ' ');
+const SRC_PLAIN = SRC.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
 const WXSS_SRC = fs.readFileSync(path.join(ROOT, 'subpkg/biz/takeaway/index.wxss'), 'utf8');
 
 let pass = 0, fail = 0;
@@ -46,71 +36,52 @@ function ok(name, cond, detail) {
   else { fail++; console.log('  ❌ ' + name + (detail ? '  (' + detail + ')' : '')); }
 }
 
-// 剥掉注释再判 —— 注释里写着"打包费·顾客付"不算数（本仓 R708 踩过：
-// 判据把注释里的 `lean: true` 数了进去，看着全绿实际代码没改）。
+// 剥掉注释再判 —— 注释里写着旧词不算数（本仓 R708 踩过）
 function stripComments(s) {
   return s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
 }
 
-// 方向词表：不写死整句，只要求"说得清方向"
 const COST_WORDS = ['成本', '你买', '你花', '支出'];
-const REVENUE_WORDS = ['顾客付', '顾客承担', '顾客另付'];
-
 function hasAny(txt, words) {
   const s = String(txt || '');
   return words.some((w) => s.indexOf(w) >= 0);
 }
 
-console.log('\n== A · 同物异名、方向相反的两组 ==');
-console.log('   （判据：成本侧必须自述"成本/你买"，收入侧必须自述"顾客付"）');
+console.log('\n== A · 方向词：包材（成本）不再与「打包费（收入）」成对出现 ==');
+ok('A-① `packTitle`（成本）自述了成本方向', hasAny(TK.packTitle, COST_WORDS), TK.packTitle);
+ok('A-② 收入侧的打包费/顾客配送费字段已整体删除（面板上不再有两个"餐盒"要老板填两次）',
+  ['packFee', 'deliveryCustomer', 'packFeePh', 'deliveryCustomerPh', 'deliveryFee'].every((k) => TK[k] === undefined)
+  && !/pack_fee|delivery_customer/.test(SRC_PLAIN));
+ok('A-③ 旧的跨区指路句 `packNote`（指向费用明细区）已随费用明细一起删除',
+  TK.packNote === undefined && W_PLAIN.indexOf('packNote') < 0);
+ok('A-④ 包材区只填「你买餐盒花的钱」，标题自己说清方向，不靠备注补',
+  /包材/.test(TK.packTitle) && /餐盒/.test(TK.packTitle));
 
-ok('A-① `packTitle`（成本）自述了成本方向',
-  hasAny(TK.packTitle, COST_WORDS), TK.packTitle);
-ok('A-② `packFee`（收入）自述了顾客付',
-  hasAny(TK.packFee, REVENUE_WORDS), TK.packFee);
-ok('A-③ `deliveryFee`（商家付）自述了商家方向',
-  hasAny(TK.deliveryFee, ['商家付', '你付']), TK.deliveryFee);
-ok('A-④ `deliveryCustomer`（顾客付）自述了顾客方向',
-  hasAny(TK.deliveryCustomer, REVENUE_WORDS), TK.deliveryCustomer);
+console.log('\n== B · 菜品售价口径（堂食价那套已砍） ==');
+ok('B-① `dishPriceNote`（堂食价/加价/满减备注）已删除', TK.dishPriceNote === undefined);
+ok('B-② 页面与术语不再出现「堂食价 / 外卖加价 / 满减 / 标准单应付」',
+  !/堂食价|外卖加价|满减|标准单应付/.test(W_PLAIN)
+  && !/堂食价|外卖加价|满减|标准单应付/.test(SRC_PLAIN)
+  && !/堂食价|外卖加价|满减|标准单应付/.test(JSON.stringify(TK)));
+ok('B-③ 菜品行只显示「每份成本」（来自成本卡），挂在 wxml 上',
+  W_PLAIN.indexOf('{{t.unitCostLab}}') >= 0 && W_PLAIN.indexOf('{{item.unit_cost_yuan}}') >= 0,
+  TK.unitCostLab);
+ok('B-④ 页面 lookup 恒返回 price_fen: 0（成本卡售价不进外卖口径）',
+  /price_fen:\s*0/.test(SRC_PLAIN) && /unit_cost_fen:\s*d\.unit_cost_fen/.test(SRC_PLAIN));
+ok('B-⑤ 菜品行下方有「菜品成本合计」（选完菜先看一眼成本，不用点计算）',
+  /dishCostTotal/.test(W_PLAIN) && /dishCostTotalYuan/.test(SRC));
 
-// 这两个词是老板最容易混的一对：去掉方向词之后必须仍然可区分
-ok('A-⑤ `包材` 与 `打包费` 去掉括注后不是同一个词（否则等于没改）',
-  TK.packTitle.replace(/[（(].*?[）)]/g, '') !== TK.packFee.replace(/[（(].*?[）)]/g, ''),
-  TK.packTitle + ' / ' + TK.packFee);
+console.log('\n== C · 占位提示（去哪抄商家实收） ==');
+ok('C-① 实收占位 `actualPh` 说清去哪抄（商家实收 / 预计入账），并挂到 input',
+  typeof TK.actualPh === 'string' && /商家实收|预计/.test(TK.actualPh)
+  && W_PLAIN.indexOf('{{t.actualPh}}') >= 0, TK.actualPh);
+ok('C-② 费率例子占位（佣金/配送/补贴/打包费·顾客付）已删',
+  ['commissionRatePh', 'commissionMinPh', 'commissionFixedPh', 'packFeePh', 'deliveryCustomerPh']
+    .every((k) => TK[k] === undefined));
+ok('C-③ 实收说明 `actualNote` 点明「不是顾客付了多少」且渲染在页面上',
+  /不是顾客付了多少/.test(TK.actualNote || '') && W_PLAIN.indexOf('{{t.actualNote}}') >= 0);
 
-// 跨区指路：包材区与打包费隔了几屏，成本侧必须指向收入侧
-// 🔴 R926n：原判据钉死"平台参数"字面；R926m 已改名"费用明细" ⇒ 判据跟着改认新名，
-//   语义不变（必须指向顾客付打包费的那一区），不反过来改文案迁就旧判据。
-ok('A-⑥ `packNote` 明确把「打包费」指到「费用明细」区（跨区，必须指路）',
-  !!TK.packNote && TK.packNote.indexOf('打包费') >= 0
-  && (TK.packNote.indexOf('费用明细') >= 0 || TK.packNote.indexOf('平台参数') >= 0),
-  TK.packNote);
-ok('A-⑦ `packNote` 真的渲染到页面上（不是只写在 terms 里）',
-  W.indexOf('{{t.packNote}}') >= 0);
-
-console.log('\n== B · 「顾客支付」的售价来源 ==');
-
-ok('B-① `dishPriceNote` 存在且非空', !!TK.dishPriceNote, (TK.dishPriceNote || '').slice(0, 30) + '…');
-ok('B-② 说清了是「成本卡售价」算的（不是实收）',
-  !!TK.dishPriceNote && TK.dishPriceNote.indexOf('成本卡') >= 0,
-  TK.dishPriceNote);
-ok('B-③ 说清了外卖加价/满减会让它对不上',
-  !!TK.dishPriceNote && (TK.dishPriceNote.indexOf('加价') >= 0 || TK.dishPriceNote.indexOf('满减') >= 0));
-ok('B-④ 渲染在「本单菜品」标题之后、份数输入之前（老板填份数前就看到）', (function () {
-  const sec = W.indexOf('{{t.dishTitle}}');
-  const note = W.indexOf('{{t.dishPriceNote}}');
-  const firstInput = W.indexOf('bindinput="onItemQty"');
-  return sec >= 0 && note > sec && firstInput > note;
-})());
-
-console.log('\n== C · 例子占位（不知填 15 还是 0.15）==');
-['commissionRatePh', 'commissionMinPh', 'packFeePh', 'deliveryCustomerPh'].forEach((k, i) => {
-  ok('C-' + '①②③④'[i] + ' `' + k + '` 有值且已挂到 input',
-    !!TK[k] && W.indexOf('{{t.' + k + '}}') >= 0, TK[k]);
-});
-
-console.log('\n== D · 销量导入已整体从本页移除（防复活：本页只留单均测算）==');
-
+console.log('\n== D · 销量导入已整体从本页移除（防复活：本页只留单均测算） ==');
 ok('D-① 本页 wxml 不再有导入 tab（无 data-tab="import" / tab === import）',
   !/data-tab="import"/.test(W) && !/tab === 'import'/.test(W) && W.indexOf('t.importTab') < 0,
   '无 import tab');
@@ -129,57 +100,37 @@ ok('D-④ 本页不再残留已删导入常量/解析器的引用（否则 Refer
 ok('D-⑤ 本页不再声明导入态 data 字段（importShape / hintFold / importDone 等）',
   !/\bimportShape\b/.test(SRC) && !/\bhintFold\b/.test(SRC) && !/\bimportDone\b/.test(SRC),
   '导入态字段已清');
-// 反恒真：把一条 import 证据喂给 D-① 的判据，必须判"有 tab"（证明判据不是恒绿）
 ok('D-⑥ 反恒真：旧样本含 data-tab="import" ⇒ D-① 的判据会判红',
   /data-tab="import"/.test('<view data-tab="import">{{t.importTab}}</view>') === true);
 
-console.log('\n== E · 页面 t:{} 登记齐全（漏登记 = 真机静默空白，本仓红线）==');
-['packNote', 'dishPriceNote', 'commissionRatePh', 'commissionMinPh', 'commissionFixedPh',
-  'packFeePh', 'deliveryCustomerPh']
+console.log('\n== E · 页面 t:{} 登记齐全（漏登记 = 真机静默空白，本仓红线） ==');
+['leadNote', 'actualNote', 'resultNote', 'qtyBadTip', 'actualPh', 'calcBtn',
+  'itemCostLocked', 'itemCostUnlockBtn', 'reverseResult']
   .forEach((k) => {
     ok('E · t.' + k + ' 在页面 t:{} 里登记且取到非空串',
       new RegExp('\\b' + k + ':\\s*TK\\.' + k).test(SRC) && typeof TK[k] === 'string' && TK[k].length > 0);
   });
 
-console.log('\n== X · 反恒真（证明上面这些判据抓得住回退）==');
-
-// X-① 把收入侧改回旧的「打包费（元）」，A-② 必须判红
-const oldPackFee = '打包费（元）';
-ok('X-① 若 `packFee` 退回旧文案「打包费（元）」⇒ A-② 会判红（无顾客方向词）',
-  !hasAny(oldPackFee, REVENUE_WORDS), oldPackFee);
-
-// X-② 把成本侧改回旧的「包材」，A-① 必须判红
-ok('X-② 若 `packTitle` 退回旧文案「包材」⇒ A-① 会判红（无成本方向词）',
+console.log('\n== X · 反恒真（证明上面这些判据抓得住回退） ==');
+ok('X-① 若收入侧退回「打包费·顾客付（元）」⇒ A-② 会判红（字段/词复活）',
+  hasAny('打包费·顾客付（元）', ['顾客付']) && !hasAny('包材', COST_WORDS), '旧样本已被证伪');
+ok('X-② 若成本侧退回「包材」⇒ A-① 会判红（无成本方向词）',
   !hasAny('包材', COST_WORDS), '包材');
+ok('X-③ 同一句但只在注释里出现 ⇒ 剥注释后应判空（防止靠注释骗过）',
+  stripComments("// dishPriceNote: '堂食价'\nconst x = 1;").indexOf('堂食价') < 0);
+ok('X-④ 删掉 wxml 的实收说明渲染 ⇒ C-③ 会判红',
+  W.replace('{{t.actualNote}}', '').indexOf('{{t.actualNote}}') < 0);
 
-// X-③ 同一句但只在注释里出现 ⇒ 剥注释后应判空（防止靠注释骗过）
-const fakeSrc = '// packFee: \'打包费·顾客付（元）\'\nconst x = 1;';
-ok('X-③ 只在注释里写方向词不会被判绿（剥注释后取不到）',
-  stripComments(fakeSrc).indexOf('顾客付') < 0);
-
-// X-④ 若删掉 wxml 里的渲染，A-⑦ / B-④ 必须判红
-ok('X-④ 删掉 wxml 的 `{{t.packNote}}` ⇒ A-⑦ 会判红',
-  W.replace('{{t.packNote}}', '').indexOf('{{t.packNote}}') < 0);
-
-// ===== R724j（台账 R2-6）：口径说明块**视觉重量**守卫 =====
-// 背景：首屏有 4 个 `.base-note`（佣金基数 / 顾客支付口径 / 包材说明 / 实收说明）。
-//   原来每个都是「浅黄底 + 整块 padding + 圆角」⇒ 连成一片色块墙，老板扫一眼就整段跳过
-//   （李老师真机反馈同型问题：「一眼看上去全是字，就不看了」）。
-//   改法是**只降视觉重量、不动一个字、不动位置**：去底色、去圆角，留左侧竖线当「这是说明」的标记。
-//   ⚠️ 为什么用样式而不是删文案：`dishPriceNote` 必须留在填份数**之前**（B-④ 位置断言，
-//      那是 R715 花一轮定下来的），合并/下移都会破坏语义；真正压人的是色块密度。
-//   ⚠️ 为什么守它：样式最容易被「后来者觉得不好看」改回色块，而改回去**不会有任何报错**，
-//      只会让老板重新整段跳过 —— 属典型「静默回退」。
+// ===== S · 说明块视觉重量守卫（R724j，样式不得回退成不透明色块） =====
+console.log('\n== S · 说明块视觉重量（去底色、留左侧竖线、字号 ≥28rpx） ==');
 const mBaseNote = /\.base-note\s*\{([^}]*)\}/.exec(WXSS_SRC);
 const baseNoteRule = mBaseNote ? mBaseNote[1] : '';
 ok('S-① `.base-note` 规则可解析（解析不出 = 判据失效，宁红不猜）', !!mBaseNote,
   mBaseNote ? baseNoteRule.replace(/\s+/g, ' ').slice(0, 60) + '…' : '未找到');
 const mBg = /background\s*:\s*([^;]+)/.exec(baseNoteRule);
 const bgVal = mBg ? mBg[1].trim() : '';
-// ⚠️ 不用 `(?!transparent)` 前瞻：`\s*` 会回溯到空格前，前瞻就落在空格上 ⇒ 误判
-//    （我第一版就是这么写的，`background: transparent` 被判成色块）。
 const opaqueBg = !!bgVal && bgVal !== 'transparent' && bgVal !== 'none' && bgVal !== 'initial';
-ok('S-② 🔴 不得回退成不透明色块（4 个连成一片正是老板整段跳过的原因）',
+ok('S-② 🔴 不得回退成不透明色块（说明文字连成色块墙，老板整段跳过）',
   !!baseNoteRule && !opaqueBg, bgVal || '(无 background)');
 ok('S-③ 必须保留「这是说明」的视觉标记（左侧竖线），纯裸文字会和正文混在一起',
   /border-left\s*:\s*\d+rpx\s+solid/.test(baseNoteRule),
@@ -188,41 +139,30 @@ const mFs = /font-size\s*:\s*(\d+)rpx/.exec(baseNoteRule);
 ok('S-④ 字号 ≥28rpx（AD 红线下限，说明文字也不能变小来省地方）',
   !!mFs && Number(mFs[1]) >= 28, mFs ? mFs[1] + 'rpx' : '未声明');
 
+// ===== R976 · 方案 B：砍掉估算，只留实收一条路 =====
+console.log('\n== R976 · 估算整套已砍 + 唯一收入入口 = 商家实收 ==');
+ok('R976-① 估算/瀑布/到手率/总额法/费用折叠整体移除（wxml/JS 无相关节点与方法）',
+  !/paramsOpen|onToggleParamsFold|onToggleMore|moreOpen|more-body|waterfall|receiptRate|is_actual|profit_accrual|onSaveParams/.test(W_PLAIN + SRC_PLAIN));
+ok('R976-② 估算期术语键整体删除（防被其他页悄悄接回）',
+  ['modeCash', 'modeAccrual', 'modeAccrualDesc', 'moreCaliber', 'moreCaliberHint', 'commissionBaseNote',
+    'commissionMode', 'commissionRate', 'commissionMin', 'commissionFixed', 'deliveryFee', 'deliverySubsidy',
+    'promoFee', 'packFee', 'deliveryCustomer', 'subsidyTitle', 'subsidyUser', 'subsidyMerchant', 'payer',
+    'payment', 'receiptRate', 'wfTitle', 'wfReceipt', 'revenue', 'expense', 'stdPayment', 'actualModeTip',
+    'estimateNote', 'marginNote', 'marginNoteEstimate', 'accrualUnavailable', 'listedPriceLabel',
+    'listedPriceNote', 'actualTooHighTip']
+    .every((k) => TK[k] === undefined));
+ok('R976-③ 唯一收入入口：实收必填（onCalc 里没填实收就不出数，api.say(needActualTip)）',
+  /actual_receipt_fen > 0/.test(SRC_PLAIN) && /api\.say\(TK\.needActualTip\)/.test(SRC_PLAIN)
+  && /actualReceiptYuan:\s*''/.test(SRC));
+ok('R976-④ 结果只出四个数（实收/菜品成本/包材成本/这单赚多少），不再出标准单应付/到手率',
+  ['receipt', 'dish_cost', 'pack_cost', 'profit'].every((k) => new RegExp(k + ':').test(SRC_PLAIN))
+  && !/payment_fen/.test(SRC_PLAIN));
+ok('R976-⑤ 反算改用 requiredReceipt（实收口径逆运算），不再调 reverseListedPrice',
+  /requiredReceipt\(/.test(SRC_PLAIN) && !/reverseListedPrice/.test(SRC_PLAIN)
+  && W_PLAIN.indexOf('{{t.reverseResult}}') >= 0);
+ok('R976-⑥ 会计/行业术语不上屏：到手率 / 总额法 / 毛利率 / 标准单 不再出现在本页术语',
+  !/到手率|总额法|毛利率|标准单/.test(JSON.stringify(TK)));
+
 console.log('\n============================================================');
-const total = pass + fail;
-// ⚠️ 末行必须是 `N 通过 / M 失败` 形态：verify_all 的 R69 只认**最后 1 个非空非分隔行**
-//    里的 `数字 通过`。补一句「✅ 全部 N 条通过」会把汇总行挤出窗口 ⇒ 判「未走完收尾」。
-// ===== R780：口径降级（老板不懂「到手/总额法」这类会计词）=====
-// 改前页面上半部三层同权重的选择排成一串（顶层2 tab + 口径2 tab + 佣金2 radio），
-// 老板不知道哪个是换算法、哪个是换输入。改法：默认只给到手算法，总额法收进结果区下方折叠。
-ok('R780-① 顶部口径切换已删（不许 mode-switch / data-mode / onMode 回到页面上）',
-  !/mode-switch|data-mode=/.test(W) && !/^\s*onMode\(e\)/m.test(SRC),
-  '顶部只剩「单均测算 | 销量导入」两个功能 tab');
-
-ok('R780-② 到手口径结果默认显示（不依赖 mode），结果标题已换成人话',
-  /<block wx:if="\{\{result\}\}">/.test(W)
-    && TERMS.ledger.takeaway.modeCash === '这单赚多少'
-    && !/mode === 'cash'/.test(W),
-  TERMS.ledger.takeaway.modeCash);
-
-ok('R780-③ 总额法只在结果区下方的「更多」折叠里（more-body 内含 profit_accrual）',
-  /more-head/.test(W) && /more-body/.test(W)
-    && /profit_accrual/.test(W.slice(W.indexOf('more-body'))),
-  '默认收起 moreOpen=false');
-
-ok('R780-④ 折叠只切显示不切算法：onToggleMore 只改 moreOpen，mode 不出现在其函数体',
-  SRC.indexOf('onToggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); }') >= 0
-    && SRC.indexOf('moreOpen: false') >= 0,
-  '两套数仍由 calcTakeawayOrder 一次算完');
-
-ok('R780-⑤ 会计术语不再上屏（modeCash/modeAccrual 已换成老板的话）',
-  !/到手口径|总额法/.test(JSON.stringify(TERMS.ledger.takeaway)),
-  '「这单赚多少」/「按总额记账」');
-
-if (fail > 0) {
-  console.log('===== 外卖页语义守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
-  console.log('❌ 有 ' + fail + ' 条判据未通过');
-  process.exit(1);
-}
 console.log('===== 外卖页语义守卫结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
-process.exit(0);
+process.exit(fail === 0 ? 0 : 1);

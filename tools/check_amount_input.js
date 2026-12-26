@@ -434,9 +434,9 @@ const tkRev = bodyOf(tkJs, 'onReverse');
 ok('②-62 外卖页真 require utils/amountInput.js', tkJs.indexOf('amountInput.js') >= 0);
 ok('②-63 外卖页 checkAmounts 函数体可取且真调 findUnreadable',
   tkChk.length > 0 && tkChk.indexOf('findUnreadable(') >= 0);
-ok('②-64 外卖页体检覆盖佣金率 / 配送费 / 补贴 / 打包单价（少一个 ⇒ 那框等于没接）',
-  tkChk.indexOf('commission_rate') >= 0 && tkChk.indexOf('delivery_fee_yuan') >= 0
-  && tkChk.indexOf('subsidy_user_yuan') >= 0 && tkChk.indexOf('unit_price_yuan') >= 0);
+ok('②-64 外卖页体检覆盖商家实收 / 包材单价 / 目标利润（R976 砍估算后只剩这三个金额框，少一个 ⇒ 那框等于没接）',
+  tkChk.indexOf('actual_receipt_yuan') >= 0 && tkChk.indexOf('unit_price_yuan') >= 0
+  && tkChk.indexOf('targetProfitYuan') >= 0);
 ok('②-65 外卖页 onCalc 读不成金额就拦（checkAmounts + return）',
   tkCalc.indexOf('checkAmounts(') >= 0 && tkCalc.indexOf('return', tkCalc.indexOf('checkAmounts(')) > 0);
 ok('②-66 外卖页 onReverse 读不成金额就拦（反算按 0 会把人带向亏本定价）',

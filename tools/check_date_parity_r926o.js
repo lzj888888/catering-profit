@@ -30,22 +30,23 @@ INVALID.forEach((v) => ok('非法 ' + JSON.stringify(v) + ' 前端拒绝', FE(v)
 const badFE = (s) => { const m = String(s).match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); return m ? m[0] : ''; };
 ok('反恒真：坏实现把区间截首日 ⇒ 判据不通过', badFE('2026-06-12~2026-07-15') !== '2026-06-12~2026-07-15');
 
-// 🔴 R926o 独立审计缺口2：估算模式推广费已扣 ⇒ marginNoteEstimate 不能说"未扣推广费"
+// 🔴 R976（方案 B）：外卖页砍掉「按费率估算」，只留实收一条路 —— 估算口径文案必须整体消失（防复活）
 const TERMS = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.ledger.takeaway;
 const WXML = fs.readFileSync(path.join(ROOT, 'subpkg/biz/takeaway/index.wxml'), 'utf8');
-ok('估算口径文案不谎称"未扣推广费"',
-  !!TERMS.marginNoteEstimate && TERMS.marginNoteEstimate.indexOf('未扣推广费') < 0
-  && TERMS.marginNoteEstimate.indexOf('推广费已') >= 0);
-ok('估算口径文案真渲染（!is_actual 分支）',
-  WXML.indexOf('wx:if="{{!view.is_actual}}">{{t.marginNoteEstimate}}') >= 0);
-ok('反恒真：旧文案「未扣推广费」喂进来判据必须不通过',
-  !('未扣推广费'.indexOf('推广费已') >= 0));
+ok('R976 估算口径文案已删（marginNote / marginNoteEstimate / estimateNote / actualModeTip / accrualUnavailable 均为 undefined）',
+  ['marginNote', 'marginNoteEstimate', 'estimateNote', 'actualModeTip', 'accrualUnavailable', 'modeAccrual', 'moreCaliber']
+    .every((k) => TERMS[k] === undefined));
+ok('R976 wxml 不再渲染估算分支（无 !is_actual / marginNoteEstimate / estimateNote）',
+  WXML.indexOf('is_actual') < 0 && WXML.indexOf('marginNoteEstimate') < 0 && WXML.indexOf('estimateNote') < 0);
+ok('反恒真：旧术语表样本里出现 marginNoteEstimate ⇒ 判据不通过（证明上面不是恒真）',
+  !(['marginNote', 'marginNoteEstimate', 'estimateNote'].every((k) => ({ marginNote: 'x' })[k] === undefined)));
 
-// 🔴 R926o 独立审计待办5：折叠区收起后数据层必须仍生效（buildOrder 不依赖 paramsOpen）
+// 🔴 R976：buildOrder 只传菜品/包材/商家实收（不含估算的佣金率/售价等参数）
 const PAGE = fs.readFileSync(path.join(ROOT, 'subpkg/biz/takeaway/index.js'), 'utf8');
 const bo = PAGE.slice(PAGE.indexOf('buildOrder() {'), PAGE.indexOf('lookup(id) {'));
-ok('折叠区数据层生效：buildOrder 不读 paramsOpen（收起也照算）',
-  bo.indexOf('paramsOpen') < 0 && bo.indexOf('actual_receipt_fen') >= 0 && bo.indexOf('commission_rate') >= 0);
+ok('buildOrder 只传菜品/包材/实收（不含 paramsOpen / commission_rate / listed_price / 补贴）',
+  bo.indexOf('paramsOpen') < 0 && bo.indexOf('actual_receipt_fen') >= 0
+  && bo.indexOf('commission_rate') < 0 && bo.indexOf('listed_price') < 0 && bo.indexOf('s_merchant') < 0);
 
 // 🔴 R926p（独立审计待办3）：0销售额行（真实美团表赠品SKU）不静默收下
 const PV = require(path.join(ROOT, 'utils/pasteParser.js'));
@@ -58,10 +59,12 @@ ok('反恒真：无零金额行时统计为0',
   PV.validateRows(PV.parsePastedText('日期\t商品名称\t销量\t销售额\n2026-09-10\t红烧肉\t2\t40'),
     { nameIdx: 1, qtyIdx: 2, amountIdx: 3, dateIdx: 0 }).stats.zeroAmount === 0);
 
-// 🔴 R926p（独立审计待办2）：dishPriceNote 不再用"顾客支付"（结果区实收模式叫"标准单应付"）
-const TK = TERMS; // TERMS 已在上方赋值为 ledger.takeaway
-ok('措辞统一：dishPriceNote 不含会与结果区冲突的「顾客支付」',
-  !!TK.dishPriceNote && TK.dishPriceNote.indexOf('顾客支付') < 0 && TK.dishPriceNote.indexOf('成本卡') >= 0);
+// 🔴 R976（方案 B）：dishPriceNote（堂食价/加价/满减那套估算备注）已整体删除，不得复活
+ok('R976：dishPriceNote / listedPrice* / stdPayment / payment 等估算期术语已删除',
+  ['dishPriceNote', 'listedPriceLabel', 'listedPricePh', 'listedPriceNote', 'stdPayment',
+    'payment', 'receiptRate', 'wfTitle'].every((k) => TERMS[k] === undefined)
+  && WXML.replace(/<!--[\s\S]*?-->/g, '').indexOf('dishPriceNote') < 0
+  && WXML.replace(/<!--[\s\S]*?-->/g, '').indexOf('堂食价') < 0);
 
 console.log('\n===== 结果：' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exit(fail === 0 ? 0 : 1);

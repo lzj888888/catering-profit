@@ -234,7 +234,7 @@ check('L7-③ 反恒真前提：影子判据确实能被触发（judge 非恒真
 //   故 `unpaidPaidCallers(bodies, fns)` 显式收函数清单；`floor` 取该页**真实**方法体数量的下界。
 const PAGES = [
   { key: 'takeaway', label: '外卖单均', page: 'subpkg/biz/takeaway/index.js',
-    fns: ['calcTakeawayOrder', 'reverseListedPrice'], floor: 15 },
+    fns: ['calcTakeawayOrder', 'requiredReceipt'], floor: 15 },
   // 🔴 A9（2026-11-05 · 规范 v1.1 §1）团购**已转永久免费**，不再是付费能力 ⇒ 判据**翻转**：
   //   从「调付费纯函数必须过墙」→「任何方法体都**不得**再挂墙」。
   //   为什么不保留原判据：团购页只有一个产出（这一单到手多少），没有「汇总 vs 明细」可分层，

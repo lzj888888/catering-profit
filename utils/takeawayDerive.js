@@ -106,6 +106,8 @@ function calcTakeawayOrder(order, lookup) {
       qty,
       price_fen: Math.round(priceFen),
       unit_cost_fen: Math.round(costFen),
+      // R976：逐行成本（分）—— 外卖页只取成本，不再用成本卡售价算逐行毛利
+      line_cost_fen: Math.round(lineCost),
       gross_profit_fen: Math.round(lineGross),
       gross_margin_pct: lineMargin,
     });
@@ -248,8 +250,22 @@ function reverseListedPrice(input) {
   return Math.round(numerator / (1 - c / 100));
 }
 
+// ===================== 目标利润反算（实收口径 · R976） =====================
+// R976（李老师 2026-12-26 · 方案 B）：外卖页砍掉「按费率估算」后，页面不再收佣金/配送/补贴等费率，
+//   「挂牌价反算」（reverseListedPrice，需要那套费率）不再上屏；保留函数与自测不删（历史纯计算单源）。
+//   反算改为同一口径的逆运算：想这单赚 X 元 ⇒ 商家实收至少要到 X + 菜品成本 + 包材成本。
+//   与 calcTakeawayOrder 的利润公式（实收 − 菜品成本 − 包材成本）严格互逆（守卫对拍）。
+function requiredReceipt(input) {
+  const d = Number(input && input.dish_cost_fen) || 0;
+  const p = Number(input && input.pack_cost_fen) || 0;
+  const t = Number(input && input.target_profit_fen) || 0;
+  if (!(t > 0)) return 0;
+  return Math.max(0, Math.round(d + p + t));
+}
+
 module.exports = {
   calcTakeawayOrder,
   resolveCommission,
   reverseListedPrice,
+  requiredReceipt,
 };

@@ -1,31 +1,27 @@
 <view class="container safe-bottom" wx:if="{{!loading}}">
-  <!-- 🔴 R889：默认落点是本 tab，说明卡在另一个 tab 等于没写 ⇒ 本 tab 顶部一行平铺短提示
-       （12 字 <18 分层线，不新增折叠键；「批量导销量，去『销量导入』」双裁采纳豆包版）。 -->
+  <!-- 🔴 R976（李老师 2026-12-26 拍板 · 方案 B）：砍掉「按费率估算」，只留实收一条路。
+       外卖只有一个收入来源：外卖后台的「商家实收」；菜品/套餐只从成本卡取「单份成本」。
+       不再出现 堂食价 / 外卖加价 / 满减 / 标准单应付 / 佣金 / 配送 / 补贴 / 瀑布 / 到手率。 -->
   <view class="hint">{{t.tabCalcHintLine}}</view>
-  <!-- 🔴 R926n：原首屏这行「佣金按商品总价算、不含打包费」已挪进下方「费用明细」折叠区
-       （R926m 起佣金默认不填，首屏讲它 = 噪声）。 -->
+  <view class="base-note">{{t.leadNote}}</view>
 
-  <!-- 本单菜品 -->
+  <!-- 本单菜品：只选菜/套餐 + 份数 -->
   <view class="sec">{{t.dishTitle}}</view>
-  <!-- 🔴 R715：「顾客支付」是用成本卡售价算的**标准单**，不是这一单实收。
-       此前页面一个字都没提，而外卖普遍加价 2~5 元、还有满减 ⇒ 老板会以为系统算错，
-       或更糟：照这个数去给外卖定价。必须在他填份数之前就说清。 -->
-  <view class="base-note">{{t.dishPriceNote}}</view>
-  <view class="row" wx:for="{{items}}" wx:key="rid">
-    <picker class="pick-grow" mode="selector" range="{{dishes}}" range-key="name" data-idx="{{index}}" bindchange="onItemPick">
-      <view class="pick">{{items[index].card_name || t.dishPickPh}}</view>
-    </picker>
-    <input class="qty-input" type="number" value="{{items[index].qty}}" data-idx="{{index}}" bindinput="onItemQty" placeholder="{{t.qty}}" adjust-position="{{true}}" cursor-spacing="20" />
-    <view class="del" data-idx="{{index}}" bindtap="delItem">×</view>
-  </view>
+  <block wx:for="{{items}}" wx:key="rid">
+    <view class="row">
+      <picker class="pick-grow" mode="selector" range="{{dishes}}" range-key="name" data-idx="{{index}}" bindchange="onItemPick">
+        <view class="pick">{{item.card_name || t.dishPickPh}}</view>
+      </picker>
+      <input class="qty-input" type="number" value="{{item.qty}}" data-idx="{{index}}" bindinput="onItemQty" placeholder="{{t.qty}}" adjust-position="{{true}}" cursor-spacing="20" />
+      <view class="del" data-idx="{{index}}" bindtap="delItem">×</view>
+    </view>
+    <view class="row-cost" wx:if="{{item.card_id}}">{{t.unitCostLab}} ¥{{item.unit_cost_yuan}} × {{item.qty}} 份</view>
+  </block>
   <button class="btn ghost btn-small" bindtap="addItem">{{t.addDish}}</button>
+  <view class="sum-line" wx:if="{{hasDish}}">{{t.dishCostTotal}}：¥{{dishCostTotalYuan}}</view>
 
-  <!-- 包材 -->
+  <!-- 包材（成本） -->
   <view class="sec">{{t.packTitle}}</view>
-  <!-- 🔴 R715：「包材」是成本（你买餐盒），「平台参数」里的「打包费·顾客付」是收入。
-       两处都填餐盒钱、只差一个字 ⇒ 利润会被算成两倍，且两个数单看都"对"。
-       这句必须在这里（不是合并到平台参数区）：两区隔了几屏，填包材时看不到打包费。 -->
-  <view class="base-note">{{t.packNote}}</view>
   <view class="row" wx:for="{{packs}}" wx:key="rid">
     <input class="price-input" type="digit" value="{{packs[index].unit_price_yuan}}" data-idx="{{index}}" bindinput="onPackPrice" placeholder="{{t.packTempPh}}" adjust-position="{{true}}" cursor-spacing="20" />
     <input class="qty-input" type="number" value="{{packs[index].qty}}" data-idx="{{index}}" bindinput="onPackQty" placeholder="{{t.packQty}}" adjust-position="{{true}}" cursor-spacing="20" />
@@ -33,178 +29,49 @@
   </view>
   <button class="btn ghost btn-small" bindtap="addPack">{{t.addPack}}</button>
 
-  <!-- 🔴 R926m M1（三司一致）：实收是老板唯一能从账单逐单准确抄到的数 ⇒ 提到主流程第一格。
-       M5：补外卖实付价（顾客下单页价格）—— 豆包纠正我方"系统从成本卡读不到外卖价"，给录入入口。
-       M6：实收优先于售价框（功夫）：填了实收就用它算，售价框只影响不填实收的估算支线。 -->
+  <!-- 商家实收：唯一收入入口（必填） -->
   <view class="sec">{{t.actualTitle}}</view>
   <view class="field">
     <text class="lbl">{{t.actualLabel}}</text>
-    <input class="val-input" type="digit" value="{{params.actual_receipt_yuan}}" data-field="actual_receipt_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.actualPh}}" />
+    <input class="val-input" type="digit" value="{{actualReceiptYuan}}" bindinput="onActual" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.actualPh}}" />
   </view>
   <view class="base-note">{{t.actualNote}}</view>
-  <view class="warn" wx:if="{{actualTooHigh}}">{{t.actualTooHighTip}}</view>
-  <view class="field" wx:if="{{!params.actual_receipt_yuan}}">
-    <text class="lbl">{{t.listedPriceLabel}}</text>
-    <input class="val-input" type="digit" value="{{params.listed_price_yuan}}" data-field="listed_price_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.listedPricePh}}" />
-    <view class="base-note">{{t.listedPriceNote}}</view>
-  </view>
-
-  <!-- 🔴 R926m M2（三司一致）：逐项费用默认折叠 —— 老板填不出（逐单费率/推广/逐券拆分），
-       不让它们挡在主流程里；"展开"后仍可填，给想看费用结构的人。 -->
-  <view class="more-caliber">
-    <view class="more-head" bindtap="onToggleParamsFold">
-      <text class="more-title">{{t.paramsFoldTitle}}</text>
-      <text class="more-arrow">{{paramsOpen ? '▾' : '▸'}}</text>
-    </view>
-    <view class="more-body" wx:if="{{paramsOpen}}">
-  <view class="sec">{{t.paramsTitle}}</view>
-  <view class="base-note">{{t.commissionBaseNote}}</view>
-  <view class="field">
-    <text class="lbl">{{t.commissionMode}}</text>
-    <radio-group class="mode-group" bindchange="onCommissionMode">
-      <label class="mode-item"><radio value="rate" checked="{{params.commission_mode === 'rate'}}" color="#1e3a5f"/>{{t.commissionModeRate}}</label>
-      <label class="mode-item"><radio value="fixed" checked="{{params.commission_mode === 'fixed'}}" color="#1e3a5f"/>{{t.commissionModeFixed}}</label>
-    </radio-group>
-  </view>
-  <view class="field" wx:if="{{params.commission_mode === 'rate'}}">
-    <text class="lbl">{{t.commissionRate}}</text>
-    <input class="val-input" type="digit" value="{{params.commission_rate}}" data-field="commission_rate" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.commissionRatePh}}" />
-  </view>
-  <view class="field" wx:if="{{params.commission_mode === 'rate'}}">
-    <text class="lbl">{{t.commissionMin}}</text>
-    <input class="val-input" type="digit" value="{{params.commission_min_yuan}}" data-field="commission_min_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.commissionMinPh}}" />
-  </view>
-  <view class="field" wx:if="{{params.commission_mode === 'fixed'}}">
-    <text class="lbl">{{t.commissionFixed}}</text>
-    <input class="val-input" type="digit" value="{{params.commission_fixed_yuan}}" data-field="commission_fixed_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.commissionFixedPh}}" />
-  </view>
-  <view class="field">
-    <text class="lbl">{{t.deliveryFee}}</text>
-    <input class="val-input" type="digit" value="{{params.delivery_fee_yuan}}" data-field="delivery_fee_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" />
-  </view>
-  <view class="field">
-    <text class="lbl">{{t.deliverySubsidy}}</text>
-    <input class="val-input" type="digit" value="{{params.delivery_subsidy_yuan}}" data-field="delivery_subsidy_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" />
-  </view>
-  <view class="field">
-    <text class="lbl">{{t.promoFee}}</text>
-    <input class="val-input" type="digit" value="{{params.promo_yuan}}" data-field="promo_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" />
-  </view>
-  <view class="field">
-    <text class="lbl">{{t.packFee}}</text>
-    <input class="val-input" type="digit" value="{{params.pack_fee_yuan}}" data-field="pack_fee_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.packFeePh}}" />
-  </view>
-  <view class="field">
-    <text class="lbl">{{t.deliveryCustomer}}</text>
-    <input class="val-input" type="digit" value="{{params.delivery_customer_yuan}}" data-field="delivery_customer_yuan" bindinput="onParam" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.deliveryCustomerPh}}" />
-  </view>
-
-  <!-- 补贴拆两行（承担方未选 ⇒ 不计入） -->
-  <view class="sec">{{t.subsidyTitle}}</view>
-  <view class="field">
-    <text class="lbl">{{t.subsidyUser}}</text>
-    <input class="val-input" type="digit" value="{{params.s_user.amount_yuan}}" data-which="s_user" bindinput="onSubsidyAmount" adjust-position="{{true}}" cursor-spacing="20" />
-    <picker mode="selector" range="{{payerLabels}}" value="{{params.s_user.payer === 'merchant' ? 1 : (params.s_user.payer === 'platform' ? 2 : 0)}}" data-which="s_user" bindchange="onPayer">
-      <view class="payer-pick">{{payerLabels[params.s_user.payer === 'merchant' ? 1 : (params.s_user.payer === 'platform' ? 2 : 0)]}}</view>
-    </picker>
-  </view>
-  <view class="field">
-    <text class="lbl">{{t.subsidyMerchant}}</text>
-    <input class="val-input" type="digit" value="{{params.s_merchant.amount_yuan}}" data-which="s_merchant" bindinput="onSubsidyAmount" adjust-position="{{true}}" cursor-spacing="20" />
-    <picker mode="selector" range="{{payerLabels}}" value="{{params.s_merchant.payer === 'merchant' ? 1 : (params.s_merchant.payer === 'platform' ? 2 : 0)}}" data-which="s_merchant" bindchange="onPayer">
-      <view class="payer-pick">{{payerLabels[params.s_merchant.payer === 'merchant' ? 1 : (params.s_merchant.payer === 'platform' ? 2 : 0)]}}</view>
-    </picker>
-  </view>
-
-
-    </view><!-- /paramsOpen more-body -->
-  </view><!-- /params fold -->
 
   <view class="warn" wx:if="{{badAmountCount > 0}}">{{t.amountBadTip}}</view>
   <view class="warn" wx:if="{{badQtyCount > 0}}">{{t.qtyBadTip}}</view>
-  <button class="btn primary" style="margin-top:24rpx;" bindtap="onCalc">{{t.resultTitle}}</button>
+  <button class="btn primary" style="margin-top:24rpx;" bindtap="onCalc">{{t.calcBtn}}</button>
 
-  <!-- 结果区（双口径分别展示） -->
-  <view class="sec" wx:if="{{result}}">{{t.modeCash}}</view>
-  <block wx:if="{{result}}">
-    <!-- 🔴 R716：填了实收 ⇒ 这一行不再是「顾客支付」而是「标准单应付」。
-         两个数并排才看得出「标准单 34 → 实收 26」中间被抽走多少；
-         若还叫「顾客支付」，老板会拿它跟顾客实付对，对不上就以为算错了。 -->
-    <view class="cell"><text class="lbl">{{view.is_actual ? t.stdPayment : t.payment}}</text><text class="val">{{t.cur}}{{view.payment}}</text></view>
+  <!-- 结果：这单赚多少 = 实收 − 菜品成本 − 包材成本 -->
+  <view class="sec" wx:if="{{view}}">{{t.resultTitle}}</view>
+  <block wx:if="{{view}}">
     <view class="cell"><text class="lbl">{{t.receipt}}</text><text class="val">{{t.cur}}{{view.receipt}}</text></view>
     <view class="cell"><text class="lbl">{{t.dishCost}}</text><text class="val">{{t.cur}}{{view.dish_cost}}</text></view>
     <view class="cell"><text class="lbl">{{t.packCost}}</text><text class="val">{{t.cur}}{{view.pack_cost}}</text></view>
     <view class="cell"><text class="lbl">{{t.profit}}</text><text class="val strong">{{t.cur}}{{view.profit}}</text></view>
-    <!-- 到手率在实测模式下不给（分母是标准单，加价/满减在它之外 ⇒ 会 >100% 或莫名偏低） -->
-    <view class="cell" wx:if="{{!view.is_actual}}"><text class="lbl">{{t.receiptRate}}</text><text class="val">{{view.receipt_rate}}%</text></view>
-    <!-- 🔴 R926m M6（三司一致）：常驻口径标注 + 未填实收的估算标记（放在到手率行之后，
-         不破坏 check_takeaway_actual G-⑤ 的 200 字距离判据） -->
-    <!-- 🔴 R926o（独立审计缺口2）：推广费在估算模式**已扣**（takeawayDerive.js:130），
-         原常驻 marginNote 说"未扣推广费"在估算模式是错的 ⇒ 按 is_actual 拆两种说法。 -->
-    <view class="base-note" wx:if="{{view.is_actual}}">{{t.marginNote}}</view>
-    <view class="base-note" wx:if="{{!view.is_actual}}">{{t.marginNoteEstimate}}</view>
-    <view class="warn" wx:if="{{!view.is_actual}}">{{t.estimateNote}}</view>
-    <view class="base-note" wx:if="{{view.is_actual}}">{{view.actualModeTip}}</view>
-    <view class="warn" wx:if="{{view.rate_low}}">{{t.rateLowHint}}</view>
-    <!-- 🔴 R615 M3 决策台 Q3：平台拿走了多少（瀑布）—— 到手率一个数看不出贵在哪 -->
-    <block wx:if="{{view.waterfall}}">
-      <view class="sec">{{t.wfTitle}}</view>
-      <view class="wf-bar">
-        <view class="wf-seg wf-{{item.key}}" wx:for="{{view.waterfall.items}}" wx:key="key" style="width:{{item.pct}}%"></view>
-        <view class="wf-seg wf-receipt" style="width:{{view.waterfall.receiptPct}}%"></view>
-      </view>
-      <view class="wf-legend">
-        <text class="wf-li" wx:for="{{view.waterfall.items}}" wx:key="key">{{item.label}} {{item.pct}}%</text>
-        <text class="wf-li wf-li-receipt">{{t.wfReceipt}} {{view.waterfall.receiptPct}}%</text>
-      </view>
-      <view class="muted" wx:if="{{view.waterfall.breakEvenText}}">{{view.waterfall.breakEvenText}}</view>
-    </block>
+    <view class="base-note">{{t.resultNote}}</view>
   </block>
-  <!-- 🔴 R780：总额法（会计口径）老板几乎不用 ⇒ 收进结果区下方的「更多」折叠。
-       两套数仍由 calcTakeawayOrder 一次算完，这里只切显示，不碰计算。 -->
-  <view class="more-caliber" wx:if="{{result}}">
-    <view class="more-head" bindtap="onToggleMore">
-      <text class="more-title">{{t.moreCaliber}}</text>
-      <text class="more-arrow">{{moreOpen ? '▾' : '▸'}}</text>
-    </view>
-    <view class="more-body" wx:if="{{moreOpen}}">
-      <view class="base-note">{{t.modeAccrualDesc}}</view>
-      <!-- 🔴 R716：填了实收 ⇒ 总额法算不了（它要顾客实付）。不出 0.00，直说为什么空。 -->
-      <block wx:if="{{view.accrual_available}}">
-        <view class="cell"><text class="lbl">{{t.revenue}}</text><text class="val">{{t.cur}}{{view.revenue}}</text></view>
-        <view class="cell"><text class="lbl">{{t.expense}}</text><text class="val">{{t.cur}}{{view.expense}}</text></view>
-        <view class="cell"><text class="lbl">{{t.modeAccrual}}</text><text class="val strong">{{t.cur}}{{view.profit_accrual}}</text></view>
-      </block>
-      <view class="base-note" wx:if="{{!view.accrual_available}}">{{t.accrualUnavailable}}</view>
-    </view>
-    <view class="more-hint" wx:if="{{!moreOpen}}">{{t.moreCaliberHint}}</view>
-  </view>
 
-  <!-- P1 · 本单各菜品/套餐毛利（外卖单订单 套餐毛利可读性）-->
-  <block wx:if="{{view.items.length}}">
-    <view class="sec">{{t.itemGrossTitle}}</view>
-    <!-- 🔴 R716：填了实收后，逐行毛利之和会大于本单利润（行毛利按成本卡售价算、没扣抽成）。
-         实测 20.00 vs 14.00，差 6 元 —— 不解释，老板第一反应就是"算错了"。灰字不用橙色：这是解释不是警告。 -->
-    <view class="muted" wx:if="{{view.is_actual}}">{{t.itemGrossActualNote}}</view>
-    <view class="cell" wx:for="{{view.items}}" wx:key="index">
+  <!-- 本单各菜品成本（汇总免费；逐行明细按权益分层） -->
+  <block wx:if="{{view && costRows.length}}">
+    <view class="sec">{{t.itemCostTitle}}</view>
+    <view class="cell" wx:for="{{costRows}}" wx:key="index">
       <view class="ci-left">
         <text class="ci-name">{{item.name}}</text>
         <text class="tag-combo" wx:if="{{item.is_combo}}">{{t.itemComboTag}}</text>
       </view>
       <view class="ci-right">
-        <text class="ci-meta">{{item.qty}} 份 · {{t.itemGrossMargin}} {{item.gross_margin}}%</text>
-        <text class="ci-profit">{{t.cur}}{{item.gross_profit}}</text>
+        <text class="ci-meta">{{item.qty}} 份 · {{t.unitCostLab}} ¥{{item.unit_cost}}</text>
+        <text class="ci-cost">¥{{item.line_cost}}</text>
       </view>
     </view>
   </block>
-  <!-- A9：汇总已免费给出，明细按权益分层。先讲「你已经拿到什么」，再给展开入口。 -->
-  <block wx:if="{{view.itemsLocked}}">
-    <view class="sec">{{t.itemGrossTitle}}</view>
-    <view class="warn">{{t.itemGrossLocked}}</view>
-    <button class="btn ghost btn-small" bindtap="onUnlockItems">{{t.itemGrossUnlockBtn}}</button>
+  <block wx:if="{{view && itemsLocked}}">
+    <view class="sec">{{t.itemCostTitle}}</view>
+    <view class="warn">{{t.itemCostLocked}}</view>
+    <button class="btn ghost btn-small" bindtap="onUnlockItems">{{t.itemCostUnlockBtn}}</button>
   </block>
 
-  <!-- 挂牌价反算 -->
+  <!-- 目标利润反算：想这单赚多少 ⇒ 商家实收至少要多少 -->
   <view class="sec">{{t.reverseTitle}}</view>
   <view class="field">
     <text class="lbl">{{t.targetProfit}}</text>
@@ -212,8 +79,6 @@
   </view>
   <button class="btn ghost btn-small" bindtap="onReverse">{{t.reverseBtn}}</button>
   <view class="muted" wx:if="{{reverseResultYuan}}">{{t.reverseResult}}：{{t.cur}}{{reverseResultYuan}}</view>
-
-  <button class="btn ghost" style="margin-top:24rpx;" bindtap="onSaveParams" loading="{{saving}}" disabled="{{saving}}">{{t.save}}</button>
 
 </view>
 <view wx:else class="container"><view class="muted">{{t.loading}}</view></view>

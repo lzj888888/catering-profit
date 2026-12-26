@@ -353,15 +353,19 @@ await (async () => {
   judge('E8-②', gp.data.loading === false && gp.data.loadError === false && (gp.data.dishes || []).length === 4,
     '真实团购渠道页（demo）：候选 4 张卡（3 单品 + 1 套餐），可试算到手');
 
-  // ③ 外卖渠道页（真页面，参数读 getShopContext、保存走 saveShopSetting）
+  // ③ 外卖每单赚多少（真页面）：R976 只认实收 —— 选宫保鸡丁（只取成本 ¥9.75）+ 实收 26 ⇒ 这单赚 16.25
   const tw2 = mkPage('subpkg/biz/takeaway/index.js');
   tw2.onLoad();
   await new Promise((r) => nativeST(r, 600));
-  await demoApi.call('saveShopSetting', { takeaway_params: JSON.stringify({ platform_rate: 0.2 }) });
-  const ctxTw = await demoApi.call('getShopContext', {});
-  judge('E8-③', tw2.data.loading === false && !!tw2.data.params
-    && ctxTw.takeaway_params.indexOf('platform_rate') >= 0,
-    '真实外卖渠道页（demo）：参数真实回填，saveShopSetting 落会话态并可读回');
+  const gbIdx = (tw2.data.dishes || []).findIndex((d) => d.card_id === 'demo_gongbao');
+  tw2.onItemPick({ currentTarget: { dataset: { idx: 0 } }, detail: { value: gbIdx } });
+  tw2.onActual({ detail: { value: '26' } });
+  await tw2.onCalc();
+  judge('E8-③', tw2.data.loading === false && (tw2.data.dishes || []).length === 4
+    && tw2.data.hasDish === true && tw2.data.dishCostTotalYuan === '9.75'
+    && !!tw2.data.view && tw2.data.view.receipt === '26.00' && tw2.data.view.dish_cost === '9.75'
+    && tw2.data.view.profit === '16.25',
+    '真实外卖每单赚多少页（demo）：选菜只取成本（宫保鸡丁 ¥9.75）+ 实收 26 ⇒ 这单赚 16.25');
 
   // ④ 促销 / 涨价压测页（真页面，纯前端本地计算）
   const pr2 = mkPage('subpkg/tools/promo/index.js');
