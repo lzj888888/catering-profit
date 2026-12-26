@@ -1,16 +1,18 @@
 // tools/check_welcome_card.js —— 第 369 套件（R978 · 首次进入欢迎卡）
 //
 // 守什么：
-//   首次进入小程序的第一屏是**立场层**（广告语 + 三条上手顾虑 + 示范店引导 + 客服口径），
+//   每次冷启动的第一屏是**立场层**（广告语 + 三条上手顾虑 + 示范店引导 + 客服口径），
 //   不是隐私授权窗，也不是首页三张模块卡的复述。三层分工：
 //     欢迎卡 = 立场层 / 示范店 = 验证层 / 首页 = 工作层。
+//   仅主动勾选「不再显示」才写永久标记；未勾选点掉后，下次冷启动仍弹。
 //
 // 判据（20 条）：
-//   A 文案单源与双副本 4：双副本 md5 一致 / 15 键齐全 / 定稿逐字锚点 / 禁用词零命中
-//   B 页面结构与视觉 5：15 个 t.w* 全映射 / 块内零中文硬编码 / 不列模块名 /
-//                       不索权（无 agreePrivacyAuthorization）/ 字号 ≥28rpx 触控 ≥88rpx 无渐变
-//   C 页面桩真跑 8：首次弹一次 / 已看过不弹 / 关闭写标记 / 进示范店 / 直接录账 /
-//                   隐私说明开官方协议 / 协议失败兜底 / demo 与成员不弹
+//   A 文案单源与双副本 4：双副本 md5 一致 / 16 键齐全 / 定稿逐字锚点 / 禁用词零命中
+//   B 页面结构与视觉 5：16 个 t.w* 全映射 / 块内零中文硬编码 / 不列模块名 /
+//                       不索权（无 agreePrivacyAuthorization）/ 字号 ≥28rpx 触控 ≥88rpx 无渐变 纯白冷灰
+//   C 页面桩真跑 8：冷启动弹 / 勾选后不再弹 / 未勾选不写标记且下次仍弹 /
+//                   勾选+进示范店 / 未勾选直接录账 / 隐私说明开官方协议 /
+//                   协议失败兜底 / demo 与成员不弹
 //   D 反恒真 3：回灌索权按钮 / 回灌模块名 / 摘掉 onShow 接线 ⇒ 各判红一次
 
 'use strict';
@@ -47,18 +49,19 @@ const a = fs.readFileSync(path.join(ROOT, 'miniprogram/i18n/terms.js'));
 const b = fs.readFileSync(path.join(ROOT, 'specs/dev-specs/i18n/terms.js'));
 ok('A-① terms 双副本逐字节一致', md5(a) === md5(b), md5(a));
 const WKEYS = ['brand', 'slogan', 'lead', 'pain1T', 'pain1D', 'pain2T', 'pain2D', 'pain3T', 'pain3D',
-  'demoTitle', 'demoBody', 'btnDemo', 'btnStart', 'serviceTip', 'privacyLink'];
-ok('A-② TERMS.welcome 15 键齐全且均为非空字符串',
+  'demoTitle', 'demoBody', 'btnDemo', 'btnStart', 'serviceTip', 'privacyLink', 'noShow'];
+ok('A-② TERMS.welcome 16 键齐全且均为非空字符串',
   WKEYS.every((k) => typeof W[k] === 'string' && W[k].trim().length > 0),
   Object.keys(W).length + ' 键');
-ok('A-③ 定稿逐字锚点（广告语 / 三条顾虑 / 示范店 / 客服口径）',
+ok('A-③ 定稿逐字锚点（广告语 / 三条顾虑 / 示范店 / 客服口径 / 不再显示）',
   W.slogan === '懂餐饮，更懂算账'
   && W.pain1D === '菜品和原料成本不用老板一项项敲，可授权员工帮着录'
   && W.pain2D === '营收和利润仅老板可见，成员权限随时可暂停或收回'
   && W.pain3D === '对照餐饮参考区间，小白也能把店算明白'
   && W.demoBody.indexOf('只在本机试算，不动你自己的账') >= 0
   && W.serviceTip.indexOf('可以和客服沟通') >= 0
-  && W.serviceTip.indexOf('随时') < 0);
+  && W.serviceTip.indexOf('随时') < 0
+  && W.noShow === '不再显示');
 const banned = (TERMS.forbidden && Array.isArray(TERMS.forbidden)) ? TERMS.forbidden : [];
 const bannedWords = banned.map((x) => x.word || (typeof x === 'string' ? x : '')).filter(Boolean);
 const flatWelcome = WKEYS.map((k) => W[k] || '').join(' ');
@@ -69,8 +72,8 @@ ok('A-④ 欢迎卡文案零禁用词（金融红线 / 收益承诺 / 诱导付�
 sec('B · 页面结构与视觉');
 const tKeys = [...JS.matchAll(/^\s*(w[A-Za-z0-9]+):\s*TERMS\.welcome\.([A-Za-z0-9]+),/gm)].map((m) => m[1]);
 const usedKeys = [...new Set([...welcomeBlock.matchAll(/\bt\.(w[A-Za-z0-9]+)/g)].map((m) => m[1]))];
-ok('B-① 15 个 t.w* 绑定全部映射到 TERMS.welcome（零静默空白）',
-  tKeys.length === 15 && usedKeys.length === 15 && usedKeys.every((k) => tKeys.includes(k)),
+ok('B-① 16 个 t.w* 绑定全部映射到 TERMS.welcome（零静默空白）',
+  tKeys.length === 16 && usedKeys.length === 16 && usedKeys.every((k) => tKeys.includes(k)),
   '映射 ' + tKeys.length + ' / 绑定 ' + usedKeys.length);
 const bare = welcomeBlock.replace(/\{\{[^}]*\}\}/g, '').replace(/<[^>]*>/g, '');
 ok('B-② 欢迎卡块内零中文硬编码（全部走 TERMS）', !/[\u4e00-\u9fa5]/.test(bare), JSON.stringify(bare.trim()));
@@ -80,9 +83,13 @@ ok('B-④ 欢迎卡不索权（无 agreePrivacyAuthorization / privacyAgree）',
   welcomeBlock.indexOf('agreePrivacyAuthorization') < 0 && welcomeBlock.indexOf('privacyAgree') < 0);
 const sizes = [...WXSS.matchAll(/font-size:\s*(\d+)rpx/g)].map((m) => Number(m[1]));
 const mins = [...WXSS.matchAll(/min-height:\s*(\d+)rpx/g)].map((m) => Number(m[1]));
-ok('B-⑤ 字号 ≥28rpx / 触控 ≥88rpx / 无渐变',
+const tailCss = WXSS.slice(WXSS.indexOf('.welcome-mask'));
+const cardCss = tailCss.slice(tailCss.indexOf('.welcome-card'), tailCss.indexOf('.welcome-head'));
+ok('B-⑤ 字号 ≥28rpx / 触控 ≥88rpx / 无渐变 / 纯白冷灰无米黄',
   Math.min(...sizes) >= 28 && Math.min(...mins) >= 88
-  && WXSS.slice(WXSS.indexOf('.welcome-mask')).indexOf('gradient') < 0,
+  && tailCss.indexOf('gradient') < 0
+  && cardCss.indexOf('background: #FFFFFF') >= 0
+  && tailCss.indexOf('#FFFDF8') < 0 && tailCss.indexOf('#F6F2E9') < 0,
   'minFont=' + Math.min(...sizes) + ' minTouch=' + Math.min(...mins));
 
 sec('C · 首页行为桩真跑');
@@ -95,6 +102,9 @@ function loadPage(srcOverride) {
   const mockGuard = { promptNoShop: () => {} };
   const mockDemo = { enterDemo: () => { seen.demo++; } };
   let role = 'owner', demoMode = false;
+  const globalData = {};
+  Object.defineProperty(globalData, 'role', { get: () => role });
+  Object.defineProperty(globalData, 'demoMode', { get: () => demoMode });
   const stubs = {
     '../../utils/api.js': mockApi,
     '../../utils/ui.js': mockUi,
@@ -104,7 +114,7 @@ function loadPage(srcOverride) {
     '../../miniprogram/i18n/terms.js': require(path.join(ROOT, 'miniprogram/i18n/terms.js')),
   };
   global.Page = (c) => { cfg = c; };
-  global.getApp = () => ({ get globalData() { return { role, demoMode }; }, setShopContext: () => {} });
+  global.getApp = () => ({ globalData, setShopContext: () => {} });
   global.wx = {
     getStorageSync: (k) => seen.storage[k] || '',
     setStorageSync: (k, v) => { seen.storage[k] = v; },
@@ -131,27 +141,30 @@ function loadPage(srcOverride) {
 ;(function () {
   let e = loadPage();
   e.p.maybeShowWelcome();
-  ok('C-① 首次进入（无标记）⇒ 弹欢迎卡', e.p.data.showWelcome === true);
+  ok('C-① 冷启动（无标记）⇒ 弹欢迎卡', e.p.data.showWelcome === true && e.p.data.welcomeNoShow === false);
 
   e = loadPage(); e.seen.storage['welcome_shown_r978'] = '1';
   e.p.maybeShowWelcome();
-  ok('C-② 已看过（storage=1）⇒ 不再弹', e.p.data.showWelcome === false);
+  ok('C-② 已勾选不再显示（storage=1）⇒ 不再弹', e.p.data.showWelcome === false);
 
   e = loadPage();
-  e.p.maybeShowWelcome(); e.p.dismissWelcome(); e.p.maybeShowWelcome();
-  ok('C-③ 关闭写标记且二次进入不弹',
-    e.seen.storage['welcome_shown_r978'] === '1' && e.p.data.showWelcome === false);
+  e.p.maybeShowWelcome(); e.p.dismissWelcome();
+  const sameSessionNo = (e.p.maybeShowWelcome(), e.p.data.showWelcome === false);
+  const noTag = e.seen.storage['welcome_shown_r978'] !== '1';
+  e = loadPage(); e.p.maybeShowWelcome();
+  ok('C-③ 未勾选关闭 ⇒ 不写标记、同会话不重弹、下次冷启动仍弹',
+    noTag && sameSessionNo && e.p.data.showWelcome === true);
 
   e = loadPage();
-  e.p.onWelcomeDemo();
-  ok('C-④ 「先看示范样板店」→ 写标记 + 进入 demo 模式 + 回首页',
-    e.seen.demo === 1 && e.seen.storage['welcome_shown_r978'] === '1'
+  e.p.maybeShowWelcome(); e.p.onWelcomeNoShowTap(); e.p.onWelcomeDemo();
+  ok('C-④ 勾「不再显示」+ 先看示范店 ⇒ 写标记 + 进 demo + 回首页',
+    e.seen.storage['welcome_shown_r978'] === '1' && e.seen.demo === 1
     && e.seen.tab.some((u) => u === '/pages/index/index') && e.p.data.showWelcome === false);
 
   e = loadPage();
-  e.p.onWelcomeStart();
-  ok('C-⑤ 「直接录自己的账」→ 写标记 + 进月度核算页',
-    e.seen.storage['welcome_shown_r978'] === '1'
+  e.p.maybeShowWelcome(); e.p.onWelcomeStart();
+  ok('C-⑤ 未勾选直接录自己的账 ⇒ 不写标记 + 进月度核算页',
+    e.seen.storage['welcome_shown_r978'] !== '1'
     && e.seen.nav.some((u) => u.indexOf('month/index') >= 0) && e.p.data.showWelcome === false);
 
   e = loadPage();

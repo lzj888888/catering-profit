@@ -70,11 +70,13 @@ Page({
       wbtnstart: TERMS.welcome.btnStart,
       wservice: TERMS.welcome.serviceTip,
       wprivacy: TERMS.welcome.privacyLink,
+      wnoshow: TERMS.welcome.noShow,
     },
     shopName: '',
     isClerk: false,
     demoMode: false,
-    showWelcome: false, // R978：本机首次进入弹产品欢迎卡（一次），与隐私授权完全分开
+    showWelcome: false,   // R978：每次冷启动弹产品欢迎卡，仅勾选「不再显示」后才永久关闭
+    welcomeNoShow: false, // 本次弹窗是否勾选了「不再显示」
     loading: true,
     // ── R207 头卡数据区 ──
     curMonth: ui.nowMonth(),
@@ -121,21 +123,31 @@ Page({
     });
   },
 
-  // ===== R978 · 首次进入欢迎卡（本机只弹一次；不索权、不包装隐私同意）=====
+  // ===== R978 · 每次冷启动欢迎卡（仅勾选「不再显示」才永久关闭；不索权）=====
   // 为什么放这里而不是 app.onLaunch：欢迎卡要看 role/demoMode 分流，
   //   且必须在 bootstrap 取回店铺上下文之后，避免成员一闪而过。
   maybeShowWelcome() {
     const g = (app && app.globalData) || {};
     if (g.demoMode || g.role === 'cost_clerk') return;
+    if (this._welcomeShown || g.welcomeShownThisSession) return;
     let seen = '';
     try { seen = wx.getStorageSync('welcome_shown_r978') || ''; } catch (e) { /* 存储不可用时宁可不打扰 */ }
     if (seen === '1') return;
-    this.setData({ showWelcome: true });
+    this.setData({ showWelcome: true, welcomeNoShow: false });
   },
 
+  // 只关本次；只有主动勾了「不再显示」才写永久标记，避免没看完就被一次点掉
   dismissWelcome() {
-    try { wx.setStorageSync('welcome_shown_r978', '1'); } catch (e) { /* 不影响跳转 */ }
-    this.setData({ showWelcome: false });
+    try {
+      if (this.data.welcomeNoShow) wx.setStorageSync('welcome_shown_r978', '1');
+    } catch (e) { /* 不影响跳转 */ }
+    this._welcomeShown = true;
+    if (app && app.globalData) app.globalData.welcomeShownThisSession = true;
+    this.setData({ showWelcome: false, welcomeNoShow: false });
+  },
+
+  onWelcomeNoShowTap() {
+    this.setData({ welcomeNoShow: !this.data.welcomeNoShow });
   },
 
   onWelcomeMaskTap() { this.dismissWelcome(); },

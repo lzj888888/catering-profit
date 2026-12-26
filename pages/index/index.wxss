@@ -332,7 +332,7 @@
   right: 0;
   bottom: 0;
   z-index: 1000;
-  background: rgba(20, 30, 45, 0.36);
+  background: rgba(20, 30, 45, 0.30);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -343,46 +343,46 @@
   width: 100%;
   max-height: 92vh;
   overflow-y: auto;
-  background: #FFFDF8;
-  border: 1rpx solid #E8E2D8;
+  background: #FFFFFF;
+  border: 1rpx solid #E2E8F0;
   border-radius: 20rpx;
   box-sizing: border-box;
 }
 .welcome-head {
   padding: 30rpx 32rpx 24rpx;
-  border-bottom: 1rpx solid #EDE8DE;
+  border-bottom: 1rpx solid #EBEEF2;
 }
-.welcome-brand { font-size: 28rpx; color: #8A7E6E; }
-.welcome-slogan { font-size: 40rpx; font-weight: 500; color: #2B2A27; margin-top: 8rpx; letter-spacing: 0.4rpx; }
-.welcome-lead { font-size: 28rpx; color: #7A7166; line-height: 1.55; margin-top: 12rpx; }
+.welcome-brand { font-size: 28rpx; color: #6B7280; }
+.welcome-slogan { font-size: 40rpx; font-weight: 500; color: #1F2328; margin-top: 8rpx; letter-spacing: 0.4rpx; }
+.welcome-lead { font-size: 28rpx; color: #6B7280; line-height: 1.55; margin-top: 12rpx; }
 .welcome-body { padding: 16rpx 32rpx 28rpx; }
 .welcome-pain {
   display: flex;
   align-items: flex-start;
   gap: 18rpx;
   padding: 16rpx 0;
-  border-bottom: 1rpx solid #EDE8DE;
+  border-bottom: 1rpx solid #EBEEF2;
 }
 .welcome-num {
   flex: 0 0 12rpx;
   width: 12rpx;
   height: 12rpx;
   border-radius: 50%;
-  background: #B8AEA0;
+  background: #9CA3AF;
   margin-top: 12rpx;
 }
 .welcome-pain-bd { flex: 1; min-width: 0; }
-.welcome-pain-t { font-size: 30rpx; font-weight: 500; color: #2B2A27; line-height: 1.4; }
-.welcome-pain-d { font-size: 28rpx; color: #7A7166; line-height: 1.5; margin-top: 4rpx; }
+.welcome-pain-t { font-size: 30rpx; font-weight: 500; color: #1F2328; line-height: 1.4; }
+.welcome-pain-d { font-size: 28rpx; color: #6B7280; line-height: 1.5; margin-top: 4rpx; }
 .welcome-demo {
-  background: #F6F2E9;
-  border-left: 4rpx solid #C9A978;
+  background: #F5F7FA;
+  border-left: 4rpx solid #9EB3CC;
   border-radius: 8rpx;
   padding: 18rpx 22rpx;
   margin: 20rpx 0 22rpx;
 }
-.welcome-demo-t { font-size: 30rpx; font-weight: 500; color: #6E512D; }
-.welcome-demo-b { font-size: 28rpx; color: #7A6A56; line-height: 1.55; margin-top: 6rpx; }
+.welcome-demo-t { font-size: 30rpx; font-weight: 500; color: #1F2328; }
+.welcome-demo-b { font-size: 28rpx; color: #6B7280; line-height: 1.55; margin-top: 6rpx; }
 .welcome-btns { display: flex; gap: 16rpx; }
 .welcome-btn {
   flex: 1 1 0;
@@ -396,23 +396,55 @@
   box-sizing: border-box;
 }
 .welcome-btn.primary { background: #1E3A5F; color: #FFFFFF; }
-.welcome-btn.second { background: #FFFDF8; color: #4A433B; border: 1rpx solid #D8D0C4; }
+.welcome-btn.second { background: #FFFFFF; color: #1F2328; border: 1rpx solid #CBD5E1; }
+.welcome-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  min-height: 88rpx;
+  margin-top: 4rpx;
+}
+.welcome-box {
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 6rpx;
+  border: 2rpx solid #9CA3AF;
+  box-sizing: border-box;
+  position: relative;
+}
+.welcome-box.checked {
+  background: #1E3A5F;
+  border-color: #1E3A5F;
+}
+.welcome-box.checked::after {
+  content: '';
+  position: absolute;
+  left: 8rpx;
+  top: 3rpx;
+  width: 8rpx;
+  height: 15rpx;
+  border-right: 3rpx solid #FFFFFF;
+  border-bottom: 3rpx solid #FFFFFF;
+  transform: rotate(45deg);
+}
+.welcome-check-t { font-size: 28rpx; color: #6B7280; }
 .welcome-foot {
-  margin-top: 20rpx;
+  margin-top: 12rpx;
   padding-top: 14rpx;
-  border-top: 1rpx solid #EDE8DE;
+  border-top: 1rpx solid #EBEEF2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
 }
-.welcome-service { flex: 1; min-width: 0; font-size: 28rpx; color: #8A7E6E; line-height: 1.45; }
+.welcome-service { flex: 1; min-width: 0; font-size: 28rpx; color: #6B7280; line-height: 1.45; }
 .welcome-privacy {
   flex: 0 0 auto;
   min-height: 88rpx;
   line-height: 88rpx;
   padding: 0 8rpx;
   font-size: 28rpx;
-  color: #4A433B;
+  color: #1F2328;
   text-decoration: underline;
 }

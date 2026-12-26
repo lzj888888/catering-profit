@@ -194,6 +194,11 @@
         <view class="welcome-btn second" bindtap="onWelcomeStart" hover-class="none">{{t.wbtnstart}}</view>
       </view>
 
+      <view class="welcome-check" bindtap="onWelcomeNoShowTap" hover-class="none">
+        <view class="welcome-box {{welcomeNoShow ? 'checked' : ''}}"></view>
+        <view class="welcome-check-t">{{t.wnoshow}}</view>
+      </view>
+
       <view class="welcome-foot">
         <view class="welcome-service">{{t.wservice}}</view>
         <view class="welcome-privacy" bindtap="onWelcomePrivacy" hover-class="none">{{t.wprivacy}}</view>

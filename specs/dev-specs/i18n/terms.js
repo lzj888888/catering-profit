@@ -5186,6 +5186,7 @@ const TERMS = {
     btnStart: '直接录自己的账',
     serviceTip: '使用中遇到问题，可以和客服沟通，帮你一步步上手（「我的」页有入口）。',
     privacyLink: '隐私说明',
+    noShow: '不再显示',
   },
 };
 
