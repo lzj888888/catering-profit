@@ -41,6 +41,17 @@ function validateInput(event) {
     else return err('city_tier 必须是 ' + indicatorRef.CITY_KEYS.join(' / ') + ' 之一');
   }
 
+  // 🔴 R977（李老师 2026-12-26）：营业面积（㎡）—— 店铺固定属性，月度盈利核算用「月营业额 ÷ 面积」算坪效。
+  //   三态与 name 一致：undefined = 调用方没传 → 不动库；'' / null = 显式清空；正数（≤10000，一位小数）= 写入。
+  //   面积进了结果页的除数 ⇒ 非法值 fail-closed（不静默归一成 0，否则坪效会除零出 Infinity）。
+  let areaSqm;
+  if (src.area_sqm !== undefined) {
+    if (src.area_sqm === '' || src.area_sqm === null) areaSqm = null;
+    else if (typeof src.area_sqm === 'number' && Number.isFinite(src.area_sqm) && src.area_sqm > 0 && src.area_sqm <= 10000) {
+      areaSqm = Math.round(src.area_sqm * 10) / 10;
+    } else return err('area_sqm 必须是 0~10000 之间的数字（单位：㎡）');
+  }
+
   // round156：列表置顶（店铺级偏好）。
   //   🔴 落点为什么是 `shop` 文档：M3 v1.1 红线「**零新建集合**」。置顶是"这家店的偏好"，
   //     与 name/biz_type/city_tier 同为店铺级配置 —— 复用既有单条文档，不新增集合、不新增云函数。
@@ -183,6 +194,7 @@ function validateInput(event) {
     shop_id: src.shop_id,
     name, remark, switches,
     biz_type: bizType, city_tier: cityTier,
+    area_sqm: areaSqm,
     pinned_cards: pc.value, pinned_materials: pm.value,
     takeaway_params: takeawayParams,
     menu_dish_count: menuDishCount,

@@ -206,6 +206,7 @@ Page({
       checkLicense: M.checkLicense,
       checkLease: M.checkLease,
       checkTransfer: M.checkTransfer,
+      checkRestore: M.checkRestore,
       cashRentLabel: M.cashRentLabel,
       cashBudgetLabel: M.cashBudgetLabel,
       cashEquipLabel: M.cashEquipLabel,
@@ -435,10 +436,10 @@ Page({
     if (!(seed && seed.mode === mode)) this.refreshEnergyRef();
   },
 
-  // 🔴 R944：看铺必查清单（7 项，纯提示、不参与计算）
+  // R977：看铺必查清单（8 项 = 7 项 + 退租复原，纯提示、不参与计算）
   checklistFromTerms() {
     const T = this.data.t;
-    return [T.checkSmoke, T.checkGas, T.checkWater, T.checkPower, T.checkLicense, T.checkLease, T.checkTransfer]
+    return [T.checkSmoke, T.checkGas, T.checkWater, T.checkPower, T.checkLicense, T.checkLease, T.checkTransfer, T.checkRestore]
       .map((label, i) => ({ key: 'c' + i, label: label, on: false }));
   },
   onChecklistTap(e) {
@@ -989,6 +990,8 @@ Page({
     const rows = r.rows.map((x) => Object.assign({}, x, {
       guestsText: (avg > 0 && x.breakMonthly != null && x.breakMonthly > 0)
         ? fmt(T.rowGuestsTpl, { n: Math.round(x.breakMonthly / avg / 30) }) : '',
+      guestsTargetText: (avg > 0 && x.targetMonthly != null && x.targetMonthly > 0)
+        ? fmt(T.rowGuestsTpl, { n: Math.round(x.targetMonthly / avg / 30) }) : '',
     }));
     this.setData({ 'result.rows': rows });
   },
@@ -1653,6 +1656,9 @@ Page({
         : null,
       guestsText: (avgForRow > 0 && breakMonthlyMain != null && breakMonthlyMain > 0)
         ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(breakMonthlyMain / avgForRow / 30) }) : '',
+      // R977：目标月营收同样折算「每天约几位」（月营收 ÷ 客单价 ÷ 30 天）—— 与保本列同一口径
+      guestsTargetText: (avgForRow > 0 && targetMonthly != null && targetMonthly > 0)
+        ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(targetMonthly / avgForRow / 30) }) : '',
       rentPerM2: (Number(this.data.global.area) > 0)
         ? Math.round(meta.rent / Number(this.data.global.area) * 10) / 10 : null,
       // 房租占目标营收的三色档（≤10 健康 / 10~15 预警 / ≥15 高压 —— 房租越高越差）

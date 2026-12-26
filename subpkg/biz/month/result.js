@@ -67,6 +67,8 @@ Page({
     amortView: { show: false },
     // 🔴 R952：固定三费 / 房租天数 / 能耗偏低提示（setData 前先给初值，check_page_top_bindings 要求顶层绑定都有定义）
     fixedFeesView: { show: false, has: false, pct: '', level: 'na', lvText: '', missText: '' },
+    // R977：人效 / 坪效（月营业额 ÷ 人数 / 面积）
+    effView: { show: false, pixel: '', perHead: '', needArea: false, needStaff: false },
     rentDaysText: '',
     energyLowWarn: false,
     t: {
@@ -107,6 +109,15 @@ Page({
       fixedFeesTitle: TERMS.modules.m1.fixedFeesTitle,
       fixedFeesHint: TERMS.modules.m1.fixedFeesHint,
       fixedFeesBand: TERMS.modules.m1.fixedFeesBand,
+      // R977：人效 / 坪效
+      effTitle: TERMS.resultPage.effTitle,
+      effPixelLbl: TERMS.resultPage.effPixelLbl,
+      effPixelUnit: TERMS.resultPage.effPixelUnit,
+      effPerHeadLbl: TERMS.resultPage.effPerHeadLbl,
+      effPerHeadUnit: TERMS.resultPage.effPerHeadUnit,
+      effNeedArea: TERMS.resultPage.effNeedArea,
+      effNeedStaff: TERMS.resultPage.effNeedStaff,
+      effHint: TERMS.resultPage.effHint,
       rentDaysTpl: TERMS.modules.m1.rentDaysTpl,
       energyLowHint: TERMS.modules.m1.energyLowHint,
       laborOwnerHint: TERMS.modules.m1.laborOwnerHint,
@@ -516,6 +527,22 @@ Page({
             level: has ? (ff.level || 'na') : 'na',
             lvText: has ? (ff.extreme ? m.fixedFeesExtreme : (lvMap[ff.level] || '')) : '',
             missText: miss ? (m.fixedFeesMissPre + miss + m.fixedFeesMissSuf) : '',
+          };
+        })(),
+        // 🔴 R977：人效 / 坪效（月营业额 ÷ 人数 / 面积）—— 与沙盘「已有铺面」同一公式、同口径：
+        //   坪效 = 月营业额 ÷ 营业面积（店铺设置里填一次）；人效 = 月营业额 ÷ 在岗人数（本月录入里填）。
+        //   R223 红线：两项无行业分位数据 ⇒ 只出数值、不评级；缺哪项说哪项（不按 0 补）。
+        effView: (() => {
+          const revFen = res.income_total_fen || 0;
+          const revYuan = revFen / 100;
+          const area = Number(d.shop_area_sqm) || 0;
+          const staff = Number(d.staff_count) || 0;
+          const pixel = (revYuan > 0 && area > 0) ? String(Math.round(revYuan / area)) : '';
+          const perHead = (revYuan > 0 && staff > 0) ? String(Math.round(revYuan / staff)) : '';
+          return {
+            show: !!(d.account_id && revYuan > 0),
+            pixel, perHead,
+            needArea: !pixel, needStaff: !perHead,
           };
         })(),
         // 🔴 R952：房租 ≈ 你 X 天营业额（占比 × 30，仅展示）

@@ -155,6 +155,9 @@ function createInitialState() {
     shop_name: '示范店 · 川湘小馆（虚拟）',
     shopName: '示范店 · 川湘小馆（虚拟）',
     shopRemark: '',
+    // R977：营业面积（㎡，店铺设置）与本月在岗人数 —— 示范店给示例值，让月度结果页能演示坪效/人效
+    areaSqm: 80,
+    staffCount: 4,
     bizType: 'dining',
     cityTier: 'tier23',
     switches: { inventorySwitchOn: false, amortizeSwitchOn: true },

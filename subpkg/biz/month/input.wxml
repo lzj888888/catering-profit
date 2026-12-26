@@ -427,6 +427,15 @@
                      ③ 会员销售占总营业额的比例（收银系统能导出，填百分比）
        全部收进「深度诊断」的补录页，录账时只管钱，不再掺客流。
        ⚠️ 库里的历史客流字段**不删不改**（saveLedger 缺键=keep），老账仍可查。 -->
+  <!-- R977：本月在岗几个人（选填）—— 只算人效（月营业额 ÷ 人数）；坪效按店铺设置里的营业面积 -->
+  <view class="cm-sub">{{t.staffTitle}}</view>
+  <view class="field">
+    <text class="lbl">{{t.staffLabel}}</text>
+    <input class="val-input" type="number" confirm-type="done" disabled="{{readOnly}}" maxlength="4"
+      value="{{staffCount}}" bindinput="onStaffInput" placeholder="{{t.staffPh}}"
+      adjust-position="{{true}}" cursor-spacing="20" />
+  </view>
+  <view class="hint">{{t.staffHint}}</view>
   <view style="height:20rpx;"></view>
   <button class="btn primary" style="margin-top:0;" bindtap="onSave"
     disabled="{{readOnly}}">{{isArchive ? t.saveArchiveOverride : t.save}}</button>

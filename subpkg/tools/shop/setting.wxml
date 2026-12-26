@@ -5,6 +5,10 @@
   <view class="label2">{{t.remark}}</view>
   <view class="inp"><textarea value="{{remark}}" placeholder="{{t.remarkPh}}" bindinput="onRemark" /></view>
 
+  <!-- R977：营业面积（㎡）—— 填一次，月度盈利核算用它算坪效（月营业额 ÷ 面积） -->
+  <view class="label2">{{t.areaLabel}}</view>
+  <view class="inp"><input type="digit" value="{{areaSqm}}" placeholder="{{t.areaPh}}" bindinput="onArea" /></view>
+
   <!-- 核算方式（库存倒轧 / 摊销）已于 2026-09-20 迁到「月度录入」页就地二选一：
        放在设置页老板看不懂，放到真正要用到的计算步骤旁边才有意义。单源 = subpkg/biz/month/input.wxml -->
   <view class="cm-moved">{{t.calcMoved}}</view>

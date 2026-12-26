@@ -119,8 +119,13 @@ ok('A-④b 不再跳外卖导入页：全仓（hub + 排行榜）都无 takeaway
 // ⚠️ R926g 第二踩：R920 的**注释原文**里也引用了这个 wx:if 串 ⇒ 直接 indexOf 找到的是注释（@1875），
 //    块内当然没按钮 ⇒ 假红。判据一律先剥注释再定位（与 check_dishreview_engine 的 wxmlNoCmt 同一纪律）。
 const DRW_NOCMT = DRW.replace(/<!--[\s\S]*?-->/g, ' ');
-const emptyIdx = DRW_NOCMT.indexOf('wx:if="{{!bills.length || menuImportOpen}}"');
-const emptyBlock = emptyIdx >= 0 ? DRW_NOCMT.slice(emptyIdx, emptyIdx + 700) : '';
+// 🔴 R977：首屏示意块 dr-guide 也用了同一个 wx:if 条件 ⇒ 条件串**不再唯一**（先命中的是示意块，里面没有按钮）。
+//   定位改为锚 card2 的滚动锚点 id="menuImportAnchor"（注释已剥除）；找不到再退回旧的条件串。
+const emptyIdx = (function () {
+  const anchor = DRW_NOCMT.indexOf('id="menuImportAnchor"');
+  return anchor >= 0 ? anchor : DRW_NOCMT.indexOf('wx:if="{{!bills.length || menuImportOpen}}"');
+})();
+const emptyBlock = emptyIdx >= 0 ? DRW_NOCMT.slice(emptyIdx, emptyIdx + 900) : '';
 ok('A-④c 未导入时首屏那块 card2 里就有就地导入（不能只藏在折叠区：老板看不到就不会点）',
   emptyIdx >= 0 && emptyBlock.indexOf('bindtap="onMenuImport"') >= 0 && emptyBlock.indexOf('menu-paste-ta') >= 0,
   '首屏块@' + emptyIdx + ' 按钮在内=' + (emptyBlock.indexOf('bindtap="onMenuImport"') >= 0));

@@ -61,6 +61,8 @@ exports.main = async (event) => {
     // round115：业态 / 城市层级（M1 结果页取「行业参考带」的输入）—— 同样只在「真的传了」时才写
     if (v.biz_type !== undefined) patch.biz_type = v.biz_type;
     if (v.city_tier !== undefined) patch.city_tier = v.city_tier;
+    // R977：营业面积（㎡）—— null 表示清空（与 biz_type 清空同为「显式置空」）
+    if (v.area_sqm !== undefined) patch.area_sqm = v.area_sqm;
     // round156：列表置顶（店铺级偏好，零新建集合）—— 同样只在「真的传了」时才写
     if (v.pinned_cards !== undefined) patch.pinned_cards = v.pinned_cards;
     if (v.pinned_materials !== undefined) patch.pinned_materials = v.pinned_materials;

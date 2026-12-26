@@ -138,6 +138,9 @@ function validateInput(event) {
   if (trafficOldCustomer.error) return trafficOldCustomer;
   const memberSales = intOpt(src.member_sales_fen, 'member_sales_fen');
   if (memberSales.error) return memberSales;
+  // R977：本月在岗人数（月度属性，只用来算人效 = 月营业额 ÷ 人数，不进成本/占比）—— 三态同客流
+  const staffCount = intOpt(src.staff_count, 'staff_count');
+  if (staffCount.error) return staffCount;
 
   return {
     error: null,
@@ -147,6 +150,7 @@ function validateInput(event) {
     // 三态原样交给 Controller：一致性（老客 ≤ 客流）必须用**合并后**的值判，
     // 而合并需要库内现值 ⇒ 只能落在 Controller，这里不预设。
     traffic: { thisMonth: trafficThisMonth, oldCustomer: trafficOldCustomer, memberSales },
+    staff: staffCount,
     // R493：本月是否真实盘点（清仓月期末=0 时据此区分"盘了"与"没盘"）；缺省=false，不强制
     stockTakeDone: src.stock_take_done === true,
     archiveOverride: src.archive_override === true,

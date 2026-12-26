@@ -174,6 +174,26 @@ Page({
       reviewImportNew: TERMS.card.reviewImportNew,
       reviewImportNewSub: TERMS.card.reviewImportNewSub,
       reviewShowResultSub: TERMS.card.reviewShowResultSub,
+      // R977：首屏示意图（输入表样式 / 四象限 / WorkBuddy 提示词 / 填入示例）
+      drColDate: TERMS.card.drColDate,
+      drColName: TERMS.card.drColName,
+      drColQty: TERMS.card.drColQty,
+      drColAmount: TERMS.card.drColAmount,
+      drInTitle: TERMS.card.drInTitle,
+      drInNote: TERMS.card.drInNote,
+      drOutTitle: TERMS.card.drOutTitle,
+      drQuadAxisY: TERMS.card.drQuadAxisY,
+      drQuadAxisX: TERMS.card.drQuadAxisX,
+      drQuadStarSub: TERMS.card.drQuadStarSub,
+      drQuadTrafficSub: TERMS.card.drQuadTrafficSub,
+      drQuadPotentialSub: TERMS.card.drQuadPotentialSub,
+      drQuadCutSub: TERMS.card.drQuadCutSub,
+      drOutNote: TERMS.card.drOutNote,
+      drSampleFill: TERMS.card.drSampleFill,
+      drWbTitle: TERMS.card.drWbTitle,
+      drWbCopy: TERMS.card.drWbCopy,
+      drWbCopied: TERMS.card.drWbCopied,
+      drWbPrompt: TERMS.card.drWbPrompt,
       reviewSwitchData: TERMS.card.reviewSwitchData,
       qtActionWhere: TERMS.card.qtActionWhere,
       // R922：选卡落映射的文案
@@ -318,6 +338,11 @@ Page({
       reviewMonthPick: TERMS.card.reviewMonthPick,
     },
     loading: true,
+    // R977：首屏「要导的表长这样」示意表格的两行样例（纯展示，不参与计算）
+    drSample: [
+      { date: '12-01', name: '宫保鸡丁', qty: '26', amount: '338' },
+      { date: '12-01', name: '鱼香肉丝', qty: '18', amount: '252' },
+    ],
     // 🔴 R926d：结果区默认不展示（进入先停在导入页）；刚导完/点「查看分析结果」才置 true
     showResults: false,
     locked: false,
@@ -1427,6 +1452,17 @@ Page({
   //   现在两条通道（粘贴 / 选文件）都复用同一份 pasteParser + importSalesBill（与外卖页同源）。
   onPasteInput(e) {
     this.setData({ importPasteText: (e && e.detail && e.detail.value) || '', importErrText: '' });
+  },
+  // R977：填入示例数据（首屏「要导的表长这样」旁）——只是把示例贴进输入框，点「导入并看结果」才会走预览，不落库
+  onFillSample() {
+    this.setData({ importPasteText: TERMS.card.drSampleText, importErrText: '' });
+  },
+  // R977：一键复制 WorkBuddy 提示词（导出表七八列时让 AI 整理成 4 列）
+  onCopyWbPrompt() {
+    wx.setClipboardData({
+      data: TERMS.card.drWbPrompt,
+      success: () => { wx.showToast({ title: TERMS.card.drWbCopied, icon: 'none' }); },
+    });
   },
   async onMenuImport() {
     if (this.data.importBusy || this.data.pvBusy) return;

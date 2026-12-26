@@ -354,5 +354,19 @@ sec('F S1 口径不倒退（方案③防回潮）');
   }
 }
 
+// ===== I（R977 2026-12-26）：诊断结论页「意见反馈」必须接上真实落库（不是死按钮）=====
+{
+  sec('I 意见反馈接线（R977）');
+  const DRJ = read('subpkg/biz/diag/result.js');
+  const DRJs = DRJ.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  ok('I-① 不再调不存在的 wx.openFeedback（原实现永远走兜底 toast = 死按钮）',
+    !/wx\.openFeedback/.test(DRJs));
+  ok('I-② 走 submitFeedback 落库且带 page=diag（能定位反馈来自哪页）',
+    /submitFeedback/.test(DRJs) && /page:\s*'diag'/.test(DRJs));
+  ok('I-③ 有字数下限校验（< 2 字给提示，不提交空反馈）', /content\.length\s*<\s*2/.test(DRJs));
+  ok('I-④ 与「我的」页同一弹窗通道（wx.showModal + editable + 反馈词条单源）',
+    /wx\.showModal/.test(DRJs) && /editable:\s*true/.test(DRJs) && /TERMS\.exp/.test(DRJs) && /feedbackTitle/.test(DRJs));
+}
+
 console.log(`\n===== 处方层守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN === 0 ? 0 : 1);

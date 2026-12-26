@@ -209,6 +209,8 @@ function getLedger(payload) {
     disposal_loss_fen: amMonth.disposalLossFen,
     amort_extra: { switch_on: true, this_fen: m.effectiveAmortizeFen, remaining_periods: 0, end_month: '', after_profit_fen: null, profit_basis: 'total_factor' },
     traffic: { this_month: null, old_customer: null, member_sales_fen: null, repeat_rate_pct: null, member_ratio_pct: null, member_ratio_level: 'na' },
+    staff_count: (Number(st.staffCount) > 0 ? Number(st.staffCount) : null),
+    shop_area_sqm: Number(st.areaSqm) > 0 ? Number(st.areaSqm) : 0,
     lump_sum_fen: m.lumpSumFen,
     effective_lump_sum_fen: m.effectiveLumpSumFen,
     switches: { inventorySwitchOn: !!(st.switches && st.switches.inventorySwitchOn), amortizeSwitchOn: true },
@@ -328,6 +330,7 @@ function getShopContext() {
     shop_id: DEMO_SHOP_ID,
     shop_name: st.shopName || DEMO_SHOP_NAME,
     shop_remark: st.shopRemark || '',
+    shop_area_sqm: Number(st.areaSqm) > 0 ? Number(st.areaSqm) : 0,
     no_shop: false,
     switches: st.switches || { inventorySwitchOn: false, amortizeSwitchOn: true },
     takeaway_params: st.takeawayParams || '',
@@ -1035,6 +1038,10 @@ const handlers = {
       if (p && Array.isArray(p.pinned_materials)) s.pinnedMaterials = p.pinned_materials.slice(0, 50);
       if (p && typeof p.name === 'string' && p.name.trim()) s.shopName = p.name.trim();
       if (p && typeof p.remark === 'string') s.shopRemark = p.remark;
+      if (p && p.area_sqm !== undefined) {
+        const a = p.area_sqm;
+        s.areaSqm = (a === null || a === '') ? 0 : (Number(a) > 0 ? Math.round(Number(a) * 10) / 10 : 0);
+      }
       if (p && typeof p.takeaway_params === 'string') s.takeawayParams = p.takeaway_params.slice(0, 2000);
       if (p && p.switches && typeof p.switches === 'object') {
         if (typeof p.switches.inventory === 'boolean') s.switches.inventorySwitchOn = p.switches.inventory;
@@ -1066,6 +1073,10 @@ const handlers = {
         st.inventory = inv;
       }
       if (p && typeof p.stock_take_done === 'boolean') st.stockTakeDone = p.stock_take_done;
+      if (p && p.staff_count !== undefined) {
+        const sc = p.staff_count;
+        st.staffCount = (sc === null || sc === '') ? 0 : (Number(sc) > 0 ? Math.round(Number(sc)) : 0);
+      }
       st.monthCleared = false;
     });
     return { account_id: 'demo_acc_' + ((p && p.month) || '2026-07'), month: (p && p.month) || '2026-07', saved: true };

@@ -27,6 +27,51 @@
       <view class="muted menu-range-pickable" wx:if="{{rangeText}}" bindtap="onPickMonth">{{rangeText}} <text class="menu-range-arrow">▾</text></view>
     </view>
 
+    <!-- R977（李老师 2026-12-26）：首屏两组示意图 + WorkBuddy 提示词（纯文字老板看不懂）
+         ① 输入示意：标准 4 列表（多几列没关系，系统按表头自动认列）
+         ② 输出示意：四象限（横轴销量 × 纵轴每份毛利额）—— 很多老板没听过"四象限"，先给图 -->
+    <view class="dr-guide" wx:if="{{!bills.length || menuImportOpen}}">
+      <view class="dr-card">
+        <view class="dr-t">{{t.drInTitle}}</view>
+        <view class="dr-tbl">
+          <view class="dr-tr dr-th">
+            <text class="dr-td dr-w-date">{{t.drColDate}}</text>
+            <text class="dr-td dr-w-name">{{t.drColName}}</text>
+            <text class="dr-td dr-w-num">{{t.drColQty}}</text>
+            <text class="dr-td dr-w-num">{{t.drColAmount}}</text>
+          </view>
+          <view class="dr-tr" wx:for="{{drSample}}" wx:key="name">
+            <text class="dr-td dr-w-date">{{item.date}}</text>
+            <text class="dr-td dr-w-name">{{item.name}}</text>
+            <text class="dr-td dr-w-num">{{item.qty}}</text>
+            <text class="dr-td dr-w-num">{{item.amount}}</text>
+          </view>
+        </view>
+        <view class="dr-sub">{{t.drInNote}}</view>
+      </view>
+      <view class="dr-card">
+        <view class="dr-t">{{t.drOutTitle}}</view>
+        <view class="dr-quad-wrap">
+          <view class="dr-ax-y">{{t.drQuadAxisY}}</view>
+          <view class="dr-quad">
+            <view class="dr-qc dr-q-star"><text class="dr-qn">{{t.quadStar}}</text><text class="dr-qs">{{t.drQuadStarSub}}</text></view>
+            <view class="dr-qc dr-q-traffic"><text class="dr-qn">{{t.quadTraffic}}</text><text class="dr-qs">{{t.drQuadTrafficSub}}</text></view>
+            <view class="dr-qc dr-q-potential"><text class="dr-qn">{{t.quadPotential}}</text><text class="dr-qs">{{t.drQuadPotentialSub}}</text></view>
+            <view class="dr-qc dr-q-cut"><text class="dr-qn">{{t.quadCut}}</text><text class="dr-qs">{{t.drQuadCutSub}}</text></view>
+          </view>
+          <view class="dr-ax-x">{{t.drQuadAxisX}}</view>
+        </view>
+        <view class="dr-sub">{{t.drOutNote}}</view>
+      </view>
+      <view class="dr-card dr-wb">
+        <view class="dr-wb-hd">
+          <text class="dr-t dr-wb-t">{{t.drWbTitle}}</text>
+          <text class="dr-wb-copy" bindtap="onCopyWbPrompt">{{t.drWbCopy}}</text>
+        </view>
+        <view class="dr-wb-body">{{t.drWbPrompt}}</view>
+      </view>
+    </view>
+
     <!-- 🔴 R913i：就地导入堂食销量表 —— 粘贴框 + 选文件兜底，不再跳外卖页。
          旧 `goImport()` 跳 /subpkg/biz/takeaway/index?tab=import，那页顶上挂着「外卖每单赚多少」
          tab + 一堆平台说明；老板只想导一张堂食表却掉进外卖配置页（真机截图 微信图片_002）。
@@ -58,6 +103,7 @@
     </view>
     <view class="card2" id="menuImportAnchor" wx:if="{{!bills.length || menuImportOpen}}">
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
+      <view class="dr-sample-try" bindtap="onFillSample">{{t.drSampleFill}}</view>
       <textarea class="menu-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
                 placeholder="{{t.reviewPastePh}}" maxlength="-1" auto-height />
       <button class="btn primary" bindtap="onMenuImport" disabled="{{importBusy || pvBusy}}">{{pvBusy ? t.menuPvBusy : t.menuImportBtn}}</button>

@@ -1093,6 +1093,42 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     'B16 matrix.wxss 仍定义了全局同名选择器：' + (badSel[0] || '').trim());
 }
 
+// ===== R977（2026-12-26 李老师）：选址清单 8 项（加「退租复原」）+ 矩阵每天进店人数（保本/目标两列）=====
+{
+  const T1 = read('miniprogram/i18n/terms.js');
+  const T2 = read('specs/dev-specs/i18n/terms.js');
+  // A：清单标题 7→8 项；新增 checkRestore（退租复原 = 押金大坑：拆装修/复原墙面水电）
+  chk(/checklistTitle:\s*'签合同前，这 8 项先查清'/.test(T1) && /checklistTitle:\s*'签合同前，这 8 项先查清'/.test(T2),
+    'R977-A 选址清单标题未改为「这 8 项先查清」（双副本都要改）');
+  chk(/checkRestore:\s*'退租复原/.test(T1) && /checkRestore:\s*'退租复原/.test(T2),
+    'R977-B 缺第 8 条 checkRestore（退租复原）文案');
+  // 反恒真：原 7 项仍在（不能把旧条删了凑 8）
+  const OLD7 = ['checkSmoke', 'checkGas', 'checkWater', 'checkPower', 'checkLicense', 'checkLease', 'checkTransfer'];
+  chk(OLD7.every((k) => new RegExp(k + ':').test(T1)),
+    'R977-C 原 7 项缺项（加第 8 条不能改旧 7 条）');
+  // B：矩阵页真把第 8 条接进 checklistFromTerms（函数存在 ≠ 接上：数组 7→8 且 t 映射也在）
+  const mtxS = stripSrc(mtxJs, '.js');
+  const cf = /checklistFromTerms\(\)\s*\{[\s\S]*?\n\s*\},?/.exec(mtxS);
+  const cfBody = cf ? cf[0] : '';
+  chk(!!cfBody && cfBody.indexOf('T.checkRestore') >= 0 && cfBody.indexOf('T.checkTransfer') >= 0,
+    'R977-D checklistFromTerms 未把 checkRestore 纳入（列表仍是 7 项）');
+  chk(/checkRestore:\s*M\.checkRestore/.test(mtxS), 'R977-E matrix.js 的 t 映射缺 checkRestore（漏登记 = 第 8 条空白）');
+  // C：客单价 → 每天进店人数：保本列 guestsText 之外，目标列也要 guestsTargetText
+  const guestsTargetCount = (mtxS.match(/guestsTargetText:/g) || []).length;
+  chk(guestsTargetCount >= 2,
+    'R977-F 矩阵目标月营收未折算「每天约几位」（guestsTargetText 应出现在 toRow 与 refreshGuests 两处，实际 ' + guestsTargetCount + '）');
+  chk(/guestsTargetText/.test(stripSrc(mtxWxml, '.wxml')),
+    'R977-G matrix.wxml 目标月营收列未渲染 guestsTargetText');
+  // 反恒真：客单价为 0 时不产文本（判据本身要能区分 0 与 >0）
+  const gtf = /guestsTargetText:\s*\(([^)]*)\)/.exec(mtxS);
+  chk(!!gtf && /avgForRow\s*>\s*0|avg\s*>\s*0/.test(gtf[1]),
+    'R977-H guestsTargetText 未以「客单价 > 0」为闸门（客单价空时也会显示假人数）');
+  // 公式同源：目标每天人数 = targetMonthly ÷ 客单价 ÷ 30（与保本列同一个 30 天口径）
+  chk(/guestsTargetText:[\s\S]{0,200}targetMonthly\s*\/\s*avgForRow\s*\/\s*30/.test(mtxS)
+    || /guestsTargetText:[\s\S]{0,200}x\.targetMonthly\s*\/\s*avg\s*\/\s*30/.test(mtxS),
+    'R977-I guestsTargetText 的 30 天口径与保本列不一致（应 targetMonthly ÷ 客单价 ÷ 30）');
+}
+
 if (problems.length) {
   console.log('❌ M2 矩阵/对比 + 页面完整性守卫失败 ' + problems.length + ' 处：');
   problems.forEach((m) => console.log('   ' + m));

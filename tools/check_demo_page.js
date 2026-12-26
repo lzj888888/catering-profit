@@ -551,10 +551,28 @@ await (async () => {
     && /参考带 17\.0–22\.0%/.test(dm9('labor').basis || '') && /警戒线 25\.0%/.test(dm9('labor').basis || '')
     && !/优秀线/.test(dm9('rent').basis || ''),
     'R975 最后版统一（demo）：同行基准与诊断同源同档 —— 毛利率 50~55 中性；房租 12.5%、人工 23.4% 两侧均判「偏高」');
+  // E11-① R977 人效/坪效：面积 80㎡（店铺设置）、在岗 4 人（本月录入）⇒ 坪效 800、人效 16,000
+  const res9 = mkPage('subpkg/biz/month/result.js');
+  res9.onLoad({ month: '2026-07' });
+  res9.onShow();
+  await new Promise((r) => nativeST(r, 700));
+  judge('E11-①', res9.data.loading === false && res9.data.effView && res9.data.effView.show === true
+    && res9.data.effView.pixel === '800' && res9.data.effView.perHead === '16000'
+    && lg9.shop_area_sqm === 80 && lg9.staff_count === 4,
+    'R977 人效/坪效（demo）：面积 80㎡ × 在岗 4 人 × 收入 64,000 ⇒ 坪效 800 元/㎡·月、人效 16,000 元/人·月');
+
+  // E11-② 缺数不造假：面积清空（店铺设置）⇒ 坪效显示缺数态、人效照常出（不按 0 补）
+  await demoApi2.call('saveShopSetting', { area_sqm: null, client_request_id: 'e11_area_null' });
+  const res91 = mkPage('subpkg/biz/month/result.js');
+  res91.onLoad({ month: '2026-07' });
+  res91.onShow();
+  await new Promise((r) => nativeST(r, 700));
+  judge('E11-②', res91.data.effView && res91.data.effView.show === true && res91.data.effView.needArea === true
+    && res91.data.effView.pixel === '' && res91.data.effView.perHead === '16000',
+    'R977 缺数态（demo）：清空面积后坪效说「填面积后出」，人效不受影响（不按 0 补）');
   demo.exitDemo();
 })();
-
-// ===== DV 真变异回灌三条 =====
+// ===== DV 真变异回灌四条 =====
 function mutationRed(label, src, from, to, criterion) {
   const mutated = src.split(from).join(to);
   let red = false;

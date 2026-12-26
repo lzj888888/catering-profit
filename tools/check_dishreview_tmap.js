@@ -150,5 +150,25 @@ t('B3 本页不得复活 R615 决策台（decision 对象 / buildDishDecision �
   t('C2 变异回灌：把 decision 对象塞回去 ⇒ B3 必须判红', b3 === false, b3 ? '变异失败' : '变异有效');
 }
 
+// ---- D（R977 2026-12-26）：菜单分析首屏两组示意图（纯文字老板看不懂）+ 示例 + WorkBuddy 提示词 ----
+const WXML = fs.readFileSync(path.join(ROOT, 'pages/m3/dishreview/index.wxml'), 'utf8');
+const WXML_NOCMT = WXML.replace(/<!--[\s\S]*?-->/g, ' ');
+const hasGuide = (w) => /class="dr-guide"/.test(w) && /class="dr-tbl"/.test(w) && /class="dr-quad"/.test(w) && /class="[^"]*\bdr-wb\b/.test(w);
+t('D1 首屏示意块：输入表(dr-tbl) + 四象限(dr-quad) + WorkBuddy 提示词(dr-wb) 三件都在',
+  hasGuide(WXML_NOCMT));
+t('D2 示意接线：填入示例 onFillSample + 复制提示词 onCopyWbPrompt 在 js 都有真实现（含 setClipboardData）',
+  /bindtap="onFillSample"/.test(WXML_NOCMT) && /bindtap="onCopyWbPrompt"/.test(WXML_NOCMT)
+  && /onFillSample\(\)\s*\{/.test(srcNoComment) && /onCopyWbPrompt\(\)\s*\{/.test(srcNoComment)
+  && /setClipboardData/.test(srcNoComment));
+t('D3 四象限示意两轴说清（销量 / 每份毛利额）+ 四格各带一句（副标题）',
+  /销量/.test(String(TERMS.card.drQuadAxisX)) && /毛利额/.test(String(TERMS.card.drQuadAxisY))
+  && /drQuadAxisX/.test(WXML_NOCMT) && /drQuadAxisY/.test(WXML_NOCMT)
+  && /drQuadStarSub/.test(WXML_NOCMT) && /drQuadCutSub/.test(WXML_NOCMT));
+t('D4 输入框占位不再塞样例表（样例行改由 drSample 示意表 + drSampleText 示例承担）',
+  !/2026-12-01/.test(String(TERMS.card.reviewPastePh)) && /2026-12-01/.test(String(TERMS.card.drSampleText))
+  && /drSampleText/.test(srcNoComment));
+// 反恒真：把 dr-guide 类名改掉 ⇒ D1 必须不再成立（证明 D1 不是恒真）
+t('D5 反恒真：挖掉 dr-guide ⇒ D1 判据必须判否', hasGuide(WXML_NOCMT.replace('class="dr-guide"', 'class="dr-xx"')) === false);
+
 console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

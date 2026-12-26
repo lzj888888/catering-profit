@@ -496,11 +496,25 @@ Page({
   toggleBasis() { this.setData({ basisOpen: !this.data.basisOpen }); },
 
   // 售后兜底：结果与老板观感不符时当场反馈；客服入口见 wxml（open-type=contact）
+  // R977：接上真实反馈 —— 原实现调 `wx.openFeedback`（微信小程序**没有**这个 API）⇒ 永远走兜底
+  //   toast，按钮等于点不动。改为与「我的」页同一落库通道：弹窗输入 → submitFeedback（page='diag' 留痕）。
   onFeedback() {
-    if (wx.openFeedback) {
-      wx.openFeedback({});
-    } else {
-      wx.showToast({ title: TERMS.exp.feedbackHint, icon: 'none' });
-    }
+    const E = TERMS.exp;
+    wx.showModal({
+      title: E.feedbackTitle,
+      editable: true,
+      placeholderText: E.feedbackPlaceholder,
+      cancelText: TERMS.buttons.cancel,
+      confirmText: TERMS.buttons.submit,
+      confirmColor: '#1e3a5f',
+      success: (r) => {
+        if (!r.confirm) return;
+        const content = String(r.content || '').trim();
+        if (content.length < 2) { wx.showToast({ title: E.feedbackPlaceholder, icon: 'none' }); return; }
+        api.call('submitFeedback', { content, page: 'diag', at: Date.now() }).then(() => {
+          wx.showToast({ title: E.feedbackDone, icon: 'none' });
+        }).catch((err) => api.toastError(err));
+      },
+    });
   },
 });

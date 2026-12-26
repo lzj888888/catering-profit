@@ -58,6 +58,8 @@ exports.main = async (event) => {
       shop_id: sid,
       shop_name: memberShop.name || '',
       shop_remark: memberShop.remark || '',
+      // R977：营业面积（㎡）—— 月度核算算坪效用；未填给 0（前端按「填面积后出」呈现，不当真值）
+      shop_area_sqm: Number(memberShop.area_sqm) > 0 ? Number(memberShop.area_sqm) : 0,
       no_shop: false,
       switches: switchesFromRows(swRows),
       takeaway_params: takeawayParamsFromRows(swRows),
@@ -119,6 +121,7 @@ exports.main = async (event) => {
         shop_id: '',
         shop_name: '',
         shop_remark: '',
+        shop_area_sqm: 0,
         switches: switchesFromRows([]),
         takeaway_params: takeawayParamsFromRows([]),
         menu_dish_count: menuDishCountFromRows([]),
@@ -169,6 +172,8 @@ exports.main = async (event) => {
     shop_id: shopId,
     shop_name: shop.name || '',
     shop_remark: shop.remark || '',
+    // R977：营业面积（㎡）—— 店铺设置里填一次，月度核算算坪效（月营业额 ÷ 面积）；未填给 0
+    shop_area_sqm: Number(shop.area_sqm) > 0 ? Number(shop.area_sqm) : 0,
     // R208：无店铺状态的显式标志（契约键**恒存在**，新用户建档路径恒为 false ⇒ 前端不必辨空）
     no_shop: false,
     switches,

@@ -172,6 +172,8 @@ exports.main = async (event) => {
   const trafficThisMonth = mergeTri(trIn.thisMonth, existing && existing.traffic_count);
   const trafficOldCustomer = mergeTri(trIn.oldCustomer, existing && existing.old_customer_count);
   const memberSalesFen = mergeTri(trIn.memberSales, existing && existing.member_sales_fen);
+  // R977：本月在岗人数（只算人效；三态同客流，null = 没填）
+  const staffCount = mergeTri(v.staff, existing && existing.staff_count);
   // 一致性：老客是客流的**子集** ⇒ 老客 > 客流 必是打字错误（不是业务异常）。
   //   只在两个值都有时才判；缺一个就无从比较，直接放过（缺的那项会以【待补】呈现）。
   if (trafficThisMonth != null && trafficOldCustomer != null && trafficOldCustomer > trafficThisMonth) {
@@ -206,6 +208,7 @@ exports.main = async (event) => {
     traffic_count: trafficThisMonth,
     old_customer_count: trafficOldCustomer,
     member_sales_fen: memberSalesFen,
+    staff_count: staffCount,
     updated_at: now,
   };
   // round103：本次带了库存才写该字段；缺省则**保留库内原值**（防静默清零）
@@ -254,6 +257,7 @@ exports.main = async (event) => {
     traffic_count: trafficThisMonth,
     old_customer_count: trafficOldCustomer,
     member_sales_fen: memberSalesFen,
+    staff_count: staffCount,
     // 审计#8：摊销台账取全触护栏时的可见降级
     truncated: ledgerTruncated,
     client_request_id: clientRequestId || '',

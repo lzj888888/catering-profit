@@ -410,6 +410,11 @@ exports.main = async (event) => {
         member_ratio_level: indicatorRef.memberRatioOf(memRatio).level,
       };
     })(),
+    // R977：本月在岗人数（只算人效 = 月营业额 ÷ 人数；null = 没填，**不当 0**）。
+    //   与营业面积（getShopContext.shop_area_sqm）一起在前端派生坪效/人效，两处同公式（沙盘已有铺面页同一口径）。
+    staff_count: (acct && acct.staff_count != null && Number(acct.staff_count) > 0) ? Number(acct.staff_count) : null,
+    // R977：店铺营业面积（㎡，店铺设置里填一次）—— 前端算坪效（月营业额 ÷ 面积）；未填给 0（前端按缺数态显示）
+    shop_area_sqm: Number(shopDoc && shopDoc.area_sqm) > 0 ? Number(shopDoc.area_sqm) : 0,
     // round106（F2）/ round107：一次性投入（落库原值）+ 生效值。**两者恒等** ——
     //   round107 去掉了「按月分摊时恒 0」的互斥规则（摊销与一次算清是两笔不同的钱，可共存）。
     lump_sum_fen: lumpSumFen,

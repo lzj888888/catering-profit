@@ -467,6 +467,22 @@
     <view class="ind-note">{{t.fixedFeesHint}}</view>
   </view>
 
+  <!-- 🔴 R977：人效 / 坪效（本月营业额 ÷ 人数 / 面积）—— 与沙盘「已有铺面」同一公式；不挂行业区间 -->
+  <view class="card2" wx:if="{{effView.show}}">
+    <view class="cell drill-head"><text class="lbl">{{t.effTitle}}</text></view>
+    <view class="cell">
+      <text class="lbl">{{t.effPixelLbl}}</text>
+      <text class="val" wx:if="{{effView.pixel}}">¥{{effView.pixel}}{{t.effPixelUnit}}</text>
+      <text class="val muted" wx:else>{{t.effNeedArea}}</text>
+    </view>
+    <view class="cell">
+      <text class="lbl">{{t.effPerHeadLbl}}</text>
+      <text class="val" wx:if="{{effView.perHead}}">¥{{effView.perHead}}{{t.effPerHeadUnit}}</text>
+      <text class="val muted" wx:else>{{t.effNeedStaff}}</text>
+    </view>
+    <view class="ind-note">{{t.effHint}}</view>
+  </view>
+
   <!-- ===== A21（2026-11-05）合规兜底 =====
        规范 §12.7：**所有诊断结论页必须有底部兜底**「仅供参考，经营决策请结合实情」。
        为什么必须常驻而不是折叠：老板会截图转发这一段当依据，页面必须自己说清边界。 -->

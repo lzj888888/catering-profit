@@ -146,6 +146,11 @@ Page({
       trOldPh: TERMS.traffic.oldCustomerPh,
       trMember: TERMS.traffic.memberSales,
       trMemberPh: TERMS.traffic.memberSalesPh,
+      // R977：本月在岗人数（只算人效；面积在店铺设置）
+      staffTitle: TERMS.inputPage.staffTitle,
+      staffLabel: TERMS.inputPage.staffLabel,
+      staffPh: TERMS.inputPage.staffPh,
+      staffHint: TERMS.inputPage.staffHint,
       save: TERMS.buttons.save,
       archiveReadonly: TERMS.inputPage.archiveReadonly,
       graceNote: TERMS.inputPage.graceNote,
@@ -203,6 +208,7 @@ Page({
     archivedAtMs: 0,
     inGrace: false,            // 归档后 7 天内
     readOnly: false,           // 归档且超宽限 → 硬锁
+    staffCount: '',            // R977：本月在岗人数（选填，算人效）
     // A2：每大类一组细项行 rows: [{ subItem, amountYuan }]；expanded 控制该大类展开
     // R578 / #101：核心 4 组（堂食/外卖/运营/人工）的完成度 —— 本地算，零采集
     entryCompletion: null,
@@ -582,6 +588,7 @@ Page({
         dineDetailRows,
         inventoryOn, invSummary,
         directConsumeYuan: directConsumeYuan || this.data.directConsumeYuan,
+        staffCount: (d.staff_count != null ? String(d.staff_count) : ''),
         loading: false,
       });
       // R85/R119：模式确定后算合计与带出。**两种模式都要算合计** —— 快速模式的合计取自各平台单值
@@ -1155,6 +1162,8 @@ Page({
   },
 
   onDirectConsume(e) { this.setData({ directConsumeYuan: e.detail.value }); this.checkAmounts(); },
+  // R977：本月在岗人数（只算人效；边打边不报错，save 前统一校验）
+  onStaffInput(e) { this.setData({ staffCount: e.detail.value }); },
   // A13/A19：客流三字段（纯文本暂存，校验在 save 前一次做完 —— 边打边报错会让人没法输入中间态）
   // 🔴 R614（2026-11-06）：`buildTrafficPayload` **已整体删除**。
   //   它负责把「本月客流人次 / 其中老客 / 会员销售额」转成 saveLedger 入参，
@@ -1570,6 +1579,13 @@ Page({
         // round107：`lump_sum_fen` **入参已退休** —— 一次性投入改为服务端从台账（shop_amortize 里
         //   mode='lump' 的行）求和，前端不再传标量。少一个可变真相源 ⇒ 也就少一处静默清零的机会。
         // round103：库存不在这里提交（见上）；saveLedger 缺省即可保留库内现值。
+        // R977：本月在岗人数（三态：留空传 null = 清空；填了传整数）
+        staff_count: (() => {
+          const raw = String(this.data.staffCount == null ? '' : this.data.staffCount).trim();
+          if (raw === '') return null;
+          const n = Number(raw);
+          return (Number.isFinite(n) && n > 0) ? Math.round(n) : null;
+        })(),
         archive_override: archiveOverride || undefined,
         client_request_id: 'li_' + Date.now(),
       });
