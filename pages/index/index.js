@@ -153,11 +153,14 @@ Page({
   onWelcomeMaskTap() { this.dismissWelcome(); },
   onWelcomeCardTap() {}, // catchtap：点卡内不穿透到遮罩
 
-  // 进示范店 = 直接开 demo 模式回首页（真页面 + 本地样例后端；顶部自带「退出示范店」）
+  // 进示范店 = 开 demo 模式并立刻重拉首页（真页面 + 本地样例后端；顶部自带「退出示范店」）
+  // 🔴 R978e：欢迎卡就在首页上，`switchTab` 回当前 tab 不会触发 onShow ⇒ 首页仍显示用户自己
+  //   的店铺，直到切页才变。必须 enterDemo() 后主动 bootstrap + loadRefProfit 换成样本店数据。
   onWelcomeDemo() {
     this.dismissWelcome();
     require('../../utils/demo/enter.js').enterDemo();
-    wx.switchTab({ url: '/pages/index/index', fail: () => {} });
+    this.setData({ demoMode: true });
+    return this.bootstrap().then(() => this.loadRefProfit());
   },
 
   // 直接录自己的账 = 关欢迎卡进月度核算页

@@ -5,13 +5,14 @@
 //   不是隐私授权窗，也不是首页三张模块卡的复述。三层分工：
 //     欢迎卡 = 立场层 / 示范店 = 验证层 / 首页 = 工作层。
 //   仅主动勾选「不再显示」才写永久标记；未勾选点掉后，下次冷启动仍弹。
+//   点「先看示范样板店」必须立刻重拉首页成样本店（不能只 switchTab 回当前页等 onShow）。
 //
 // 判据（20 条）：
 //   A 文案单源与双副本 4：双副本 md5 一致 / 16 键齐全 / 定稿逐字锚点 / 禁用词零命中
 //   B 页面结构与视觉 5：16 个 t.w* 全映射 / 块内零中文硬编码 / 不列模块名 /
 //                       不索权（无 agreePrivacyAuthorization）/ 字号 ≥28rpx 触控 ≥88rpx 无渐变 瓷白冷灰深字
 //   C 页面桩真跑 8：冷启动弹 / 勾选后不再弹 / 未勾选不写标记且下次仍弹 /
-//                   勾选+进示范店 / 未勾选直接录账 / 隐私说明开官方协议 /
+//                   勾选+进示范店并立刻刷新首页 / 未勾选直接录账 / 隐私说明开官方协议 /
 //                   协议失败兜底 / demo 与成员不弹
 //   D 反恒真 3：回灌索权按钮 / 回灌模块名 / 摘掉 onShow 接线 ⇒ 各判红一次
 
@@ -96,13 +97,20 @@ ok('B-⑤ 字号 ≥28rpx / 触控 ≥88rpx / 无渐变 / 瓷白冷灰深字无�
 sec('C · 首页行为桩真跑');
 function loadPage(srcOverride) {
   let cfg = null;
-  const seen = { storage: {}, nav: [], tab: [], modal: null, contract: 0, demo: 0 };
-  const mockApi = { call: async () => ({}), fenToYuan: () => '0.00', toastError: () => {} };
+  const seen = { storage: {}, nav: [], tab: [], modal: null, contract: 0, demo: 0, calls: [] };
+  const mockApi = {
+    call: async (name) => {
+      seen.calls.push(name);
+      return name === 'getShopContext' ? { shop_name: '示范店 · 川湘小馆（虚拟）', shop_id: 'demo_shop' } : {};
+    },
+    fenToYuan: () => '0.00',
+    toastError: () => {},
+  };
   const mockUi = { setTitle: () => {}, nowMonth: () => '2026-12' };
   const mockEnt = { fetchEntitlement: async () => ({}), isPaid: () => false };
   const mockGuard = { promptNoShop: () => {} };
-  const mockDemo = { enterDemo: () => { seen.demo++; } };
   let role = 'owner', demoMode = false;
+  const mockDemo = { enterDemo: () => { seen.demo++; demoMode = true; } };
   const globalData = {};
   Object.defineProperty(globalData, 'role', { get: () => role });
   Object.defineProperty(globalData, 'demoMode', { get: () => demoMode });
@@ -139,7 +147,7 @@ function loadPage(srcOverride) {
   p.setData = function (o) { Object.assign(this.data, o); };
   return { p, seen, setRole: (v) => { role = v; }, setDemo: (v) => { demoMode = v; } };
 }
-;(function () {
+(async function () {
   let e = loadPage();
   e.p.maybeShowWelcome();
   ok('C-① 冷启动（无标记）⇒ 弹欢迎卡', e.p.data.showWelcome === true && e.p.data.welcomeNoShow === false);
@@ -157,10 +165,11 @@ function loadPage(srcOverride) {
     noTag && sameSessionNo && e.p.data.showWelcome === true);
 
   e = loadPage();
-  e.p.maybeShowWelcome(); e.p.onWelcomeNoShowTap(); e.p.onWelcomeDemo();
-  ok('C-④ 勾「不再显示」+ 先看示范店 ⇒ 写标记 + 进 demo + 回首页',
+  e.p.maybeShowWelcome(); e.p.onWelcomeNoShowTap(); await e.p.onWelcomeDemo();
+  ok('C-④ 勾「不再显示」+ 先看示范店 ⇒ 写标记 + 进 demo + 首页立刻重拉样本店',
     e.seen.storage['welcome_shown_r978'] === '1' && e.seen.demo === 1
-    && e.seen.tab.some((u) => u === '/pages/index/index') && e.p.data.showWelcome === false);
+    && e.seen.calls.indexOf('getShopContext') >= 0 && e.seen.calls.indexOf('getLedger') >= 0
+    && e.p.data.demoMode === true && e.p.data.showWelcome === false);
 
   e = loadPage();
   e.p.maybeShowWelcome(); e.p.onWelcomeStart();
@@ -183,23 +192,23 @@ function loadPage(srcOverride) {
   const demoNo = e.p.data.showWelcome === false;
   e = loadPage(); e.setRole('cost_clerk'); e.p.maybeShowWelcome();
   ok('C-⑧ 示范店态 / 成本录入员不弹欢迎卡', demoNo && e.p.data.showWelcome === false);
+
+  sec('D · 反恒真');
+  const judge = (wxml, termsText, jsText) => {
+    const blk = (() => {
+      const s = stripComments(wxml); const i = s.indexOf('<view class="welcome-mask"');
+      return i < 0 ? '' : s.slice(i);
+    })();
+    const flat = WKEYS.map((k) => (termsText[k] || '')).join(' ');
+    return blk.indexOf('agreePrivacyAuthorization') < 0
+      && !/月度盈利核算|经营盈亏沙盘|菜品成本毛利核算/.test(flat)
+      && jsText.indexOf('this.maybeShowWelcome();') >= 0;
+  };
+  ok('D-① 真源码判为合规', judge(WXML, W, JS) === true);
+  ok('D-② 回灌索权按钮 ⇒ 判红', judge(WXML.replace('{{t.wprivacy}}', '<button open-type="agreePrivacyAuthorization">同意</button>'), W, JS) === false);
+  ok('D-③ 回灌模块名 + 摘掉 onShow 接线 ⇒ 判红',
+    judge(WXML, Object.assign({}, W, { pain1T: '月度盈利核算' }), JS.replace('this.maybeShowWelcome();', '')) === false);
+
+  console.log(`\n===== 首次欢迎卡守卫结果：${pass} 通过 / ${fail} 失败 =====`);
+  process.exit(fail === 0 ? 0 : 1);
 }());
-
-sec('D · 反恒真');
-const judge = (wxml, termsText, jsText) => {
-  const blk = (() => {
-    const s = stripComments(wxml); const i = s.indexOf('<view class="welcome-mask"');
-    return i < 0 ? '' : s.slice(i);
-  })();
-  const flat = WKEYS.map((k) => (termsText[k] || '')).join(' ');
-  return blk.indexOf('agreePrivacyAuthorization') < 0
-    && !/月度盈利核算|经营盈亏沙盘|菜品成本毛利核算/.test(flat)
-    && jsText.indexOf('this.maybeShowWelcome();') >= 0;
-};
-ok('D-① 真源码判为合规', judge(WXML, W, JS) === true);
-ok('D-② 回灌索权按钮 ⇒ 判红', judge(WXML.replace('{{t.wprivacy}}', '<button open-type="agreePrivacyAuthorization">同意</button>'), W, JS) === false);
-ok('D-③ 回灌模块名 + 摘掉 onShow 接线 ⇒ 判红',
-  judge(WXML, Object.assign({}, W, { pain1T: '月度盈利核算' }), JS.replace('this.maybeShowWelcome();', '')) === false);
-
-console.log(`\n===== 首次欢迎卡守卫结果：${pass} 通过 / ${fail} 失败 =====`);
-process.exit(fail === 0 ? 0 : 1);
