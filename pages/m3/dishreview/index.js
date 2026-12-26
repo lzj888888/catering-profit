@@ -181,6 +181,7 @@ Page({
       drColAmount: TERMS.card.drColAmount,
       drInTitle: TERMS.card.drInTitle,
       drInNote: TERMS.card.drInNote,
+      drPeriodNote: TERMS.card.drPeriodNote,
       drOutTitle: TERMS.card.drOutTitle,
       drQuadAxisY: TERMS.card.drQuadAxisY,
       drQuadAxisX: TERMS.card.drQuadAxisX,
@@ -1532,6 +1533,9 @@ Page({
       const scaleText = fill(TERMS.card.menuPvRows, { n: rowsN })
         + (days > 1 ? fill(TERMS.card.menuPvDays, { d: days })
           : days === 1 ? fill(TERMS.card.menuPvOneDay, { d: days }) : '');
+      // R977（追加）：只导了几天（不足 7 天）⇒ 黄字提醒「这是几天的表，不是整段」；不拦导入
+      const fewDaysText = (days >= 1 && days < 7)
+        ? fill(TERMS.card.menuPvFewDays, { d: days }) : '';
       const matchText = fill(TERMS.card.menuPvMatched, { ok: matched })
         + (missingN > 0 ? fill(TERMS.card.menuPvMissing, { bad: missingN }) : '');
       const namesText = missing.length
@@ -1595,6 +1599,7 @@ Page({
           missingN: missingN,
           missing: missing.slice(0, 5),
           scaleText: scaleText,
+          fewDaysText: fewDaysText,
           matchText: matchText,
           namesText: namesText,
           coverText: coverText,

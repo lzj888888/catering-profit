@@ -367,3 +367,5 @@
 .dr-wb-body { margin-top: 12rpx; font-size: 28rpx; color: #4A4238; line-height: 1.55; background: #FFFFFF; border: 1rpx dashed #D9CDB8; border-radius: 10rpx; padding: 16rpx; white-space: pre-wrap; }
 /* ④ 填入示例数据（导入卡里的轻按钮） */
 .dr-sample-try { min-height: 88rpx; line-height: 88rpx; text-align: center; font-size: 28rpx; color: #1e3a5f; background: #FBF3E2; border-radius: 12rpx; margin-bottom: 12rpx; }
+/* ⑤ R977（追加）：时段提醒（要的是一个时段的表，不是一天）—— 左竖条强调，字号 28rpx */
+.dr-period { margin-top: 12rpx; padding: 14rpx 18rpx; background: #FBF3E2; border-left: 8rpx solid #C9973C; border-radius: 8rpx; font-size: 28rpx; color: #7A4A00; line-height: 1.55; }

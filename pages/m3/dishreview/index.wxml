@@ -48,6 +48,8 @@
           </view>
         </view>
         <view class="dr-sub">{{t.drInNote}}</view>
+        <!-- R977（追加·李老师）：要的是一个时段的数据（整月/连续几周），不是一天 -->
+        <view class="dr-period">{{t.drPeriodNote}}</view>
       </view>
       <view class="dr-card">
         <view class="dr-t">{{t.drOutTitle}}</view>
@@ -123,6 +125,8 @@
       <view class="menu-pv" wx:if="{{pv}}">
         <view class="menu-pv-title">{{t.menuPvTitle}}</view>
         <view class="menu-pv-line">{{pv.scaleText}}</view>
+        <!-- R977（追加）：只导了几天（<7 天）⇒ 黄字提醒不是整段数据；不拦导入 -->
+        <view class="menu-pv-warn" wx:if="{{pv.fewDaysText}}">{{pv.fewDaysText}}</view>
         <view class="menu-pv-line" wx:if="{{pv.from && pv.to && pv.from !== pv.to}}">{{pv.from}} 至 {{pv.to}}</view>
         <view class="menu-pv-line">{{pv.matchText}}</view>
         <!-- 🔴 R917：别名对上的部分要说明，否则"销量表没这名字怎么算出来的"变成黑箱 -->

@@ -170,5 +170,20 @@ t('D4 输入框占位不再塞样例表（样例行改由 drSample 示意表 + d
 // 反恒真：把 dr-guide 类名改掉 ⇒ D1 必须不再成立（证明 D1 不是恒真）
 t('D5 反恒真：挖掉 dr-guide ⇒ D1 判据必须判否', hasGuide(WXML_NOCMT.replace('class="dr-guide"', 'class="dr-xx"')) === false);
 
+// ---- E（R977 追加 · 李老师 2026-12-26）：菜单分析要标明数据是「一个时段」而不是一天 ----
+const hasPeriod = (w) => /class="dr-period"/.test(w) && /drPeriodNote/.test(w);
+t('E1 首屏输入示意卡有醒目的时段声明（dr-period 渲染 + drPeriodNote 已进 t 白名单 + 文案含「不是一天」）',
+  hasPeriod(WXML_NOCMT) && /drPeriodNote:\s*TERMS\.card\.drPeriodNote/.test(srcNoComment)
+  && /不是一天/.test(String(TERMS.card.drPeriodNote)));
+t('E2 导入提示/空态同步时段口径（menuColsTip 与 reviewEmpty 都含「时段」）',
+  /时段/.test(String(TERMS.card.menuColsTip)) && /时段/.test(String(TERMS.card.reviewEmpty))
+  && /导入销量表/.test(String(TERMS.card.reviewEmpty)));
+t('E3 预览少于 7 天出黄字提醒（fewDaysText：days<7 才拼、wxml 渲染、不拦导入）',
+  /const fewDaysText\s*=\s*\(days\s*>=\s*1\s*&&\s*days\s*<\s*7\)/.test(srcNoComment)
+  && /fewDaysText:\s*fewDaysText/.test(srcNoComment)
+  && /pv\.fewDaysText/.test(WXML_NOCMT) && /\{d\}/.test(String(TERMS.card.menuPvFewDays)));
+// 反恒真：挖掉 dr-period ⇒ E1 判据必须判否
+t('E4 反恒真：挖掉 class="dr-period" ⇒ E1 判据必须判否', hasPeriod(WXML_NOCMT.replace('class="dr-period"', 'class="dr-xx"')) === false);
+
 console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
