@@ -128,7 +128,7 @@ function validateInput(event) {
     if (val === undefined) return { state: 'keep' };
     if (val === null || val === '') return { state: 'clear' };
     if (typeof val !== 'number' || !Number.isInteger(val) || val < 0) {
-      return { error: ERROR_CODES.INVALID_PARAM, msg: `${name} 必须是非负整数（人次/分，不接受字符串）` };
+      return { error: ERROR_CODES.INVALID_PARAM, msg: `${name} 必须是非负整数（不接受字符串）` };
     }
     return { state: 'set', value: val };
   };

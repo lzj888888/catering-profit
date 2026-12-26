@@ -49,7 +49,7 @@ function validateInput(event) {
     if (src.area_sqm === '' || src.area_sqm === null) areaSqm = null;
     else if (typeof src.area_sqm === 'number' && Number.isFinite(src.area_sqm) && src.area_sqm > 0 && src.area_sqm <= 10000) {
       areaSqm = Math.round(src.area_sqm * 10) / 10;
-    } else return err('area_sqm 必须是 0~10000 之间的数字（单位：㎡）');
+    } else return err('area_sqm 必须是 1~10000 之间的数字（单位：㎡）');
   }
 
   // round156：列表置顶（店铺级偏好）。

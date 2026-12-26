@@ -297,6 +297,7 @@ Page({
       incomeGroups: draft.incomeGroups ? this.rehydrateGroups(draft.incomeGroups, TERMS.ledger.income) : this.data.incomeGroups,
       expenseGroups: draft.expenseGroups ? this.rehydrateGroups(draft.expenseGroups, TERMS.ledger.expense) : this.data.expenseGroups,
       directConsumeYuan: draft.directConsumeYuan !== undefined ? draft.directConsumeYuan : this.data.directConsumeYuan,
+      staffCount: draft.staffCount !== undefined ? draft.staffCount : this.data.staffCount,
       dineDetailRows: draft.dineDetailRows ? draft.dineDetailRows.map((r) => ({ subItem: r.subItem || '', amountYuan: r.amountYuan || '', fixed: !!r.fixed, note: r.note || '' })) : this.data.dineDetailRows,
     });
     this.syncTakeoutSum();   // R119：两种模式都要重算（快速模式的合计取自 groups）
@@ -327,6 +328,7 @@ Page({
       incomeGroups: this.data.incomeGroups,
       expenseGroups: this.data.expenseGroups,
       directConsumeYuan: this.data.directConsumeYuan,
+      staffCount: this.data.staffCount,
       dineDetailRows: this.data.dineDetailRows,
     });
   },
