@@ -9,7 +9,7 @@
 // 判据（20 条）：
 //   A 文案单源与双副本 4：双副本 md5 一致 / 16 键齐全 / 定稿逐字锚点 / 禁用词零命中
 //   B 页面结构与视觉 5：16 个 t.w* 全映射 / 块内零中文硬编码 / 不列模块名 /
-//                       不索权（无 agreePrivacyAuthorization）/ 字号 ≥28rpx 触控 ≥88rpx 无渐变 纯白冷灰
+//                       不索权（无 agreePrivacyAuthorization）/ 字号 ≥28rpx 触控 ≥88rpx 无渐变 瓷白冷灰深字
 //   C 页面桩真跑 8：冷启动弹 / 勾选后不再弹 / 未勾选不写标记且下次仍弹 /
 //                   勾选+进示范店 / 未勾选直接录账 / 隐私说明开官方协议 /
 //                   协议失败兜底 / demo 与成员不弹
@@ -85,10 +85,11 @@ const sizes = [...WXSS.matchAll(/font-size:\s*(\d+)rpx/g)].map((m) => Number(m[1
 const mins = [...WXSS.matchAll(/min-height:\s*(\d+)rpx/g)].map((m) => Number(m[1]));
 const tailCss = WXSS.slice(WXSS.indexOf('.welcome-mask'));
 const cardCss = tailCss.slice(tailCss.indexOf('.welcome-card'), tailCss.indexOf('.welcome-head'));
-ok('B-⑤ 字号 ≥28rpx / 触控 ≥88rpx / 无渐变 / 纯白冷灰无米黄',
+ok('B-⑤ 字号 ≥28rpx / 触控 ≥88rpx / 无渐变 / 瓷白冷灰深字无米黄',
   Math.min(...sizes) >= 28 && Math.min(...mins) >= 88
   && tailCss.indexOf('gradient') < 0
-  && cardCss.indexOf('background: #FFFFFF') >= 0
+  && (cardCss.indexOf('background: #FAFCFF') >= 0 || cardCss.indexOf('background: #FFFFFF') >= 0)
+  && tailCss.indexOf('#111827') >= 0 && tailCss.indexOf('#4B5563') >= 0
   && tailCss.indexOf('#FFFDF8') < 0 && tailCss.indexOf('#F6F2E9') < 0,
   'minFont=' + Math.min(...sizes) + ' minTouch=' + Math.min(...mins));
 
