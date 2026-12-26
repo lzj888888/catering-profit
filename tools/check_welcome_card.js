@@ -86,11 +86,12 @@ const sizes = [...WXSS.matchAll(/font-size:\s*(\d+)rpx/g)].map((m) => Number(m[1
 const mins = [...WXSS.matchAll(/min-height:\s*(\d+)rpx/g)].map((m) => Number(m[1]));
 const tailCss = WXSS.slice(WXSS.indexOf('.welcome-mask'));
 const cardCss = tailCss.slice(tailCss.indexOf('.welcome-card'), tailCss.indexOf('.welcome-head'));
-ok('B-⑤ 字号 ≥28rpx / 触控 ≥88rpx / 无渐变 / 瓷白冷灰深字无米黄',
+const inkOk = /color:\s*#(?:0F1D2E|111827)/.test(tailCss) && /color:\s*#(?:45566A|4B5563)/.test(tailCss);
+const cardBgOk = /background:\s*#(?:FFFFFF|FAFCFF)/.test(cardCss);
+ok('B-⑤ 字号 ≥28rpx / 触控 ≥88rpx / 无渐变 / 白或瓷白 + 深墨字无米黄',
   Math.min(...sizes) >= 28 && Math.min(...mins) >= 88
   && tailCss.indexOf('gradient') < 0
-  && (cardCss.indexOf('background: #FAFCFF') >= 0 || cardCss.indexOf('background: #FFFFFF') >= 0)
-  && tailCss.indexOf('#111827') >= 0 && tailCss.indexOf('#4B5563') >= 0
+  && cardBgOk && inkOk
   && tailCss.indexOf('#FFFDF8') < 0 && tailCss.indexOf('#F6F2E9') < 0,
   'minFont=' + Math.min(...sizes) + ' minTouch=' + Math.min(...mins));
 
