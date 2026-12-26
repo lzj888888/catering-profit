@@ -324,6 +324,7 @@
  *   浅黄缀色 #EFE2C8、纯色无渐变；字号 ≥28rpx、触控区 ≥88rpx（45 岁老板可读性）。
  * 与隐私授权无关：卡内「隐私说明」只是协议入口，不出现同意/授权按钮。
  * ============================================================ */
+/* R978 清爽版：去掉顶部深蓝整条（与首页 hero 撞蓝）+ 轻遮罩 + 轻量清单，文案/行为不变 */
 .welcome-mask {
   position: fixed;
   left: 0;
@@ -331,7 +332,7 @@
   right: 0;
   bottom: 0;
   z-index: 1000;
-  background: rgba(20, 30, 45, 0.58);
+  background: rgba(20, 30, 45, 0.36);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -343,46 +344,45 @@
   max-height: 92vh;
   overflow-y: auto;
   background: #FFFDF8;
+  border: 1rpx solid #E8E2D8;
   border-radius: 20rpx;
-  box-shadow: 0 18rpx 48rpx rgba(20, 30, 45, 0.28);
   box-sizing: border-box;
 }
 .welcome-head {
-  background: #1E3A5F;
-  border-radius: 20rpx 20rpx 0 0;
-  padding: 30rpx 32rpx 28rpx;
-  color: #FFFFFF;
+  padding: 30rpx 32rpx 24rpx;
+  border-bottom: 1rpx solid #EDE8DE;
 }
-.welcome-brand { font-size: 28rpx; color: #A9C1DA; }
-.welcome-slogan { font-size: 44rpx; font-weight: 800; margin-top: 6rpx; letter-spacing: 0.6rpx; }
-.welcome-lead { font-size: 28rpx; color: #D9E5F2; line-height: 1.55; margin-top: 14rpx; }
-.welcome-body { padding: 24rpx 32rpx 30rpx; }
-.welcome-pain { display: flex; align-items: flex-start; gap: 18rpx; margin-bottom: 18rpx; }
+.welcome-brand { font-size: 28rpx; color: #8A7E6E; }
+.welcome-slogan { font-size: 40rpx; font-weight: 500; color: #2B2A27; margin-top: 8rpx; letter-spacing: 0.4rpx; }
+.welcome-lead { font-size: 28rpx; color: #7A7166; line-height: 1.55; margin-top: 12rpx; }
+.welcome-body { padding: 16rpx 32rpx 28rpx; }
+.welcome-pain {
+  display: flex;
+  align-items: flex-start;
+  gap: 18rpx;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #EDE8DE;
+}
 .welcome-num {
-  flex: 0 0 48rpx;
-  width: 48rpx;
-  height: 48rpx;
-  line-height: 48rpx;
-  text-align: center;
+  flex: 0 0 12rpx;
+  width: 12rpx;
+  height: 12rpx;
   border-radius: 50%;
-  background: #EFE2C8;
-  color: #7A4E12;
-  font-size: 28rpx;
-  font-weight: 700;
-  margin-top: 2rpx;
+  background: #B8AEA0;
+  margin-top: 12rpx;
 }
 .welcome-pain-bd { flex: 1; min-width: 0; }
-.welcome-pain-t { font-size: 32rpx; font-weight: 700; color: #1E3A5F; line-height: 1.35; }
-.welcome-pain-d { font-size: 28rpx; color: #5E6C7A; line-height: 1.5; margin-top: 4rpx; }
+.welcome-pain-t { font-size: 30rpx; font-weight: 500; color: #2B2A27; line-height: 1.4; }
+.welcome-pain-d { font-size: 28rpx; color: #7A7166; line-height: 1.5; margin-top: 4rpx; }
 .welcome-demo {
-  background: #F4E3C8;
-  border: 1rpx solid #DFC79E;
-  border-radius: 14rpx;
-  padding: 20rpx 22rpx;
-  margin: 22rpx 0 24rpx;
+  background: #F6F2E9;
+  border-left: 4rpx solid #C9A978;
+  border-radius: 8rpx;
+  padding: 18rpx 22rpx;
+  margin: 20rpx 0 22rpx;
 }
-.welcome-demo-t { font-size: 30rpx; font-weight: 700; color: #8A4E12; }
-.welcome-demo-b { font-size: 28rpx; color: #6A5338; line-height: 1.55; margin-top: 8rpx; }
+.welcome-demo-t { font-size: 30rpx; font-weight: 500; color: #6E512D; }
+.welcome-demo-b { font-size: 28rpx; color: #7A6A56; line-height: 1.55; margin-top: 6rpx; }
 .welcome-btns { display: flex; gap: 16rpx; }
 .welcome-btn {
   flex: 1 1 0;
@@ -392,27 +392,27 @@
   text-align: center;
   border-radius: 12rpx;
   font-size: 28rpx;
-  font-weight: 600;
+  font-weight: 500;
   box-sizing: border-box;
 }
 .welcome-btn.primary { background: #1E3A5F; color: #FFFFFF; }
-.welcome-btn.second { background: #FFFDF8; color: #1E3A5F; border: 2rpx solid #1E3A5F; }
+.welcome-btn.second { background: #FFFDF8; color: #4A433B; border: 1rpx solid #D8D0C4; }
 .welcome-foot {
   margin-top: 20rpx;
   padding-top: 14rpx;
-  border-top: 1rpx solid #EDE6D8;
+  border-top: 1rpx solid #EDE8DE;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
 }
-.welcome-service { flex: 1; min-width: 0; font-size: 28rpx; color: #776C5E; line-height: 1.45; }
+.welcome-service { flex: 1; min-width: 0; font-size: 28rpx; color: #8A7E6E; line-height: 1.45; }
 .welcome-privacy {
   flex: 0 0 auto;
   min-height: 88rpx;
   line-height: 88rpx;
   padding: 0 8rpx;
   font-size: 28rpx;
-  color: #1E3A5F;
+  color: #4A433B;
   text-decoration: underline;
 }

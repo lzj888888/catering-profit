@@ -163,21 +163,21 @@
 
     <view class="welcome-body">
       <view class="welcome-pain">
-        <view class="welcome-num">1</view>
+        <view class="welcome-num"></view>
         <view class="welcome-pain-bd">
           <view class="welcome-pain-t">{{t.wp1t}}</view>
           <view class="welcome-pain-d">{{t.wp1d}}</view>
         </view>
       </view>
       <view class="welcome-pain">
-        <view class="welcome-num">2</view>
+        <view class="welcome-num"></view>
         <view class="welcome-pain-bd">
           <view class="welcome-pain-t">{{t.wp2t}}</view>
           <view class="welcome-pain-d">{{t.wp2d}}</view>
         </view>
       </view>
       <view class="welcome-pain">
-        <view class="welcome-num">3</view>
+        <view class="welcome-num"></view>
         <view class="welcome-pain-bd">
           <view class="welcome-pain-t">{{t.wp3t}}</view>
           <view class="welcome-pain-d">{{t.wp3d}}</view>
