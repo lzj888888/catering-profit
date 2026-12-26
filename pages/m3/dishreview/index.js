@@ -191,10 +191,15 @@ Page({
       drQuadCutSub: TERMS.card.drQuadCutSub,
       drOutNote: TERMS.card.drOutNote,
       drSampleFill: TERMS.card.drSampleFill,
+      // R979：首屏图例与 WorkBuddy 说明折进一条「先看图例和整理方法」，默认收起
+      drGuideOpen: TERMS.card.drGuideOpen,
+      drGuideClose: TERMS.card.drGuideClose,
+      menuPasteLabel: TERMS.card.menuPasteLabel,
       drWbTitle: TERMS.card.drWbTitle,
       drWbCopy: TERMS.card.drWbCopy,
       drWbCopied: TERMS.card.drWbCopied,
       drWbPrompt: TERMS.card.drWbPrompt,
+      drWbNote: TERMS.card.drWbNote,
       reviewSwitchData: TERMS.card.reviewSwitchData,
       qtActionWhere: TERMS.card.qtActionWhere,
       // R922：选卡落映射的文案
@@ -374,6 +379,8 @@ Page({
     pvErrText: '',
     // 已导过账单时导入区默认收起，点底部「补导销量表」就地展开（不跳页）
     menuImportOpen: false,
+    // R979：首屏三张示意图 + WorkBuddy 电脑端说明默认折叠（导入操作第一屏可见）
+    guideOpen: false,
     // R299：本页是否有**已被服务端标记为「已达读取上限」**的读取（复盘榜 / 成本卡 / 账单任一）。
     //   为 true ⇒ 页面顶部显示可见降级提示 —— 见 utils/dataHealth.js 头注（为什么不能静默）。
     truncated: false,
@@ -1458,7 +1465,9 @@ Page({
   onFillSample() {
     this.setData({ importPasteText: TERMS.card.drSampleText, importErrText: '' });
   },
-  // R977：一键复制 WorkBuddy 提示词（导出表七八列时让 AI 整理成 4 列）
+  // R977 / R979：一键复制电脑端 WorkBuddy 三步话术
+  //   R979 改口径：表在电脑 → 先下载（不知怎么下载可问 WorkBuddy）→ 整理导出 CSV
+  //   → 让 WorkBuddy 直接发到微信「文件传输助手」→ 回手机选文件导入；不用 WorkBuddy 也可自己整理。
   onCopyWbPrompt() {
     wx.setClipboardData({
       data: TERMS.card.drWbPrompt,
@@ -1861,6 +1870,7 @@ Page({
   // R804：该动哪道菜 —— 折叠其余建议
   // R887c：纯口径说明折叠开关（默认收起，只折层级不删文案）
   toggleNote() { this.setData({ noteOpen: !this.data.noteOpen }); },
+  toggleGuide() { this.setData({ guideOpen: !this.data.guideOpen }); },
   toggleData() { this.setData({ dataOpen: !this.data.dataOpen }); },
   // R874：全量速查表 / R877：外卖榜默认收起（只切展示，不切算法、不切数据源）
   toggleQuadTable() { this.setData({ quadTableOpen: !this.data.quadTableOpen }); },

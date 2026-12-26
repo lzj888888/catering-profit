@@ -369,3 +369,13 @@
 .dr-sample-try { min-height: 88rpx; line-height: 88rpx; text-align: center; font-size: 28rpx; color: #1e3a5f; background: #FBF3E2; border-radius: 12rpx; margin-bottom: 12rpx; }
 /* ⑤ R977（追加）：时段提醒（要的是一个时段的表，不是一天）—— 左竖条强调，字号 28rpx */
 .dr-period { margin-top: 12rpx; padding: 14rpx 18rpx; background: #FBF3E2; border-left: 8rpx solid #C9973C; border-radius: 8rpx; font-size: 28rpx; color: #7A4A00; line-height: 1.55; }
+
+/* ===== R979：首屏收拢 + 导入主次重排 ===== */
+/* 图例/整理方法折叠条：触控 ≥88rpx、字号 ≥28rpx（AD 门禁），但不做重色块压主按钮 */
+.dr-guide-bar { display: flex; align-items: center; justify-content: space-between; min-height: 88rpx; padding: 12rpx 18rpx; margin-bottom: 16rpx; background: #F5F7FA; border-radius: 10rpx; }
+.dr-guide-t { font-size: 28rpx; color: #1e3a5f; font-weight: 600; }
+.dr-guide-act { font-size: 28rpx; color: #1e3a5f; margin-left: 12rpx; }
+/* 粘贴降级标签（明确它只收文字表格，不收文件） */
+.menu-paste-lbl { font-size: 28rpx; color: #776C5E; line-height: 1.5; margin-bottom: 12rpx; }
+/* WorkBuddy 三步话术下的「不用也可以」提示 */
+.dr-wb-note { margin-top: 12rpx; font-size: 28rpx; color: #776C5E; line-height: 1.55; }

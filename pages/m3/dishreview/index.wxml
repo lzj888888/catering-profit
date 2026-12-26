@@ -27,10 +27,18 @@
       <view class="muted menu-range-pickable" wx:if="{{rangeText}}" bindtap="onPickMonth">{{rangeText}} <text class="menu-range-arrow">▾</text></view>
     </view>
 
+    <!-- R979（李老师 2026-12-27）：首屏收拢 —— 三张示意图与 WorkBuddy 电脑端整理法折进一条，
+         默认收起，导入操作第一屏可见；要看图例/整理方法再展开，不删任何内容。 -->
+    <view class="dr-guide-bar" bindtap="toggleGuide">
+      <text class="dr-guide-t">{{guideOpen ? t.drGuideClose : t.drGuideOpen}}</text>
+      <text class="dr-guide-act">{{guideOpen ? '▴' : '▾'}}</text>
+    </view>
+
     <!-- R977（李老师 2026-12-26）：首屏两组示意图 + WorkBuddy 提示词（纯文字老板看不懂）
          ① 输入示意：标准 4 列表（多几列没关系，系统按表头自动认列）
-         ② 输出示意：四象限（横轴销量 × 纵轴每份毛利额）—— 很多老板没听过"四象限"，先给图 -->
-    <view class="dr-guide" wx:if="{{!bills.length || menuImportOpen}}">
+         ② 输出示意：四象限（横轴销量 × 纵轴每份毛利额）—— 很多老板没听过"四象限"，先给图
+         R979：改由 guideOpen 控制展开（不再与导入区共用 wx:if，避免条件串冲突） -->
+    <view class="dr-guide" wx:if="{{guideOpen}}">
       <view class="dr-card">
         <view class="dr-t">{{t.drInTitle}}</view>
         <view class="dr-tbl">
@@ -71,6 +79,8 @@
           <text class="dr-wb-copy" bindtap="onCopyWbPrompt">{{t.drWbCopy}}</text>
         </view>
         <view class="dr-wb-body">{{t.drWbPrompt}}</view>
+        <!-- R979：不强加 WorkBuddy —— 自己能整理/复制的照常走微信选文件 -->
+        <view class="dr-wb-note">{{t.drWbNote}}</view>
       </view>
     </view>
 
@@ -79,8 +89,9 @@
          tab + 一堆平台说明；老板只想导一张堂食表却掉进外卖配置页（真机截图 微信图片_002）。
          有账单时本块收起，改由底部「已导入账单」区的「导入销量表」按钮二次进入。 -->
     <!-- 🔴 R913k（李老师真机：「导入并看结果 和 从微信选表格文件 顺序是不是反了」）：
-         两条通道**各自完整**（粘贴→导 / 选文件→导），用「或者」并列，不再让老板以为要先点哪个。
-         主通道放粘贴（最快、不依赖微信文件），文件通道作兜底。 -->
+         两条通道**各自完整**（选文件→导 / 粘贴→导），用「或者」并列，不再让老板以为要先点哪个。
+         🔴 R979 改判：主通道由粘贴改为「从微信选表格文件（推荐）」，粘贴降级为文字表格备选
+         （手机端 wx.chooseMessageFile 只能读微信会话文件，而原始表普遍在电脑；粘贴只吃纯文本）。 -->
     <!-- 🔴 R920（李老师 2026-12-14 真机报障）：「点开菜单分析，还是自动跳转到结果页了，
          如果我想导入别的数据就没办法，只能一直看以前的数据」。
          根因不是跳转（本页无任何跳转 API），是 **有账单后顶部导入块整块消失**
@@ -103,15 +114,20 @@
         <text class="choice-sub">{{t.reviewShowResultSub}}</text>
       </view>
     </view>
+    <!-- 🔴 R979（李老师 2026-12-27）：扶正「微信选文件」为主通道，粘贴退为文字表格备选。
+         核实渠道：手机端 wx.chooseMessageFile 只能从微信会话选文件，原始表大多在电脑 ⇒
+         电脑发进「文件传输助手」→ 回手机一步选文件（云端 xlsx 解析原文件，列不乱、不改数）。
+         粘贴框只吃纯文本制表符/连续空格，留作「聊天里发来一段整齐文字表」的备选。 -->
     <view class="card2" id="menuImportAnchor" wx:if="{{!bills.length || menuImportOpen}}">
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
+      <button class="btn primary" bindtap="onMenuChooseFile" disabled="{{importBusy || pvBusy}}">{{t.menuChooseFile}}</button>
+      <view class="menu-fallback">{{t.menuFallback}}</view>
+      <view class="menu-or"><text class="menu-or-line"></text><text class="menu-or-t">{{t.menuOr}}</text><text class="menu-or-line"></text></view>
+      <view class="menu-paste-lbl">{{t.menuPasteLabel}}</view>
       <view class="dr-sample-try" bindtap="onFillSample">{{t.drSampleFill}}</view>
       <textarea class="menu-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
                 placeholder="{{t.reviewPastePh}}" maxlength="-1" auto-height />
-      <button class="btn primary" bindtap="onMenuImport" disabled="{{importBusy || pvBusy}}">{{pvBusy ? t.menuPvBusy : t.menuImportBtn}}</button>
-      <view class="menu-or"><text class="menu-or-line"></text><text class="menu-or-t">{{t.menuOr}}</text><text class="menu-or-line"></text></view>
-      <button class="btn ghost" bindtap="onMenuChooseFile" disabled="{{importBusy || pvBusy}}">{{t.menuChooseFile}}</button>
-      <view class="menu-fallback">{{t.menuFallback}}</view>
+      <button class="btn ghost" bindtap="onMenuImport" disabled="{{importBusy || pvBusy}}">{{pvBusy ? t.menuPvBusy : t.menuImportBtn}}</button>
       <view class="warn" wx:if="{{importErrText}}">{{importErrText}}</view>
       <view class="warn" wx:if="{{pvErrText}}">{{pvErrText}}</view>
       <view class="menu-done" wx:if="{{importDoneText}}">{{importDoneText}}</view>

@@ -185,5 +185,34 @@ t('E3 预览少于 7 天出黄字提醒（fewDaysText：days<7 才拼、wxml 渲
 // 反恒真：挖掉 dr-period ⇒ E1 判据必须判否
 t('E4 反恒真：挖掉 class="dr-period" ⇒ E1 判据必须判否', hasPeriod(WXML_NOCMT.replace('class="dr-period"', 'class="dr-xx"')) === false);
 
+// ---- F（R979 2026-12-27）：首屏收拢 + 扶正微信选文件 + WorkBuddy 电脑端三步 ----
+const judgeFold = (w, s) => /guideOpen:\s*false/.test(s) && /toggleGuide\(\)\s*\{/.test(s)
+  && /bindtap="toggleGuide"/.test(w)
+  && /<view class="dr-guide" wx:if="{{guideOpen}}">/.test(w);
+t('F1 R979 首屏图例与 WorkBuddy 折叠：默认收起 + 可点展开（导入操作第一屏可见）',
+  judgeFold(WXML_NOCMT, srcNoComment));
+const judgePrimary = (w) => {
+  const iChoose = w.indexOf('bindtap="onMenuChooseFile"');
+  const iPaste = w.indexOf('bindtap="onMenuImport"');
+  return iChoose >= 0 && iPaste > iChoose
+    && /推荐/.test(String(TERMS.card.menuChooseFile))
+    && /粘贴/.test(String(TERMS.card.menuImportBtn))
+    && /menu-paste-ta/.test(w)
+    && /menu-paste-lbl/.test(w);
+};
+t('F2 R979 主通道扶正：选微信文件排在粘贴之前且标「推荐」，粘贴降级为文字表格备选',
+  judgePrimary(WXML_NOCMT));
+const wbPrompt = String(TERMS.card.drWbPrompt || '');
+t('F3 R979 WorkBuddy 电脑端三步（下载→导出 CSV→发微信）+「不用也可以」明示',
+  /下载/.test(wbPrompt) && /CSV/.test(wbPrompt) && /文件传输助手/.test(wbPrompt)
+  && /复制这段话发给 WorkBuddy/.test(String(TERMS.card.drWbCopy || ''))
+  && /不用 WorkBuddy/.test(String(TERMS.card.drWbNote || ''))
+  && /drWbNote/.test(WXML_NOCMT) && /drWbPrompt/.test(WXML_NOCMT));
+const swapped = WXML_NOCMT.replace('bindtap="onMenuChooseFile"', '__TMP__')
+  .replace('bindtap="onMenuImport"', 'bindtap="onMenuChooseFile"')
+  .replace('__TMP__', 'bindtap="onMenuImport"');
+t('F4 反恒真：把选文件与粘贴按钮顺序对调 ⇒ F2 判据必须判否',
+  judgePrimary(swapped) === false && judgePrimary(WXML_NOCMT) === true);
+
 console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
