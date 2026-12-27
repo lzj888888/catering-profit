@@ -131,6 +131,7 @@
       <view class="warn" wx:if="{{importErrText}}">{{importErrText}}</view>
       <view class="warn" wx:if="{{pvErrText}}">{{pvErrText}}</view>
       <view class="menu-done" wx:if="{{importDoneText}}">{{importDoneText}}</view>
+      <view class="warn" wx:if="{{importReceiptText}}">{{importReceiptText}}</view>
 
       <!-- ===== R915 导入前预览（李老师 2026-12-13）=====
            为什么要有：原来点一下直接落库，表和成本卡对不上要等导完才在「未匹配」里看到，

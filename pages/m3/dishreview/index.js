@@ -18,6 +18,8 @@ const { openPaywall } = require('../../../utils/paywall.js');
 const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 // R260：菜名映射「建议卡」纯函数（**只预选、不落库**，规范 v1.9 §0 D32）
 const { suggestCardIndex, BATCH_CHUNK } = require('../../../utils/dishMapSuggest.js');
+// R980（P0-1）：导入预览摘要单源（兼容 A/B 与 C/G 两种云端预览出参）
+const { summarizePreview } = require('../../../utils/dishReviewPreview.js');
 // R913i：就地导入堂食销量表 —— 复用与外卖页**同一份**粘贴解析器（单源，不另写一套）
 const { parsePastedText, detectColumnsByHeader, validateRows } = require('../../../utils/pasteParser.js');
 // R299：云函数出参 `truncated` 的**可见降级**唯一谓词（单源）。
@@ -360,6 +362,9 @@ Page({
     month: '',
     // 期间标注文案（由云端回的 `range` 如实生成；**不许前端猜**）
     rangeText: '',
+    // R980（P1-3）：导出抬头/统计列用的真实首末日（默认口径 = 全部已导入，不该写成当前自然月）
+    rangeFrom: '',
+    rangeTo: '',
     // 🔴 R913i：就地导入堂食销量（不再跳外卖页）。粘贴/选文件两条通道都走 importSalesBill 单源。
     importPasteText: '',
     importPasteMatrix: null,
@@ -368,6 +373,8 @@ Page({
     importBusy: false,
     importErrText: '',
     importDoneText: '',
+    // R980（P1-6）：落库回执里的清理失败/四舍五入/0 元份数，必须显出来
+    importReceiptText: '',
     // 🔴 R915：导入前预览（李老师 2026-12-13）。
     //   为什么要有：原来「点一下 = 直接落库」，表和成本卡对不上要等导完才在「未匹配」里看到，
     //   老板会以为"系统把数据弄丢了"。现在改成两段式：先拿预览 → 看清楚 → 点「确认导入」才写。
@@ -988,6 +995,12 @@ Page({
         (n, k) => n + (((d.takeaway.by_platform[k] || {}).ranked) || []).length, 0)
       : 0;
     let quadrant = this.buildQuadrant(dineIn);
+    // 🔴 R980（P1-4）：免费档云端只回 free_top（**剥掉成本/毛利字段**）⇒ buildQuadrant 的
+    //   「有成本卡的菜满 6 道」提示会把「权益不含毛利」误导成「菜太少/还得建卡」。
+    //   放在 no_dinein 之前：免费档优先说明原因不是菜少（合规：不出现开通/升级/解锁）。
+    if (isFree && !quadrant.ok && !quadrant.reason) {
+      quadrant = { ok: false, reason: 'free_no_margin', needText: TERMS.card.quadFreeNoMargin, cells: [] };
+    }
     // `!quadrant.reason` ⇒ 走的是"菜太少"那条分支（all_loss 自带 reason，不能覆盖）
     if (!quadrant.ok && !quadrant.reason && dineIn.length === 0 && tkDishCnt > 0) {
       quadrant = { ok: false, reason: 'no_dinein', notText: TERMS.card.quadNoDineIn, cells: [] };
@@ -1220,6 +1233,8 @@ Page({
       freeRankedTotal: (d && d.free_ranked_total) || 0,
       freeMoreText,
       rangeText,
+      rangeFrom: rg.from || '',
+      rangeTo: rg.to || '',
       dineIn,
       quadrant,
       takeaway,
@@ -1521,14 +1536,12 @@ Page({
           importErrText: TERMS.card.menuImportFail });
         return;
       }
-      const rowsN = Number(p.totals && p.totals.rows) || (p.rows || []).length
-        || (localChecked && localChecked.valid.length) || 0;
-      const from = p.periodFrom || p.bizDate || '';
-      const to = p.periodTo || p.bizDate || '';
-      // 天数：优先用云端 granularity 口径；拿不到就按 localChecked.stats.days（粘贴通道本地就有）
-      let days = Number(p.granularity && p.granularity.days) || 0;
-      if (!days && localChecked && localChecked.stats) days = Number(localChecked.stats.days) || 0;
-      if (!days && from && to && from === to) days = 1;
+      // 🔴 R980（P0-1 审计修复）：C/G 形态预览只有 groups/totals{qty,amountFen}，
+      //   走单源 summarizePreview 兼容两种返回（守卫用生产解析器实跑对拍）。
+      const { rowsN, from, to, days } = summarizePreview(p, localChecked);
+      // R980（P1-5）：把预览算出的覆盖信息留给确认按钮 —— 文件通道据此补同款覆盖二次确认
+      this._lastPvCover = (res.existing && Number(res.existing.rows) > 0) ? res.existing : null;
+      this._lastPvRowsN = rowsN;
       const cc = res.cardCheck || {};
       const total = Number(cc.total) || 0;
       const matched = Number(cc.matched) || 0;
@@ -1651,28 +1664,11 @@ Page({
     const matrix = this._pendingMatrix;
     if (!rows) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
 
-    // R913r：覆盖前再问一次（口径同旧逻辑，按「导入日期 ∩ 库里已有 pos 账单」）
-    const importDates = [];
-    rows.slice(1).forEach((r) => { const d = String(r[0] || ''); if (d && importDates.indexOf(d) < 0) importDates.push(d); });
-    const clash = (this.data.bills || []).filter((b) => String(b.platform || 'pos') === 'pos'
-      && importDates.indexOf(String(b.biz_date || '')) >= 0);
-    if (clash.length) {
-      const totalRows = clash.reduce((t, b) => t + (Number(b.row_count) || 0), 0);
-      const dList = clash.map((b) => String(b.biz_date)).slice(0, 3).join('、');
-      const goOn = await new Promise((res2) => wx.showModal({
-        title: TERMS.card.menuCoverTitle,
-        content: TERMS.card.menuCoverBody
-          .replace('{d}', dList + (clash.length > 3 ? ' 等' : ''))
-          .replace('{n}', String(totalRows))
-          .replace('{m}', String(rows.length - 1)),
-        confirmText: TERMS.card.menuCoverOk,
-        cancelText: TERMS.card.menuCoverCancel,
-        success: (r2) => res2(!!r2.confirm), fail: () => res2(false),
-      }));
-      if (!goOn) return;
-    }
+    // 🔴 R980（P1-5）：两通道统一用云端 existing 的区间重叠判据做覆盖二次确认。
+    //   原粘贴通道按 biz_date 精确匹配会漏掉「跨区间部分重叠」，文件通道则完全没有弹窗 ⇒ 不对称。
+    if (!await this._confirmCoverIfNeeded(this._lastPvRowsN || (rows.length - 1))) return;
 
-    this.setData({ importBusy: true, importErrText: '' });
+    this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
       const res = await api.call('importSalesBill', {
@@ -1702,6 +1698,7 @@ Page({
         importBusy: false, importPasteMatrix: null,
         importRows: res.written, pv: null, pvErrText: '',
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
+        importReceiptText: this._importReceiptText(res),   // R980（P1-6）
         importFileID: '',
         menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
         showResults: true,             // R926d：刚导完直接给他看结果（不用再点一次）
@@ -1713,6 +1710,40 @@ Page({
       wx.hideLoading();
       this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail });
     }
+  },
+  // 🔴 R980（P1-5）：两条导入通道共用的「覆盖前最后一道闸」。
+  //   判据用云端预览的 `existing`（按区间重叠，见 importSalesBill::fetchExistingRange），
+  //   比旧粘贴通道按 biz_date 精确匹配更严（跨月区间部分重叠也能拦住），且文件通道同样生效。
+  async _confirmCoverIfNeeded(rowsN) {
+    const ex = this._lastPvCover;
+    if (!ex || Number(ex.rows) <= 0) return true;
+    const period = ex.from && ex.to
+      ? (ex.from === ex.to ? ex.from : ex.from + ' 至 ' + ex.to) : '这段时间';
+    return new Promise((res2) => wx.showModal({
+      title: TERMS.card.menuCoverTitle,
+      content: TERMS.card.menuCoverBody
+        .replace('{d}', period)
+        .replace('{n}', String(ex.rows))
+        .replace('{m}', String(rowsN || '')),
+      confirmText: TERMS.card.menuCoverOk,
+      cancelText: TERMS.card.menuCoverCancel,
+      success: (r2) => res2(!!r2.confirm), fail: () => res2(false),
+    }));
+  },
+  // 🔴 R980（P1-6）：落库回执的可见降级 —— pruneFailed>0 可能残留旧行致销量翻倍，
+  //   nonInt / zeroAmountQty 会让老板看不懂「为什么份数/毛利对不上」，必须如实说出。
+  _importReceiptText(res) {
+    const parts = [];
+    if (res && Number(res.pruneFailed) > 0) {
+      parts.push(String(TERMS.card.menuReceiptPruneFailed).replace('{n}', String(res.pruneFailed)));
+    }
+    if (res && Number(res.nonInt) > 0) {
+      parts.push(String(TERMS.card.menuReceiptNonInt).replace('{n}', String(res.nonInt)));
+    }
+    if (res && Number(res.zeroAmountQty) > 0) {
+      parts.push(String(TERMS.card.menuReceiptZeroAmt).replace('{n}', String(res.zeroAmountQty)));
+    }
+    return parts.join(' ');
   },
   // 兜底：从微信聊天/文件传输助手里选一张表（文件通道同外卖页，上传后直接 confirm 落库）
   async onMenuChooseFile() {
@@ -1763,7 +1794,9 @@ Page({
     if (this.data.importBusy) return;
     const fileID = this._pendingFileID;
     if (!fileID) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
-    this.setData({ importBusy: true, importErrText: '' });
+    // 🔴 R980（P1-5）：与粘贴通道对称的覆盖二次确认（云端 existing 区间重叠判据）
+    if (!await this._confirmCoverIfNeeded(this._lastPvRowsN)) return;
+    this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
       const res = await api.call('importSalesBill', { fileID: fileID, platform: 'pos', confirm: true });
@@ -1779,6 +1812,7 @@ Page({
       this.setData({
         importBusy: false, importFileID: '', pv: null, pvErrText: '',
         importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
+        importReceiptText: this._importReceiptText(res),   // R980（P1-6）
         menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
         showResults: true,             // R926d：刚导完直接给他看结果（不用再点一次）
       });
@@ -2057,6 +2091,14 @@ Page({
     wx.showLoading({ title: TERMS.card.quadExporting, mask: true });
     try {
       const month = this.data.month || ui.nowMonth();
+      // 🔴 R980（P1-3）：默认口径是「全部已导入」（真实首末日见 rangeFrom/rangeTo）。
+      //   导出抬头与明细统计列必须写实际数据时段，不能写今天所在自然月（跨月表会被误读）。
+      const statPeriod = this.data.month || (
+        this.data.rangeFrom && this.data.rangeTo
+          ? (this.data.rangeFrom === this.data.rangeTo
+            ? this.data.rangeFrom : this.data.rangeFrom + ' 至 ' + this.data.rangeTo)
+          : month
+      );
       const shopName = (getApp().globalData && getApp().globalData.shop_name) || '本店';
 
       // ===== 表1：四象限分析（**报表版式**，可打印）=====
@@ -2107,7 +2149,7 @@ Page({
 
       // 抬头（三行 + 空行），表头在第 5 行（0 基 4）——打印时作为重复标题行
       span('菜单分析四象限', 'title');
-      span(shopName + ' · ' + month, 'subtitle');
+      span(shopName + ' · ' + statPeriod, 'subtitle');
       span('口径：仅堂食单品；外卖/团购不纳入，不代表门店整体经营状况', 'note');
       body1.push(P4(''));
       const HEADER_ROW = body1.length;
@@ -2238,7 +2280,7 @@ Page({
       const thForExport = this.resolveThresholdForExport().value;
       const thCol = '低毛利关注(阈值' + thForExport + '%)';
       const s2 = {
-        header: ['类目', '菜名', '角色', '份数', '每份毛利(元)', '食材毛利率(%)', thCol, '建议动作', '调整优先级', '备注', '统计月份', '说明'],
+        header: ['类目', '菜名', '角色', '份数', '每份毛利(元)', '食材毛利率(%)', thCol, '建议动作', '调整优先级', '备注', '统计时段', '说明'],
         rows: rows.map((r) => {
           const j = Rules.judgeLowMargin(r, thForExport);
           return [
@@ -2254,7 +2296,7 @@ Page({
             ({ star: '低', traffic: '中', potential: '中', cut: '高' })[r.qKey] || '',
             // 备注列只放**已知的客观限制**，不放主观判断
             (r.lowSample ? '本月卖不到 ' + LOW_SAMPLE_QTY + ' 份，样本不足，仅供参考' : ''),
-            month, '仅堂食；外卖/团购不纳入',
+            statPeriod, '仅堂食；外卖/团购不纳入',
           ];
         }),
         // 🔴 R924：数据表**不合并单元格**（合并会破坏排序/筛选/复制）——
@@ -2263,8 +2305,9 @@ Page({
         // R925：「说明」列 22→24 —— 内容是固定的「仅堂食；外卖/团购不纳入」= 23 字符宽，
         //   22 宽会被折成 2 行，白占打印高度。
         // R925：「低毛利关注(阈值30%)」表头 19 字符宽 ⇒ 列宽给 19，表头才一行
-        widths: [14, 20, 8, 8, 12, 13, 19, 12, 10, 26, 10, 24],
-        wrapCols: [9, 11],           // 备注 / 说明
+        // R980（P1-3）：统计时段列 10→22（放真实首末日），与备注/说明一起允许折行
+        widths: [14, 20, 8, 8, 12, 13, 19, 12, 10, 26, 22, 24],
+        wrapCols: [9, 10, 11],       // 备注 / 统计时段 / 说明
       };
 
       // ===== 表3：未挂成本卡（不静默消失）=====
@@ -2515,7 +2558,9 @@ Page({
     });
     if (pickIdx < 0) return;
     const row = rows[pickIdx];
-    const cards = (this.data.cardOptions || []).slice(0, MAX).map((c) => c.name);
+    // 🔴 R980（P0-2 审计修复）：cardOptions 是**菜名字符串数组**（loadCards 里 codes.map(cc => name)），
+    //   原写法再取 `.name` ⇒ itemList 全是 undefined，这是本页唯一的「去关联」入口，等于完全不可用。
+    const cards = (this.data.cardOptions || []).slice(0, MAX);
     if (!cards.length) { wx.showToast({ title: '先去建一张成本卡', icon: 'none' }); return; }
     const cardIdx = await new Promise((res) => {
       wx.showActionSheet({ itemList: cards, success: (r) => res(r.tapIndex), fail: () => res(-1) });

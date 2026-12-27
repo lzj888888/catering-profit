@@ -214,5 +214,57 @@ const swapped = WXML_NOCMT.replace('bindtap="onMenuChooseFile"', '__TMP__')
 t('F4 反恒真：把选文件与粘贴按钮顺序对调 ⇒ F2 判据必须判否',
   judgePrimary(swapped) === false && judgePrimary(WXML_NOCMT) === true);
 
+// ---- G（R980 审计修复）：P0 实测兼容 + P1 口径一致性 ----
+const { summarizePreview } = require(path.join(ROOT, 'utils/dishReviewPreview.js'));
+const S = require(path.join(ROOT, 'cloudfunctions/importSalesBill/service.js'));
+const SAMPLE_ROWS = [
+  ['日期', '商品名称', '销量', '销售额'],
+  ['2026-12-01', '宫保鸡丁', '26', '338'],
+  ['2026-12-01', '鱼香肉丝', '18', '252'],
+  ['2026-12-02', '宫保鸡丁', '24', '312'],
+  ['2026-12-02', '鱼香肉丝', '20', '280'],
+];
+// 真跑生产解析器：选文件主通道（localChecked=null）拿到 C/G 形态的真实预览出参
+const parsedC = S.parseDishSalesC(SAMPLE_ROWS, { platform: 'pos' });
+const pvC = { groups: parsedC.groups, totals: parsedC.totals,
+  nonInt: parsedC.nonInt, zeroAmountQty: parsedC.zeroAmountQty, unmatched: parsedC.unmatched };
+const sumC = summarizePreview(pvC, null);
+t('G1 实测 C/G 预览（生产 parseDishSalesC 出参，无 localChecked）⇒ 行数/首末日/天数正确',
+  sumC.rowsN === 4 && sumC.from === '2026-12-01' && sumC.to === '2026-12-02' && sumC.days === 2,
+  JSON.stringify(sumC));
+t('G2 实测 A/B 预览（totals.rows + 云端 granularity）兼容不变',
+  (() => {
+    const s = summarizePreview({ totals: { rows: 4 }, periodFrom: '2026-11-01',
+      periodTo: '2026-11-30', granularity: { days: 30 } }, null);
+    return s.rowsN === 4 && s.from === '2026-11-01' && s.to === '2026-11-30' && s.days === 30;
+  })());
+t('G3 反恒真：旧逻辑只读 p.totals.rows 在 C/G 预览必为 0（证明 G1 非恒真）',
+  !Number(pvC.totals && pvC.totals.rows) && sumC.rowsN === 4);
+t('G4 页面 _runPreview 用单源 summarizePreview，不再内联读 p.totals.rows',
+  /summarizePreview\s*\(\s*p\s*,\s*localChecked\s*\)/.test(srcNoComment)
+  && !/p\.totals\s*&&\s*p\.totals\.rows/.test(srcNoComment));
+t('G5 onMapUnmatched 直接消费 cardOptions 字符串数组（不再误取 .name 致 undefined）',
+  /const cardOptions\s*=\s*codes\.map\(\(cc\)\s*=>/.test(srcNoComment)
+  && /const cards\s*=\s*\(this\.data\.cardOptions\s*\|\|\s*\[\]\)\.slice\(0,\s*MAX\);/.test(srcNoComment)
+  && !/cardOptions[\s\S]{0,80}\.map\(\(c\)\s*=>\s*c\.name\)/.test(srcNoComment));
+t('G6 免费档四象限说明区分「不含毛利」而非「菜太少」（且守合规不提开通/升级/解锁）',
+  /isFree\s*&&\s*!quadrant\.ok\s*&&\s*!quadrant\.reason/.test(srcNoComment)
+  && /reason:\s*'free_no_margin'/.test(srcNoComment)
+  && /不是菜太少/.test(String(TERMS.card.quadFreeNoMargin || ''))
+  && !/开通|升级|解锁/.test(String(TERMS.card.quadFreeNoMargin || '')));
+t('G7 两通道覆盖二次确认对称 + 落库回执可见（pruneFailed/nonInt/zeroAmountQty）',
+  (srcNoComment.match(/_confirmCoverIfNeeded\s*\(/g) || []).length >= 3
+  && (srcNoComment.match(/_importReceiptText\s*\(res\)/g) || []).length === 3
+  && /pruneFailed/.test(srcNoComment) && /nonInt/.test(srcNoComment) && /zeroAmountQty/.test(srcNoComment)
+  && /importReceiptText/.test(WXML_NOCMT)
+  && /\{n\}/.test(String(TERMS.card.menuReceiptPruneFailed || ''))
+  && /\{n\}/.test(String(TERMS.card.menuReceiptNonInt || ''))
+  && /\{n\}/.test(String(TERMS.card.menuReceiptZeroAmt || '')));
+t('G8 导出抬头与明细统计列写实际数据时段（statPeriod），不再写当前自然月',
+  /const statPeriod\s*=\s*this\.data\.month\s*\|\|/.test(srcNoComment)
+  && /shopName\s*\+\s*' · '\s*\+\s*statPeriod/.test(srcNoComment)
+  && /'统计时段'/.test(srcNoComment)
+  && /statPeriod,\s*'仅堂食；外卖\/团购不纳入'/.test(srcNoComment));
+
 console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

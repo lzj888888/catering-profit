@@ -223,7 +223,10 @@ check('4-④ 关键锚点在场：service.js 有 5 个口径段标记',
 //   ⚠️ 不能只判「源码里有没有 `unmatched` 这个词」—— 旧代码 `setData({ …, unmatched, … })` 那处
 //   **不是**按平台读，会把缺陷判绿（自证假绿）。
 function judgeTakeawayUnmatched(src) {
-  const W = 1200;
+  // R980：同 R547 的教训，窗口硬编码会被 load() 内正常新增分支顶破（加免费档说明分支后
+  //   by_platform → (d.unmatched) 消费点约 1470 字符，原 1200 假红）。放宽到 2400 仍局限在
+  //   同一 load() 语义段内，5-④ 合成反恒真继续保证判据有牙。
+  const W = 2400;
   const reads = /(\.\s*unmatched\b|\[\s*['"]unmatched['"]\s*\]|\{\s*unmatched\s*[,}])/;
   let i = -1, windows = 0, hit = 0;
   while ((i = src.indexOf('by_platform', i + 1)) >= 0) {
