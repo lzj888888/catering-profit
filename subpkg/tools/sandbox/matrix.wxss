@@ -178,3 +178,9 @@
 .chk-box.on { background: #1e3a5f; border-color: #1e3a5f; }
 .chk-tx { flex: 1; font-size: 28rpx; color: #4a4137; line-height: 1.5; }
 .cash-pick { font-size: 28rpx; color: #1e3a5f; padding: 8rpx 12rpx; }
+
+/* 🔴 R995：水电气「按营业额浮动估算」可选开关（默认关，默认档全表一个固定数） */
+.energy-float-toggle { display: flex; align-items: center; min-height: 68rpx; padding: 12rpx 28rpx; margin-top: 6rpx; }
+.ef-box { flex: none; width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center;
+  border: 2rpx solid #c9bdae; border-radius: 8rpx; font-size: 28rpx; color: #1e3a5f; background: #FFFDF8; }
+.ef-label { font-size: 28rpx; color: #3A332B; margin-left: 12rpx; line-height: 1.5; }

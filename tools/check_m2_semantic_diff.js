@@ -162,10 +162,16 @@ const NOODLE = () => ({
   }));
   await reg.onGenerate();
   const rs = reg.data.result.rows;
-  // 🔴 R947：能耗表按勇哥样本校准（统一 5 档面积基数 + 3.5% 费率）⇒ 40㎡ 快餐底子 2,000 + 3.5% ⇒ 基线更新
-  ok('B-⑦ 正常场景 10 行齐全且首行保本 = 审计基线 17130.43（R953 半变动能耗：40㎡ 固定段 max(40×25,1200)=1,200）',
-    rs.length === 10 && Math.abs(rs[0].breakMonthly - 17130.43) < 0.01,
+  // 🔴 R995：三司终裁默认改「面积固定额」全表统一（40㎡ → 1,200，无 3.5% 变动段）⇒ 基线更新
+  ok('B-⑦ 正常场景 10 行齐全且首行保本 = 审计基线 16147.54（R995 默认固定额：40㎡ max(40×25,1200)=1,200）',
+    rs.length === 10 && Math.abs(rs[0].breakMonthly - 16147.54) < 0.01,
     `rows=${rs.length} be=${rs[0].breakMonthly}`);
+  // B-⑧ 勾选「按营业额浮动估算」后应回到 R953 半变动基线 17130.43（双模式都能复算，不是删了算法）
+  reg.setData({ energyFloatMode: true });
+  await reg.onGenerate();
+  ok('B-⑧ 浮动模式勾选后首行保本回到半变动基线 17130.43（双模式均有效，反恒真）',
+    Math.abs(reg.data.result.rows[0].breakMonthly - 17130.43) < 0.01,
+    `be=${reg.data.result.rows[0].breakMonthly}`);
 
   console.log(`\n===== M2 语义差分守卫结果：${pass} 通过 / ${failN} 失败 =====`);
   process.exit(failN === 0 ? 0 : 1);

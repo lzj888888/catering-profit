@@ -127,7 +127,12 @@
       <input class="minp" type="digit" value="{{energyBillYuan}}" bindinput="onEnergyBill" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.energyBillPh}}" />
     </view>
     <view class="hint" wx:if="{{energyNoteText}}">{{energyNoteText}}</view>
-    <view class="hint" wx:if="{{energySrc === 'ref'}}">{{t.energyRefTableHint}}</view>
+    <view class="hint" wx:if="{{energySrc === 'ref'}}">{{energyFloatMode ? t.energyRefTableHintFloat : t.energyRefTableHint}}</view>
+    <!-- 🔴 R995：三司终裁可选档 —— 默认关（全表一个固定数），有经验老板可开按营业额浮动估 -->
+    <view class="energy-float-toggle" bindtap="onEnergyFloatToggle">
+      <text class="ef-box">{{energyFloatMode ? t.energyFloatChecked : t.energyFloatUnchecked}}</text>
+      <text class="ef-label">{{t.energyFloatLabel}}</text>
+    </view>
   </view>
 
   <!-- 🔴 R987：客单价与「每天进店人数」独立成卡 —— 不再混在投入/杂费卡里 -->

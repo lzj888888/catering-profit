@@ -1312,9 +1312,8 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   chk(/max\(面积×25, 1200\)/.test(items) && /3\.5%/.test(items)
       && /ENERGY_VC_PCT\s*=\s*3\.5/.test(bp) && /ENERGY_FC_MIN\s*=\s*1200/.test(bp)
       && /energyRefTableHint: M\.energyRefTableHint/.test(mtxS)
-      && /\{\{t\.energyRefTableHint\}\}/.test(W)
-      && /wx:if="\{\{energySrc === 'ref'\}\}"[^>]*>\{\{t\.energyRefTableHint\}\}/.test(W),
-    'R991-C 水电气说明未与最终半变动方案（1200 + 3.5%）对齐，或输入框下未说明「表里按公式逐行重算」');
+      && /wx:if="\{\{energySrc === 'ref'\}\}"[^>]*>\{\{energyFloatMode \? t\.energyRefTableHintFloat : t\.energyRefTableHint\}\}/.test(W),
+    'R991-C 水电气说明未与最终口径（默认固定额 / 可选半变动 1200+3.5%）对齐');
   // ④ 目标利润档没填 0 也自动补保本行（行为级：抽源码段真跑三种输入）
   let tOut = null;
   try {
@@ -1414,8 +1413,8 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     };
     note40 = fakeOf(40); note60 = fakeOf(60);
   } catch (e) { note40 = ''; note60 = ''; }
-  chk(/40㎡ × 25 = 1,000 元\/月，低于下限 1,200 元/.test(note40) && /固定段取 1,200 元\/月/.test(note40)
-      && /60㎡ × 25 = 1,500 元\/月，不低于下限 1,200 元/.test(note60) && /固定段取 1,500 元\/月/.test(note60),
+  chk(/40㎡ × 25 = 1,000 元\/月，低于下限 1,200 元/.test(note40) && /全表水电气按 1,200 元\/月固定额算/.test(note40)
+      && /60㎡ × 25 = 1,500 元\/月，不低于下限 1,200 元/.test(note60) && /全表水电气按 1,500 元\/月固定额算/.test(note60),
     'R993-C 1200 下限的触底算式未按面积动态说明（40㎡/60㎡ 实跑）', note40 + ' || ' + note60);
   // ④ 备用金/现金卡的水电气与明细表同口径，彻底退役面积曲线估月额
   const cashBody = (/buildCash\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
@@ -1425,7 +1424,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   try {
     const body = (/energyRefRowYuan\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
     refRow = new Function('energyFixedBaseYuan', body).call({
-      data: { global: { area: 40 }, cash: { rentYuan: 5000 },
+      data: { global: { area: 40 }, cash: { rentYuan: 5000 }, energyFloatMode: true,
         result: { rows: [
           { rent: 5000, targetYuan: 0, breakMonthly: 27890, energyYuan: 2176 },
           { rent: 7000, targetYuan: 0, breakMonthly: 31560, energyYuan: 2305 },
@@ -1437,6 +1436,66 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const badMtxS = mtxS.replace('this.energyRefRowYuan()', 'Math.round(Number((this.energyRefNow().ref || {}).yuan) || 0)');
   chk(/energyRefNow/.test(badMtxS) && !/this\.energyRefRowYuan\(\)/.test(badMtxS),
     'R993-F 反恒真：旧面积曲线估月额回流必须能被 R993-D 抓到');
+}
+
+// ===== R995：三司终裁落地 —— 默认按面积固定额（全表一个数）+ 可选按营业额浮动开关 =====
+{
+  const Tm = read('miniprogram/i18n/terms.js') || '';
+  const Ts = read('specs/dev-specs/i18n/terms.js') || '';
+  const mtxS = stripSrc(mtxJs, '.js');
+  const W = stripSrc(mtxWxml, '.wxml');
+  const BP = require(path.join(ROOT, 'utils/bizPreset.js'));
+  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.matrix;
+  // ① 开关默认关 + 文案双副本 + 界面可点
+  chk(Tm === Ts && /energyFloatMode:\s*false/.test(mtxS)
+      && /bindtap="onEnergyFloatToggle"/.test(W)
+      && /onEnergyFloatToggle\(\)\s*\{/.test(mtxS)
+      && /energyFloatLabel: M\.energyFloatLabel/.test(mtxS)
+      && /\{\{energyFloatMode \? t\.energyFloatChecked : t\.energyFloatUnchecked\}\}/.test(W)
+      && /energy-float-toggle\s*\{/.test(read('subpkg/tools/sandbox/matrix.wxss') || ''),
+    'R995-A 默认固定额 / 可选浮动开关未落地（或 terms 未双副本同步）');
+  // ② 默认视野只有一套数：常显说明不含 3.5%；3.5% 只在浮动说明与折叠里
+  chk(!/3\.5%/.test(T.energyRefExplain + T.energyRefTableHint)
+      && /3\.5%/.test(T.energyRefExplainFloat + T.energyRefTableHintFloat)
+      && /3\.5%/.test(T.howtoItems.join(' '))
+      && /colEnergy: '水电气'/.test(Tm) && !/水电气\+物业|水电气物业/.test(T.energyRefExplain + T.energyRefExplainFloat),
+    'R995-B 默认常显说明仍摊开 3.5% 中间量，或列名又带「物业」');
+  // ③ 行为级实跑 buildClean 能耗装配段：默认=1500 固定额 / 勾选=半变动 / 账单=账单固定额
+  const s0 = mtxS.indexOf('const eBill = Number(this.data.energyBillYuan) || 0;');
+  const s1 = mtxS.indexOf('const { fixedItems, varItems } = assembleItems', s0);
+  const seg = s0 >= 0 && s1 > s0 ? mtxS.slice(s0, s1) : '';
+  const runClean = (d) => {
+    const input = { noEnergyRentFallback: true };
+    new Function('input', 'energyFixedBaseYuan', 'ENERGY_VC_PCT', seg).call(
+      { data: d }, input, BP.energyFixedBaseYuan, BP.ENERGY_VC_PCT);
+    return input;
+  };
+  const baseD = { energySrc: 'ref', energyFloatMode: false, energyBillYuan: '', global: { area: 60 } };
+  const fixedIn = runClean(baseD);
+  const floatIn = runClean(Object.assign({}, baseD, { energyFloatMode: true }));
+  const billIn = runClean(Object.assign({}, baseD, { energySrc: 'manual', energyManual: true, energyBillYuan: '4400' }));
+  chk(fixedIn.energyYuan === 1500 && fixedIn.energyFeePct === undefined && fixedIn.energyBaseYuan === undefined
+      && floatIn.energyBaseYuan === 1500 && floatIn.energyFeePct === 3.5 && floatIn.energyYuan === undefined
+      && billIn.energyYuan === 4400,
+    'R995-C buildClean 能耗三态未按「默认固定 1500 / 浮动 1500+3.5% / 账单 4400」分流',
+    JSON.stringify({ fixedIn, floatIn, billIn }));
+  // ④ 备用金默认也用面积固定额（与全表统一）；table 行 cell 同用 energyFloatMode 分流
+  let cashEnergy = null;
+  try {
+    const body = (/energyRefRowYuan\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
+    cashEnergy = new Function('energyFixedBaseYuan', body).call({
+      data: { global: { area: 60 }, energyFloatMode: false, cash: { rentYuan: 5000 }, result: { rows: [] } },
+    }, BP.energyFixedBaseYuan);
+  } catch (e) { cashEnergy = null; }
+  chk(cashEnergy === 1500 && /energyYuan: _eSrcRow === 'ref'[\s\S]{0,160}?this\.data\.energyFloatMode/.test(mtxS),
+    'R995-D 备用金或表内行水电气未随默认固定额统一（60㎡ 应 1500）', String(cashEnergy));
+  // 反恒真：把默认档误改回半变动（去掉 energyFloatMode 判据）⇒ R995-C 必须判红
+  const badSeg = seg.replace('if (this.data.energyFloatMode && fb > 0)', 'if (fb > 0)');
+  const badInput = { noEnergyRentFallback: true };
+  new Function('input', 'energyFixedBaseYuan', 'ENERGY_VC_PCT', badSeg).call(
+    { data: baseD }, badInput, BP.energyFixedBaseYuan, BP.ENERGY_VC_PCT);
+  chk(badInput.energyFeePct === 3.5 && badInput.energyYuan === undefined,
+    'R995-E 反恒真：默认档回灌半变动必须能被 R995-C 抓到');
 }
 
 if (problems.length) {
