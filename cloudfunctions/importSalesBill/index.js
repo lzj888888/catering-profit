@@ -321,13 +321,24 @@ exports.main = async (event) => {
     matrix = { sheets: { pasted: { rows } } };
   } else {
     let buffer;
-    try {
-      const res = await cloud.downloadFile({ fileID: v.fileID });
-      buffer = res.fileContent;
-    } catch (e) {
-      return fail(ERROR_CODES.INVALID_PARAM, '文件下载失败：' + (e && (e.errMsg || e.message)));
+    if (v.fileBase64) {
+      // 🔴 R983：base64 直传（前端读文件成 base64 随调用传来）—— 不依赖云存储桶。
+      //   背景：环境没开通存储时 uploadFile 必报 STORAGE_BUCKET_NOT_FOUND（btest 实测），全部导入失败。
+      try {
+        buffer = Buffer.from(v.fileBase64, 'base64');
+      } catch (e) {
+        buffer = null;
+      }
+      if (!buffer || !buffer.length) return fail(ERROR_CODES.INVALID_PARAM, '文件内容为空');
+    } else {
+      try {
+        const res = await cloud.downloadFile({ fileID: v.fileID });
+        buffer = res.fileContent;
+      } catch (e) {
+        return fail(ERROR_CODES.INVALID_PARAM, '文件下载失败：' + (e && (e.errMsg || e.message)));
+      }
+      if (!buffer) return fail(ERROR_CODES.INVALID_PARAM, '文件内容为空');
     }
-    if (!buffer) return fail(ERROR_CODES.INVALID_PARAM, '文件内容为空');
     matrix = bufferToMatrix(buffer);
   }
 

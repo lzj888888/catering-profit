@@ -1634,6 +1634,7 @@ Page({
   onMenuPvBack() {
     // R981：放弃预览时把已上传的 fileID 暂存清掉（防下次选文件顶着上一张表的 fileID）
     this._pendingFileID = null;
+    this._pendingFileB64 = null;
     this.setData({ pv: null, pvErrText: '' });
   },
 
@@ -1644,7 +1645,7 @@ Page({
   //   🔴 R981：粘贴文字通道已下线 ⇒ 本方法只做单通道分发（选文件确认 = onMenuConfirmFile）。
   async onMenuConfirm() {
     if (this.data.importBusy) return;
-    if (this._pendingFileID) return this.onMenuConfirmFile();
+    if (this._pendingFileID || this._pendingFileB64) return this.onMenuConfirmFile();
     this.setData({ importErrText: TERMS.card.menuImportFail });
   },
   // 🔴 R980（P1-5）/ R981：导入前最后一道闸（区间重叠判据来自云端 `existing`，
@@ -1714,6 +1715,34 @@ Page({
     this.setData({ importBusy: true, importErrText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
+      // 🔴 R983：优先 base64 直传（不依赖云存储桶 —— 预览/体验版连的 btest 环境没有存储桶，
+      //   uploadFile 必报 STORAGE_BUCKET_NOT_FOUND，导致所有文件都「导入失败」）。
+      //   文件 ≤ 800KB 时直接读成 base64 随 importSalesBill 传；超过才回落到云存储上传。
+      const B64_MAX = 800 * 1024;
+      if ((Number(file.size) || 0) <= B64_MAX && wx.getFileSystemManager) {
+        let b64 = '';
+        try {
+          b64 = await new Promise((resolve, reject) => {
+            wx.getFileSystemManager().readFile({
+              filePath: file.path, encoding: 'base64',
+              success: (r2) => resolve((r2 && r2.data) || ''),
+              fail: (e2) => reject(e2 || {}),
+            });
+          });
+        } catch (e2) { b64 = ''; }
+        if (b64) {
+          if (this._alive === false) { wx.hideLoading(); return; }
+          this._pendingFileB64 = b64;
+          this._pendingFileID = null;
+          this.setData({ importBusy: false });
+          await this._runPreview({ fileBase64: b64, platform: 'pos' }, null);
+          wx.hideLoading();
+          if (this.data.pv && !this.data.pvErrText) {
+            wx.showToast({ title: TERMS.card.menuPvReady, icon: 'none', duration: 1600 });
+          }
+          return;
+        }
+      }
       const sid = String((getApp().globalData && getApp().globalData.shop_id) || 'NOSHOP');
       // 🔴 R913x：文件名清洗 —— 聊天里发来的文件名常含空格/括号/逗号，直接拼进 cloudPath 会让上传失败或卡住
       // 🔴 R982：干脆**不再把原文件名拼进 cloudPath**（聊天转发来的名字常带长中文 + 时间戳 + 随机串，
@@ -1731,6 +1760,7 @@ Page({
       //   两条通道口径必须一致（用户不该因为"选了文件"就少看一眼）。
       //   文件已上传（有 fileID），确认时直接复用它，**不重复上传**。
       this._pendingFileID = up.fileID;
+      this._pendingFileB64 = null;
       // 🔴 R981：loading 一直盖到预览回来 —— 识别那几秒老板眼前有「加载中」，
       //   不再像原来 hideLoading 后干等（按钮又被禁用）= 体感没反应。
       this.setData({ importBusy: false });
@@ -1761,13 +1791,16 @@ Page({
   async onMenuConfirmFile() {
     if (this.data.importBusy) return;
     const fileID = this._pendingFileID;
-    if (!fileID) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
+    const fileB64 = this._pendingFileB64;
+    if (!fileID && !fileB64) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
     // 🔴 R980（P1-5）/ R981：覆盖二次确认（云端 existing 区间重叠判据）
     if (!await this._confirmCoverIfNeeded(this._lastPvRowsN)) return;
     this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
-      const res = await api.call('importSalesBill', { fileID: fileID, platform: 'pos', confirm: true });
+      const res = await api.call('importSalesBill', fileB64
+        ? { fileBase64: fileB64, platform: 'pos', confirm: true }
+        : { fileID: fileID, platform: 'pos', confirm: true });
       if (this._alive === false) return;
       wx.hideLoading();
       // 🔴 AUDIT-G1：diagnosis / 无 written ⇒ 一行没进，绝不报成功
@@ -1785,6 +1818,7 @@ Page({
         showResults: true,             // R926d：刚导完直接给他看结果（不用再点一次）
       }, () => { this._scrollToFeedback(); });
       this._pendingFileID = null;
+      this._pendingFileB64 = null;
       await this.load();
     } catch (err) {
       wx.hideLoading();

@@ -145,7 +145,8 @@ console.log('\n===== E · 变异回灌 =====');
 }
 {
   // E2：删掉 onMenuConfirm 的 confirm:true ⇒ A7 必须转红
-  const mutated = cfBody.replace(/confirm:\s*true/, 'confirm: false');
+  // R983：确认载荷现分 base64/fileID 两支各带一个 confirm:true ⇒ 变异要全部替换（g）
+  const mutated = cfBody.replace(/confirm:\s*true/g, 'confirm: false');
   t('E2 变异：确认落库改成 confirm:false ⇒ A7 判据转红', !/confirm:\s*true/.test(mutated),
     mutated === cfBody ? '⚠️ 变异未注入' : '变异有效');
 }

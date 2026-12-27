@@ -330,6 +330,26 @@ t('I4 R982 上传失败不再冒充「没认出这张表」+ cloudPath 不拼原
   && typeof TERMS.card.menuDiagCols === 'string' && /\{cols\}/.test(TERMS.card.menuDiagCols)
   && String(TERMS.card.menuImportFail || '').indexOf('有日期 / 菜名') < 0);
 
+// ---- J（R983）：不依赖云存储桶的 base64 直传（btest 实机报 STORAGE_BUCKET_NOT_FOUND，所有文件导入失败）----
+const VSB = require(path.join(ROOT, 'cloudfunctions/importSalesBill/validate.js'));
+t('J1 base64 直传接线：小程序读文件成 base64 → 预览/确认都传 fileBase64 → 云端 Buffer.from 解码',
+  /getFileSystemManager\(\)\.readFile\(\{\s*\n\s*filePath:\s*file\.path,\s*encoding:\s*'base64'/.test(srcNoComment)
+  && /_pendingFileB64\s*=\s*b64/.test(srcNoComment)
+  && /_runPreview\(\{\s*fileBase64:\s*b64,\s*platform:\s*'pos'\s*\}/.test(srcNoComment)
+  && /fileBase64:\s*fileB64,\s*platform:\s*'pos',\s*confirm:\s*true/.test(srcNoComment)
+  && /this\._pendingFileID \|\| this\._pendingFileB64/.test(srcNoComment)
+  && /Buffer\.from\(v\.fileBase64,\s*'base64'\)/.test(fs.readFileSync(path.join(ROOT, 'cloudfunctions/importSalesBill/index.js'), 'utf8')));
+t('J2 云端校验行为：fileBase64 可替代 fileID（旧 fileID 仍可用），两者皆空 / 超过上限必须拒',
+  (() => {
+    const a = VSB.validateInput({ fileBase64: 'QUJD', platform: 'pos' });
+    const b = VSB.validateInput({ fileID: 'cloud://x/y', platform: 'pos' });
+    const c = VSB.validateInput({ platform: 'pos' });
+    const d = VSB.validateInput({ fileBase64: 'A'.repeat(1800001), platform: 'pos' });
+    return a.error === null && a.fileBase64 === 'QUJD'
+      && b.error === null && b.fileID === 'cloud://x/y'
+      && !!c.error && !!d.error;
+  })());
+
 // H5（行为级）：页面桩实跑 —— chooseMessageFile **只走回调、返回 undefined**（模拟不支持 Promise 化的基础库），
 //   断言仍能上传→预览→pv.rows=4 / 确认导入 4 行，且把屏幕滚到反馈锚点。
 //   （旧写法在这一桩下必定静默失败 = 判据自带反恒真。）
