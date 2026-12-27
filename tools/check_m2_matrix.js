@@ -1159,6 +1159,13 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     && /\.col-toggle\s*\{[^}]*border:/.test(read('subpkg/tools/sandbox/matrix.wxss') || '')
     && /17 列/.test(String(tM.moreCols || '')) && /17 列/.test(String(tM.matrixColsHint || '')),
     'R987-D 展开其余指标的提示不够明显（需常驻说明 + 按钮条 + 写明总列数）');
+  const thBody = (w.match(/<view class="tr th">([\s\S]*?)<\/view>/) || [])[1] || '';
+  const thCols = thBody.match(/<text class="td"[^>]*>[\s\S]*?<\/text>/g) || [];
+  const guestsIdx = thCols.findIndex((c) => /t\.colGuests/.test(c));
+  chk(guestsIdx >= 0 && guestsIdx <= 3 && !/colsOpen/.test(thCols[guestsIdx] || ''),
+    'R987-E 进店人数列未放进默认可见前 4 列（填了客单价还要横滑 many 列才看得到）');
+  chk(String(tM.moreCols || '').length <= 18,
+    'R987-F 展开按钮文案过长会折行（应 ≤18 字，如「展开其余指标（共 17 列）」）');
 }
 
 if (problems.length) {

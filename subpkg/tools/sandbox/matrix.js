@@ -1901,9 +1901,9 @@ Page({
     //   老板在页面看到两列，导出 Excel 却没有 ⇒ 导出件比他看到的少信息，且**不报错**。
     //   顺序与 matrix.wxml 表头逐列一致，改一处必须改另一处（列数由守卫钉住）。
     const header = [
-      t.dimRent, t.dimLabor, t.colLaborFee, t.dimMargin, t.colNetMargin, t.colEnergy, t.dimTarget,
+      t.dimRent, t.dimLabor, t.colGuests, t.colLaborFee, t.dimMargin, t.colNetMargin, t.colEnergy, t.dimTarget,
       t.colBreakMonthly, t.colBreakCash, t.colBreakDaily,
-      t.colTargetMonthly, t.colTargetDaily, t.colGuests,
+      t.colTargetMonthly, t.colTargetDaily,
       t.rentPct, t.payback, t.colLeverExport, t.colCushionExport,
     ];
     // 🔴 R352：页面对算不出来的档位会在租金后标 `⚠`（见 matrix.wxml 的 item.invalid），
@@ -1912,6 +1912,7 @@ Page({
     const markInvalid = (r) => (r.invalid ? String(r.rent) + ' ⚠' : r.rent);
     const body = rows.map((r) => [
       markInvalid(r), r.labor,
+      [r.guestsText ? t.guestsBeLbl + r.guestsText : '', r.guestsTargetText ? t.guestsTargetLbl + r.guestsTargetText : ''].filter(Boolean).join(' / ') || t.guestsEmptyCell,
       r.laborYuan != null ? r.laborYuan : '—',
       r.marginPct, r.netMarginPct, r.energyYuan, r.targetYuan,   // 🔴 R552：与屏幕列同口径（到手毛利率）
       r.breakMonthly != null ? r.breakMonthly : '—',
@@ -1919,7 +1920,6 @@ Page({
       r.breakDaily != null ? r.breakDaily : '—',
       r.targetMonthly != null ? r.targetMonthly : '—',
       r.targetDaily != null ? r.targetDaily : '—',
-      [r.guestsText ? t.guestsBeLbl + r.guestsText : '', r.guestsTargetText ? t.guestsTargetLbl + r.guestsTargetText : ''].filter(Boolean).join(' / ') || t.guestsEmptyCell,
       r.rentPct != null ? r.rentPct : '—',
       r.payback != null ? r.payback : '—',
       r.leverYuan != null ? r.leverYuan : '—',
