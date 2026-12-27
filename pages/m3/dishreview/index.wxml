@@ -84,14 +84,10 @@
       </view>
     </view>
 
-    <!-- 🔴 R913i：就地导入堂食销量表 —— 粘贴框 + 选文件兜底，不再跳外卖页。
-         旧 `goImport()` 跳 /subpkg/biz/takeaway/index?tab=import，那页顶上挂着「外卖每单赚多少」
-         tab + 一堆平台说明；老板只想导一张堂食表却掉进外卖配置页（真机截图 微信图片_002）。
-         有账单时本块收起，改由底部「已导入账单」区的「导入销量表」按钮二次进入。 -->
-    <!-- 🔴 R913k（李老师真机：「导入并看结果 和 从微信选表格文件 顺序是不是反了」）：
-         两条通道**各自完整**（选文件→导 / 粘贴→导），用「或者」并列，不再让老板以为要先点哪个。
-         🔴 R979 改判：主通道由粘贴改为「从微信选表格文件（推荐）」，粘贴降级为文字表格备选
-         （手机端 wx.chooseMessageFile 只能读微信会话文件，而原始表普遍在电脑；粘贴只吃纯文本）。 -->
+    <!-- 🔴 R913i：就地导入堂食销量表，不再跳外卖页（老板只想导一张堂食表却掉进外卖配置页）。
+         有账单时本块收起，改由底部「已导入账单」区的「导入销量表」按钮二次进入。
+         🔴 R979：扶正「从微信选表格文件」为主通道（手机端唯一的文件来源就是微信会话/文件传输助手）。
+         🔴 R981：粘贴文字表通道整体下线 —— 只剩一条通道，卡片只讲「① 如何拿到表 ② 如何传到手机」。 -->
     <!-- 🔴 R920（李老师 2026-12-14 真机报障）：「点开菜单分析，还是自动跳转到结果页了，
          如果我想导入别的数据就没办法，只能一直看以前的数据」。
          根因不是跳转（本页无任何跳转 API），是 **有账单后顶部导入块整块消失**
@@ -114,20 +110,16 @@
         <text class="choice-sub">{{t.reviewShowResultSub}}</text>
       </view>
     </view>
-    <!-- 🔴 R979（李老师 2026-12-27）：扶正「微信选文件」为主通道，粘贴退为文字表格备选。
-         核实渠道：手机端 wx.chooseMessageFile 只能从微信会话选文件，原始表大多在电脑 ⇒
-         电脑发进「文件传输助手」→ 回手机一步选文件（云端 xlsx 解析原文件，列不乱、不改数）。
-         粘贴框只吃纯文本制表符/连续空格，留作「聊天里发来一段整齐文字表」的备选。 -->
+    <!-- 🔴 R981（李老师 2026-12-27）：导入只留「从微信选表格文件」一条通道（粘贴文字表下线：
+         老板要自己从 Excel 选区域复制、格式还不能乱，门槛比选文件高）。
+         卡片只讲两句人话：① 如何拿到表；② 如何传到手机/小程序 → 然后一个按钮选它。 -->
     <view class="card2" id="menuImportAnchor" wx:if="{{!bills.length || menuImportOpen}}">
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
-      <button class="btn primary" bindtap="onMenuChooseFile" disabled="{{importBusy || pvBusy}}">{{t.menuChooseFile}}</button>
       <view class="menu-fallback">{{t.menuFallback}}</view>
-      <view class="menu-or"><text class="menu-or-line"></text><text class="menu-or-t">{{t.menuOr}}</text><text class="menu-or-line"></text></view>
-      <view class="menu-paste-lbl">{{t.menuPasteLabel}}</view>
-      <view class="dr-sample-try" bindtap="onFillSample">{{t.drSampleFill}}</view>
-      <textarea class="menu-paste-ta" value="{{importPasteText}}" bindinput="onPasteInput"
-                placeholder="{{t.reviewPastePh}}" maxlength="-1" auto-height />
-      <button class="btn ghost" bindtap="onMenuImport" disabled="{{importBusy || pvBusy}}">{{pvBusy ? t.menuPvBusy : t.menuImportBtn}}</button>
+      <button class="btn primary" bindtap="onMenuChooseFile" disabled="{{importBusy || pvBusy}}">{{pvBusy ? t.menuPvBusy : t.menuChooseFile}}</button>
+      <!-- 🔴 R981（李老师真机：「导进一个文件，没有反应」）：反馈/预览长在按钮下面，
+           选完文件若不滚动就会落在折叠线以外 ⇒ 体感没反应。此锚点是统一滚动目标。 -->
+      <view id="menuFeedbackAnchor"></view>
       <view class="warn" wx:if="{{importErrText}}">{{importErrText}}</view>
       <view class="warn" wx:if="{{pvErrText}}">{{pvErrText}}</view>
       <view class="menu-done" wx:if="{{importDoneText}}">{{importDoneText}}</view>
@@ -199,7 +191,7 @@
 
     <!-- R888c：占比估算参考榜已整体下线（M3/M1 独立 + 算法基数错）。
          空态仅保留 reviewEmpty 引导：「还没有堂食销量 —— 点「导入销量表」就能导」，
-         实测销量走粘贴导入（R885），不再估算、不再读 M1 订单数。 -->
+         实测销量走微信选文件导入（R981 单通道），不再估算、不再读 M1 订单数。 -->
 
     <!-- 堂食榜（两来源分开呈现；外卖空态另列，不混榜）
          🔴 A8（2026-11-05）：免费档只给「销量排行」—— 表头与行都**隐藏毛利/毛利率两列**

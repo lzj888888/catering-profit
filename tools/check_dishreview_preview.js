@@ -77,24 +77,26 @@ t('A2 预览调用显式 `confirm: false`（落在方法定义体里，不是调
 t('A3 全页不许出现「预览却带 confirm:true」（否则等于直接落库）',
   !/confirm:\s*true/.test(pvBody));
 
-// onMenuImport 只做预览：它内部必须调用 _runPreview，且不得自己带 confirm:true
-const onImpBody = methodBody(code, 'async onMenuImport()');
-t('A4 `onMenuImport` 走预览（调用 _runPreview）', /_runPreview\s*\(/.test(onImpBody));
-t('A5 `onMenuImport` 自己不许落库（不得出现 confirm: true）',
-  !/confirm:\s*true/.test(onImpBody));
+// R981 单通道：粘贴文字表通道已下线（对老板门槛太高），页面只留「从微信选表格文件」
+t('A4 `onMenuImport` 粘贴文字通道已下线（无方法 / 无绑定 / 不再 require pasteParser）',
+  code.indexOf('async onMenuImport(') < 0 && !/bindtap="onMenuImport"/.test(wxml)
+  && !/pasteParser/.test(code));
+t('A5 WXML 只有一颗导入按钮（`onMenuChooseFile`），没有 textarea / 粘贴按钮残留',
+  (wxml.match(/bindtap="onMenuChooseFile"/g) || []).length === 1
+  && !/<textarea/.test(wxml) && !/bindtap="onMenuImport"/.test(wxml));
 
-// 确认落库必须是独立方法，且显式 confirm:true
-const cfIdx = code.indexOf('async onMenuConfirm()');
-t('A6 `onMenuConfirm` 独立存在（确认是单独一步）', cfIdx > 0, 'idx=' + cfIdx);
-const cfBody = methodBody(code, 'async onMenuConfirm()');
-t('A7 `onMenuConfirm` 显式 `confirm: true`', /confirm:\s*true/.test(cfBody));
+// 确认落库必须是独立方法，且显式 confirm:true（单通道 ⇒ onMenuConfirmFile）
+const cfIdx = code.indexOf('async onMenuConfirmFile()');
+t('A6 `onMenuConfirmFile` 独立存在（确认是单独一步）', cfIdx > 0, 'idx=' + cfIdx);
+const cfBody = methodBody(code, 'async onMenuConfirmFile()');
+t('A7 `onMenuConfirmFile` 显式 `confirm: true`', /confirm:\s*true/.test(cfBody));
 
-// 落库必须复用预览时的 rows（不重新解析 —— 重新解析可能与预览看到的不是同一份）
-t('A8 落库复用预览暂存的行（`_pendingRows`/`_pendingMatrix`）',
-  /_pendingMatrix/.test(cfBody) || /_pendingRows/.test(cfBody));
+// 落库必须复用预览时上传的 fileID（不重新上传/不重新解析）
+t('A8 落库复用预览时上传的 fileID（`_pendingFileID`）',
+  /_pendingFileID/.test(cfBody));
 
 // ---------- B · 选文件通道口径一致 ----------
-console.log('\n===== B · 两条通道口径必须一致 =====');
+console.log('\n===== B · 选文件通道口径（R981 唯一通道）=====');
 const fnBody = methodBody(code, 'async onMenuChooseFile()');
 t('B1 选文件通道也先预览（调用 _runPreview）', /_runPreview\s*\(/.test(fnBody));
 t('B2 选文件通道自己不许直接落库（不得 confirm: true）',
@@ -104,14 +106,14 @@ t('B3 选文件确认是独立方法 `onMenuConfirmFile`（复用已上传 fileI
   code.indexOf('async onMenuConfirmFile()') > 0
   && /_pendingFileID/.test(code));
 
-// 🔴 R915b：预览卡只有一颗确认按钮，它必须按通道分发。
-//   踩过的坑：wxml 里确认按钮只绑 `onMenuConfirm`（粘贴通道），而选文件通道的确认方法
-//   `onMenuConfirmFile` 谁也没绑 ⇒ 老板「选文件 → 点确认」直接报"导入失败"，
-//   因为粘贴通道的 `_pendingRows` 是空的。这条钉住「分发」这件事本身。
-t('B4 `onMenuConfirm` 按通道分发（有 fileID 就走选文件通道）',
-  /_pendingFileID[\s\S]{0,80}onMenuConfirmFile\s*\(/.test(cfBody),
-  /_pendingFileID[\s\S]{0,80}onMenuConfirmFile\s*\(/.test(cfBody) ? '分发就位' : '⚠️ 选文件通道点确认会落到粘贴通道');
-t('B5 放弃预览时两条通道的暂存一起清（防下次串通道）',
+// 🔴 R915b / R981：预览卡只有一颗确认按钮；单通道后 `onMenuConfirm` 直接分发到 `onMenuConfirmFile`。
+//   踩过的坑：wxml 确认按钮绑 `onMenuConfirm` 而选文件通道的确认方法 `onMenuConfirmFile` 谁也没绑
+//   ⇒ 老板「选文件 → 点确认」直接报"导入失败"。这条钉住「分发」这件事本身。
+const cfDispatch = methodBody(code, 'async onMenuConfirm()');
+t('B4 预览卡确认按钮分发到选文件确认（`onMenuConfirm` → `onMenuConfirmFile`）',
+  /onMenuConfirmFile\s*\(/.test(cfDispatch) && /_pendingFileID/.test(cfDispatch),
+  /onMenuConfirmFile\s*\(/.test(cfDispatch) ? '分发就位' : '⚠️ 点确认没走选文件确认');
+t('B5 放弃预览时把已上传的 fileID 暂存清掉（防下次串表）',
   /_pendingFileID\s*=\s*null/.test(methodBody(code, 'onMenuPvBack()')));
 
 // ---------- C · 预览必须报出四件事 ----------

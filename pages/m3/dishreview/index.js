@@ -20,8 +20,6 @@ const { TERMS } = require('../../../miniprogram/i18n/terms.js');
 const { suggestCardIndex, BATCH_CHUNK } = require('../../../utils/dishMapSuggest.js');
 // R980（P0-1）：导入预览摘要单源（兼容 A/B 与 C/G 两种云端预览出参）
 const { summarizePreview } = require('../../../utils/dishReviewPreview.js');
-// R913i：就地导入堂食销量表 —— 复用与外卖页**同一份**粘贴解析器（单源，不另写一套）
-const { parsePastedText, detectColumnsByHeader, validateRows } = require('../../../utils/pasteParser.js');
 // R299：云函数出参 `truncated` 的**可见降级**唯一谓词（单源）。
 //   为什么：`dataAdapter.js::listAll` 明文要求调用方把「已到读取上限、可能不全」透传到**用户面前**
 //   （可见降级），服务端照做了、前端此前零消费 ⇒ 超上限时静默少行。见 `utils/dataHealth.js` 头注。
@@ -192,11 +190,9 @@ Page({
       drQuadPotentialSub: TERMS.card.drQuadPotentialSub,
       drQuadCutSub: TERMS.card.drQuadCutSub,
       drOutNote: TERMS.card.drOutNote,
-      drSampleFill: TERMS.card.drSampleFill,
       // R979：首屏图例与 WorkBuddy 说明折进一条「先看图例和整理方法」，默认收起
       drGuideOpen: TERMS.card.drGuideOpen,
       drGuideClose: TERMS.card.drGuideClose,
-      menuPasteLabel: TERMS.card.menuPasteLabel,
       drWbTitle: TERMS.card.drWbTitle,
       drWbCopy: TERMS.card.drWbCopy,
       drWbCopied: TERMS.card.drWbCopied,
@@ -223,8 +219,6 @@ Page({
       menuColsTip: TERMS.card.menuColsTip,
       menuFallback: TERMS.card.menuFallback,
       menuChooseFile: TERMS.card.menuChooseFile,
-      menuOr: TERMS.card.menuOr,
-      menuImportBtn: TERMS.card.menuImportBtn,
       menuImportFail: TERMS.card.menuImportFail,
       menuImportDone: TERMS.card.menuImportDone,
       // 🔴 R915：导入前预览文案。全部是**字符串**（本白名单只许字符串，见 tools/check_dishreview_tmap.js）。
@@ -244,7 +238,7 @@ Page({
       menuPvBack: TERMS.card.menuPvBack,
       menuPvBusy: TERMS.card.menuPvBusy,
       menuPvFailed: TERMS.card.menuPvFailed,
-      reviewPastePh: TERMS.card.reviewPastePh,
+      menuPickFail: TERMS.card.menuPickFail,
       reviewUnmatchedHint: TERMS.card.reviewUnmatchedHint,
       reviewGoMap: TERMS.card.reviewGoMap,
       reviewGoCard: TERMS.card.reviewGoCard,
@@ -365,11 +359,8 @@ Page({
     // R980（P1-3）：导出抬头/统计列用的真实首末日（默认口径 = 全部已导入，不该写成当前自然月）
     rangeFrom: '',
     rangeTo: '',
-    // 🔴 R913i：就地导入堂食销量（不再跳外卖页）。粘贴/选文件两条通道都走 importSalesBill 单源。
-    importPasteText: '',
-    importPasteMatrix: null,
+    // 🔴 R981：导入只留「从微信选表格文件」一条通道（粘贴文字表对老板门槛太高，已下线）。
     importFileID: '',
-    importRows: 0,
     importBusy: false,
     importErrText: '',
     importDoneText: '',
@@ -1313,7 +1304,7 @@ Page({
 
   // 🔴 R888c：占比估算参考榜已下线。原因：算法用「M1 外卖订单数 × 占比」当份数，
   //   隐含"一单只点一道菜"，外卖一单多菜 ⇒ 系统性低估；且 M3 与 M1 独立，不该读 M1 账本。
-  //   实测销量改走粘贴导入（R885），空态只保留「导入销量表」引导。
+  //   实测销量走微信选文件导入（R981 单通道），空态只保留「导入销量表」引导。
 
   // ===== R255：成本卡列表（供「关联」picker 用）=====
   //   复用既有 `getCostCard({})`（出参 list[] = 该店各卡的最新版本），**不新增读接口**。
@@ -1472,14 +1463,8 @@ Page({
   // 🔴 R913i（李老师 2026-12-12）：导入**就在这页做**，不再跳外卖页。
   //   旧做法 `goImport()` 跳外卖页的导入 tab —— 那页顶上还挂着
   //   「外卖每单赚多少」tab + 一堆平台说明，老板只想导一张堂食销量表却掉进外卖配置页。
-  //   现在两条通道（粘贴 / 选文件）都复用同一份 pasteParser + importSalesBill（与外卖页同源）。
-  onPasteInput(e) {
-    this.setData({ importPasteText: (e && e.detail && e.detail.value) || '', importErrText: '' });
-  },
-  // R977：填入示例数据（首屏「要导的表长这样」旁）——只是把示例贴进输入框，点「导入并看结果」才会走预览，不落库
-  onFillSample() {
-    this.setData({ importPasteText: TERMS.card.drSampleText, importErrText: '' });
-  },
+  //   R981：粘贴文字表通道已下线（对老板门槛太高），只留「从微信选表格文件」一条；
+  //   WorkBuddy 电脑端话术仍保留在折叠区（帮拿文件、整理成 4 列 CSV）。
   // R977 / R979：一键复制电脑端 WorkBuddy 三步话术
   //   R979 改口径：表在电脑 → 先下载（不知怎么下载可问 WorkBuddy）→ 整理导出 CSV
   //   → 让 WorkBuddy 直接发到微信「文件传输助手」→ 回手机选文件导入；不用 WorkBuddy 也可自己整理。
@@ -1489,33 +1474,24 @@ Page({
       success: () => { wx.showToast({ title: TERMS.card.drWbCopied, icon: 'none' }); },
     });
   },
-  async onMenuImport() {
-    if (this.data.importBusy || this.data.pvBusy) return;
-    const text = (this.data.importPasteText || '').trim();
-    if (!text) { this.setData({ importErrText: '请先粘贴表格内容' }); return; }
-    const matrix = parsePastedText(text);
-    const hdr = matrix.findIndex((r) => detectColumnsByHeader(r).name >= 0 && detectColumnsByHeader(r).qty >= 0);
-    const hint = hdr >= 0 ? detectColumnsByHeader(matrix[hdr]) : { date: 0, name: 1, qty: 2, amount: 3 };
-    const schema = {
-      dateIdx: hint.date >= 0 ? hint.date : 0,
-      nameIdx: hint.name >= 0 ? hint.name : 1,
-      qtyIdx: hint.qty >= 0 ? hint.qty : 2,
-      amountIdx: hint.amount >= 0 ? hint.amount : 3,
+  // 🔴 R981（李老师真机：「在菜单分析导进一个文件，没有反应」）：
+  //   R979 把「从微信选表格文件」主按钮挪到导入卡片顶部后，预览卡 / 报错 / 回执仍长在
+  //   文字表格与粘贴按钮**下面**（首屏折叠线以外）⇒ 选完文件，上传、识别、setData 都成功了，
+  //   但老板眼前什么也没变 = 体感「没反应」；且返回页面时 onShow→load() 会重挂 loading、滚回顶部。
+  //   ⇒ 任何导入反馈一出就主动滚到反馈锚点；锚点若因 loading 重挂暂时不在树里会有重试。
+  _scrollToFeedback() {
+    if (this._alive === false) return;
+    let left = 6;
+    const go = () => {
+      if (this._alive === false) return;
+      wx.pageScrollTo({
+        selector: '#menuFeedbackAnchor',
+        duration: 250,
+        fail: () => { if (--left > 0) setTimeout(go, 400); },
+      });
     };
-    const checked = validateRows(matrix, schema);
-    if (!checked.valid.length) {
-      this.setData({ importErrText: TERMS.card.menuImportFail, importPasteMatrix: null });
-      return;
-    }
-    // 归一成云端要的 4 列 + 表头（与外卖页 onParsePaste 同口径，platform='pos' 堂食）
-    const rows = [['日期', '商品名称', '销量', '销售额']].concat(
-      checked.valid.map((r) => [r.date || '', r.name, String(r.qty), String(r.amountFen / 100)]));
-    this._pendingRows = rows;                       // 确认落库时复用，不重解析
-    this._pendingMatrix = { rows };
-    this._pendingFileID = null;                    // 🔴 R915b：粘贴通道开工 ⇒ 清掉文件通道的暂存，防串通道
-    await this._runPreview({ action: 'paste_import', matrix: { rows }, platform: 'pos' }, checked);
+    go();
   },
-
   // 🔴 R915：第一段 —— 只预览，不落库（`confirm:false`）。
   //   云端 R883 起就支持 confirm=false 返预览（existing / cardCheck / preview），前端此前没接。
   //   为什么要两段：老板"以为自己补一道菜、实际把整天替换了"这类事故，只要落库前把
@@ -1533,7 +1509,7 @@ Page({
       // 表认不出（diagnosis）/ 没有 preview ⇒ 退回原报错语义，别假装预览成功
       if (!res || res.diagnosis || !p) {
         this.setData({ pvBusy: false, pv: null, pvErrText: TERMS.card.menuPvFailed,
-          importErrText: TERMS.card.menuImportFail });
+          importErrText: TERMS.card.menuImportFail }, () => { this._scrollToFeedback(); });
         return;
       }
       // 🔴 R980（P0-1 审计修复）：C/G 形态预览只有 groups/totals{qty,amountFen}，
@@ -1634,18 +1610,18 @@ Page({
           ambComboText: ambComboText,
           ambList: ambPick,
         },
-      });
+      }, () => { this._scrollToFeedback(); });
     } catch (err) {
       if (this._alive === false) return;
       // 预览失败不该把老板卡死：允许他直接导（老路还在），只是少了这一眼
       this.setData({ pvBusy: false, pv: null,
-        pvErrText: (err && err.msg) || TERMS.card.menuPvFailed });
+        pvErrText: (err && err.msg) || TERMS.card.menuPvFailed }, () => { this._scrollToFeedback(); });
     }
   },
 
   // 放弃预览（「再看看 / 改一改」）
   onMenuPvBack() {
-    // 🔴 R915b：两条通道的暂存一起清 —— 不清的话，下次"粘贴导入"会顶着上一张表的 fileID 走文件通道
+    // R981：放弃预览时把已上传的 fileID 暂存清掉（防下次选文件顶着上一张表的 fileID）
     this._pendingFileID = null;
     this.setData({ pv: null, pvErrText: '' });
   },
@@ -1654,66 +1630,14 @@ Page({
   //   ⚠️ 覆盖二次确认（R913r 的弹窗）**保留不动**：预览卡是"先看",弹窗是"最后一道闸"。
   //     两道都留不是重复 —— 预览卡说的是"你想导的这张表长什么样"，
   //     弹窗说的是"点下去的那一刻，库里这些行会消失"。后者不可逆，必须单独点头。
-  //   🔴 R915b：预览卡只有**一颗**确认按钮（老板眼里不该出现"两条通道两个按钮"），
-  //     所以它必须自己按通道分发：有 `_pendingFileID` ⇒ 走选文件通道，否则走粘贴通道。
-  //     （漏了分发就会出现：选文件 → 点确认 → 报"导入失败"，因为粘贴通道的 rows 是空的。）
+  //   🔴 R981：粘贴文字通道已下线 ⇒ 本方法只做单通道分发（选文件确认 = onMenuConfirmFile）。
   async onMenuConfirm() {
     if (this.data.importBusy) return;
     if (this._pendingFileID) return this.onMenuConfirmFile();
-    const rows = this._pendingRows;
-    const matrix = this._pendingMatrix;
-    if (!rows) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
-
-    // 🔴 R980（P1-5）：两通道统一用云端 existing 的区间重叠判据做覆盖二次确认。
-    //   原粘贴通道按 biz_date 精确匹配会漏掉「跨区间部分重叠」，文件通道则完全没有弹窗 ⇒ 不对称。
-    if (!await this._confirmCoverIfNeeded(this._lastPvRowsN || (rows.length - 1))) return;
-
-    this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
-    wx.showLoading({ title: TERMS.ui.loading, mask: true });
-    try {
-      const res = await api.call('importSalesBill', {
-        action: 'paste_import', matrix: matrix, platform: 'pos', confirm: true,
-      });
-      wx.hideLoading();
-      // 🔴 AUDIT-G1：云端「表认不出/缺列」走 ok 通道回 {diagnosis}（不抛错！api.js 只 throw code≠SUCCESS）。
-      //   不判就当成成功 ⇒ 误报"已导入 N 行"+清空输入，实际一行没进 ⇒ 老板以为系统坏了。
-      if (!res || res.diagnosis || typeof res.written !== 'number') {
-        this.setData({ importBusy: false, importErrText: TERMS.card.menuImportFail });
-        return;   // 保留输入，让老板改表重试
-      }
-      // 🔴🔴 R916（李老师 2026-12-14）：「对于已经导入的数据，会自动跳转，这个不用自动跳转，
-      //   因为有些数据日期倒错了，自动跳转看的数据也不是自己想要的。」
-      //   ⚠️ 先证伪再改（`review/evidence/probe_r916_importjump_stub.js` 5/6 实测）：
-      //     本页**从来没有调用过任何跳转 API**（pageScrollTo 只在 gotoQuadTable/gotoUnmatched，
-      //     都是老板点「还有 N 道」才触发）。他感受到的"跳"是**布局骤变**：
-      //       导入前 bills.length===0 ⇒ 顶部导入区（一大块）在；
-      //       导入后 bills.length>0  ⇒ `wx:if="{{!bills.length || menuImportOpen}}"` 变 false
-      //       ⇒ **整块连同「已导入 N 行」一起消失** ⇒ 屏幕内容整体上移。
-      //   所以修法不是"去掉跳转"（本来就没有），而是**导完不收起导入区**：
-      //     ① `menuImportOpen: true` —— 那块留着，屏幕不位移
-      //     ② **不清空粘贴框** —— 日期倒错时他能就地改一行再导，不用重新粘贴整张表
-      //        （这才是他那句话真正的诉求：「看到的数据不是自己想要的」⇒ 让我能改）
-      //     ③ 成功提示留在原处，并在下面补一句「可改日期后重新导入」
-      this.setData({
-        importBusy: false, importPasteMatrix: null,
-        importRows: res.written, pv: null, pvErrText: '',
-        importDoneText: String(TERMS.card.menuImportDone).replace('{n}', String(res.written)),
-        importReceiptText: this._importReceiptText(res),   // R980（P1-6）
-        importFileID: '',
-        menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
-        showResults: true,             // R926d：刚导完直接给他看结果（不用再点一次）
-      });
-      this._pendingRows = null; this._pendingMatrix = null;
-      // 导完就地刷新：load() 会重算四象限 + 账单清单（看清有没有未匹配）
-      await this.load();
-    } catch (err) {
-      wx.hideLoading();
-      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail });
-    }
+    this.setData({ importErrText: TERMS.card.menuImportFail });
   },
-  // 🔴 R980（P1-5）：两条导入通道共用的「覆盖前最后一道闸」。
-  //   判据用云端预览的 `existing`（按区间重叠，见 importSalesBill::fetchExistingRange），
-  //   比旧粘贴通道按 biz_date 精确匹配更严（跨月区间部分重叠也能拦住），且文件通道同样生效。
+  // 🔴 R980（P1-5）/ R981：导入前最后一道闸（区间重叠判据来自云端 `existing`，
+  //   见 importSalesBill::fetchExistingRange；跨月区间部分重叠也能拦住）。
   async _confirmCoverIfNeeded(rowsN) {
     const ex = this._lastPvCover;
     if (!ex || Number(ex.rows) <= 0) return true;
@@ -1747,16 +1671,29 @@ Page({
   },
   // 兜底：从微信聊天/文件传输助手里选一张表（文件通道同外卖页，上传后直接 confirm 落库）
   async onMenuChooseFile() {
-    if (this.data.importBusy) return;
+    if (this.data.importBusy || this.data.pvBusy) return;
     let file;
     try {
-      const res = await wx.chooseMessageFile({ count: 1, type: 'file', extension: ['xlsx', 'csv', 'xls'] });
-      file = res.tempFiles && res.tempFiles[0];
+      // 🔴 R981：改回调式（不再直接 await wx.chooseMessageFile）——若某基础库不返回 Promise，
+      //   await 得到 undefined ⇒ 读 tempFiles 抛 TypeError ⇒ 被下面 catch 当成「用户取消」
+      //   静默吞掉 = 真机「点了没反应」。
+      const res = await new Promise((resolve, reject) => {
+        wx.chooseMessageFile({
+          count: 1, type: 'file', extension: ['xlsx', 'csv', 'xls'],
+          success: (r) => resolve(r),
+          fail: (e) => reject(e || {}),
+        });
+      });
+      file = res && res.tempFiles && res.tempFiles[0];
     } catch (e) {
-      return;   // 用户取消 ≠ 业务失败（R712 同宗：不弹"系统异常"）
+      // 用户取消 ≠ 业务失败（R712 同宗：不弹"系统异常"）；其它失败要说话，不许静默
+      if (!/cancel/i.test(String((e && e.errMsg) || ''))) {
+        this.setData({ importErrText: TERMS.card.menuPickFail }, () => { this._scrollToFeedback(); });
+      }
+      return;
     }
     if (!file) return;
-    // 🔴 R913x：大文件预检 —— 上传卡死是本次真机报障的主因之一，超限直接引导粘贴
+    // 🔴 R913x：大文件预检 —— 上传卡死是本次真机报障的主因之一，超限直接提示另存 csv / 用折叠区整理方法
     const sizeMb = (Number(file.size) || 0) / 1024 / 1024;
     if (sizeMb > 10) {
       wx.showModal({ title: TERMS.card.menuFileTooBigTitle, content: TERMS.card.menuFileTooBigBody,
@@ -1775,18 +1712,21 @@ Page({
         wx.cloud.uploadFile({ cloudPath, filePath: file.path }),
         new Promise((_, rej) => setTimeout(() => rej({ msg: TERMS.card.menuUploadTimeout }), 30000)),
       ]);
-      if (this._alive === false) return;                 // 页面已卸载 ⇒ 不许再 setData
+      if (this._alive === false) { wx.hideLoading(); return; }   // 页面已卸载 ⇒ 不许再 setData
       // 🔴 R915：选文件通道也走预览 —— 上传后先 `confirm=false` 拿预览，不直接落库。
       //   两条通道口径必须一致（用户不该因为"选了文件"就少看一眼）。
       //   文件已上传（有 fileID），确认时直接复用它，**不重复上传**。
       this._pendingFileID = up.fileID;
-      wx.hideLoading();
+      // 🔴 R981：loading 一直盖到预览回来 —— 识别那几秒老板眼前有「加载中」，
+      //   不再像原来 hideLoading 后干等（按钮又被禁用）= 体感没反应。
       this.setData({ importBusy: false });
       await this._runPreview({ fileID: up.fileID, platform: 'pos' }, null);
+      wx.hideLoading();
       return;
     } catch (err) {
       wx.hideLoading();
-      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail });
+      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail },
+        () => { this._scrollToFeedback(); });
     }
   },
   // 🔴 R915：选文件通道的「确认导入」（复用已上传的 fileID，不重复上传）
@@ -1794,7 +1734,7 @@ Page({
     if (this.data.importBusy) return;
     const fileID = this._pendingFileID;
     if (!fileID) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
-    // 🔴 R980（P1-5）：与粘贴通道对称的覆盖二次确认（云端 existing 区间重叠判据）
+    // 🔴 R980（P1-5）/ R981：覆盖二次确认（云端 existing 区间重叠判据）
     if (!await this._confirmCoverIfNeeded(this._lastPvRowsN)) return;
     this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
@@ -1802,12 +1742,12 @@ Page({
       const res = await api.call('importSalesBill', { fileID: fileID, platform: 'pos', confirm: true });
       if (this._alive === false) return;
       wx.hideLoading();
-      // 🔴 AUDIT-G1（同粘贴通道）：diagnosis / 无 written ⇒ 一行没进，绝不报成功
+      // 🔴 AUDIT-G1：diagnosis / 无 written ⇒ 一行没进，绝不报成功
       if (!res || res.diagnosis || typeof res.written !== 'number') {
-        this.setData({ importBusy: false, importErrText: TERMS.card.menuImportFail });
+        this.setData({ importBusy: false, importErrText: TERMS.card.menuImportFail }, () => { this._scrollToFeedback(); });
         return;
       }
-      // 🔴 R916（同粘贴通道）：导完保持导入区展开 + **不清空已选文件提示**，
+      // 🔴 R916：导完保持导入区展开 + **不清空已选文件提示**，
       //   让屏幕不位移、老板想重导还看得见刚才那张表。
       this.setData({
         importBusy: false, importFileID: '', pv: null, pvErrText: '',
@@ -1815,12 +1755,12 @@ Page({
         importReceiptText: this._importReceiptText(res),   // R980（P1-6）
         menuImportOpen: true,          // R916：导完保持展开（不收 ⇒ 界面不位移）
         showResults: true,             // R926d：刚导完直接给他看结果（不用再点一次）
-      });
+      }, () => { this._scrollToFeedback(); });
       this._pendingFileID = null;
       await this.load();
     } catch (err) {
       wx.hideLoading();
-      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail });
+      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail }, () => { this._scrollToFeedback(); });
     }
   },
   // 二次导入（已导过时底部那颗「补导销量表」）：就地展开同一块导入区，不跳外卖页。

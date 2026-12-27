@@ -156,17 +156,21 @@ const WXML_NOCMT = WXML.replace(/<!--[\s\S]*?-->/g, ' ');
 const hasGuide = (w) => /class="dr-guide"/.test(w) && /class="dr-tbl"/.test(w) && /class="dr-quad"/.test(w) && /class="[^"]*\bdr-wb\b/.test(w);
 t('D1 首屏示意块：输入表(dr-tbl) + 四象限(dr-quad) + WorkBuddy 提示词(dr-wb) 三件都在',
   hasGuide(WXML_NOCMT));
-t('D2 示意接线：填入示例 onFillSample + 复制提示词 onCopyWbPrompt 在 js 都有真实现（含 setClipboardData）',
-  /bindtap="onFillSample"/.test(WXML_NOCMT) && /bindtap="onCopyWbPrompt"/.test(WXML_NOCMT)
-  && /onFillSample\(\)\s*\{/.test(srcNoComment) && /onCopyWbPrompt\(\)\s*\{/.test(srcNoComment)
+t('D2 示意接线：折叠区「复制 WorkBuddy 提示词 onCopyWbPrompt」有真实现（含 setClipboardData）',
+  /bindtap="onCopyWbPrompt"/.test(WXML_NOCMT)
+  && /onCopyWbPrompt\(\)\s*\{/.test(srcNoComment)
   && /setClipboardData/.test(srcNoComment));
 t('D3 四象限示意两轴说清（销量 / 每份毛利额）+ 四格各带一句（副标题）',
   /销量/.test(String(TERMS.card.drQuadAxisX)) && /毛利额/.test(String(TERMS.card.drQuadAxisY))
   && /drQuadAxisX/.test(WXML_NOCMT) && /drQuadAxisY/.test(WXML_NOCMT)
   && /drQuadStarSub/.test(WXML_NOCMT) && /drQuadCutSub/.test(WXML_NOCMT));
-t('D4 输入框占位不再塞样例表（样例行改由 drSample 示意表 + drSampleText 示例承担）',
-  !/2026-12-01/.test(String(TERMS.card.reviewPastePh)) && /2026-12-01/.test(String(TERMS.card.drSampleText))
-  && /drSampleText/.test(srcNoComment));
+t('D4 粘贴输入框已下线（R981 单通道）：示例只留 drSample 示意表，粘贴相关术语/字段清干净不复活',
+  /wx:for="\{\{drSample\}\}"/.test(WXML_NOCMT)
+  && !/menu-paste-ta|reviewPastePh|drSampleFill|menuImportBtn|menuOr|menuPasteLabel/.test(WXML_NOCMT)
+  && typeof TERMS.card.reviewPastePh === 'undefined'
+  && typeof TERMS.card.drSampleText === 'undefined'
+  && typeof TERMS.card.menuImportBtn === 'undefined'
+  && !/reviewPastePh|drSampleText|drSampleFill|menuImportBtn|menuOr|menuPasteLabel|pasteParser/.test(srcNoComment));
 // 反恒真：把 dr-guide 类名改掉 ⇒ D1 必须不再成立（证明 D1 不是恒真）
 t('D5 反恒真：挖掉 dr-guide ⇒ D1 判据必须判否', hasGuide(WXML_NOCMT.replace('class="dr-guide"', 'class="dr-xx"')) === false);
 
@@ -191,28 +195,28 @@ const judgeFold = (w, s) => /guideOpen:\s*false/.test(s) && /toggleGuide\(\)\s*\
   && /<view class="dr-guide" wx:if="{{guideOpen}}">/.test(w);
 t('F1 R979 首屏图例与 WorkBuddy 折叠：默认收起 + 可点展开（导入操作第一屏可见）',
   judgeFold(WXML_NOCMT, srcNoComment));
-const judgePrimary = (w) => {
-  const iChoose = w.indexOf('bindtap="onMenuChooseFile"');
-  const iPaste = w.indexOf('bindtap="onMenuImport"');
-  return iChoose >= 0 && iPaste > iChoose
-    && /推荐/.test(String(TERMS.card.menuChooseFile))
-    && /粘贴/.test(String(TERMS.card.menuImportBtn))
-    && /menu-paste-ta/.test(w)
-    && /menu-paste-lbl/.test(w);
+const judgePrimary = (w, s) => {
+  const nChoose = (w.match(/bindtap="onMenuChooseFile"/g) || []).length;
+  return nChoose === 1
+    && !/bindtap="onMenuImport"/.test(w)
+    && !/<textarea|bindinput="onPasteInput"|menu-paste-ta|menu-paste-lbl|dr-sample-try/.test(w)
+    && /async onMenuChooseFile\(\)/.test(s)
+    && !/async onMenuImport\(\)|onPasteInput\(\)|onFillSample\(\)/.test(s)
+    && !/pasteParser/.test(s)
+    && !/粘贴/.test(String(TERMS.card.menuChooseFile));
 };
-t('F2 R979 主通道扶正：选微信文件排在粘贴之前且标「推荐」，粘贴降级为文字表格备选',
-  judgePrimary(WXML_NOCMT));
+t('F2 R981 单通道：导入只留「从微信选表格文件」一个按钮（粘贴框/示例填入/第二按钮全下线）',
+  judgePrimary(WXML_NOCMT, srcNoComment));
 const wbPrompt = String(TERMS.card.drWbPrompt || '');
 t('F3 R979 WorkBuddy 电脑端三步（下载→导出 CSV→发微信）+「不用也可以」明示',
   /下载/.test(wbPrompt) && /CSV/.test(wbPrompt) && /文件传输助手/.test(wbPrompt)
   && /复制这段话发给 WorkBuddy/.test(String(TERMS.card.drWbCopy || ''))
   && /不用 WorkBuddy/.test(String(TERMS.card.drWbNote || ''))
   && /drWbNote/.test(WXML_NOCMT) && /drWbPrompt/.test(WXML_NOCMT));
-const swapped = WXML_NOCMT.replace('bindtap="onMenuChooseFile"', '__TMP__')
-  .replace('bindtap="onMenuImport"', 'bindtap="onMenuChooseFile"')
-  .replace('__TMP__', 'bindtap="onMenuImport"');
-t('F4 反恒真：把选文件与粘贴按钮顺序对调 ⇒ F2 判据必须判否',
-  judgePrimary(swapped) === false && judgePrimary(WXML_NOCMT) === true);
+const withPasteBack = WXML_NOCMT.replace('<view id="menuFeedbackAnchor"></view>',
+  '<button bindtap="onMenuImport">粘贴导入</button><textarea class="menu-paste-ta"></textarea><view id="menuFeedbackAnchor"></view>');
+t('F4 反恒真：把旧的粘贴输入框/按钮塞回 WXML ⇒ F2 判据必须判否',
+  judgePrimary(withPasteBack, srcNoComment) === false && judgePrimary(WXML_NOCMT, srcNoComment) === true);
 
 // ---- G（R980 审计修复）：P0 实测兼容 + P1 口径一致性 ----
 const { summarizePreview } = require(path.join(ROOT, 'utils/dishReviewPreview.js'));
@@ -252,9 +256,9 @@ t('G6 免费档四象限说明区分「不含毛利」而非「菜太少」（�
   && /reason:\s*'free_no_margin'/.test(srcNoComment)
   && /不是菜太少/.test(String(TERMS.card.quadFreeNoMargin || ''))
   && !/开通|升级|解锁/.test(String(TERMS.card.quadFreeNoMargin || '')));
-t('G7 两通道覆盖二次确认对称 + 落库回执可见（pruneFailed/nonInt/zeroAmountQty）',
-  (srcNoComment.match(/_confirmCoverIfNeeded\s*\(/g) || []).length >= 3
-  && (srcNoComment.match(/_importReceiptText\s*\(res\)/g) || []).length === 3
+t('G7 单通道覆盖二次确认 + 落库回执可见（pruneFailed/nonInt/zeroAmountQty）',
+  (srcNoComment.match(/_confirmCoverIfNeeded\s*\(/g) || []).length >= 2
+  && (srcNoComment.match(/_importReceiptText\s*\(res\)/g) || []).length === 2
   && /pruneFailed/.test(srcNoComment) && /nonInt/.test(srcNoComment) && /zeroAmountQty/.test(srcNoComment)
   && /importReceiptText/.test(WXML_NOCMT)
   && /\{n\}/.test(String(TERMS.card.menuReceiptPruneFailed || ''))
@@ -266,5 +270,119 @@ t('G8 导出抬头与明细统计列写实际数据时段（statPeriod），不�
   && /'统计时段'/.test(srcNoComment)
   && /statPeriod,\s*'仅堂食；外卖\/团购不纳入'/.test(srcNoComment));
 
-console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
-process.exit(fail ? 1 : 0);
+// ---- H（R981 · 李老师真机「在菜单分析导进一个文件，没有反应」）----
+//   R979 把「从微信选表格文件」主按钮挪到导入卡片顶部后，预览卡 / 报错 / 回执仍长在
+//   文字表格与粘贴按钮下面（折叠线以外）⇒ 选文件、上传、识别都成功了，屏幕却没变化；
+//   另：wx.chooseMessageFile 原写法直接 await（赌 Promise 化），若基础库只走回调，
+//   await 得 undefined ⇒ 读 tempFiles 抛 TypeError ⇒ 被 catch 当「用户取消」静默吞掉。
+const judgeCbChoose = (s, w) => !/await\s+wx\.chooseMessageFile\s*\(/.test(s)
+  && /chooseMessageFile\(\{/.test(s)
+  && /success:\s*\(r\)\s*=>\s*resolve\(r\)/.test(s)
+  && /fail:\s*\(e\)\s*=>\s*reject\(/.test(s)
+  && /\{\{\s*pvBusy\s*\?\s*t\.menuPvBusy\s*:\s*t\.menuChooseFile\s*\}\}/.test(w);
+t('H1 选文件改回调式（不赌 Promise 化）+ 识别中按钮显示「正在识别…」',
+  judgeCbChoose(srcNoComment, WXML_NOCMT));
+const oldChooseSrc = (() => {
+  const a = srcNoComment.indexOf('    let file;\n    try {');
+  if (a < 0) return '';
+  const b = srcNoComment.indexOf('    if (!file) return;', a);
+  if (b < 0) return '';
+  const old = "    let file;\n    try {\n      const res = await wx.chooseMessageFile({ count: 1, type: 'file', extension: ['xlsx', 'csv', 'xls'] });\n      file = res.tempFiles && res.tempFiles[0];\n    } catch (e) {\n      return;\n    }\n";
+  return srcNoComment.slice(0, a) + old + srcNoComment.slice(b);
+})();
+t('H2 反恒真：旧写法（直接 await wx.chooseMessageFile）⇒ H1 判据必须判否',
+  oldChooseSrc.length > 0 && judgeCbChoose(oldChooseSrc, WXML_NOCMT) === false);
+const iAnchor = WXML_NOCMT.indexOf('id="menuFeedbackAnchor"');
+const iMenuPv = WXML_NOCMT.indexOf('class="menu-pv"');
+t('H3 反馈锚点存在、唯一、在预览卡之前；滚动指向它且带重试（防 onShow→load 重挂时锚点不在树里）',
+  iAnchor > 0 && iMenuPv > iAnchor
+  && (WXML_NOCMT.match(/id="menuFeedbackAnchor"/g) || []).length === 1
+  && /selector:\s*'#menuFeedbackAnchor'/.test(srcNoComment)
+  && /_scrollToFeedback\(\)\s*\{[\s\S]{0,600}?left\s*=\s*6[\s\S]{0,400}?fail:\s*\(\)\s*=>\s*\{\s*if\s*\(--left\s*>\s*0\)\s*setTimeout\(go,\s*400\)/.test(srcNoComment));
+const scrollHits = (srcNoComment.match(/this\._scrollToFeedback\(\)/g) || []).length;
+t('H4 预览三出口 + 选文件两处失败 + 确认成功/失败都滚到反馈区（≥8 处）',
+  scrollHits >= 8, 'hits=' + scrollHits);
+
+// ---- I（R981 · 李老师 2026-12-27：「只留从微信选表格文件，告诉他如何拿到文件，如何传到小程序」）----
+const twoStep = (tip, fb) => /①/.test(tip) && /拿|下载|导出/.test(tip)
+  && /四列|日期|菜名|销量|销售额/.test(tip)
+  && /②/.test(fb) && /文件传输助手/.test(fb) && /选/.test(fb);
+t('I1 导入卡片只讲两步：① 怎么拿到表（收银导出/四列/时段）② 怎么传到手机（文件传输助手→回来选文件）',
+  twoStep(String(TERMS.card.menuColsTip || ''), String(TERMS.card.menuFallback || ''))
+  && /menuColsTip/.test(WXML_NOCMT) && /menuFallback/.test(WXML_NOCMT)
+  && /menuChooseFile/.test(WXML_NOCMT));
+t('I2 反恒真：第二步文案抽掉「文件传输助手」⇒ I1 判据必须判否',
+  twoStep(String(TERMS.card.menuColsTip || ''), '② 传到手机：点按钮选文件') === false);
+
+// H5（行为级）：页面桩实跑 —— chooseMessageFile **只走回调、返回 undefined**（模拟不支持 Promise 化的基础库），
+//   断言仍能上传→预览→pv.rows=4 / 确认导入 4 行，且把屏幕滚到反馈锚点。
+//   （旧写法在这一桩下必定静默失败 = 判据自带反恒真。）
+(async () => {
+  let captured = null;
+  const logs = [];
+  const pc = S.parseDishSalesC(SAMPLE_ROWS, { platform: 'pos' });
+  const cloudRes = {
+    platform: 'pos', shape: pc.shape, dup: null,
+    existing: { rows: 0, from: '', to: '' },
+    cardCheck: { total: 2, matched: 0, missing: ['宫保鸡丁', '鱼香肉丝'] },
+    preview: { groups: pc.groups, totals: pc.totals, nonInt: pc.nonInt,
+      zeroAmountQty: pc.zeroAmountQty, unmatched: pc.unmatched },
+  };
+  const Module2 = require('module');
+  const origLoad = Module2._load;
+  Module2._load = function (request) {
+    if (/utils[\\/]api\.js$/.test(request)) {
+      return { ensureShop: async () => true,
+        call: async (name, data) => (data && data.confirm === false ? cloudRes : { written: 4 }),
+        toastError: () => {} };
+    }
+    if (/utils[\\/]ui\.js$/.test(request)) {
+      return Object.assign({}, origLoad.apply(this, arguments),
+        { setTitle: () => {}, nowMonth: () => '2026-12' });
+    }
+    if (/utils[\\/]paywall\.js$/.test(request)) return { openPaywall: () => {} };
+    return origLoad.apply(this, arguments);
+  };
+  const savedPage = global.Page; const savedApp = global.getApp; const savedWx = global.wx;
+  global.Page = (o) => { captured = o; };
+  global.getApp = () => ({ globalData: { shop_id: 'shop_probe', shop_name: '测试店' } });
+  global.wx = {
+    navigateTo: () => {}, showLoading: () => {}, hideLoading: () => {}, showModal: () => {},
+    showToast: () => {},
+    pageScrollTo: (o) => { logs.push(o.selector); if (o.success) o.success(); },
+    chooseMessageFile: (o) => {
+      setTimeout(() => o.success({ tempFiles: [{ path: '/tmp/m.xlsx', size: 20000, name: '菜单销量.xlsx' }] }), 0);
+      return undefined;   // 故意不返回 Promise
+    },
+    cloud: { uploadFile: async () => ({ fileID: 'cloud://env/sales_bills/shop_probe/1_m.xlsx' }) },
+    getStorageSync: () => null, setStorageSync: () => {},
+  };
+  let ok = false; let detail = 'captured=null';
+  try {
+    try {
+      delete require.cache[require.resolve(PAGE)];
+      require(PAGE);
+    } catch (e) { /* 下面按 captured 判红 */ }
+    if (captured) {
+      const inst = Object.assign({}, captured);
+      inst.data = JSON.parse(JSON.stringify(captured.data));
+      inst._alive = true;
+      inst.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb(); };
+      try {
+        await inst.onMenuChooseFile();
+        ok = !!(inst.data.pv && inst.data.pv.rows === 4 && inst.data.pv.goText === '确认导入 4 行')
+          && inst.data.pvBusy === false && inst.data.importBusy === false
+          && logs.indexOf('#menuFeedbackAnchor') >= 0;
+        detail = 'pv.rows=' + (inst.data.pv && inst.data.pv.rows) + ' scroll=' + JSON.stringify(logs)
+          + ' err=' + JSON.stringify(inst.data.pvErrText || inst.data.importErrText || '');
+      } catch (e) { detail = 'THROW ' + (e && e.message); }
+    }
+  } finally {
+    Module2._load = origLoad;
+    global.Page = savedPage; global.getApp = savedApp; global.wx = savedWx;
+  }
+  t('H5 页面桩实跑（chooseMessageFile 只回调无 Promise）：选文件仍出预览 pv.rows=4 且滚到反馈锚点', ok, detail);
+
+  console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.log('🔴 H5 桩异常：' + (e && e.stack || e)); process.exit(1); });

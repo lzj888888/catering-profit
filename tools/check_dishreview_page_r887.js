@@ -50,6 +50,9 @@
     setNavigationBarTitle() {}, reportAnalytics() {}, setClipboardData() {},
     createSelectorQuery: () => ({ select: () => ({ boundingClientRect() {}, exec() {} }) }),
     nextTick: (f) => f && f(), onNetworkStatusChange() {}, getNetworkType() {},
+    // R981：H 组改跑唯一通道（选文件）—— 只走回调、不返回 Promise，与真机保守库一致
+    chooseMessageFile: (o) => { o.success({ tempFiles: [{ path: '/tmp/m.xlsx', size: 20000, name: '菜单销量.xlsx' }] }); },
+    cloud: { uploadFile: async () => ({ fileID: 'cloud://env/sales_bills/shop_r887/1_m.xlsx' }) },
   };
   // 依赖桩：handler 群只碰 setData / wx.navigateTo，不调云；仍挡住 api/paywall 防意外云调用
   let MOCK_IMPORT_RES = { written: 2 };   // AUDIT-G1：可控返回值，测 diagnosis 分支
@@ -123,10 +126,10 @@
     || /\{\{t\.reviewAfterFact\}\}[^<]*<\/view>/.test(wxml) && /hidden="\{\{!noteOpen\}\}"/.test(wxml),
     'reviewAfterFact');
   check('F2 折叠条绑定 toggleNote', /bindtap="toggleNote"/.test(wxml));
-  check('F3 就地导入绑定 onMenuImport + 选文件兜底 onMenuChooseFile（R913i，不再跳外卖页）',
-    /bindtap="onMenuImport"/.test(wxml) && /bindtap="onMenuChooseFile"/.test(wxml));
+  check('F3 R981 单通道：就地导入只绑 onMenuChooseFile（粘贴文字通道已下线，不再跳外卖页）',
+    /bindtap="onMenuChooseFile"/.test(wxml) && !/bindtap="onMenuImport"/.test(wxml));
   check('F3b 空态块不重复塞导入按钮（前部 !bills.length 块已有入口，防同名按钮第三次出现）',
-    !/wx:if="\{\{empty\}\}"[\s\S]{0,300}bindtap="onMenuImport"/.test(wxml));
+    !/wx:if="\{\{empty\}\}"[\s\S]{0,300}bindtap="onMenuChooseFile"/.test(wxml));
   check('F3c reviewEmpty 文案不再死指路「点导入销量表」（按钮在前部块）',
     p.data.t.reviewEmpty.indexOf('点「导入销量表」') < 0, p.data.t.reviewEmpty);
   check('F4 占比估算的孤儿口径旁注 quadScopeNote 已从 WXML 删除',
@@ -163,23 +166,24 @@
   mp1.toggleNote();
   check('G1 抹掉翻转逻辑后展开断言转红（非假绿）', mp1.data.noteOpen !== true, String(mp1.data.noteOpen));
   // G2: goImport 跳错路径（跳回本页/跳 M1）⇒ C2 必转红
-  const B1 = "async onMenuImport() {";
+  const B1 = "async onMenuChooseFile() {";
   const B2 = "wx.navigateTo({ url: '/subpkg/biz/month/index' });";
-  check('G0c 就地导入 onMenuImport 锚点唯一', src.indexOf(B1) >= 0 && src.indexOf(B1, src.indexOf(B1) + 1) < 0);
-  const mut2src = src.replace(B1, "async onMenuImport_BAD() {");
+  check('G0c 就地导入入口 onMenuChooseFile 锚点唯一', src.indexOf(B1) >= 0 && src.indexOf(B1, src.indexOf(B1) + 1) < 0);
+  const mut2src = src.replace(B1, "async onMenuChooseFile_BAD() {");
   check('G2 变异（就地导入方法改名）⇒ G0c 锚点断言转红（非假绿）',
     !(mut2src.indexOf(B1) >= 0 && mut2src.indexOf(B1, mut2src.indexOf(B1) + 1) < 0), '变异体锚点已抹除');
 
   // ===== H · AUDIT-G1：diagnosis（表认不出）不得误报成功（云端走 ok 通道，不抛错）=====
   console.log('\n===== H · diagnosis 不误报成功 =====');
   const hp = mkPage();
-  const hText = '日期\t商品名称\t销量\t销售额\n2026-12-01\t红烧肉\t30\t300';
-  hp.setData({ importPasteText: hText });
+  hp._alive = true;
   MOCK_IMPORT_RES = { diagnosis: { reason: 'missing_cols' } };
   (async () => {
-    await hp.onMenuImport();
+    await hp.onMenuChooseFile();
     check('H1 diagnosis 时不报成功', !/已导入/.test(hp.data.importDoneText || ''), String(hp.data.importDoneText || ''));
-    check('H2 diagnosis 时显示错误并保留输入', !!hp.data.importErrText && hp.data.importPasteText === hText);
+    check('H2 diagnosis 时显示错误（预览/导入失败文案）且不出现预览卡',
+      !!hp.data.importErrText && !!hp.data.pvErrText && !hp.data.pv,
+      'importErr=' + String(hp.data.importErrText || '').slice(0, 12) + ' pv=' + JSON.stringify(hp.data.pv));
     MOCK_IMPORT_RES = { written: 2 };   // 还原
     check('H3 还原桩后成功路径仍可用', typeof MOCK_IMPORT_RES.written === 'number');
     console.log('\n===== R887d/R888c 四象限页面桩守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
