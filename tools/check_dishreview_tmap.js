@@ -321,6 +321,14 @@ t('I3 选文件回来 onShow 重载不再整页卸载（loading 只首屏）+ �
   && /let left = 20;/.test(srcNoComment)
   && /TERMS\.card\.menuPvReady/.test(srcNoComment)
   && typeof TERMS.card.menuPvReady === 'string' && TERMS.card.menuPvReady.length > 0);
+t('I4 R982 上传失败不再冒充「没认出这张表」+ cloudPath 不拼原文件名 + 诊断列出表里读到的列',
+  /TERMS\.card\.menuUploadFail/.test(srcNoComment)
+  && /TERMS\.card\.menuDiagCols/.test(srcNoComment)
+  && srcNoComment.indexOf("'sales_bills/' + sid + '/' + Date.now() + '_' + Math.random()") >= 0
+  && !/safeName/.test(srcNoComment)
+  && typeof TERMS.card.menuUploadFail === 'string' && TERMS.card.menuUploadFail.length > 0
+  && typeof TERMS.card.menuDiagCols === 'string' && /\{cols\}/.test(TERMS.card.menuDiagCols)
+  && String(TERMS.card.menuImportFail || '').indexOf('有日期 / 菜名') < 0);
 
 // H5（行为级）：页面桩实跑 —— chooseMessageFile **只走回调、返回 undefined**（模拟不支持 Promise 化的基础库），
 //   断言仍能上传→预览→pv.rows=4 / 确认导入 4 行，且把屏幕滚到反馈锚点。

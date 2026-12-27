@@ -1513,8 +1513,14 @@ Page({
       const p = (res && res.preview) || null;
       // 表认不出（diagnosis）/ 没有 preview ⇒ 退回原报错语义，别假装预览成功
       if (!res || res.diagnosis || !p) {
+        // R982：把云端诊断出的「表里实际有哪些列」如实说出来（别再只有一句笼统的"没认出这张表"）
+        const dg = (res && res.diagnosis) || {};
+        const dcols = Array.isArray(dg.foundCols) ? dg.foundCols : [];
+        const diagLine = dcols.length
+          ? String(TERMS.card.menuDiagCols || '').replace('{cols}', dcols.slice(0, 8).join('、')) + ' ' + TERMS.card.menuImportFail
+          : TERMS.card.menuImportFail;
         this.setData({ pvBusy: false, pv: null, pvErrText: TERMS.card.menuPvFailed,
-          importErrText: TERMS.card.menuImportFail }, () => { this._scrollToFeedback(); });
+          importErrText: diagLine }, () => { this._scrollToFeedback(); });
         return;
       }
       // 🔴 R980（P0-1 审计修复）：C/G 形态预览只有 groups/totals{qty,amountFen}，
@@ -1710,8 +1716,11 @@ Page({
     try {
       const sid = String((getApp().globalData && getApp().globalData.shop_id) || 'NOSHOP');
       // 🔴 R913x：文件名清洗 —— 聊天里发来的文件名常含空格/括号/逗号，直接拼进 cloudPath 会让上传失败或卡住
-      const safeName = String(file.name || 'bill.xlsx').replace(/[^\w\u4e00-\u9fa5.\-]/g, '_').slice(-80);
-      const cloudPath = 'sales_bills/' + sid + '/' + Date.now() + '_' + safeName;
+      // 🔴 R982：干脆**不再把原文件名拼进 cloudPath**（聊天转发来的名字常带长中文 + 时间戳 + 随机串，
+      //   是上传失败 / 排障误导的隐患）。云端只看文件内容、不看名字，所以用纯 ASCII 短名即可。
+      const extM = String(file.name || '').match(/\.([A-Za-z0-9]+)$/);
+      const ext = (extM && /^(xlsx|xls|csv)$/i.test(extM[1])) ? extM[1].toLowerCase() : 'xlsx';
+      const cloudPath = 'sales_bills/' + sid + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.' + ext;
       // 🔴 R913x：上传加 30s 超时 —— 原来无超时，网络不好时永久转圈（用户只能退出，退出就撞上面的系统异常）
       const up = await Promise.race([
         wx.cloud.uploadFile({ cloudPath, filePath: file.path }),
@@ -1734,7 +1743,17 @@ Page({
       return;
     } catch (err) {
       wx.hideLoading();
-      this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail },
+      // R982：上传/预览异常不许再冒充「没认出这张表」（老文案把网络失败说成表格式不对，老板会去改表）；
+      //   原始 errMsg 在非正式版弹出来，便于真机排查。
+      const msg = (err && err.msg) || TERMS.card.menuUploadFail;
+      try {
+        console.error('[dishreview] onMenuChooseFile fail:', (err && (err.errMsg || err.message)) || err);
+        const envVersion = (wx.getAccountInfoSync && wx.getAccountInfoSync().miniProgram.envVersion) || 'release';
+        if (envVersion !== 'release' && err && err.errMsg && !err.msg) {
+          wx.showModal({ title: '导入失败（调试信息）', content: String(err.errMsg).slice(0, 300), showCancel: false });
+        }
+      } catch (ignore) { /* 调试弹窗失败不影响主流程 */ }
+      this.setData({ importBusy: false, importErrText: msg },
         () => { this._scrollToFeedback(); });
     }
   },
