@@ -238,9 +238,11 @@ for (const rel of Object.keys(CJK_BASELINE)) {
     'matrix.js 仍有折叠门控残留（R548：advOpen / onToggleAdv / buildAdvNote 应随折叠一并删除）');
   chk(!/advOpen/.test(mwxmlS) && !/adv-toggle/.test(mwxmlS),
     'matrix.wxml 仍有折叠块残留（R548：四维全部平铺）');
-  // 全量参与：不能再出现 slice(0,1) 那套"只取第 1 档"
-  chk(/const laborUse = labor \|\| \[\];/.test(mjsS) && /const marginUse = margin \|\| \[\];/.test(mjsS),
-    'matrix.js 生成循环又退回"只取第 1 档"（R548：四维必须全量参与扫描）');
+  // 全量参与：不能再出现 slice(0,1) 那套"只取第 1 档"；R990：仅「填了人工总额」时人数维收敛为 1 档
+  chk(/const laborUse = ltFixed \?[\s\S]{0,80}?: \(labor \|\| \[\]\);/.test(mjsS)
+      && /const marginUse = margin \|\| \[\];/.test(mjsS)
+      && /const ltFixed = Number\(this\.data\.global\.laborTotalYuan\) > 0;/.test(mjsS),
+    'matrix.js 生成循环又退回"只取第 1 档"（R548/R990：除按总额固定时的收敛外，四维必须全量参与扫描）');
   chk(/for \(const m of marginUse\)/.test(mjsS),
     'matrix.js 生成循环未走 marginUse');
   // --- R356：矩阵计算必须**分批**，且超上限要明说 ---
@@ -525,16 +527,20 @@ for (const rel of Object.keys(CJK_BASELINE)) {
   chk(ltDirect || ltHelper,
     'matrix.js buildClean 未把人工总额传给装配（R331：老板填了也不生效，仍按人数×均值估）');
 
-  // --- R552：填了人工总额时，「多请一个人」必须真能算出来 ---
-  // 实测过的静默假结论：总额 18000 时 3人/4人/6人算出的人工都是 18000、保本线一模一样，
-  //   而矩阵的核心卖点就是"多请一个人会怎样" ⇒ 老板会得出"多请人不要紧"的错误结论。
+  // --- R990（李老师 22:4x 拍板，推翻 R552 的「总额÷首档人数再乘人数」）---
+  //   填了「人工每月总额」⇒ 就按总额固定走；不再拿 20000÷2 当人均再乘 3 人变成 30000。
   chk(/laborTotalFor\(laborN\)\s*\{/.test(mtxJs),
-    'matrix.js 缺 laborTotalFor()（R552：有总额时人数档位会变成假维度）');
-  chk(/lt\s*\+\s*\(n\s*-\s*base\)\s*\*\s*\(lt\s*\/\s*base\)/.test(mtxJs),
-    'laborTotalFor 未按「当前人均」递增（应为 总额 + (人数 − 当前人数) × 总额 ÷ 当前人数）');
+    'matrix.js 缺 laborTotalFor()');
+  chk(/laborTotalFor\(laborN\)\s*\{[\s\S]{0,260}?if \(!\(lt > 0\)\) return undefined;[\s\S]{0,80}?return lt;/.test(stripSrc(mtxJs, '.js')),
+    'laborTotalFor 未按「填了总额就固定用总额」实现（R990）');
+  chk(!/lt\s*\+\s*\(n\s*-\s*base\)\s*\*\s*\(lt\s*\/\s*base\)/.test(mtxJs),
+    'laborTotalFor 又出现「总额 ÷ 首档人数 × 人数」的摊平均写法（R990 已否决）');
+  chk(/const ltFixed = Number\(this\.data\.global\.laborTotalYuan\) > 0;/.test(mtxJs)
+    && /const laborUse = ltFixed \?/.test(mtxJs),
+    'onGenerate 未在「填了人工总额」时把人数档位收敛为 1 档（会产生一堆完全相同的行）');
   // 提示曾经在 js 里算了却**从未渲染** ⇒ 老板永远看不到"人数怎么算"
   chk(/laborHint/.test(mtxWxml),
-    'matrix.wxml 未渲染 laborHint（R552：人数算法说明没人看得到）');
+    'matrix.wxml 未渲染 laborHint（人数算法说明没人看得到）');
   chk(/grossMarginPct[\s\S]{0,120}?dims\.margin\[0\]/.test(mtxJs),
     'matrix.js 切业态时未用业态预设更新毛利率第一档（R331：与 index 页最多差 49%）');
   chk(/!this\.data\.fieldTouched\.margin/.test(mtxJs),
@@ -1178,15 +1184,15 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     .filter((x) => /<text class="td(?:\s[^"]*)?"/.test(x))
     .map((p) => ({ ifCond: (p.match(/wx:if="([^"]+)"/) || [])[1] || '', text: p }));
   const hc = splitCells(th), bc = splitCells(tb);
-  // 顺序 = 屏幕表头真实顺序；每对 [表头键, 单元格字段]
+  // 顺序 = 屏幕表头真实顺序（R990 因果序）；每对 [表头键, 单元格字段]
   const EXPECT = [
     ['colRent', 'item.rent'], ['colMargin', 'item.marginPct'], ['colLabor', 'item.labor'],
     ['colLaborFee', 'item.laborYuan'], ['colEnergy', 'item.energyYuan'],
-    ['colBreakMonthly', 'item.breakMonthly'], ['colTargetMonthly', 'item.targetMonthly'],
-    ['colGuests', 'item.guestsCell'], ['colCushion', 'item.cushionPct'],
-    ['colNetMargin', 'item.netMarginPct'], ['colTarget', 'item.targetYuan'],
-    ['payback', 'item.payback'], ['colBreakCash', 'item.beCashMonthly'],
-    ['colBreakDaily', 'item.breakDaily'], ['colTargetDaily', 'item.targetDaily'],
+    ['colBreakMonthly', 'item.breakMonthly'], ['colTarget', 'item.targetYuan'],
+    ['colTargetMonthly', 'item.targetMonthly'], ['colGuests', 'item.guestsCell'],
+    ['colCushion', 'item.cushionPct'], ['colNetMargin', 'item.netMarginPct'],
+    ['colBreakCash', 'item.beCashMonthly'], ['colBreakDaily', 'item.breakDaily'],
+    ['colTargetDaily', 'item.targetDaily'], ['payback', 'item.payback'],
     ['rentPct', 'item.rentPct'], ['colLever', 'item.leverYuan'],
   ];
   const pairOk = (hs, bs) => hs.length === EXPECT.length && bs.length === EXPECT.length
@@ -1203,13 +1209,13 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const expH = hm ? hm[1].split(',').map((x) => x.trim()).filter(Boolean) : [];
   const expB = bm ? bm[1].split(',').map((x) => x.trim()).filter(Boolean) : [];
   const EXP_EXPECT = [
-    ['t.dimRent', 'markInvalid(r)'], ['t.dimLabor', 'r.labor'], ['t.colLaborFee', 'r.laborYuan'],
-    ['t.dimMargin', 'r.marginPct'], ['t.colEnergy', 'r.energyYuan'],
-    ['t.colBreakMonthly', 'r.breakMonthly'], ['t.colTargetMonthly', 'r.targetMonthly'],
-    ['t.colGuests', 'r.guestsCell'], ['t.colCushionExport', 'r.cushionPct'],
-    ['t.colNetMargin', 'r.netMarginPct'], ['t.colTarget', 'r.targetYuan'],
-    ['t.payback', 'r.payback'], ['t.colBreakCash', 'r.beCashMonthly'],
-    ['t.colBreakDaily', 'r.breakDaily'], ['t.colTargetDaily', 'r.targetDaily'],
+    ['t.dimRent', 'markInvalid(r)'], ['t.dimMargin', 'r.marginPct'], ['t.dimLabor', 'r.labor'],
+    ['t.colLaborFee', 'r.laborYuan'], ['t.colEnergy', 'r.energyYuan'],
+    ['t.colBreakMonthly', 'r.breakMonthly'], ['t.dimTarget', 'r.targetYuan'],
+    ['t.colTargetMonthly', 'r.targetMonthly'], ['t.colGuests', 'r.guestsCell'],
+    ['t.colCushionExport', 'r.cushionPct'], ['t.colNetMargin', 'r.netMarginPct'],
+    ['t.colBreakCash', 'r.beCashMonthly'], ['t.colBreakDaily', 'r.breakDaily'],
+    ['t.colTargetDaily', 'r.targetDaily'], ['t.payback', 'r.payback'],
     ['t.rentPct', 'r.rentPct'], ['t.colLeverExport', 'r.leverYuan'],
   ];
   chk(expH.length === 17 && expB.length === 17
@@ -1220,6 +1226,60 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const mutBc = bc.slice();
   const tmp = mutBc[9]; mutBc[9] = mutBc[10]; mutBc[10] = tmp;
   chk(!pairOk(hc, mutBc), 'R989-C 反恒真：交换展开区第 10/11 列必须判红');
+
+  // ===== R990：因果列序（成本前提 → 保本 → 目标利润 → 目标月营收 → 进店人数）=====
+  const hKeys = (th.match(/\{\{t\.\w+\}\}/g) || []).map((x) => x.slice(4, -2));
+  const causalOk = (keys) => keys.indexOf('colBreakMonthly') > 0
+    && keys.indexOf('colBreakMonthly') < keys.indexOf('colTarget')
+    && keys.indexOf('colTarget') < keys.indexOf('colTargetMonthly')
+    && keys.indexOf('colTargetMonthly') < keys.indexOf('colGuests');
+  chk(causalOk(hKeys),
+    'R990-A 因果列序：成本 → 保本 → 目标利润 → 目标月营收 → 每天进店人数',
+    hKeys.join(' > '));
+  const mutOrder = hKeys.slice();
+  const ia = mutOrder.indexOf('colTarget'), ib = mutOrder.indexOf('colTargetMonthly');
+  mutOrder[ia] = 'colTargetMonthly'; mutOrder[ib] = 'colTarget';
+  chk(!causalOk(mutOrder),
+    'R990-A反 反恒真：把目标月营收挪到目标利润前面必须能检出顺序颠倒');
+}
+
+// ===== R990：人员工资口径（人均显性带出 / 总额固定不摊）=====
+{
+  const mtxS = stripSrc(mtxJs, '.js');
+  const Tm = read('miniprogram/i18n/terms.js') || '';
+  const Wm = stripSrc(mtxWxml, '.wxml');
+  // ① 人均参考带出：helper 用 业态 params.laborUnitYuan × 城市系数 labor，且四条入口都走它
+  chk(/laborUnitRefYuan\(preset, cityIdxIn\)\s*\{[\s\S]{0,600}?params\.laborUnitYuan[\s\S]{0,500}?CITY_COEF/.test(mtxS),
+    'R990-B 缺 laborUnitRefYuan（业态参考人均 × 城市系数）');
+  const prefills = (mtxS.match(/laborUnitRefYuan\(/g) || []).length;
+  chk(prefills >= 4 && /!this\.data\.fieldTouched\.unit && !\(Number\(g\.laborUnitYuan\) > 0\)/.test(mtxS)
+      && /patch\['global\.laborUnitYuan'\] = String\(u\)/.test(mtxS)
+      && /set\['fieldTouched\.unit'\] = Number\(seed\.lu\) > 0/.test(mtxS),
+    'R990-C 人均参考未在 初始/切业态/切城市/重置 时显性写进输入框，或种子 lu 未标已作答',
+    'references=' + prefills);
+  chk(/\{\{t\.laborUnitAutoHint\}\}/.test(Wm) && /laborUnitAutoHint: M\.laborUnitAutoHint/.test(mtxS),
+    'R990-D 输入框下未渲染「已按业态参考带出」说明（老板仍不知道为什么是 5000）');
+  // ② 总额固定：实跑抽取的 laborTotalFor —— 总额 20000、人数档 [2,3] ⇒ 2 人/3 人都必须 20000（不能 30000）
+  let ltOut = null;
+  try {
+    const fnSrc = (/laborTotalFor\(laborN\)\s*\{[\s\S]*?\n  \}/.exec(mtxS) || [''])[0];
+    const mock = { data: { global: { laborTotalYuan: '20000' }, dims: { labor: [2, 3] } } };
+    const fn = new Function('return function laborTotalFor(laborN){' + fnSrc.replace(/^laborTotalFor\(laborN\)\s*\{/, '').replace(/\n  \}$/, '') + '}')();
+    ltOut = [fn.call(mock, 2), fn.call(mock, 3), fn.call({ data: { global: { laborTotalYuan: '' }, dims: { labor: [2] } } }, 2)];
+  } catch (e) { ltOut = null; }
+  chk(!!ltOut && ltOut[0] === 20000 && ltOut[1] === 20000 && ltOut[2] === undefined,
+    'R990-E 实跑 laborTotalFor：总额 20000 时 2 人/3 人都应得 20000（不按首档人数摊成 30000）',
+    JSON.stringify(ltOut));
+  // 反恒真：把旧摊平公式塞回去，必须能识别（判据不恒真）
+  const OLD_SCALE = 'lt + (n - base) * (lt / base)';
+  chk(new RegExp(OLD_SCALE.replace(/[()*+]/g, '\\$&')).test('return ' + OLD_SCALE + ';')
+      && !/lt\s*\+\s*\(n\s*-\s*base\)\s*\*\s*\(lt\s*\/\s*base\)/.test(mtxS),
+    'R990-F 反恒真：旧「总额 ÷ 首档人数 × 人数」写法一旦回流必须判红');
+  // ③ 文案：总额说明必须讲清「按总额固定算、人数不再乘工资」；提示改走 laborTotalHint（不再伪造“每加一人+钱”）
+  chk(/填了这里就按总额固定算（人数不再乘工资）/.test(Tm)
+      && /laborTotalHint: '[^']*人数不再乘工资/.test(Tm)
+      && !/laborStepHint/.test((/laborHintOf\(\)\s*\{[\s\S]*?\n  \},/.exec(mtxS) || [''])[0]),
+    'R990-G 人工总额口径文案未统一为「按总额固定、人数不乘工资」');
 }
 
 if (problems.length) {

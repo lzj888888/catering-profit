@@ -251,6 +251,7 @@ Page({
       //   ⇒ 「员工月均工资」输入框**没有标签**、下面的说明也空白。改取 m2 区块（不复制键，保持单源）。
       laborUnitLabel: TERMS.m2.laborUnitLabel,
       laborUnitNote: TERMS.m2.laborUnitNote,
+      laborUnitAutoHint: M.laborUnitAutoHint,
       laborTotalLabel2: M.laborTotalLabel2,
       laborTotalNote2: M.laborTotalNote2,
       // 🔴 D4（2026-10-27 拍板）：矩阵补「管理费」输入，与单页（forward）同形状；
@@ -464,6 +465,17 @@ Page({
     this.setData({ checklist: list });
   },
 
+  // 🔴 R990：业态参考人均工资（含城市系数）—— 必须显性带进输入框，不能再"框里空着、后台按 5000 算"
+  laborUnitRefYuan(preset, cityIdxIn) {
+    const p = preset || findPreset(this.data.presets[this.data.presetIdx].key);
+    const raw = p && p.params && p.params.laborUnitYuan ? Number(p.params.laborUnitYuan.v) : 0;
+    if (!(raw > 0)) return 0;
+    const tiers = ['tier1', 'tier23', 'county'];
+    const ci = (cityIdxIn === undefined || cityIdxIn === null) ? this.data.cityIdx : cityIdxIn;
+    const coef = CITY_COEF[tiers[ci] || 'tier23'] || CITY_COEF.tier23;
+    return Math.round(raw * ((coef && coef.labor) || 1));
+  },
+
   // 切换业态预设时，把「开店一次性投入」默认值带出来（有 buildRef 才带，否则留空让用户填）
   syncBuildDefault() {
     const p = findPreset(this.data.presets[this.data.presetIdx].key);
@@ -493,7 +505,13 @@ Page({
       const bk = (p && p.bizKey) || 'other';
       g.area = AREA_DEFAULT[bk] || AREA_DEFAULT.other;
     }
-    this.setData({ global: g }, () => this.setData({ buildSumText: this.buildSumOf() }));
+    // 🔴 R990：未手改过人均工资 ⇒ 把业态参考（含城市系数）显性填进框里，
+    //   老板看见的数就是算式里用的数；不再出现"框空白、后台静默按 5000 估"。
+    if (!this.data.fieldTouched.unit && !(Number(g.laborUnitYuan) > 0)) {
+      const u = this.laborUnitRefYuan(p);
+      if (u > 0) g.laborUnitYuan = String(u);
+    }
+    this.setData({ global: g }, () => this.setData({ buildSumText: this.buildSumOf(), laborHint: this.laborHintOf() }));
   },
 
   onPresetChange(e) {
@@ -518,7 +536,8 @@ Page({
       dims2.labor = ld.slice();
       patch.dims = dims2;
     }
-    const u = p && p.params && p.params.laborUnitYuan ? Number(p.params.laborUnitYuan.v) : 0;
+    // 🔴 R990：切业态按「业态参考 × 城市系数」更新人均工资（未手改过时），带出来的就是算的
+    const u = this.laborUnitRefYuan(p, this.data.cityIdx);
     if (u > 0 && !this.data.fieldTouched.unit) patch.global = Object.assign({}, this.data.global, { laborUnitYuan: String(u) });
     this.setData(patch, () => { this.syncBuildDefault(); this.setData({ laborHint: this.laborHintOf() }); this.refreshEnergyRef(); });
   },
@@ -532,7 +551,12 @@ Page({
       dims.rent = (RENT_DIMS[tier.key] || RENT_DIMS.tier23).slice();
       patch.dims = dims;
     }
-    this.setData(patch);
+    // 🔴 R990：城市换了 ⇒ 参考人均随城市系数变（未手改过才更新，框里所见即算式所用）
+    if (!this.data.fieldTouched.unit) {
+      const u = this.laborUnitRefYuan(null, idx);
+      if (u > 0) patch['global.laborUnitYuan'] = String(u);
+    }
+    this.setData(patch, () => this.setData({ laborHint: this.laborHintOf() }));
   },
 
   // ===== 维度档位编辑 =====
@@ -626,11 +650,13 @@ Page({
       set['fieldTouched.margin'] = false;
       set['fieldTouched.labor'] = false;
       set['fieldTouched.rent'] = false;
+      // 🔴 R990：种子里带了真实人均工资（短键 lu）⇒ 视为老板已作答（之后切业态/城市不再覆盖）；没带就保留参考带出值
+      set['fieldTouched.unit'] = Number(seed.lu) > 0;
       // 面积也标成"已作答" ⇒ 之后再切业态，不会被 AREA_DEFAULT 冲掉老板刚读进来的面积
       if (seed.area !== undefined) set['fieldTouched.area'] = true;
       this.setData(set, () => {
         // 汇总行依赖 global 的最终值 ⇒ 必须**写完种子之后**再算一次（syncBuildDefault 里那次算早了）
-        this.setData({ buildSumText: this.buildSumOf() });
+        this.setData({ buildSumText: this.buildSumOf(), laborHint: this.laborHintOf() });
         this.refreshEnergyRef();   // 🔴 R944：种子无账单 ⇒ 预填行业参考底子
         if (!silent) wx.showToast({ title: M.seedRead, icon: 'none' });
       });
@@ -701,11 +727,13 @@ Page({
           'global.laborTotalYuan': '', 'global.laborUnitYuan': '', 'global.manageYuan': '',
           'global.area': '',
           'fieldTouched.margin': false, 'fieldTouched.labor': false,
-          'fieldTouched.rent': false, 'fieldTouched.area': false,
+          'fieldTouched.rent': false, 'fieldTouched.area': false, 'fieldTouched.unit': false,
           // 清空后旧结果必须撤掉，否则屏上留着上一套参数的保本额
           result: null, fixedBreak: null, realGap: null, buildSumText: '', countText: '',
         }, () => {
-          this.setData({ laborHint: this.laborHintOf() });
+          // R990：重置后按当前业态/城市把参考人均重新显性带出
+          const ru = this.laborUnitRefYuan();
+          this.setData(ru > 0 ? { 'global.laborUnitYuan': String(ru), laborHint: this.laborHintOf() } : { laborHint: this.laborHintOf() });
           wx.showToast({ title: M.resetDone, icon: 'none' });
         });
       },
@@ -925,25 +953,21 @@ Page({
     this.setData({ realGap: { text, cls: dBe < 0 ? 'bad' : (dTg < 0 ? 'warn' : 'ok') } });
   },
 
+  // 🔴 R990（李老师 22:4x 拍板）：填了「人工每月总额」就按总额固定走 —— 不再拿总额 ÷ 首档人数
+  //   去平均再乘 3 人（旧 R552 会把 20000 变 30000，老板看不懂也不认可）。
+  //   要看"多请一个人"，用「人均工资」模式（总额留空）。
   laborTotalFor(laborN) {
     const lt = Number(this.data.global.laborTotalYuan);
     if (!(lt > 0)) return undefined;
-    const base = Number((this.data.dims.labor || [])[0]);
-    const n = Number(laborN);
-    if (!(base > 0) || !(n > 0)) return lt;
-    return Math.round(lt + (n - base) * (lt / base));
+    if (!(Number(laborN) > 0)) return lt;
+    return lt;
   },
 
   laborHintOf() {
     const T = this.data.t;
     const lt = Number(this.data.global.laborTotalYuan);
     if (!(lt > 0)) return '';
-    const base = Number((this.data.dims.labor || [])[0]);
-    const unit = base > 0 ? Math.round(lt / base) : 0;
-    if (!(unit > 0)) return T.laborTotalHint;
-    // ⚠️ 这条原来是「已按你填的总额算，人数只影响人效」—— 现在人数真的会算加人了，
-    //   旧文案会让人以为改人数没用。改成直说每加一人加多少钱。
-    return fmt(T.laborStepHint, { a: MoneyFmt.formatYuan(lt), b: MoneyFmt.formatYuan(unit) });
+    return fmt(T.laborTotalHint, { a: MoneyFmt.formatYuan(lt) });
   },
 
   // 🔴 R944-2b：推广/广告费（每月，元）—— 进固定项 key=promo（与单页同一口径）
@@ -1478,7 +1502,11 @@ Page({
     const { rent, labor, margin, target } = this.data.dims;
     // 🔴 R548：四维一律全量参与（原收起态只取第 1 档）。行数由上限 1000 守，不用靠折叠压。
     // 🔴 R926an：杂支%不再作为矩阵档位（只按单页传入的全局 otherPct 算，不静默多扫一档）。
-    const laborUse = labor || [];
+    // 🔴 R990：填了人工总额 ⇒ 工资按总额固定、与人数无关 ⇒ 人数多档只会生成一堆完全相同的行，
+    //   收敛为 1 档（取第一个有效人数），页面 laborHint 明说原因。
+    const ltFixed = Number(this.data.global.laborTotalYuan) > 0;
+    const firstLabor = (labor || []).filter((x) => x !== '' && x !== null && x !== undefined)[0];
+    const laborUse = ltFixed ? (firstLabor !== undefined ? [firstLabor] : []) : (labor || []);
     const marginUse = margin || [];
     const otherGlobal = (this.data.otherPct === null || this.data.otherPct === undefined || this.data.otherPct === '')
       ? null : Number(this.data.otherPct);
@@ -1915,12 +1943,12 @@ Page({
     // 🔴 R349 修漏洞：页面 14 列、导出只有 12 列 —— 少了「人工/月」(R332) 和「现金保本/月」(R336)。
     //   老板在页面看到两列，导出 Excel 却没有 ⇒ 导出件比他看到的少信息，且**不报错**。
     //   顺序与 matrix.wxml 表头逐列一致，改一处必须改另一处（列数由守卫钉住）。
-    // 🔴 R989：导出列顺序与屏幕明细表表头**逐列一致**，进店人数放在「目标月营收」之后、
-    //   一格一个数（guestsCell），不再「保本 / 目标」拼接，也不再排在第 3 列。
+    // 🔴 R989/R990：导出列顺序与屏幕明细表表头**逐列一致**（因果顺序：成本前提 → 保本 → 目标利润 → 目标月营收 → 进店人数），
+    //   一格一个数（guestsCell）。
     const header = [
-      t.dimRent, t.dimLabor, t.colLaborFee, t.dimMargin, t.colEnergy, t.colBreakMonthly, t.colTargetMonthly,
-      t.colGuests, t.colCushionExport,
-      t.colNetMargin, t.colTarget, t.payback, t.colBreakCash, t.colBreakDaily, t.colTargetDaily,
+      t.dimRent, t.dimMargin, t.dimLabor, t.colLaborFee, t.colEnergy, t.colBreakMonthly,
+      t.dimTarget, t.colTargetMonthly, t.colGuests, t.colCushionExport,
+      t.colNetMargin, t.colBreakCash, t.colBreakDaily, t.colTargetDaily, t.payback,
       t.rentPct, t.colLeverExport,
     ];
     // 🔴 R352：页面对算不出来的档位会在租金后标 `⚠`（见 matrix.wxml 的 item.invalid），
@@ -1928,19 +1956,19 @@ Page({
     //   老板会读成"这一档不划算"，实际是"这一档没算出来"。同一份数据，两个含义。
     const markInvalid = (r) => (r.invalid ? String(r.rent) + ' ⚠' : r.rent);
     const body = rows.map((r) => [
-      markInvalid(r), r.labor,
+      markInvalid(r), r.marginPct, r.labor,
       r.laborYuan != null ? r.laborYuan : '—',
-      r.marginPct, r.energyYuan,
+      r.energyYuan,
       r.breakMonthly != null ? r.breakMonthly : '—',
+      r.targetYuan,
       r.targetMonthly != null ? r.targetMonthly : '—',
       r.guestsCell || t.guestsEmptyCell,
       r.cushionPct != null ? r.cushionPct : '—',
       r.netMarginPct != null ? r.netMarginPct : '—',
-      r.targetYuan,
-      r.payback != null ? r.payback : '—',
       r.beCashMonthly != null ? r.beCashMonthly : '—',
       r.breakDaily != null ? r.breakDaily : '—',
       r.targetDaily != null ? r.targetDaily : '—',
+      r.payback != null ? r.payback : '—',
       r.rentPct != null ? r.rentPct : '—',
       r.leverYuan != null ? r.leverYuan : '—',
     ]);
