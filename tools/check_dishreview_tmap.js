@@ -245,7 +245,7 @@ t('G2 实测 A/B 预览（totals.rows + 云端 granularity）兼容不变',
 t('G3 反恒真：旧逻辑只读 p.totals.rows 在 C/G 预览必为 0（证明 G1 非恒真）',
   !Number(pvC.totals && pvC.totals.rows) && sumC.rowsN === 4);
 t('G4 页面 _runPreview 用单源 summarizePreview，不再内联读 p.totals.rows',
-  /summarizePreview\s*\(\s*p\s*,\s*localChecked\s*\)/.test(srcNoComment)
+  srcNoComment.indexOf('summarizePreview(Object.assign({ days: (res && res.days) }, p), localChecked)') >= 0
   && !/p\.totals\s*&&\s*p\.totals\.rows/.test(srcNoComment));
 t('G5 onMapUnmatched 直接消费 cardOptions 字符串数组（不再误取 .name 致 undefined）',
   /const cardOptions\s*=\s*codes\.map\(\(cc\)\s*=>/.test(srcNoComment)
@@ -268,7 +268,9 @@ t('G8 导出抬头与明细统计列写实际数据时段（statPeriod），不�
   /const statPeriod\s*=\s*this\.data\.month\s*\|\|/.test(srcNoComment)
   && /shopName\s*\+\s*' · '\s*\+\s*statPeriod/.test(srcNoComment)
   && /'统计时段'/.test(srcNoComment)
-  && /statPeriod,\s*'仅堂食；外卖\/团购不纳入'/.test(srcNoComment));
+  && /statPeriod,\s*'按已导入表；订单\/团购不纳入'/.test(srcNoComment)
+  && !/仅堂食/.test(String(TERMS.card.quadBoundary || ''))
+  && /堂食\/外卖统计表都算/.test(String(TERMS.card.quadBoundary || '')));
 
 // ---- H（R981 · 李老师真机「在菜单分析导进一个文件，没有反应」）----
 //   R979 把「从微信选表格文件」主按钮挪到导入卡片顶部后，预览卡 / 报错 / 回执仍长在
@@ -350,6 +352,28 @@ t('J2 云端校验行为：fileBase64 可替代 fileID（旧 fileID 仍可用）
       && !!c.error && !!d.error;
   })());
 
+// ---- K（R984）：无日期表手选时段 + 并发单飞 + 反复导入不互删（前端接线）----
+const judgeNoDateStrict = (w, s) => /wx:if="\{\{pv\.needPeriod\}\}"/.test(w)
+  && /bindchange="onPvPeriodFrom"/.test(w) && /bindchange="onPvPeriodTo"/.test(w)
+  && /disabled="\{\{importBusy \|\| pvBusy \|\| !pv\.canGo\}\}"/.test(w)
+  && /pv\.coverLongerText/.test(w) && /pv\.otherKindText/.test(w)
+  && /onPvPeriodFrom\s*\(e\)\s*\{/.test(s) && /onPvPeriodTo\s*\(e\)\s*\{/.test(s)
+  && /_defaultPvPeriod\(\)\s*\{/.test(s) && /_repreviewForPeriod\(which, val\)/.test(s)
+  && /payload\.manualFrom = manual\.manualFrom; payload\.manualTo = manual\.manualTo;/.test(s)
+  && /if \(!this\.data\.pv\) return;/.test(s)
+  && /_pvSeq = \(this\._pvSeq \|\| 0\) \+ 1/.test(s)
+  && /seq !== this\._pvSeq/.test(s)
+  && /this\._picking = true;/.test(s) && /this\._confirming = true;/.test(s)
+  && typeof TERMS.card.menuPvNeedPeriod === 'string'
+  && typeof TERMS.card.menuPvPeriodInvalid === 'string'
+  && /\{a\}/.test(String(TERMS.card.menuPvCoverLonger || ''))
+  && /\{n\}/.test(String(TERMS.card.menuPvOtherKind || ''))
+  && /\{a\}/.test(String(TERMS.card.menuCoverLonger || ''));
+t('K1 R984 页面接线：无日期表在预览里手选时段（picker + 校验 + 确认带 manualFrom/To）；并发单飞/旧响应作废',
+  judgeNoDateStrict(WXML_NOCMT, srcNoComment));
+t('K1b 反恒真：把预览里的时段选择块删掉 ⇒ K1 判据必须判否',
+  judgeNoDateStrict(WXML_NOCMT.replace('wx:if="{{pv.needPeriod}}"', 'wx:if="{{false}}"'), srcNoComment) === false);
+
 // H5（行为级）：页面桩实跑 —— chooseMessageFile **只走回调、返回 undefined**（模拟不支持 Promise 化的基础库），
 //   断言仍能上传→预览→pv.rows=4 / 确认导入 4 行，且把屏幕滚到反馈锚点。
 //   （旧写法在这一桩下必定静默失败 = 判据自带反恒真。）
@@ -418,6 +442,172 @@ t('J2 云端校验行为：fileBase64 可替代 fileID（旧 fileID 仍可用）
     global.Page = savedPage; global.getApp = savedApp; global.wx = savedWx;
   }
   t('H5 页面桩实跑（chooseMessageFile 只回调无 Promise）：选文件仍出预览 pv.rows=4 且滚到反馈锚点', ok, detail);
+
+  // ---- K2（R984）：页面桩实跑 —— 无日期表 → 自动带默认时段重预览 → 改起止 → 确认带手选时段 ----
+  const kNowMonth = '2026-12';
+  const cloudNoDateK = (data) => {
+    const manual = !!(data && data.manualFrom && data.manualTo);
+    const rowsK = [
+      { name: '宫保鸡丁', dishKey: '宫保鸡丁', qty: 20, amountFen: 40000 },
+      { name: '鱼香肉丝', dishKey: '鱼香肉丝', qty: 15, amountFen: 30000 },
+    ];
+    return {
+      kind: 'summary', periodMissing: true, manualApplied: manual,
+      days: manual ? 30 : 0,
+      preview: {
+        groups: [{ bizDate: manual ? data.manualTo : '', rows: rowsK,
+          periodFrom: manual ? data.manualFrom : '', periodTo: manual ? data.manualTo : '' }],
+        totals: { qty: 35, amountFen: 70000 },
+        periodFrom: manual ? data.manualFrom : '', periodTo: manual ? data.manualTo : '',
+      },
+      existing: null,
+      cardCheck: { total: 2, matched: 0, missing: ['宫保鸡丁', '鱼香肉丝'] },
+    };
+  };
+  async function loadPageK(apiCall, wxOver) {
+    let capK = null;
+    const origK = Module2._load;
+    Module2._load = function (request) {
+      if (/utils[\\/]api\.js$/.test(request)) {
+        return { ensureShop: async () => true, call: apiCall, toastError: () => {} };
+      }
+      if (/utils[\\/]ui\.js$/.test(request)) {
+        return Object.assign({}, origK.apply(this, arguments), { setTitle: () => {}, nowMonth: () => kNowMonth });
+      }
+      if (/utils[\\/]paywall\.js$/.test(request)) return { openPaywall: () => {} };
+      return origK.apply(this, arguments);
+    };
+    const prevWxK = global.wx; const prevPageK = global.Page; const prevAppK = global.getApp;
+    global.wx = Object.assign({
+      navigateTo() {}, showLoading() {}, hideLoading() {},
+      showModal(o) { o.success && o.success({ confirm: true }); }, showToast() {},
+      pageScrollTo(o) { o.success && o.success(); },
+      chooseMessageFile(o) { setTimeout(() => o.success({ tempFiles: [{ path: '/tmp/k.xlsx', size: 12000, name: 'k.xlsx' }] }), 0); },
+      getFileSystemManager() { return { readFile(o) { setTimeout(() => o.success({ data: 'QUJD' }), 0); } }; },
+      cloud: { uploadFile: async () => ({ fileID: 'cloud://x' }) },
+      getStorageSync() { return null; }, setStorageSync() {},
+    }, wxOver || {});
+    global.Page = (o) => { capK = o; };
+    global.getApp = () => ({ globalData: { shop_id: 'shop_k', shop_name: '测试店' } });
+    try {
+      delete require.cache[require.resolve(PAGE)];
+      require(PAGE);
+    } catch (e) { /* 判据按 capK 判 */ } finally {
+      Module2._load = origK;
+      // R984：页面 handler 运行期还要用 global.wx —— 等所有 K 组跑完再统一还原（见下方）
+      global.wx = global.wx; // 保留当前桩
+    }
+    const inst = capK ? Object.assign({}, capK) : null;
+    if (inst) {
+      inst.data = JSON.parse(JSON.stringify(capK.data));
+      inst._alive = true;
+      inst._loadedOnce = true;
+      inst.load = async function () {};
+      inst.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb(); };
+    }
+    return inst;
+  }
+
+  let okK2 = false; let detK2 = '';
+  try {
+    const kCalls2 = [];
+    const kApi2 = async (name, data) => {
+      kCalls2.push(JSON.parse(JSON.stringify(data)));
+      if (data && data.confirm === true) return { written: 2, pruneFailed: 0, nonInt: 0, zeroAmountQty: 0 };
+      return cloudNoDateK(data);
+    };
+    const instK2 = await loadPageK(kApi2);
+    if (instK2) {
+      await instK2.onMenuChooseFile();
+      const pv1 = instK2.data.pv || {};
+      const autoManual = kCalls2.filter((c) => c.confirm === false && c.manualFrom).length;
+      await instK2.onPvPeriodFrom({ detail: { value: '2026-09-01' } });
+      await instK2.onPvPeriodTo({ detail: { value: '2026-09-30' } });
+      const pv2 = instK2.data.pv || {};
+      await instK2.onMenuConfirm();
+      const conf = kCalls2.filter((c) => c.confirm === true);
+      okK2 = pv1.needPeriod === true && pv1.days === 30 && pv1.canGo === true
+        && pv1.periodFrom === '2026-12-01' && /^2026-12-\d{2}$/.test(String(pv1.periodTo || ''))
+        && autoManual >= 1
+        && pv2.periodFrom === '2026-09-01' && pv2.periodTo === '2026-09-30' && pv2.days === 30
+        && conf.length === 1 && conf[0].manualFrom === '2026-09-01' && conf[0].manualTo === '2026-09-30'
+        && /已导入 2 行/.test(String(instK2.data.importDoneText || ''));
+      detK2 = JSON.stringify({
+        pv1: { need: pv1.needPeriod, from: pv1.periodFrom, to: pv1.periodTo, days: pv1.days, canGo: pv1.canGo },
+        pv2: { from: pv2.periodFrom, to: pv2.periodTo, days: pv2.days },
+        conf: conf[0] && { m: conf[0].manualFrom, t: conf[0].manualTo },
+        autoManual: autoManual,
+      });
+    } else { detK2 = 'page not loaded'; }
+  } catch (e) { detK2 = 'THROW ' + (e && e.message); }
+  t('K2 页面桩实跑：无日期表先按默认本月重预览（days=30），改起止后再确认 → 确认载荷带 manualFrom/manualTo',
+    okK2, detK2);
+
+  // ---- K3（R984）：并发单飞 —— 连点选文件只预览一次；连点确认只落库一次 ----
+  let okK3 = false; let detK3 = '';
+  try {
+    let previewN3 = 0; let confirmN3 = 0;
+    let releaseConfirm = () => {};
+    const confirmGate = new Promise((r) => { releaseConfirm = r; });
+    const slowApi = async (name, data) => {
+      if (data && data.confirm === true) {
+        confirmN3++;
+        await confirmGate;
+        return { written: 1, pruneFailed: 0, nonInt: 0, zeroAmountQty: 0 };
+      }
+      previewN3++;
+      return {
+        kind: 'daily', periodMissing: false, days: 1,
+        preview: { groups: [{ bizDate: '2026-09-10', rows: [{ name: '宫保鸡丁', dishKey: '宫保鸡丁', qty: 20, amountFen: 40000 }] }],
+          totals: { qty: 20, amountFen: 40000 } },
+        existing: null, cardCheck: { total: 1, matched: 1, missing: [] },
+      };
+    };
+    const instK3 = await loadPageK(slowApi, {
+      chooseMessageFile(o) { setTimeout(() => o.success({ tempFiles: [{ path: '/tmp/k2.xlsx', size: 9000, name: 'k2.xlsx' }] }), 30); },
+    });
+    if (instK3) {
+      await Promise.all([instK3.onMenuChooseFile(), instK3.onMenuChooseFile()]);
+      const previewOnce = previewN3;
+      const p1 = instK3.onMenuConfirm();
+      const p2 = instK3.onMenuConfirm();
+      releaseConfirm();
+      await Promise.all([p1, p2]);
+      okK3 = previewOnce === 1 && confirmN3 === 1
+        && /已导入 1 行/.test(String(instK3.data.importDoneText || '')) && instK3.data.importBusy === false;
+      detK3 = JSON.stringify({ previewOnce: previewOnce, confirmN3: confirmN3,
+        done: instK3.data.importDoneText, busy: instK3.data.importBusy });
+    } else { detK3 = 'page not loaded'; }
+  } catch (e) { detK3 = 'THROW ' + (e && e.message); }
+  t('K3 并发单飞：同时点两次选文件只预览 1 次；同时点两次确认导入只落库 1 次', okK3, detK3);
+
+  // ---- K4（R984）：旧预览响应后到不许盖掉新预览（序列令牌）----
+  let okK4 = false; let detK4 = '';
+  try {
+    const pend = [];
+    const dApi = (name, data) => new Promise((r) => { pend.push({ data: data, r: r }); });
+    const instK4 = await loadPageK(dApi);
+    if (instK4) {
+      const run1 = instK4._runPreview({ fileID: 'cloud://old' }, null);
+      const run2 = instK4._runPreview({ fileID: 'cloud://new' }, null);
+      const mkRes = (n, nm) => ({
+        kind: 'daily', periodMissing: false, days: 1,
+        preview: { groups: [{ bizDate: '2026-09-10', rows: Array.from({ length: n }, (_, i) => ({ name: nm + i, dishKey: nm + i, qty: 1, amountFen: 100 })) }],
+          totals: { qty: n, amountFen: n * 100 } },
+        existing: null, cardCheck: { total: n, matched: 0, missing: [] },
+      });
+      // 先回新（2 行），再回旧（5 行）
+      pend[1].r(mkRes(2, '新菜'));
+      await run2;
+      pend[0].r(mkRes(5, '旧菜'));
+      await run1;
+      okK4 = !!(instK4.data.pv && instK4.data.pv.rows === 2 && instK4.data.pvBusy === false);
+      detK4 = JSON.stringify({ rows: instK4.data.pv && instK4.data.pv.rows, busy: instK4.data.pvBusy });
+    } else { detK4 = 'page not loaded'; }
+  } catch (e) { detK4 = 'THROW ' + (e && e.message); }
+  t('K4 旧响应不乱盖：先发旧表预览、再发新表预览，旧响应后到 ⇒ 页面仍显示新表（2 行，不是 5 行）', okK4, detK4);
+  // 还原 K 组期间覆盖的全局桩
+  global.wx = savedWx; global.Page = savedPage; global.getApp = savedApp;
 
   console.log('\n合计：' + pass + ' 通过 / ' + fail + ' 失败');
   process.exit(fail ? 1 : 0);

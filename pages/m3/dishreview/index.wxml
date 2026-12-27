@@ -110,9 +110,9 @@
         <text class="choice-sub">{{t.reviewShowResultSub}}</text>
       </view>
     </view>
-    <!-- 🔴 R981（李老师 2026-12-27）：导入只留「从微信选表格文件」一条通道（粘贴文字表下线：
-         老板要自己从 Excel 选区域复制、格式还不能乱，门槛比选文件高）。
-         卡片只讲两句人话：① 如何拿到表；② 如何传到手机/小程序 → 然后一个按钮选它。 -->
+    <!-- 🔴 R981（李老师 2026-12-27）：导入只留「从微信选表格文件」一条通道。
+         🔴 R984：不再分堂食/外卖入口 —— 美团堂食《菜品销售统计》、外卖/通用《商品销量》都能导：
+         有日期按日入、表头有区间按区间、都没有就在预览里手选时段；只要求菜名+销量两列。 -->
     <view class="card2" id="menuImportAnchor" wx:if="{{!bills.length || menuImportOpen}}">
       <view class="menu-import-hint">{{t.menuColsTip}}</view>
       <view class="menu-fallback">{{t.menuFallback}}</view>
@@ -133,6 +133,20 @@
               wxml 不做 `{n}` 替换，占位符会原样漏到屏幕上 -->
       <view class="menu-pv" wx:if="{{pv}}">
         <view class="menu-pv-title">{{t.menuPvTitle}}</view>
+        <!-- 🔴 R984（李老师 2026-12-27）：表里没日期不拒收 —— 让老板选这段时间，默认本月，可改 -->
+        <view class="menu-pv-period" wx:if="{{pv.needPeriod}}">
+          <view class="menu-pv-period-t">{{t.menuPvNeedPeriod}}</view>
+          <view class="menu-pv-period-row">
+            <picker mode="date" value="{{pv.periodFrom}}" bindchange="onPvPeriodFrom">
+              <view class="menu-pv-date">{{pv.periodFrom || t.menuPvPickDate}}</view>
+            </picker>
+            <text class="menu-pv-period-sep">至</text>
+            <picker mode="date" value="{{pv.periodTo}}" bindchange="onPvPeriodTo">
+              <view class="menu-pv-date">{{pv.periodTo || t.menuPvPickDate}}</view>
+            </picker>
+          </view>
+          <view class="menu-pv-warn" wx:if="{{pv.periodErr}}">{{pv.periodErr}}</view>
+        </view>
         <view class="menu-pv-line">{{pv.scaleText}}</view>
         <!-- R977（追加）：只导了几天（<7 天）⇒ 黄字提醒不是整段数据；不拦导入 -->
         <view class="menu-pv-warn" wx:if="{{pv.fewDaysText}}">{{pv.fewDaysText}}</view>
@@ -167,9 +181,11 @@
         <!-- 覆盖：不可逆的那件事，必须显眼 -->
         <view class="menu-pv-warn" wx:if="{{pv.isCover}}">{{pv.coverText}}</view>
         <view class="menu-pv-ok" wx:else>{{pv.coverText}}</view>
+        <view class="menu-pv-warn" wx:if="{{pv.coverLongerText}}">{{pv.coverLongerText}}</view>
+        <view class="menu-pv-line" wx:if="{{pv.otherKindText}}">{{pv.otherKindText}}</view>
         <view class="menu-pv-btns">
-          <button class="btn primary" bindtap="onMenuConfirm" disabled="{{importBusy}}">{{pv.goText}}</button>
-          <button class="btn ghost" bindtap="onMenuPvBack" disabled="{{importBusy}}">{{t.menuPvBack}}</button>
+          <button class="btn primary" bindtap="onMenuConfirm" disabled="{{importBusy || pvBusy || !pv.canGo}}">{{pv.goText}}</button>
+          <button class="btn ghost" bindtap="onMenuPvBack" disabled="{{importBusy || pvBusy}}">{{t.menuPvBack}}</button>
         </view>
       </view>
     </view>

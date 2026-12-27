@@ -238,6 +238,8 @@ Page({
       menuPvBack: TERMS.card.menuPvBack,
       menuPvBusy: TERMS.card.menuPvBusy,
       menuPvFailed: TERMS.card.menuPvFailed,
+      menuPvNeedPeriod: TERMS.card.menuPvNeedPeriod,
+      menuPvPickDate: TERMS.card.menuPvPickDate,
       menuPickFail: TERMS.card.menuPickFail,
       reviewUnmatchedHint: TERMS.card.reviewUnmatchedHint,
       reviewGoMap: TERMS.card.reviewGoMap,
@@ -1501,15 +1503,30 @@ Page({
   //   云端 R883 起就支持 confirm=false 返预览（existing / cardCheck / preview），前端此前没接。
   //   为什么要两段：老板"以为自己补一道菜、实际把整天替换了"这类事故，只要落库前把
   //   「几行 / 几天 / 几行没卡 / 会覆盖多少」摆出来就能挡住，代价只是多看一眼。
-  async _runPreview(callData, localChecked) {
+  async _runPreview(callData, localChecked, opts) {
+    // R984：预览请求序列号 —— 连续选两张表/改日期重预览时，**只认最后一次**的返回，
+    //   避免慢响应（旧表）后到把新表的预览/覆盖信息盖掉（数据串表的源头之一）。
+    const seq = (this._pvSeq = (this._pvSeq || 0) + 1);
+    const hasManual = !!(callData && callData.manualFrom && callData.manualTo);
     // R922：记住本次预览的入参 —— 老板选完「用哪张卡」后要**原样重跑**，
     //   否则重跑会拿到别的数据（等于给他看了一张不相干的预览）。
     this._lastPvCall = callData;
     this._lastPvChecked = localChecked;
-    this.setData({ pvBusy: true, pvErrText: '', pv: null, importErrText: '' });
+    const keepPv = !!(opts && opts.keepPv);
+    this.setData(keepPv
+      ? { pvBusy: true, pvErrText: '', importErrText: '' }
+      : { pvBusy: true, pvErrText: '', pv: null, importErrText: '' });
     try {
       const res = await api.call('importSalesBill', Object.assign({ confirm: false }, callData));
+      if (seq !== this._pvSeq) return;              // 已被更新的预览/返回作废
       if (this._alive === false) return;
+      // R984：表里没有任何日期/时段 ⇒ 云端回 periodMissing；页面先按「本月 1 号~今天」带上
+      //   manualFrom/manualTo 立刻重预览一次 —— 这样覆盖信息（有没有旧数据）是按真实时段查的，不是空。
+      if (res && res.periodMissing && !hasManual) {
+        const def = this._defaultPvPeriod();
+        const call2 = Object.assign({}, callData, { manualFrom: def.from, manualTo: def.to });
+        return this._runPreview(call2, localChecked, Object.assign({}, opts || {}, { retried: true, keepPv: keepPv }));
+      }
       const p = (res && res.preview) || null;
       // 表认不出（diagnosis）/ 没有 preview ⇒ 退回原报错语义，别假装预览成功
       if (!res || res.diagnosis || !p) {
@@ -1525,7 +1542,8 @@ Page({
       }
       // 🔴 R980（P0-1 审计修复）：C/G 形态预览只有 groups/totals{qty,amountFen}，
       //   走单源 summarizePreview 兼容两种返回（守卫用生产解析器实跑对拍）。
-      const { rowsN, from, to, days } = summarizePreview(p, localChecked);
+      // R984：云端在 data 顶层回 days（区间/手选时段按闭区间天数）；合并进去让单源摘要优先用它
+      const { rowsN, from, to, days } = summarizePreview(Object.assign({ days: (res && res.days) }, p), localChecked);
       // R980（P1-5）：把预览算出的覆盖信息留给确认按钮 —— 文件通道据此补同款覆盖二次确认
       this._lastPvCover = (res.existing && Number(res.existing.rows) > 0) ? res.existing : null;
       this._lastPvRowsN = rowsN;
@@ -1551,9 +1569,21 @@ Page({
         ? fill(TERMS.card.menuPvMissingList, { names: missing.slice(0, 5).join('、') })
           + (missing.length > 5 ? fill(TERMS.card.menuPvMissingMore, { n: missing.length - 5 }) : '')
         : '';
+      // R984：覆盖语义拆清 —— 同类型旧数据会替换（或整段替换、可能丢范围外天数）；另一类表会并存计入。
       const coverText = (ex && Number(ex.rows) > 0)
         ? fill(TERMS.card.menuPvCover, { n: Number(ex.rows) })
         : TERMS.card.menuPvCoverNone;
+      const coverLongerText = (ex && ex.partial && Number(ex.rows) > 0)
+        ? fill(TERMS.card.menuPvCoverLonger, { a: ex.from || '', b: ex.to || '' })
+        : '';
+      const otherKindText = (ex && Number(ex.otherRows) > 0)
+        ? fill(TERMS.card.menuPvOtherKind, { n: Number(ex.otherRows), a: ex.otherFrom || '', b: ex.otherTo || '' })
+        : '';
+      const needPeriod = !!(res && res.periodMissing);
+      const pvFrom = needPeriod ? String((callData && callData.manualFrom) || from || '') : from;
+      const pvTo = needPeriod ? String((callData && callData.manualTo) || to || '') : to;
+      const pvPeriodBad = needPeriod && (!pvFrom || !pvTo || pvFrom > pvTo);
+      const canGo = rowsN > 0 && !pvPeriodBad;
       const goText = fill(TERMS.card.menuPvGo, { n: rowsN });
 
       // 🔴 R917：别名与重名提示。为什么必须显出来：
@@ -1601,8 +1631,15 @@ Page({
         pv: {
           rows: rowsN,
           days: days,
-          from: from,
-          to: to,
+          from: needPeriod ? pvFrom : from,
+          to: needPeriod ? pvTo : to,
+          needPeriod: needPeriod,
+          periodFrom: pvFrom,
+          periodTo: pvTo,
+          periodErr: pvPeriodBad ? TERMS.card.menuPvPeriodInvalid : '',
+          canGo: canGo,
+          coverLongerText: coverLongerText,
+          otherKindText: otherKindText,
           matched: matched,
           total: total,
           missingN: missingN,
@@ -1623,6 +1660,7 @@ Page({
         },
       }, () => { this._scrollToFeedback(); });
     } catch (err) {
+      if (seq !== this._pvSeq) return;
       if (this._alive === false) return;
       // 预览失败不该把老板卡死：允许他直接导（老路还在），只是少了这一眼
       this.setData({ pvBusy: false, pv: null,
@@ -1633,9 +1671,46 @@ Page({
   // 放弃预览（「再看看 / 改一改」）
   onMenuPvBack() {
     // R981：放弃预览时把已上传的 fileID 暂存清掉（防下次选文件顶着上一张表的 fileID）
+    this._pvSeq = (this._pvSeq || 0) + 1;   // R984：作废在途预览响应
     this._pendingFileID = null;
     this._pendingFileB64 = null;
-    this.setData({ pv: null, pvErrText: '' });
+    this._lastPvCover = null;
+    this.setData({ pv: null, pvErrText: '', pvBusy: false });
+  },
+  // 🔴 R984：无日期表 —— 默认时段（本月 1 号 ~ 今天）；起止从 picker 改
+  _defaultPvPeriod() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const cur = (ui.nowMonth && ui.nowMonth()) || (now.getFullYear() + '-' + pad(now.getMonth() + 1));
+    const from = cur + '-01';
+    let to = cur + '-' + pad(now.getDate());
+    if (to < from) to = from;
+    return { from: from, to: to };
+  },
+  onPvPeriodFrom(e) {
+    const v = (e && e.detail && e.detail.value) || '';
+    return this._repreviewForPeriod('from', v);
+  },
+  onPvPeriodTo(e) {
+    const v = (e && e.detail && e.detail.value) || '';
+    return this._repreviewForPeriod('to', v);
+  },
+  async _repreviewForPeriod(which, val) {
+    const pv = this.data.pv || {};
+    const from = which === 'from' ? val : (pv.periodFrom || '');
+    const to = which === 'to' ? val : (pv.periodTo || '');
+    const bad = !from || !to || from > to;
+    this.setData({
+      'pv.periodFrom': from, 'pv.periodTo': to,
+      'pv.periodErr': bad ? TERMS.card.menuPvPeriodInvalid : '',
+      'pv.canGo': !bad,
+    });
+    if (bad) return;
+    const base = Object.assign({}, this._lastPvCall || {});
+    delete base.manualFrom; delete base.manualTo;
+    // 带新起止重跑预览：覆盖信息（existing）按真实时段算，不拿空时段糊弄
+    await this._runPreview(Object.assign(base, { manualFrom: from, manualTo: to }),
+      this._lastPvChecked, { keepPv: true, retried: true });
   },
 
   // 🔴 R915 第二段 —— 老板看过预览、点「确认导入」才真正落库（`confirm:true`）。
@@ -1644,7 +1719,8 @@ Page({
   //     弹窗说的是"点下去的那一刻，库里这些行会消失"。后者不可逆，必须单独点头。
   //   🔴 R981：粘贴文字通道已下线 ⇒ 本方法只做单通道分发（选文件确认 = onMenuConfirmFile）。
   async onMenuConfirm() {
-    if (this.data.importBusy) return;
+    if (this.data.importBusy || this.data.pvBusy || this._confirming) return;
+    if (!this.data.pv) return;
     if (this._pendingFileID || this._pendingFileB64) return this.onMenuConfirmFile();
     this.setData({ importErrText: TERMS.card.menuImportFail });
   },
@@ -1657,10 +1733,13 @@ Page({
       ? (ex.from === ex.to ? ex.from : ex.from + ' 至 ' + ex.to) : '这段时间';
     return new Promise((res2) => wx.showModal({
       title: TERMS.card.menuCoverTitle,
-      content: TERMS.card.menuCoverBody
+      content: (TERMS.card.menuCoverBody
         .replace('{d}', period)
         .replace('{n}', String(ex.rows))
-        .replace('{m}', String(rowsN || '')),
+        .replace('{m}', String(rowsN || '')))
+        + (ex.partial && ex.from && ex.to
+          ? ('\n' + String(TERMS.card.menuCoverLonger || '').replace('{a}', ex.from).replace('{b}', ex.to))
+          : ''),
       confirmText: TERMS.card.menuCoverOk,
       cancelText: TERMS.card.menuCoverCancel,
       success: (r2) => res2(!!r2.confirm), fail: () => res2(false),
@@ -1683,7 +1762,8 @@ Page({
   },
   // 兜底：从微信聊天/文件传输助手里选一张表（文件通道同外卖页，上传后直接 confirm 落库）
   async onMenuChooseFile() {
-    if (this.data.importBusy || this.data.pvBusy) return;
+    if (this.data.importBusy || this.data.pvBusy || this._picking) return;
+    this._picking = true;   // R984：选文件单飞 —— 没解析完又点/连点都进不来
     let file;
     try {
       // 🔴 R981：改回调式（不再直接 await wx.chooseMessageFile）——若某基础库不返回 Promise，
@@ -1698,12 +1778,14 @@ Page({
       });
       file = res && res.tempFiles && res.tempFiles[0];
     } catch (e) {
+      this._picking = false;
       // 用户取消 ≠ 业务失败（R712 同宗：不弹"系统异常"）；其它失败要说话，不许静默
       if (!/cancel/i.test(String((e && e.errMsg) || ''))) {
         this.setData({ importErrText: TERMS.card.menuPickFail }, () => { this._scrollToFeedback(); });
       }
       return;
     }
+    this._picking = false;
     if (!file) return;
     // 🔴 R913x：大文件预检 —— 上传卡死是本次真机报障的主因之一，超限直接提示另存 csv / 用折叠区整理方法
     const sizeMb = (Number(file.size) || 0) / 1024 / 1024;
@@ -1712,7 +1794,11 @@ Page({
         showCancel: false, confirmText: TERMS.buttons.gotIt });
       return;
     }
-    this.setData({ importBusy: true, importErrText: '' });
+    // R984：选定新表就作废旧表的暂存/预览 —— 防止在新表读取期间点到旧表的「确认导入」
+    this._pendingFileID = null;
+    this._pendingFileB64 = null;
+    this._lastPvCover = null;
+    this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
     wx.showLoading({ title: TERMS.ui.loading, mask: true });
     try {
       // 🔴 R983：优先 base64 直传（不依赖云存储桶 —— 预览/体验版连的 btest 环境没有存储桶，
@@ -1789,19 +1875,35 @@ Page({
   },
   // 🔴 R915：选文件通道的「确认导入」（复用已上传的 fileID，不重复上传）
   async onMenuConfirmFile() {
-    if (this.data.importBusy) return;
+    if (this.data.importBusy || this.data.pvBusy || this._confirming) return;
+    if (!this.data.pv) return;              // R984：没有预览卡就不许直接落库
     const fileID = this._pendingFileID;
     const fileB64 = this._pendingFileB64;
     if (!fileID && !fileB64) { this.setData({ importErrText: TERMS.card.menuImportFail }); return; }
-    // 🔴 R980（P1-5）/ R981：覆盖二次确认（云端 existing 区间重叠判据）
-    if (!await this._confirmCoverIfNeeded(this._lastPvRowsN)) return;
-    this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
-    wx.showLoading({ title: TERMS.ui.loading, mask: true });
+    // R984：无日期表必须在预览里选好时段（默认本月，可改）；时段非法不允许点确认
+    const pvNow = this.data.pv || {};
+    let manual = null;
+    if (pvNow.needPeriod) {
+      const pf = String(pvNow.periodFrom || '');
+      const pt = String(pvNow.periodTo || '');
+      if (!pf || !pt || pf > pt) {
+        this.setData({ 'pv.periodErr': TERMS.card.menuPvPeriodInvalid, 'pv.canGo': false });
+        return;
+      }
+      manual = { manualFrom: pf, manualTo: pt };
+    }
+    this._confirming = true;                // 同步上锁：连点「确认导入」只会落库一次
     try {
-      const res = await api.call('importSalesBill', fileB64
+      // 🔴 R980（P1-5）/ R981：覆盖二次确认（云端 existing 区间重叠判据）
+      if (!await this._confirmCoverIfNeeded(this._lastPvRowsN)) return;
+      this.setData({ importBusy: true, importErrText: '', importReceiptText: '' });
+      wx.showLoading({ title: TERMS.ui.loading, mask: true });
+      const payload = fileB64
         ? { fileBase64: fileB64, platform: 'pos', confirm: true }
-        : { fileID: fileID, platform: 'pos', confirm: true });
-      if (this._alive === false) return;
+        : { fileID: fileID, platform: 'pos', confirm: true };
+      if (manual) { payload.manualFrom = manual.manualFrom; payload.manualTo = manual.manualTo; }
+      const res = await api.call('importSalesBill', payload);
+      if (this._alive === false) { wx.hideLoading(); return; }
       wx.hideLoading();
       // 🔴 AUDIT-G1：diagnosis / 无 written ⇒ 一行没进，绝不报成功
       if (!res || res.diagnosis || typeof res.written !== 'number') {
@@ -1823,6 +1925,8 @@ Page({
     } catch (err) {
       wx.hideLoading();
       this.setData({ importBusy: false, importErrText: (err && err.msg) || TERMS.card.menuImportFail }, () => { this._scrollToFeedback(); });
+    } finally {
+      this._confirming = false;
     }
   },
   // 二次导入（已导过时底部那颗「补导销量表」）：就地展开同一块导入区，不跳外卖页。
@@ -2152,7 +2256,7 @@ Page({
       // 抬头（三行 + 空行），表头在第 5 行（0 基 4）——打印时作为重复标题行
       span('菜单分析四象限', 'title');
       span(shopName + ' · ' + statPeriod, 'subtitle');
-      span('口径：仅堂食单品；外卖/团购不纳入，不代表门店整体经营状况', 'note');
+      span('口径：按已导入的菜品销售表计算（堂食/外卖统计表都算）；订单/结算类账单、团购套餐不纳入，不代表门店整体经营状况', 'note');
       body1.push(P4(''));
       const HEADER_ROW = body1.length;
       body1.push(P4(H[0], H[1], H[2], H[3]));
@@ -2298,7 +2402,7 @@ Page({
             ({ star: '低', traffic: '中', potential: '中', cut: '高' })[r.qKey] || '',
             // 备注列只放**已知的客观限制**，不放主观判断
             (r.lowSample ? '本月卖不到 ' + LOW_SAMPLE_QTY + ' 份，样本不足，仅供参考' : ''),
-            statPeriod, '仅堂食；外卖/团购不纳入',
+            statPeriod, '按已导入表；订单/团购不纳入',
           ];
         }),
         // 🔴 R924：数据表**不合并单元格**（合并会破坏排序/筛选/复制）——

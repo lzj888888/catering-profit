@@ -75,11 +75,25 @@ async function detectDupFromDb(shopId, platform, groups) {
 // ⚠️ 都走 `da.listAll`（与读侧 getDishReview 同一入口），分页/软删/上限口径同源。
 
 // ① 已有数据概览：同店同渠道、与本次区间**重叠**的旧行 → 汇总给老板看
-async function fetchExistingRange(shopId, platform, from, to) {
+//   🔴 R984（李老师 2026-12-27「循环往复导表别混」）：新增 kind（表类型）——
+//     summary = 汇总表（堂食《菜品销售统计》或老板自己整理的无日期汇总表；一行代表一段）
+//     daily   = 逐日表（外卖/通用《商品销量》，一行代表某一天）
+//   同名平台下两类表**是不同来源**：堂食汇总 + 外卖逐日应当同时计入四象限，不能互相覆盖。
+//   只有**同类型**旧数据才会被这次导入替换（rule：kind 相同、或存量老数据没有 kind 字段 ⇒ 同类，保证升级后能清掉老数据）。
+//   partial：旧数据的时段超出这次导入的范围（旧 9/1–9/30，新 9/15–9/30）⇒ 整段替换会丢掉范围外的日子，必须如实提醒。
+//   otherRows：同期还有另一类表的数据（会同时计入、不替换）⇒ 说给老板听，避免"怎么变多了/少了"的误会。
+function kindMatches(rowKind, kind) {
+  const rk = (rowKind == null ? '' : String(rowKind)).trim();
+  const k = (kind == null ? '' : String(kind)).trim();
+  if (!k) return true;
+  return !rk || rk === k;
+}
+async function fetchExistingRange(shopId, platform, from, to, kind) {
   const da = common.dataAdapter.makeAdapter(db);
   const res = await da.listAll('external_sales_daily', { shop_id: shopId });
   const rows = (res && res.data) || [];
   const hits = [];
+  let otherRows = 0, otherFrom = '', otherTo = '';
   for (const r of rows) {
     const p = (r.platform == null ? '' : String(r.platform)).trim();
     if (p !== platform) continue;
@@ -87,11 +101,18 @@ async function fetchExistingRange(shopId, platform, from, to) {
     const rf = (r.period_from || r.biz_date || '');
     const rt = (r.period_to || r.biz_date || '');
     if (!rangesOverlap(rf, rt, from, to)) continue;
+    if (!kindMatches(r.kind, kind)) {
+      otherRows++;
+      if (rf && (!otherFrom || rf < otherFrom)) otherFrom = rf;
+      if (rt && (!otherTo || rt > otherTo)) otherTo = rt;
+      continue;
+    }
     hits.push(r);
   }
-  if (!hits.length) return null;
+  if (!hits.length && !otherRows) return null;
   let qty = 0, amountFen = 0;
   let minD = '', maxD = '';
+  let partial = false;
   for (const r of hits) {
     qty += (Number(r.qty) || 0);
     amountFen += (Number(r.amount) || 0);
@@ -99,8 +120,15 @@ async function fetchExistingRange(shopId, platform, from, to) {
     const t2 = (r.period_to || r.biz_date || '');
     if (f && (!minD || f < minD)) minD = f;
     if (t2 && (!maxD || t2 > maxD)) maxD = t2;
+    // 旧区间比这次宽 ⇒ 整段替换会连带丢掉范围外的日子（区间汇总行无法只删一半）
+    if (f && t2 && f < from) partial = true;
+    if (f && t2 && t2 > to) partial = true;
   }
-  return { rows: hits.length, qty: qty, amountFen: amountFen, from: minD, to: maxD };
+  return {
+    rows: hits.length, qty: qty, amountFen: amountFen, from: minD, to: maxD,
+    partial: partial,
+    otherRows: otherRows, otherFrom: otherFrom, otherTo: otherTo,
+  };
 }
 
 // ② 菜名匹配体检：本次要导入的菜，有几道能在成本卡里找到
@@ -494,7 +522,7 @@ exports.main = async (event) => {
         '这张是「月渠道汇总」表，用来记月度账的，不能算单品毛利。'
         + '要算每道菜的毛利，请交「商品明细」表（列名：日期、渠道、平台、商品名称、销量、销售额）。');
     }
-    return handleDishImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm: v.confirm, platform: v.platform });
+    return handleDishImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm: v.confirm, platform: v.platform, manualFrom: v.manualFrom, manualTo: v.manualTo });
   }
 
   // ===== 6. 外卖账单（批次 F 原路径）=====
@@ -638,17 +666,17 @@ exports.main = async (event) => {
  *
  * @returns {{pruned:number, failed:number}} pruned=清掉的行数；failed=清理失败的行数
  */
-async function pruneStaleGroup(db, shopId, platform, bizDate, writtenIds, now) {
+async function pruneStaleGroup(db, shopId, platform, bizDate, writtenIds, now, kind) {
   let stale = [];
   try {
     const oldRes = await db.collection('external_sales_daily')
       .where({ shop_id: shopId, platform: platform, biz_date: bizDate, is_deleted: false })
-      .field({ _id: true })
+      .field({ _id: true, kind: true })
       .limit(500)          // 一天一个平台不会超 500 行；超了会漏清尾部，属已知边界
       .get();
     const done = writtenIds || new Set();
     stale = ((oldRes && oldRes.data) || [])
-      .filter((d) => d && d._id && !done.has(d._id));
+      .filter((d) => d && d._id && !done.has(d._id) && kindMatches(d.kind, kind));
   } catch (e) {
     // 🔴 R819：读旧数据失败**必须让老板知道**，不能静默当成「清理了 0 行」。
     //   旧版返回 failed:0 ⇒ 前端 `pruneFailed > 0` 的警示不弹 ⇒ 同平台同天重导时旧行没清，
@@ -679,22 +707,32 @@ async function pruneStaleGroup(db, shopId, platform, bizDate, writtenIds, now) {
 //   （真跑：3行/35份 → 6行/175份）。这里在**写入前**把与本次区间重叠的旧行整段软删，
 //   再整批插入 ⇒ 同一时段永远只有一份数据。
 // ⚠️ 与 `pruneStaleGroup` 并存不冲突：这里负责「跨 bizDate 的区间重叠」，那里负责「同一天内多余行」。
-async function pruneOverlapRange(shopId, platform, from, to, now) {
+async function pruneOverlapRange(shopId, platform, from, to, now, kind) {
   if (!from || !to) return { pruned: 0, failed: 0 };
-  let rows = [];
-  try {
-    const res = await db.collection('external_sales_daily')
-      .where({ shop_id: shopId, platform: platform, is_deleted: false })
-      .field({ _id: true, biz_date: true, period_from: true, period_to: true })
-      .limit(1000)
-      .get();
-    rows = (res && res.data) || [];
-  } catch (e) {
-    return { pruned: 0, failed: 1 };   // 读失败 ⇒ 状态未知哨兵（与 pruneStaleGroup 同口径）
+  // 🔴 R984：分页把该店该渠道**全部**在用行读全（原来 limit(1000) 会静默漏清 ⇒ 大表重导翻倍），
+  //   再按「区间重叠 + 同 kind」筛选。先用 skip 收集、再统一软删，避免边删边跳过。
+  const PAGE = 500;
+  const rows = [];
+  for (let page = 0; page < 60; page++) {
+    let res;
+    try {
+      res = await db.collection('external_sales_daily')
+        .where({ shop_id: shopId, platform: platform, is_deleted: false })
+        .field({ _id: true, biz_date: true, period_from: true, period_to: true, kind: true })
+        .skip(page * PAGE)
+        .limit(PAGE)
+        .get();
+    } catch (e) {
+      return { pruned: 0, failed: 1 };   // 读失败 ⇒ 状态未知哨兵（与 pruneStaleGroup 同口径）
+    }
+    const batch = (res && res.data) || [];
+    for (const r of batch) rows.push(r);
+    if (batch.length < PAGE) break;
   }
   let pruned = 0, failed = 0;
   for (const r of rows) {
     if (!r || !r._id) continue;
+    if (!kindMatches(r.kind, kind)) continue;   // 另一类表（如导外卖时库里的堂食汇总）不动它
     const rf = (r.period_from || r.biz_date || '');
     const rt = (r.period_to || r.biz_date || '');
     if (!rangesOverlap(rf, rt, from, to)) continue;
@@ -708,14 +746,25 @@ async function pruneOverlapRange(shopId, platform, from, to, now) {
   return { pruned: pruned, failed: failed };
 }
 
-async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform }) {
+// 闭区间天数（含首尾）；起止缺失/非法/倒置 ⇒ 0（不猜）
+function spanDaysInclusive(a, b) {
+  const pa = String(a || '').split('-');
+  const pb = String(b || '').split('-');
+  if (pa.length !== 3 || pb.length !== 3) return 0;
+  const ta = Date.UTC(Number(pa[0]), Number(pa[1]) - 1, Number(pa[2]));
+  const tb = Date.UTC(Number(pb[0]), Number(pb[1]) - 1, Number(pb[2]));
+  if (!isFinite(ta) || !isFinite(tb) || tb < ta) return 0;
+  return Math.round((tb - ta) / 86400000) + 1;
+}
+
+async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform, manualFrom, manualTo }) {
   // 形态 B：套餐明细表 —— 不入库（组分已并入菜品表，禁止两表相加）
   if (dishDetect.shape === DISH_SHAPES.B) {
     return fail(ERROR_CODES.INVALID_PARAM, '这是套餐销售明细表，套餐组分已并入菜品销售表，本表仅作交叉校验、不单独导入。');
   }
   // 形态 C：外卖商品销量 —— v1.7 C-2~C-7 本批实现真导入（platform 由调用方显式传入）
   if (dishDetect.shape === DISH_SHAPES.C || dishDetect.shape === DISH_SHAPES.D) {
-    return handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform });
+    return handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform, manualFrom, manualTo });
   }
   // 🔴 R913ad：通用菜品表（老板自己做的表）—— 必须走 C 的解析器，**绝不能落到下面 A 的主路径**。
   //   为什么：A 是硬编码列位（名称第1列/数量第2列/销售额第4列/收入第6列），
@@ -723,11 +772,22 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
   //   C 的解析器本来就按**列名**取（含别名表），结构同构，直接复用零分叉。
   //   platform 固定 pos（这是堂食自己的表，不是外卖榜；不按文件名猜，是形态先天决定）。
   if (dishDetect.shape === DISH_SHAPES.G) {
-    return handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform: 'pos' });
+    return handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform: 'pos', manualFrom, manualTo });
   }
   // 仅形态 A 走主路径
   const sheetRows = matrix.sheets[dishDetect.sheet].rows;
   const parsed = parseDishSales(sheetRows);
+
+  // 🔴 R984 时间三态：表头有统计时段 → 用它；行内有日期 → 按日；都没有 → 用老板在预览里手选的起止日期（不猜，也不直接拒收）。
+  const _manualOk = !!(manualFrom && manualTo && manualFrom <= manualTo);
+  const periodMissing = !(parsed.periodFrom && parsed.periodTo);
+  if (periodMissing && _manualOk) {
+    parsed.periodFrom = manualFrom;
+    parsed.periodTo = manualTo;
+    parsed.bizDate = manualTo;
+    parsed.granularity = manualFrom === manualTo ? 'daily' : 'interval';
+  }
+  const KIND_A = 'summary';   // R984：堂食汇总表 / 无日期汇总表统一归 summary（覆盖只作用于同类表）
 
   // 甲级门禁（fail-closed）：biz_date 格式 / qty 整数 / amount 整数 / platform 枚举
   const gradeRows = parsed.rows.map((r) => ({ bizDate: parsed.bizDate, qty: r.qty, amountFen: r.amountFen }));
@@ -738,7 +798,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
     // 🔴 R883：导入前体检 —— 覆盖概览 + 菜名匹配（老板点确认前就该看到）
     const _pf = parsed.periodFrom || parsed.bizDate;
     const _pt = parsed.periodTo || parsed.bizDate;
-    const _existing = await fetchExistingRange(shopId, 'pos', _pf, _pt);
+    const _existing = await fetchExistingRange(shopId, 'pos', _pf, _pt, KIND_A);
     const _keys = [];
     (parsed.rows || []).forEach((r) => { if (r.dishKey && _keys.indexOf(r.dishKey) < 0) _keys.push(r.dishKey); });
     const _card = await checkCardMatch(shopId, _keys);
@@ -746,6 +806,11 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
       shop_id: shopId,
       platform: 'pos',
       shape: DISH_SHAPES.A,
+      kind: KIND_A,
+      // R984：表里没有统计时段 ⇒ 预览仍然出（合计/菜名匹配照常看），页面要老板手选起止日期
+      periodMissing: periodMissing,
+      manualApplied: periodMissing && _manualOk,
+      days: spanDaysInclusive(_pf, _pt),
       grade,
       existing: _existing,
       cardCheck: _card,
@@ -755,6 +820,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
         periodFrom: parsed.periodFrom,
         periodTo: parsed.periodTo,
         granularity: parsed.granularity,
+        days: spanDaysInclusive(_pf, _pt),   // R984：区间天数（预览摘要优先读它）
         rows: parsed.rows,
         totals: parsed.totals,
         nonInt: parsed.nonInt,
@@ -764,6 +830,9 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
     });
   }
 
+  if (periodMissing && !_manualOk) {
+    return fail(ERROR_CODES.INVALID_PARAM, '这张表里没有统计时段，请在预览里选一下这段数据是哪段时间再导入');
+  }
   if (!grade.pass) return fail(ERROR_CODES.INVALID_PARAM, '甲级门禁未通过，已阻断落库');
   if (!parsed.bizDate) return fail(ERROR_CODES.INVALID_PARAM, '无法识别营业日期（表头参数行缺失日期区间）');
 
@@ -774,12 +843,12 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
   const now = nowUtc();
   // 🔴 R883：先按「重叠区间」整段软删旧行，再整批插入 —— 解决「7天→整月」叠加翻倍。
   const _ovA = await pruneOverlapRange(shopId, 'pos',
-    parsed.periodFrom || parsed.bizDate, parsed.periodTo || parsed.bizDate, now);
+    parsed.periodFrom || parsed.bizDate, parsed.periodTo || parsed.bizDate, now, KIND_A);
   let written = 0;
   const writtenIds = new Set();   // R587：本次写了哪些 _id（用于清掉多余的旧行）
   for (let seq = 0; seq < parsed.rows.length; seq++) {
     const r = parsed.rows[seq];
-    const _id = saleDocId(shopId, 'pos', parsed.bizDate, seq);
+    const _id = saleDocId(shopId, 'pos', parsed.bizDate, seq, KIND_A);
     writtenIds.add(_id);
     await db.collection('external_sales_daily').doc(_id).set({
       data: {
@@ -790,6 +859,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
         qty: r.qty,
         amount: r.amountFen,          // 实际收入（元→分，整数）
         platform: 'pos',
+        kind: KIND_A,          // R984：汇总表（覆盖只作用于同类表，不误删外卖/逐日表）
         // 🔴 R574 / #109：堂食《菜品销售统计》是**区间汇总表**（表头「营业日期：【A 至 B】」），
         //   一行代表整段而不是某一天。三个字段把这件事记下来 —— 只靠 biz_date（= 区间末日）
         //   会让下游把它当"那一天"的量，实测该日收入会 = 真实日均的 7 倍且零报错。
@@ -807,7 +877,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
   }
 
   // 🔴 R587：清掉这一天里"本次没再写"的旧行（改表删了菜 / 换了来源时会留下）
-  const prA = await pruneStaleGroup(db, shopId, 'pos', parsed.bizDate, writtenIds, now);
+  const prA = await pruneStaleGroup(db, shopId, 'pos', parsed.bizDate, writtenIds, now, KIND_A);
 
   // 摘要写 shop_switch.m3_review_last（批次时间 / 来源 / 行数 / 未匹配数 / 非整数 qty 数）
   const summary = {
@@ -831,6 +901,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
     shop_id: shopId,
     platform: 'pos',
     shape: DISH_SHAPES.A,
+    kind: KIND_A,
     biz_date: parsed.bizDate,
     // R574 / #109：回执里如实报粒度，前端据此提示"这批是 7 天汇总，不是一天"。
     period_from: parsed.periodFrom || parsed.bizDate,
@@ -861,13 +932,42 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
  * 形态 C（外卖「商品销量」）导入：解析 → 甲级门禁 → 落库（一表多天 ⇒ 多组，v1.7 C-7）。
  * 🔴 platform 必须由调用方显式传入（不许按文件名猜）；落库时缺值 ⇒ fail('请选择外卖平台')，不许 fallback 'other'。
  */
-async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform }) {
+async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, matrix, confirm, platform, manualFrom, manualTo }) {
   const sheetRows = matrix.sheets[dishDetect.sheet].rows;
   // R432（队列 #43）：形态 D（京东外卖订单导出）与 C 的输出结构完全一致
   //   ⇒ 只在这一处分叉解析，门禁/预览/落库/重复检测全部复用，避免两套逻辑漂移。
   const parsed = dishDetect.shape === DISH_SHAPES.D
     ? parseDishSalesD(sheetRows, { platform })
     : parseDishSalesC(sheetRows, { platform });
+
+  // 🔴 R984 时间三态：逐日表（行内有日期）→ daily；无日期表 → 老板在预览里手选起止日期 → 按区间汇总入库存（summary）。
+  const hadDate = (parsed.groups || []).some((g) => g.bizDate);
+  const periodMissing = !hadDate;
+  const _manualOk = !!(manualFrom && manualTo && manualFrom <= manualTo);
+  let manualApplied = false;
+  if (periodMissing && _manualOk) {
+    const allRows = [];
+    (parsed.groups || []).forEach((g) => (g.rows || []).forEach((r) => allRows.push(r)));
+    parsed.groups = [{
+      bizDate: manualTo,
+      rows: allRows,
+      periodFrom: manualFrom,
+      periodTo: manualTo,
+      granularity: manualFrom === manualTo ? 'daily' : 'interval',
+    }];
+    manualApplied = true;
+  }
+  // 表类型（覆盖作用域）：手选跨多天的无日期表 = 汇总表（summary）；其余逐日表 = daily
+  const KIND_C = (manualApplied && manualFrom !== manualTo) ? 'summary' : 'daily';
+  const _effFrom = periodMissing
+    ? (manualApplied ? manualFrom : '')
+    : ((parsed.groups[0] || {}).periodFrom || (parsed.groups[0] || {}).bizDate || '');
+  const _effTo = periodMissing
+    ? (manualApplied ? manualTo : '')
+    : (((parsed.groups[parsed.groups.length - 1] || {}).periodTo || (parsed.groups[parsed.groups.length - 1] || {}).bizDate) || '');
+  const _days = periodMissing
+    ? (manualApplied ? spanDaysInclusive(manualFrom, manualTo) : 0)
+    : new Set((parsed.groups || []).map((g) => g.bizDate).filter(Boolean)).size;
 
   // 甲级门禁（fail-closed）：逐组展开成行喂 checkGradeA；platform 由 opts 传入（R181m）
   const gradeRows = [];
@@ -895,6 +995,11 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
       shop_id: shopId,
       platform: platform || '',
       shape: parsed.shape,
+      kind: KIND_C,
+      // R984：表里没有日期 ⇒ 预览照出（合计/菜名匹配可看），页面让老板手选起止日期后再重算覆盖
+      periodMissing: periodMissing,
+      manualApplied: manualApplied,
+      days: _days,
       // 预览期门禁：剔掉 platform 项（平台的阻断留给 confirm；见上方注释）
       grade: platform ? grade : gradeNonPlatform,
       platform_missing: !platform,
@@ -902,10 +1007,9 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
       //   未选平台 ⇒ null（不是"没重复"）；前端只在 platform 有值后才读它。
       dup: (platform ? await detectDupFromDb(shopId, platform, parsed.groups) : null),
       // 🔴 R883：导入前体检（仅当选了平台；未选 ⇒ null，前端不渲染）
-      //   ① existing：同店同渠道、与本次区间重叠的旧数据（老板据此决定是否覆盖）
+      //   ① existing：同店同渠道、同表类型、与本次区间重叠的旧数据（老板据此决定是否覆盖）
       //   ② cardCheck：本次菜名有几道能在成本卡里找到（找不到 = 进了四象限也没毛利）
-      existing: platform ? await fetchExistingRange(shopId, platform,
-        (parsed.groups[0] || {}).bizDate || '', (parsed.groups[parsed.groups.length - 1] || {}).bizDate || '') : null,
+      existing: platform ? await fetchExistingRange(shopId, platform, _effFrom, _effTo, KIND_C) : null,
       cardCheck: await (async () => {
         const keys = [];
         (parsed.groups || []).forEach((g) => (g.rows || []).forEach((r) => {
@@ -919,6 +1023,9 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
         nonInt: parsed.nonInt,
         zeroAmountQty: parsed.zeroAmountQty,
         unmatched: parsed.unmatched,
+        periodFrom: _effFrom,
+        periodTo: _effTo,
+        days: _days,   // R984：逐日=去重日期数；手选时段=闭区间天数
       },
       client_request_id: clientRequestId || '',
     });
@@ -926,6 +1033,9 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
 
   // 🔴 落库：platform 必填，缺值 fail（不许 fallback 'other' 静默入库）
   if (!platform) return fail(ERROR_CODES.INVALID_PARAM, '请选择外卖平台');
+  if (periodMissing && !_manualOk) {
+    return fail(ERROR_CODES.INVALID_PARAM, '这张表里没有日期，请在预览里选一下这段数据是哪段时间再导入');
+  }
   if (!grade.pass) return fail(ERROR_CODES.INVALID_PARAM, '甲级门禁未通过，已阻断落库');
 
   // 🔴 R271：跨平台重复导入 ⇒ **硬阻断落库**（防同一份表用两个平台各导一次 ⇒ 销量翻倍）。
@@ -946,42 +1056,44 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
   if (prior) return ok(prior);
 
   const now = nowUtc();
-  // 🔴 R883：先按「重叠区间」整段软删旧行（覆盖语义），再插入。
-  //   形态 C 是逐日的 ⇒ 区间取首组 bizDate ~ 末组 bizDate。
-  const _cFrom = (parsed.groups[0] || {}).bizDate || '';
-  const _cTo = (parsed.groups[parsed.groups.length - 1] || {}).bizDate || _cFrom;
-  const _ovC = await pruneOverlapRange(shopId, platform, _cFrom, _cTo, now);
+  // 🔴 R883 / R984：先按「重叠区间 + 同表类型」软删旧行（覆盖语义），再插入。
+  const _cFrom = _effFrom;
+  const _cTo = _effTo || _cFrom;
+  const _ovC = await pruneOverlapRange(shopId, platform, _cFrom, _cTo, now, KIND_C);
   let written = 0;
   let prunedC = _ovC.pruned, pruneFailC = _ovC.failed;
   for (const g of parsed.groups) {
+    const gBiz = g.bizDate;
+    const gFrom = g.periodFrom || gBiz;
+    const gTo = g.periodTo || gBiz;
+    const gGran = g.granularity || 'daily';
     const writtenIds = new Set();   // R587：本组写了哪些 _id
     for (let seq = 0; seq < g.rows.length; seq++) {
       const r = g.rows[seq];
-      const _id = saleDocId(shopId, platform, g.bizDate, seq);
+      const _id = saleDocId(shopId, platform, gBiz, seq, KIND_C);
       writtenIds.add(_id);
       await db.collection('external_sales_daily').doc(_id).set({
         data: {
           shop_id: shopId,
-          biz_date: g.bizDate,
-          external_ref_id: dishRefId(platform, g.bizDate, r.dishKey, seq),
+          biz_date: gBiz,
+          external_ref_id: dishRefId(platform, gBiz, r.dishKey, seq),
           dish_key: r.dishKey,
           qty: r.qty,
           amount: r.amountFen,          // 销售额(元) → 分整数（🔴 非订单交易额）
           platform,
-          // 🔴 R574 / #109：外卖商品销量表是**逐日**的（每个 g.bizDate 一组）⇒ daily，两端同该日。
-          granularity: 'daily',
-          period_from: g.bizDate,
-          period_to: g.bizDate,
+          kind: KIND_C,                 // R984：daily=逐日表；手选跨多天的无日期表=summary
+          granularity: gGran,
+          period_from: gFrom,
+          period_to: gTo,
           source: 'excel',
           created_at: now,
-          // 🔴 R249：缺 is_deleted ⇒ 落库 354 行却「单品毛利复盘·外卖」全程空态的根因（读侧强制 is_deleted:false）。
           is_deleted: false,
         },
       });
       written++;
     }
-    // 🔴 R587：本组写完后清掉多余的旧行（与形态 A / DSI-1 同一套语义）
-    const pr = await pruneStaleGroup(db, shopId, platform, g.bizDate, writtenIds, now);
+    // 🔴 R587：本组写完后清掉多余的旧行（与形态 A / DSI-1 同一套语义；按 kind 隔离）
+    const pr = await pruneStaleGroup(db, shopId, platform, gBiz, writtenIds, now, KIND_C);
     prunedC += pr.pruned;
     pruneFailC += pr.failed;
   }
@@ -990,9 +1102,12 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
     shop_id: shopId,
     platform,
     shape: parsed.shape,
+    kind: KIND_C,
     written,
     pruned: prunedC,          // R587：清掉的旧残留行数
     pruneFailed: pruneFailC,  // R587：清理失败行数（>0 ⇒ 可能残留旧行）
+    period_from: _cFrom,
+    period_to: _cTo,
     groups: parsed.groups.map((g) => ({ bizDate: g.bizDate, count: g.rows.length })),
     totals: parsed.totals,
     zeroAmountQty: parsed.zeroAmountQty,
@@ -1088,7 +1203,7 @@ async function handleDSI1Import({ shopId, userId, clientRequestId, dishDetect, m
     for (let seq = 0; seq < g.rows.length; seq++) {
       const r = g.rows[seq];
       // _id 确定性 ⇒ 同一份表重导是**覆盖**而不是翻倍（与 A/C/D 同一套 saleDocId）
-      const _id = saleDocId(shopId, g.platform, g.bizDate, seq);
+      const _id = saleDocId(shopId, g.platform, g.bizDate, seq, 'daily');
       writtenIds.add(_id);
       await db.collection('external_sales_daily').doc(_id).set({
         data: {
@@ -1102,6 +1217,7 @@ async function handleDSI1Import({ shopId, userId, clientRequestId, dishDetect, m
           granularity: 'daily',
           period_from: g.bizDate,
           period_to: g.bizDate,
+          kind: 'daily',          // R984：逐日表
           // 🔴 来源标记：与普通 excel 导入区分开（R581 提的"来源维度"，这里先落第一笔）
           source: 'dsi1',
           created_at: now,
@@ -1114,7 +1230,7 @@ async function handleDSI1Import({ shopId, userId, clientRequestId, dishDetect, m
     // 🔴 R587：清掉本组里"这次没再写"的旧行（菜变少 / 换了来源时会出现）。
     //   与形态 A / C/D 共用同一个 pruneStaleGroup —— **同一套语义只许有一份实现**
     //   （R586 曾把这段内联在这里，A/C/D 各自再写一遍就会分叉，正是本轮反复踩的坑）。
-    const pr = await pruneStaleGroup(db, shopId, g.platform, g.bizDate, writtenIds, now);
+    const pr = await pruneStaleGroup(db, shopId, g.platform, g.bizDate, writtenIds, now, 'daily');
     pruned += pr.pruned;
     pruneFailed += pr.failed;
   }

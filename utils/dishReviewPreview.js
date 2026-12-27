@@ -17,9 +17,18 @@ function summarizePreview(p, localChecked) {
   const gDates = groups.map((g) => g && g.bizDate).filter((x) => !!x).sort();
   const from = (p && (p.periodFrom || p.bizDate)) || gDates[0] || '';
   const to = (p && (p.periodTo || p.bizDate)) || gDates[gDates.length - 1] || '';
-  let days = Number(p && p.granularity && p.granularity.days) || 0;
+  // R984：云端预览直接回 `days`（区间/手选时段按闭区间天数算；逐日表按去重日期数）
+  let days = Number(p && p.days) || Number(p && p.granularity && p.granularity.days) || 0;
   if (!days && localChecked && localChecked.stats) days = Number(localChecked.stats.days) || 0;
   if (!days && gDates.length) days = new Set(gDates).size;
+  if (!days && from && to && from !== to) {
+    const pa = String(from).split('-'); const pb = String(to).split('-');
+    if (pa.length === 3 && pb.length === 3) {
+      const ta = Date.UTC(Number(pa[0]), Number(pa[1]) - 1, Number(pa[2]));
+      const tb = Date.UTC(Number(pb[0]), Number(pb[1]) - 1, Number(pb[2]));
+      if (isFinite(ta) && isFinite(tb) && tb >= ta) days = Math.round((tb - ta) / 86400000) + 1;
+    }
+  }
   if (!days && from && to && from === to) days = 1;
   return { rowsN, from, to, days };
 }

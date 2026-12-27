@@ -29,6 +29,16 @@ function validateInput(event) {
 
   const confirm = src.confirm === true;
 
+  // 🔴 R984：时间三态 —— 表里既没有日期列、表头也没有统计时段时，允许老板在预览里手选起止日期。
+  //   只收 YYYY-MM-DD，起点不得晚于终点；不传（空）表示不启用，旧客户端完全兼容。
+  const manualFrom = typeof src.manualFrom === 'string' ? src.manualFrom.trim() : '';
+  const manualTo = typeof src.manualTo === 'string' ? src.manualTo.trim() : '';
+  if (manualFrom || manualTo) {
+    const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+    if (!isDay(manualFrom) || !isDay(manualTo)) return err('统计时段格式应为 YYYY-MM-DD 起止两天');
+    if (manualFrom > manualTo) return err('统计时段的开始日期不能晚于结束日期');
+  }
+
   return {
     error: null,
     fileID: src.fileID || '',
@@ -37,6 +47,8 @@ function validateInput(event) {
     confirm,
     isPaste,
     matrix: isPaste ? src.matrix : null,
+    manualFrom,
+    manualTo,
     input: { client_request_id: src.client_request_id || '' },
   };
 }

@@ -228,6 +228,12 @@
 .menu-pv-line { font-size: 28rpx; color: #3A3A38; line-height: 1.6; }
 .menu-pv-names { margin-top: 6rpx; font-size: 28rpx; color: #8A5A2B; line-height: 1.5; }
 .menu-pv-warn { margin-top: 10rpx; font-size: 28rpx; color: #A2410B; line-height: 1.5; }
+/* 🔴 R984：无日期表 —— 预览里手选统计时段（默认本月，可改） */
+.menu-pv-period { margin: 10rpx 0 14rpx; padding: 16rpx; background: #FFFFFF; border: 2rpx solid #F0D9B5; border-radius: 8rpx; }
+.menu-pv-period-t { font-size: 28rpx; color: #5F5E5A; line-height: 1.5; }
+.menu-pv-period-row { display: flex; align-items: center; gap: 12rpx; margin-top: 12rpx; }
+.menu-pv-period-sep { font-size: 28rpx; color: #5F5E5A; }
+.menu-pv-date { min-width: 240rpx; min-height: 88rpx; line-height: 88rpx; padding: 0 20rpx; text-align: center; font-size: 30rpx; color: #1e3a5f; background: #F5F7FA; border: 2rpx solid #1e3a5f; border-radius: 8rpx; box-sizing: border-box; }
 /* R922：选卡落映射（歧义点名做成可点选项） */
 .menu-pv-pick { margin-top: 14rpx; padding: 14rpx 16rpx; background: #FBF6EC; border-radius: 8rpx; }
 .menu-pv-pick-hd { font-size: 28rpx; color: #5F5E5A; line-height: 1.5; margin-bottom: 10rpx; }

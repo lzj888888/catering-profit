@@ -91,11 +91,14 @@
       }),
       where: (cond) => {
         let lim = 1000;
+        let sk = 0;
         const api = {
           field: () => api,
+          skip: (n) => { sk = n; return api; },
           limit: (n) => { lim = n; return api; },
           get: async () => {
             const out = [];
+            let skipped = 0;
             for (const v of store.values()) {
               let ok = true;
               for (const k of Object.keys(cond)) {
@@ -104,7 +107,9 @@
                   if ((want.$in || []).indexOf(v[k]) < 0) { ok = false; break; }
                 } else if (v[k] !== want) { ok = false; break; }
               }
-              if (ok) out.push(v);
+              if (!ok) continue;
+              if (skipped < sk) { skipped++; continue; }
+              out.push(v);
               if (out.length >= lim) break;
             }
             return { data: out };
@@ -154,7 +159,8 @@
               if (name === 'shop_cost_card') {
                 if (v.__t !== 'card') continue;
               } else if (name === 'external_sales_daily') {
-                if (v.__t !== 'sale') continue;
+                // R984：真实云端写入的销量行没有 __t 标记 —— 按业务字段识别（平台 + dish_key 存在）
+                if (!(v.platform && v.dish_key !== undefined)) continue;
               } else { continue; }
               let ok = true;
               for (const k of Object.keys(where || {})) if (v[k] !== where[k]) { ok = false; break; }
@@ -420,6 +426,167 @@
     try { delete require.cache[require.resolve(tmpSvc)]; } catch (e) { /* ignore */ }
     try { fs.unlinkSync(tmpSvc); } catch (e) { /* ignore */ }
     check('H1 🔴 抹掉合计行过滤后，「合计」会变成一道菜（判据有牙）', mutOk === true, mutErr);
+
+    // ================= K · R984：堂食汇总 + 外卖逐日 并存（不互删）· 同类型反复导不翻倍 =================
+    console.log('\n===== K · R984：堂食汇总 + 外卖逐日 并存/反复导（不混不丢）=====');
+    function xlsxB64(aoa) {
+      const ws = XLSX_MAKER.utils.aoa_to_sheet(aoa);
+      const wb = XLSX_MAKER.utils.book_new();
+      XLSX_MAKER.utils.book_append_sheet(wb, ws, 'Sheet1');
+      return XLSX_MAKER.write(wb, { type: 'base64', bookType: 'xlsx' });
+    }
+    async function runPayload(db, payload) {
+      const mod = loadImporter(db);
+      if (!mod) return { code: 'LOAD_FAIL' };
+      return mod.main(Object.assign({ shop_id: 'shop_r984' }, payload));
+    }
+    // 美团堂食《菜品销售统计》形态 A 最小真表：R2 参数（含销售方式+日期区间）/ R3 表头 / R5 起数据 / 合计行
+    function summaryTable(from, to, items) {
+      const aoa = [
+        ['菜品销售统计', '', '', '', '', '', '', '', ''],
+        ['营业日期：【' + from + ' 至 ' + to + '】', '销售方式：堂食', '', '', '', '', '', '', ''],
+        ['菜品名称', '销售数量', '', '销售额(元)', '', '菜品收入(元)', '', '菜品优惠(元)', ''],
+        // R4 二级表头（形态 A 固定结构：数据从 R5 起，index 4）
+        ['', '', '', '销售额构成', '', '菜品收入构成', '', '菜品优惠构成', ''],
+      ];
+      items.forEach((it) => aoa.push([it[0], it[1], '', it[2], '', it[2], '', 0, '']));
+      aoa.push(['合计', '', '', '', '', '', '', '', '']);
+      return xlsxB64(aoa);
+    }
+    function dailyTable(rows) {
+      return xlsxB64([['日期', '商品名称', '销量', '销售额']].concat(rows));
+    }
+    const aliveOf = (db) => Array.from(db.store.values()).filter((v) => v.platform && v.dish_key !== undefined && v.is_deleted === false);
+
+    const dbK = makeDb();
+    const sumB64 = summaryTable('2026-09-07', '2026-09-13', [['耙牛肉', 30, 300], ['小面', 60, 300]]);
+    const pk = await runPayload(dbK, { fileBase64: sumB64, platform: 'pos', confirm: false });
+    check('K1 堂食汇总表预览：形态 A / kind=summary / 区间 7 天 / periodMissing=false',
+      pk && pk.code === 'SUCCESS' && pk.data.shape === 'dish_sales' && pk.data.kind === 'summary'
+      && pk.data.periodMissing === false && pk.data.days === 7,
+      pk && pk.data ? ('shape=' + pk.data.shape + ' kind=' + pk.data.kind + ' days=' + pk.data.days) : ('code=' + (pk && pk.code)));
+    const ck1 = await runPayload(dbK, { fileBase64: sumB64, platform: 'pos', confirm: true });
+    check('K2 堂食汇总落库 2 行（kind=summary, granularity=interval, period 9/7~9/13）',
+      ck1 && ck1.code === 'SUCCESS' && ck1.data.written === 2
+      && aliveOf(dbK).length === 2
+      && aliveOf(dbK).every((v) => v.kind === 'summary' && v.granularity === 'interval' && v.period_from === '2026-09-07' && v.period_to === '2026-09-13'),
+      JSON.stringify(aliveOf(dbK).map((v) => [v.kind, v.granularity, v.period_from, v.period_to])));
+
+    // 再导外卖/通用逐日表（9/10、9/12、9/13 —— 与堂食汇总的 9/7~9/13 重叠）
+    const dailyB64 = dailyTable([
+      ['2026-09-10', '耙牛肉', 10, 120],
+      ['2026-09-12', '耙牛肉', 12, 144],
+      ['2026-09-13', '小面', 20, 100],
+    ]);
+    const pd = await runPayload(dbK, { fileBase64: dailyB64, platform: 'pos', confirm: false });
+    check('K3 逐日表预览：不删堂食汇总 —— existing.rows=0 且 otherRows=2（同类才替换）',
+      pd && pd.code === 'SUCCESS' && pd.data.kind === 'daily' && pd.data.periodMissing === false
+      && pd.data.existing && Number(pd.data.existing.rows) === 0 && Number(pd.data.existing.otherRows) === 2,
+      pd && pd.data ? JSON.stringify(pd.data.existing) : ('code=' + (pd && pd.code)));
+    const cd1 = await runPayload(dbK, { fileBase64: dailyB64, platform: 'pos', confirm: true });
+    const alive1 = aliveOf(dbK);
+    check('K4 导完外卖逐日：库里 5 行（堂食汇总 2 + 逐日 3，汇总没被误删）',
+      cd1 && cd1.code === 'SUCCESS' && cd1.data.written === 3 && alive1.length === 5
+      && alive1.filter((v) => v.kind === 'summary').length === 2 && alive1.filter((v) => v.kind === 'daily').length === 3,
+      'alive=' + alive1.length + ' kinds=' + JSON.stringify(alive1.map((v) => v.kind)));
+    const qtyAfter1 = alive1.reduce((s2, v) => s2 + (Number(v.qty) || 0), 0);
+    check('K4b 份数合计 = 堂食汇总 90 + 逐日 42 = 132（同一池子一起算）', qtyAfter1 === 132, 'qty=' + qtyAfter1);
+
+    // 同一张逐日表再导一次：只替换 daily，不累加、不碰 summary
+    const cd2 = await runPayload(dbK, { fileBase64: dailyB64, platform: 'pos', confirm: true });
+    const alive2 = aliveOf(dbK);
+    const qtyAfter2 = alive2.reduce((s2, v) => s2 + (Number(v.qty) || 0), 0);
+    check('K5 同一张逐日表重导：库内仍 5 行（summary2+daily3）、份数仍 132（不翻倍）',
+      cd2 && cd2.code === 'SUCCESS' && alive2.length === 5
+      && alive2.filter((v) => v.kind === 'daily').length === 3
+      && alive2.filter((v) => v.kind === 'summary').length === 2
+      && qtyAfter2 === 132,
+      'alive=' + alive2.length + ' qty=' + qtyAfter2);
+
+    // 换一张不同的逐日表（只导 9/12、9/13 两天）：overlap 的 daily 旧行被替换，summary 不动，9/10 旧 daily 被清
+    const dailyB64b = dailyTable([
+      ['2026-09-12', '耙牛肉', 15, 180],
+      ['2026-09-13', '小面', 25, 125],
+    ]);
+    const cd3 = await runPayload(dbK, { fileBase64: dailyB64b, platform: 'pos', confirm: true });
+    const alive3 = aliveOf(dbK);
+    const dailyAlive3 = alive3.filter((v) => v.kind === 'daily');
+    check('K6 换第二张逐日表（9/12~9/13）：重叠两天被替换（9/12 份数 12→15）、9/10 旧行保留、summary 2 行仍在',
+      cd3 && cd3.code === 'SUCCESS' && alive3.length === 5 && dailyAlive3.length === 3
+      && alive3.filter((v) => v.kind === 'summary').length === 2
+      && dailyAlive3.filter((v) => v.biz_date === '2026-09-12').every((v) => Number(v.qty) === 15)
+      && dailyAlive3.map((v) => v.biz_date).sort().join(',') === '2026-09-10,2026-09-12,2026-09-13',
+      'alive=' + alive3.length + ' daily=' + JSON.stringify(dailyAlive3.map((v) => [v.biz_date, v.qty])));
+
+    // ================= L · 部分重叠：整段替换更宽的旧数据要如实报 partial =================
+    console.log('\n===== L · R984：部分重叠（旧范围更宽）可被预览发现 =====');
+    const dbL = makeDb();
+    const sepMonth = summaryTable('2026-09-01', '2026-09-30', [['耙牛肉', 100, 1000], ['小面', 200, 1000]]);
+    await runPayload(dbL, { fileBase64: sepMonth, platform: 'pos', confirm: true });
+    const sepHalf = summaryTable('2026-09-15', '2026-09-30', [['耙牛肉', 60, 600]]);
+    const pL = await runPayload(dbL, { fileBase64: sepHalf, platform: 'pos', confirm: false });
+    check('L1 旧 9/1~9/30、新 9/15~9/30 ⇒ existing.partial=true（导入会整段替换、丢范围外天数）',
+      pL && pL.code === 'SUCCESS' && pL.data.existing && pL.data.existing.partial === true
+      && pL.data.existing.from === '2026-09-01' && pL.data.existing.to === '2026-09-30',
+      pL && pL.data ? JSON.stringify(pL.data.existing) : '-');
+    // 反向：旧 7 天 ⊂ 新整月 ⇒ partial=false（整段替换是升级、不丢数据）
+    const dbL2 = makeDb();
+    await runPayload(dbL2, { fileBase64: summaryTable('2026-09-07', '2026-09-13', [['耙牛肉', 30, 300]]), platform: 'pos', confirm: true });
+    const pL2 = await runPayload(dbL2, { fileBase64: summaryTable('2026-09-01', '2026-09-30', [['耙牛肉', 120, 1200]]), platform: 'pos', confirm: false });
+    check('L2 旧 7 天 ⊂ 新整月 ⇒ partial=false（只提示替换，不报丢数据）',
+      pL2 && pL2.code === 'SUCCESS' && pL2.data.existing && pL2.data.existing.partial === false
+      && pL2.data.existing.rows === 1, pL2 && pL2.data ? JSON.stringify(pL2.data.existing) : '-');
+
+    // ================= M · 无日期表：手选时段（不猜不拒收）+ 列名别名 =================
+    console.log('\n===== M · R984：无日期表 → 手选时段；别名 品项名称/销售数量/销售金额 =====');
+    const dbM = makeDb();
+    const noDateB64 = xlsxB64([
+      ['品项名称', '销售数量', '销售金额'],
+      ['宫保鸡丁', 20, 400],
+      ['鱼香肉丝', 15, 300],
+    ]);
+    const pm0 = await runPayload(dbM, { fileBase64: noDateB64, platform: 'pos', confirm: false });
+    check('M1 无日期表仍能识别（别名命中）：periodMissing=true，行数 2，days=0 不瞎猜',
+      pm0 && pm0.code === 'SUCCESS' && pm0.data.periodMissing === true
+      && pm0.data.preview && pm0.data.preview.totals && pm0.data.preview.totals.qty === 35
+      && pm0.data.days === 0,
+      pm0 && pm0.data ? JSON.stringify({ pm: pm0.data.periodMissing, days: pm0.data.days, totals: pm0.data.preview && pm0.data.preview.totals }) : ('code=' + (pm0 && pm0.code) + ' ' + (pm0 && pm0.msg)));
+    const cm0 = await runPayload(dbM, { fileBase64: noDateB64, platform: 'pos', confirm: true });
+    check('M2 没手选时段直接确认 ⇒ 明确拦住（fail，不落库）',
+      cm0 && cm0.code !== 'SUCCESS' && /选一下|没有日期/.test(String(cm0.msg || '')) && aliveOf(dbM).length === 0,
+      'code=' + (cm0 && cm0.code) + ' msg=' + (cm0 && cm0.msg));
+    const pm1 = await runPayload(dbM, { fileBase64: noDateB64, platform: 'pos', confirm: false, manualFrom: '2026-09-01', manualTo: '2026-09-30' });
+    check('M3 带手选时段重预览：manualApplied=true，days=30，period 9/1~9/30，无旧数据 existing=null',
+      pm1 && pm1.code === 'SUCCESS' && pm1.data.manualApplied === true && pm1.data.days === 30
+      && pm1.data.preview && pm1.data.preview.periodFrom === '2026-09-01' && pm1.data.preview.periodTo === '2026-09-30'
+      && !pm1.data.existing,
+      pm1 && pm1.data ? JSON.stringify({ ma: pm1.data.manualApplied, days: pm1.data.days, ex: pm1.data.existing }) : '-');
+    const cm1 = await runPayload(dbM, { fileBase64: noDateB64, platform: 'pos', confirm: true, manualFrom: '2026-09-01', manualTo: '2026-09-30' });
+    const aliveM = aliveOf(dbM);
+    check('M4 手选时段确认落库：2 行、kind=summary、interval、period 9/1~9/30、biz_date=9/30',
+      cm1 && cm1.code === 'SUCCESS' && cm1.data.written === 2 && aliveM.length === 2
+      && aliveM.every((v) => v.kind === 'summary' && v.granularity === 'interval' && v.period_from === '2026-09-01' && v.period_to === '2026-09-30' && v.biz_date === '2026-09-30'),
+      JSON.stringify(aliveM.map((v) => [v.kind, v.granularity, v.period_from, v.period_to, v.biz_date])));
+    // 同表再导一次（同手选时段）⇒ 覆盖不翻倍
+    await runPayload(dbM, { fileBase64: noDateB64, platform: 'pos', confirm: true, manualFrom: '2026-09-01', manualTo: '2026-09-30' });
+    check('M5 无日期表重导（同手选时段）⇒ 仍 2 行，不翻倍', aliveOf(dbM).length === 2, 'alive=' + aliveOf(dbM).length);
+    // 手选与堂食汇总同期的无日期表（kind=summary）⇒ 覆盖同类型
+    const pM6 = await runPayload(dbM, { fileBase64: noDateB64, platform: 'pos', confirm: false, manualFrom: '2026-09-01', manualTo: '2026-09-30' });
+    check('M6 手选时段重预览能看见同类旧数据（existing.rows=2）', pM6 && pM6.data && pM6.data.existing && pM6.data.existing.rows === 2,
+      pM6 && pM6.data ? JSON.stringify(pM6.data.existing) : '-');
+    // 非法手选：起晚于止 ⇒ validate 拒绝（fail）
+    const pM7 = await runPayload(dbM, { fileBase64: noDateB64, platform: 'pos', confirm: false, manualFrom: '2026-09-30', manualTo: '2026-09-01' });
+    check('M7 手选时段起晚于止 ⇒ 校验拒绝', pM7 && pM7.code !== 'SUCCESS' && /开始日期不能晚于结束日期/.test(String(pM7.msg || '')),
+      'code=' + (pM7 && pM7.code) + ' msg=' + (pM7 && pM7.msg));
+
+    // ================= N · 无日期 + 逐日表：手选单日 vs 多日 kind 判定 =================
+    console.log('\n===== N · R984：无日期表手选单日 ⇒ daily；跨多日 ⇒ summary =====');
+    const dbN = makeDb();
+    const n1 = await runPayload(dbN, { fileBase64: noDateB64, platform: 'pos', confirm: true, manualFrom: '2026-09-15', manualTo: '2026-09-15' });
+    check('N1 手选同一天 ⇒ daily（granularity=daily，period=当天）',
+      n1 && n1.code === 'SUCCESS' && aliveOf(dbN).length === 2
+      && aliveOf(dbN).every((v) => v.kind === 'daily' && v.granularity === 'daily' && v.period_from === '2026-09-15' && v.period_to === '2026-09-15'),
+      JSON.stringify(aliveOf(dbN).map((v) => [v.kind, v.granularity, v.period_from, v.period_to])));
 
     console.log('\n===== R883 导入/覆盖 全链路守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
     process.exit(failN ? 1 : 0);
