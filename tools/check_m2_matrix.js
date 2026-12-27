@@ -1312,8 +1312,8 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   chk(/max\(面积×25, 1200\)/.test(items) && /3\.5%/.test(items)
       && /ENERGY_VC_PCT\s*=\s*3\.5/.test(bp) && /ENERGY_FC_MIN\s*=\s*1200/.test(bp)
       && /energyRefTableHint: M\.energyRefTableHint/.test(mtxS)
-      && /wx:if="\{\{energySrc === 'ref'\}\}"[^>]*>\{\{energyFloatMode \? t\.energyRefTableHintFloat : t\.energyRefTableHint\}\}/.test(W),
-    'R991-C 水电气说明未与最终口径（默认固定额 / 可选半变动 1200+3.5%）对齐');
+      && /wx:if="\{\{energySrc === 'ref'\}\}"[^>]*>\{\{t\.energyRefTableHint\}\}/.test(W),
+    'R991-C 水电气说明未与最终半变动口径（1200 + 3.5%）对齐');
   // ④ 目标利润档没填 0 也自动补保本行（行为级：抽源码段真跑三种输入）
   let tOut = null;
   try {
@@ -1346,13 +1346,13 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const BP = require(path.join(ROOT, 'utils/bizPreset.js'));
   const refBody = (/refreshEnergyRef\(\)\s*\{[\s\S]*?\n  \},/.exec(mtxS) || [''])[0];
   chk(refBody.length > 0 && !/energyBillYuan:\s*String\(/.test(refBody)
-      && /energySrc:\s*'ref'/.test(refBody) && /energyRefExplain/.test(refBody),
-    'R992-A refreshEnergyRef 仍在把参考月额预填进输入框（两套数打架）');
+      && /energySrc:\s*'ref'/.test(refBody) && /energyNoteText:\s*''/.test(refBody),
+    'R992-A refreshEnergyRef 仍在把参考月额或中间量常显出来（两套数打架）');
   chk(/<input class="minp" type="digit" value="\{\{energyBillYuan\}\}"[^>]*placeholder="\{\{t\.energyBillPh\}\}"/.test(W)
       && /energyBillPh: M\.energyBillPh/.test(mtxS)
       && /energyBillLabel: '水电气（有账单才填）'/.test(Tm)
-      && /energyRefExplain: '[^']*\{area\}[^']*\{raw\}[^']*\{clamp\}[^']*\{base\}[^']*'/s.test(Tm),
-    'R992-B 水电气输入框未改为「有账单才填」或参考说明未含面积/固定段');
+      && /energyRefTableHint: '[^']*面积[^']*营业额[^']*'/.test(Tm),
+    'R992-B 水电气输入框未改为「有账单才填」或常显说明未讲清「按面积和营业额估」');
   // 没填账单（ref）也必须进引擎：ref 分支不能只在 eBill>0 里面
   const bStart = mtxS.indexOf("input.noEnergyRentFallback = true;");
   const bEnd = mtxS.indexOf("const { fixedItems, varItems } = assembleItems", bStart);
@@ -1395,27 +1395,21 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   // ② 到手毛利率 = 边际贡献率（管理会计口径），写清科学含义
   chk(/到手毛利率（即边际贡献率）/.test(itemsTxt) && /菜品毛利率 − 按营业额抽成的费率合计/.test(itemsTxt),
     'R993-B 到手毛利率未说明「边际贡献率」口径与公式');
-  // ③ 面积→固定段算式 + 1200 触底原因（行为级：实跑 refreshEnergyRef 的 40㎡ / 60㎡）
-  let note40 = '', note60 = '';
+  // ③ 1,200 下限与 25/3.5% 算式收进折叠说明，常显区不摊开中间量（行为级：实跑 refreshEnergyRef）
+  let note60 = null;
   try {
     const body = (/refreshEnergyRef\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
-    const runner = new Function('M', 'fmt', 'commaOf', 'energyFixedBaseYuan', 'ENERGY_FC_YUAN', 'ENERGY_FC_MIN', 'ENERGY_VC_PCT', body);
-    const fakeOf = (area) => {
-      let out = '';
-      const ctx = {
-        data: { energyManual: false, energySrc: 'ref', global: { area } },
-        setData: (patch, cb) => { out = patch.energyNoteText || ''; if (cb) cb(); },
-        buildCash: () => {},
-      };
-      runner.call(ctx, T, (tpl, map) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : '')),
-        (n) => MoneyFmt.groupDigits(n), BP.energyFixedBaseYuan, BP.ENERGY_FC_YUAN, BP.ENERGY_FC_MIN, BP.ENERGY_VC_PCT);
-      return out;
+    const runner = new Function(body);
+    const ctx = {
+      data: { energyManual: false, energySrc: 'ref', global: { area: 60 } },
+      setData: (patch, cb) => { note60 = patch.energyNoteText; if (cb) cb(); },
+      buildCash: () => {},
     };
-    note40 = fakeOf(40); note60 = fakeOf(60);
-  } catch (e) { note40 = ''; note60 = ''; }
-  chk(/40㎡ × 25 = 1,000 元\/月，低于下限 1,200 元/.test(note40) && /全表水电气按 1,200 元\/月固定额算/.test(note40)
-      && /60㎡ × 25 = 1,500 元\/月，不低于下限 1,200 元/.test(note60) && /全表水电气按 1,500 元\/月固定额算/.test(note60),
-    'R993-C 1200 下限的触底算式未按面积动态说明（40㎡/60㎡ 实跑）', note40 + ' || ' + note60);
+    runner.call(ctx);
+  } catch (e) { note60 = null; }
+  chk(note60 === '' && /1,200 是 48㎡ 以下小店的开门底线/.test(T.howtoItems.join(' '))
+      && /300㎡ 约 18,000–25,000/.test(T.howtoItems.join(' ')),
+    'R993-C 1,200 下限/算式未收进折叠说明，或常显区仍摊开中间量', String(note60));
   // ④ 备用金/现金卡的水电气与明细表同口径，彻底退役面积曲线估月额
   const cashBody = (/buildCash\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
   chk(/this\.energyRefRowYuan\(\)/.test(cashBody) && !/energyRefNow/.test(mtxS) && !/energyRefOf/.test(mtxS),
@@ -1424,7 +1418,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   try {
     const body = (/energyRefRowYuan\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
     refRow = new Function('energyFixedBaseYuan', body).call({
-      data: { global: { area: 40 }, cash: { rentYuan: 5000 }, energyFloatMode: true,
+      data: { global: { area: 40 }, cash: { rentYuan: 5000 },
         result: { rows: [
           { rent: 5000, targetYuan: 0, breakMonthly: 27890, energyYuan: 2176 },
           { rent: 7000, targetYuan: 0, breakMonthly: 31560, energyYuan: 2305 },
@@ -1446,21 +1440,14 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const W = stripSrc(mtxWxml, '.wxml');
   const BP = require(path.join(ROOT, 'utils/bizPreset.js'));
   const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.matrix;
-  // ① 开关默认关 + 文案双副本 + 界面可点
-  chk(Tm === Ts && /energyFloatMode:\s*false/.test(mtxS)
-      && /bindtap="onEnergyFloatToggle"/.test(W)
-      && /onEnergyFloatToggle\(\)\s*\{/.test(mtxS)
-      && /energyFloatLabel: M\.energyFloatLabel/.test(mtxS)
-      && /\{\{energyFloatMode \? t\.energyFloatChecked : t\.energyFloatUnchecked\}\}/.test(W)
-      && /energy-float-toggle\s*\{/.test(read('subpkg/tools/sandbox/matrix.wxss') || ''),
-    'R995-A 默认固定额 / 可选浮动开关未落地（或 terms 未双副本同步）');
-  // ② 默认视野只有一套数：常显说明不含 3.5%；3.5% 只在浮动说明与折叠里
-  chk(!/3\.5%/.test(T.energyRefExplain + T.energyRefTableHint)
-      && /3\.5%/.test(T.energyRefExplainFloat + T.energyRefTableHintFloat)
-      && /3\.5%/.test(T.howtoItems.join(' '))
-      && /colEnergy: '水电气'/.test(Tm) && !/水电气\+物业|水电气物业/.test(T.energyRefExplain + T.energyRefExplainFloat),
-    'R995-B 默认常显说明仍摊开 3.5% 中间量，或列名又带「物业」');
-  // ③ 行为级实跑 buildClean 能耗装配段：默认=1500 固定额 / 勾选=半变动 / 账单=账单固定额
+  // ① 唯一算法、撤掉 R995 双模式开关；常显区不摊开中间量，底子与示例收进折叠说明
+  chk(Tm === Ts && !/energyFloatMode|onEnergyFloatToggle/.test(mtxS + W)
+      && !/energy-float-toggle/.test(read('subpkg/tools/sandbox/matrix.wxss') || '')
+      && !/3\.5%|1,200|25 元/.test(T.energyRefTableHint)
+      && /面积[^；]*营业额/.test(T.energyRefTableHint)
+      && /colEnergy: '水电气'/.test(Tm) && !/水电气\+物业|水电气物业/.test(T.energyRefTableHint + T.howtoItems.join(' ')),
+    'R996-A R995 双模式开关未撤干净，或常显说明仍摊开底子/3.5%，或列名又带「物业」');
+  // ② 行为级实跑 buildClean 能耗装配段：50/100/200/300㎡ 底子 + 3.5% 变动段；账单仍按固定月额
   const s0 = mtxS.indexOf('const eBill = Number(this.data.energyBillYuan) || 0;');
   const s1 = mtxS.indexOf('const { fixedItems, varItems } = assembleItems', s0);
   const seg = s0 >= 0 && s1 > s0 ? mtxS.slice(s0, s1) : '';
@@ -1470,32 +1457,36 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
       { data: d }, input, BP.energyFixedBaseYuan, BP.ENERGY_VC_PCT);
     return input;
   };
-  const baseD = { energySrc: 'ref', energyFloatMode: false, energyBillYuan: '', global: { area: 60 } };
-  const fixedIn = runClean(baseD);
-  const floatIn = runClean(Object.assign({}, baseD, { energyFloatMode: true }));
-  const billIn = runClean(Object.assign({}, baseD, { energySrc: 'manual', energyManual: true, energyBillYuan: '4400' }));
-  chk(fixedIn.energyYuan === 1500 && fixedIn.energyFeePct === undefined && fixedIn.energyBaseYuan === undefined
-      && floatIn.energyBaseYuan === 1500 && floatIn.energyFeePct === 3.5 && floatIn.energyYuan === undefined
-      && billIn.energyYuan === 4400,
-    'R995-C buildClean 能耗三态未按「默认固定 1500 / 浮动 1500+3.5% / 账单 4400」分流',
-    JSON.stringify({ fixedIn, floatIn, billIn }));
-  // ④ 备用金默认也用面积固定额（与全表统一）；table 行 cell 同用 energyFloatMode 分流
+  const sizes = [50, 100, 200, 300].map((a) => runClean({ energySrc: 'ref', energyBillYuan: '', global: { area: a } }));
+  const billIn = runClean({ energySrc: 'manual', energyManual: true, energyBillYuan: '11000', global: { area: 200 } });
+  chk(sizes.every((x, i) => x.energyBaseYuan === [1250, 2500, 5000, 7500][i]
+      && x.energyFeePct === 3.5 && x.energyYuan === undefined)
+      && billIn.energyYuan === 11000 && billIn.energyFeePct === undefined,
+    'R996-B 半变动唯一算法未按 50/100/200/300㎡ 底子 + 3.5% 装配，或账单覆盖失效',
+    JSON.stringify({ sizes, billIn }));
+  // ③ 表内行 cell：ref 固定底子 + 3.5%×保本营收；备用金取整到保本行值
   let cashEnergy = null;
   try {
     const body = (/energyRefRowYuan\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
     cashEnergy = new Function('energyFixedBaseYuan', body).call({
-      data: { global: { area: 60 }, energyFloatMode: false, cash: { rentYuan: 5000 }, result: { rows: [] } },
+      data: { global: { area: 200 }, cash: { rentYuan: 5000 },
+        result: { rows: [
+          { rent: 5000, targetYuan: 0, breakMonthly: 200000, energyYuan: 12000 },
+        ] } },
     }, BP.energyFixedBaseYuan);
   } catch (e) { cashEnergy = null; }
-  chk(cashEnergy === 1500 && /energyYuan: _eSrcRow === 'ref'[\s\S]{0,160}?this\.data\.energyFloatMode/.test(mtxS),
-    'R995-D 备用金或表内行水电气未随默认固定额统一（60㎡ 应 1500）', String(cashEnergy));
-  // 反恒真：把默认档误改回半变动（去掉 energyFloatMode 判据）⇒ R995-C 必须判红
-  const badSeg = seg.replace('if (this.data.energyFloatMode && fb > 0)', 'if (fb > 0)');
+  chk(cashEnergy === 12000
+      && /energyYuan: _eSrcRow === 'ref'[\s\S]{0,140}?eBaseForRow \+ \(breakMonthlyMain != null \? breakMonthlyMain \* ENERGY_VC_PCT \/ 100 : 0\)/.test(mtxS),
+    'R996-C 表内行或备用金未走「固定底子 + 3.5%×保本营收」', String(cashEnergy));
+  // 反恒真：把 R995 纯面积固定额回灌进 buildClean ⇒ R996-B 必须判红
+  const badSeg = seg.replace('if (fb > 0) { input.energyBaseYuan = fb; input.energyFeePct = ENERGY_VC_PCT; }',
+    'if (fb > 0) { input.energyYuan = fb; }');
   const badInput = { noEnergyRentFallback: true };
   new Function('input', 'energyFixedBaseYuan', 'ENERGY_VC_PCT', badSeg).call(
-    { data: baseD }, badInput, BP.energyFixedBaseYuan, BP.ENERGY_VC_PCT);
-  chk(badInput.energyFeePct === 3.5 && badInput.energyYuan === undefined,
-    'R995-E 反恒真：默认档回灌半变动必须能被 R995-C 抓到');
+    { data: { energySrc: 'ref', energyBillYuan: '', global: { area: 200 } } },
+    badInput, BP.energyFixedBaseYuan, BP.ENERGY_VC_PCT);
+  chk(badInput.energyFeePct === undefined && badInput.energyYuan === 5000,
+    'R996-D 反恒真：纯面积固定额回灌必须能被 R996-B 抓到');
 }
 
 if (problems.length) {

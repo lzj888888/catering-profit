@@ -16,7 +16,7 @@ const {
   // R297：全局开店投入的年限兜底（与云端 indicatorRef 同口径，不再硬写 1）
   BUILD_DEFAULT_YEARS, buildYearsOf, cashBreakeven,
   // 🔴 R558：水电费率推导（反算 + 夹带 [2,15]）唯一入口；🔴 R953/R993：半变动固定段与变动段单源
-  energyFeeRate, energyFixedBaseYuan, ENERGY_FC_YUAN, ENERGY_FC_MIN, ENERGY_VC_PCT } = require('../../../utils/bizPreset.js');
+  energyFeeRate, energyFixedBaseYuan, ENERGY_VC_PCT } = require('../../../utils/bizPreset.js');
 const { deliver } = require('../../../utils/exportFile.js');
 // 🔴 R299：出参 `truncated` 的可见降级（单源）
 const dh = require('../../../utils/dataHealth.js');
@@ -199,12 +199,6 @@ Page({
       energyBillLabel: M.energyBillLabel,
       energyBillPh: M.energyBillPh,
       energyRefTableHint: M.energyRefTableHint,
-      energyRefTableHintFloat: M.energyRefTableHintFloat,
-      energyFloatLabel: M.energyFloatLabel,
-      energyFloatChecked: M.energyFloatChecked,
-      energyFloatUnchecked: M.energyFloatUnchecked,
-      energyClampFloor: M.energyClampFloor,
-      energyClampNormal: M.energyClampNormal,
       checklistTitle: M.checklistTitle,
       checklistNote: M.checklistNote,
       avgPriceLabelRev: M.avgPriceLabelRev,
@@ -376,8 +370,6 @@ Page({
     energyManual: false,
     energySrc: 'ref',        // 'ref' 行业参考 / 'manual' 我填的 / 'seed' 账单带入
     energyNoteText: '',
-    // 🔴 R995：默认按面积固定额（全表统一一个数）；勾选后才按营业额浮动估（半变动，默认关）
-    energyFloatMode: false,
     // 🔴 R944：客单价（选填）→ 每天约 N 位；看铺必查清单（勾选，不参与计算）
     avgPriceYuan: '',
     checklist: [],
@@ -977,8 +969,6 @@ Page({
   //   不再用退役的「面积曲线估月额」（那个数既不进表、又和表里数打架）。
   energyRefRowYuan() {
     const area = Number(this.data.global && this.data.global.area) || 0;
-    // 🔴 R995：默认固定额模式下备用金直接用面积固定额（与全表每一行同一个数）
-    if (!this.data.energyFloatMode) return energyFixedBaseYuan(area);
     const rentYuan = Number(this.data.cash && this.data.cash.rentYuan) || 0;
     const rows = (this.data.result && this.data.result.rows) || [];
     let best = null;
@@ -993,30 +983,8 @@ Page({
   refreshEnergyRef() {
     // 账单反算（bill）/老板手填（manual）来源不被面积/业态/营业额变化覆盖
     if (this.data.energyManual || this.data.energySrc === 'bill') return;
-    const area = Number(this.data.global && this.data.global.area) || 0;
-    if (!(area > 0)) {
-      this.setData({ energySrc: 'ref', energyNoteText: '' });
-      return;
-    }
-    // 🔴 R995：默认按面积固定额全表统一；勾选浮动开关才切回半变动（底子 + 营业额×3.5%）。
-    //   面积×25 低于 1200 下限时固定段不动，说明里把算式和触底原因都摊开给老板看。
-    const raw = Math.round(area * ENERGY_FC_YUAN);
-    const base = energyFixedBaseYuan(area);
-    const clamp = raw < ENERGY_FC_MIN
-      ? fmt(M.energyClampFloor, { min: commaOf(ENERGY_FC_MIN) })
-      : fmt(M.energyClampNormal, { min: commaOf(ENERGY_FC_MIN) });
-    const tpl = this.data.energyFloatMode ? M.energyRefExplainFloat : M.energyRefExplain;
-    const note = fmt(tpl, {
-      area: area, raw: commaOf(raw), clamp: clamp, base: commaOf(base), rate: ENERGY_VC_PCT,
-    });
-    this.setData({ energySrc: 'ref', energyManual: false, energyNoteText: note }, () => this.buildCash());
-  },
-  // 🔴 R995：三司终裁可选档 —— 默认关，老板想按营业额算更细才开
-  onEnergyFloatToggle() {
-    this.setData({ energyFloatMode: !this.data.energyFloatMode }, () => {
-      this.refreshEnergyRef();
-      this.checkAmounts();
-    });
+    // 🔴 R996：常显区只留一句白话，固定底子（1,200 / 25 元/㎡）与 3.5% 全部收进「指标怎么算」折叠说明
+    this.setData({ energySrc: 'ref', energyManual: false, energyNoteText: '' }, () => this.buildCash());
   },
   onEnergyBill(e) {
     const val = e.detail.value;
@@ -1284,14 +1252,10 @@ Page({
     // 🔴 R944-2a：固定费用构成必须按同一套能耗入参装配（否则与引擎 fixed_ex_amort 对不上 ⇒ 整块被隐掉）
     const _eForBreak = { noEnergyRentFallback: true };
     const _eBillForBreak = Number(this.data.energyBillYuan) || 0;
-    // 🔴 R995：参考模式默认面积固定额（全表同一数）；仅勾选浮动开关才走半变动公式
+    // 🔴 R996：唯一算法 = 半变动（固定段 + 3.5%×营业额），固定段与引擎同源
     if (this.data.energySrc === 'ref') {
       const _fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
-      if (this.data.energyFloatMode && _fb > 0) {
-        _eForBreak.energyBaseYuan = _fb; _eForBreak.energyFeePct = ENERGY_VC_PCT;
-      } else if (_fb > 0) {
-        _eForBreak.energyYuan = _fb;
-      }
+      if (_fb > 0) { _eForBreak.energyBaseYuan = _fb; _eForBreak.energyFeePct = ENERGY_VC_PCT; }
     } else if (_eBillForBreak > 0) {
       if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
         _eForBreak.energyFeePct = Number(this.data.energyRate);
@@ -1359,15 +1323,12 @@ Page({
     //   随营业额的费率联动在第二批（终裁 A 案）—— 本批先止损：错误数据下线 + 行业参考预填可改。
     input.noEnergyRentFallback = true;
     const eBill = Number(this.data.energyBillYuan) || 0;
-    // 🔴 R995：只有一套可见算法 —— 没填账单默认按面积固定额（全表每行同一个数）；
-    //   勾选「按营业额浮动估算」才走半变动；填了真实账单按固定月额，种子账单按反算费率。
+    // 🔴 R996：唯一算法 = 半变动（固定段 + 3.5%×营业额），常显区不摊开底子；
+    //   填了真实账单按固定月额，种子账单按反算费率。
     if (this.data.energySrc === 'ref') {
       const fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
-      if (this.data.energyFloatMode && fb > 0) {
-        input.energyBaseYuan = fb; input.energyFeePct = ENERGY_VC_PCT;
-      } else if (fb > 0) {
-        input.energyYuan = fb;
-      } else if (eBill > 0) input.energyYuan = eBill;
+      if (fb > 0) { input.energyBaseYuan = fb; input.energyFeePct = ENERGY_VC_PCT; }
+      else if (eBill > 0) input.energyYuan = eBill;
     } else if (eBill > 0) {
       if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
         input.energyFeePct = Number(this.data.energyRate);
@@ -1725,12 +1686,9 @@ Page({
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
       //   面积是已有输入 ⇒ 一个除法，零新增填写负担。
-      // 🔴 R995：行「水电气/月」按来源：ref 默认 = 面积固定额全表统一；勾选浮动 = 固定段 + 3.5%×保本营收；
-      //   bill = 费率×保本营收；manual/seed = 固定合计
+      // 🔴 R996：行「水电气/月」按来源：ref = 固定底子 + 3.5%×保本营收；bill = 费率×保本营收；manual/seed = 固定合计
       energyYuan: _eSrcRow === 'ref'
-        ? (this.data.energyFloatMode
-          ? Math.round(eBaseForRow + (breakMonthlyMain != null ? breakMonthlyMain * ENERGY_VC_PCT / 100 : 0))
-          : eBaseForRow)
+        ? Math.round(eBaseForRow + (breakMonthlyMain != null ? breakMonthlyMain * ENERGY_VC_PCT / 100 : 0))
         : (eBillForRow > 0
           ? (_eSrcRow === 'bill'
             ? Math.round((breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
