@@ -588,6 +588,45 @@
       && aliveOf(dbN).every((v) => v.kind === 'daily' && v.granularity === 'daily' && v.period_from === '2026-09-15' && v.period_to === '2026-09-15'),
       JSON.stringify(aliveOf(dbN).map((v) => [v.kind, v.granularity, v.period_from, v.period_to])));
 
+    // ================= O · R985：265 行美团汇总表串行写导致 20s 云函数超时 → 限流并发 =================
+    console.log('\n===== O · R985：大表写/删并发（避免 20s 超时）=====');
+    const idxSrc = fs.readFileSync(path.join(ROOT, 'cloudfunctions/importSalesBill/index.js'), 'utf8');
+    check('O1 云端 16 路限流并发池 poolMap 覆盖 A/C/DSI1 三处写循环与两处软删循环',
+      /async function poolMap\(items, limit, worker\)/.test(idxSrc)
+      && (idxSrc.match(/await poolMap\(/g) || []).length >= 5
+      && !/for \(let seq = 0; seq < parsed\.rows\.length; seq\+\+\)/.test(idxSrc)
+      && !/for \(let seq = 0; seq < g\.rows\.length; seq\+\+\)/.test(idxSrc),
+      'poolMap calls=' + (idxSrc.match(/await poolMap\(/g) || []).length);
+    // 实跑：265 行形态 A + 每次写库 40ms 延迟，串行需 10.6s+，并发 16 路应 ~1s 完成
+    const items265 = [];
+    for (let i = 0; i < 265; i++) items265.push(['菜品' + i, 1, 10]);
+    const bigB64 = summaryTable('2026-09-07', '2026-09-13', items265);
+    const dbO = makeDb();
+    let peakO = 0, curO = 0;
+    // 注入延迟与并发观测（包装 collection().doc().set）
+    const realCollection = dbO.collection;
+    dbO.collection = function () {
+      const c = realCollection.call(this);
+      return Object.assign({}, c, {
+        doc: (id) => {
+          const d = c.doc(id);
+          return Object.assign({}, d, {
+            set: async (arg) => {
+              curO++; peakO = Math.max(peakO, curO);
+              await new Promise((r) => setTimeout(r, 40));
+              try { return await d.set(arg); } finally { curO--; }
+            },
+          });
+        },
+      });
+    };
+    const t0O = Date.now();
+    const rO = await runPayload(dbO, { fileBase64: bigB64, platform: 'pos', confirm: true });
+    const costO = Date.now() - t0O;
+    check('O2 265 行真实汇总表 + 每行 40ms 写延迟：峰值并发 ≥4、总耗时 <8s（串行需 >10s）',
+      rO && rO.code === 'SUCCESS' && rO.data.written === 265 && peakO >= 4 && costO < 8000,
+      'written=' + (rO && rO.data && rO.data.written) + ' peak=' + peakO + ' cost=' + costO + 'ms');
+
     console.log('\n===== R883 导入/覆盖 全链路守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
     process.exit(failN ? 1 : 0);
   }

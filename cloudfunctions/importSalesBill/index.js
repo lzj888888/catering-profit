@@ -74,6 +74,23 @@ async function detectDupFromDb(shopId, platform, groups) {
 //   ② 这次导入的菜名，有几道在成本卡里找得到（找不到的进了四象限也没毛利，等于白导）。
 // ⚠️ 都走 `da.listAll`（与读侧 getDishReview 同一入口），分页/软删/上限口径同源。
 
+// 🔴 R985：云函数默认 20s 超时；265 行美团汇总表逐行串行 set() 实测超时
+//   （FUNCTIONS_INVOCATION_FAILED -501000，预览成功但确认失败）。
+//   改为限流并发（16 路）：_id 确定性，各文档独立，并发写/软删结果等价且从 ~20s 降到 ~1~2s。
+async function poolMap(items, limit, worker) {
+  const out = new Array(items.length);
+  let idx = 0;
+  const n = Math.min(limit || 16, items.length);
+  await Promise.all(Array.from({ length: n }, async () => {
+    while (idx < items.length) {
+      const i = idx++;
+      try { out[i] = await worker(items[i], i); }
+      catch (e) { out[i] = { __error: e }; }
+    }
+  }));
+  return out;
+}
+
 // ① 已有数据概览：同店同渠道、与本次区间**重叠**的旧行 → 汇总给老板看
 //   🔴 R984（李老师 2026-12-27「循环往复导表别混」）：新增 kind（表类型）——
 //     summary = 汇总表（堂食《菜品销售统计》或老板自己整理的无日期汇总表；一行代表一段）
@@ -688,7 +705,7 @@ async function pruneStaleGroup(db, shopId, platform, bizDate, writtenIds, now, k
     return { pruned: 0, failed: 1 };
   }
   let pruned = 0, failed = 0;
-  for (const row of stale) {
+  await poolMap(stale, 16, async (row) => {
     try {
       await db.collection('external_sales_daily').doc(row._id).update({
         data: { is_deleted: true, updated_at: now },
@@ -697,7 +714,7 @@ async function pruneStaleGroup(db, shopId, platform, bizDate, writtenIds, now, k
     } catch (e) {
       failed++;
     }
-  }
+  });
   return { pruned: pruned, failed: failed };
 }
 
@@ -730,19 +747,19 @@ async function pruneOverlapRange(shopId, platform, from, to, now, kind) {
     if (batch.length < PAGE) break;
   }
   let pruned = 0, failed = 0;
-  for (const r of rows) {
-    if (!r || !r._id) continue;
-    if (!kindMatches(r.kind, kind)) continue;   // 另一类表（如导外卖时库里的堂食汇总）不动它
-    const rf = (r.period_from || r.biz_date || '');
-    const rt = (r.period_to || r.biz_date || '');
-    if (!rangesOverlap(rf, rt, from, to)) continue;
+  const targets = rows.filter((r) => {
+    if (!r || !r._id) return false;
+    if (!kindMatches(r.kind, kind)) return false;   // 另一类表（如导外卖时库里的堂食汇总）不动它
+    return rangesOverlap(r.period_from || r.biz_date || '', r.period_to || r.biz_date || '', from, to);
+  });
+  await poolMap(targets, 16, async (r) => {
     try {
       await db.collection('external_sales_daily').doc(r._id).update({
         data: { is_deleted: true, updated_at: now },
       });
       pruned++;
     } catch (e) { failed++; }
-  }
+  });
   return { pruned: pruned, failed: failed };
 }
 
@@ -846,7 +863,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
     parsed.periodFrom || parsed.bizDate, parsed.periodTo || parsed.bizDate, now, KIND_A);
   let written = 0;
   const writtenIds = new Set();   // R587：本次写了哪些 _id（用于清掉多余的旧行）
-  for (let seq = 0; seq < parsed.rows.length; seq++) {
+  await poolMap(Array.from({ length: parsed.rows.length }, (_, i) => i), 16, async (seq) => {
     const r = parsed.rows[seq];
     const _id = saleDocId(shopId, 'pos', parsed.bizDate, seq, KIND_A);
     writtenIds.add(_id);
@@ -874,7 +891,7 @@ async function handleDishImport({ shopId, userId, clientRequestId, dishDetect, m
       },
     });
     written++;
-  }
+  });
 
   // 🔴 R587：清掉这一天里"本次没再写"的旧行（改表删了菜 / 换了来源时会留下）
   const prA = await pruneStaleGroup(db, shopId, 'pos', parsed.bizDate, writtenIds, now, KIND_A);
@@ -1068,7 +1085,7 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
     const gTo = g.periodTo || gBiz;
     const gGran = g.granularity || 'daily';
     const writtenIds = new Set();   // R587：本组写了哪些 _id
-    for (let seq = 0; seq < g.rows.length; seq++) {
+    await poolMap(Array.from({ length: g.rows.length }, (_, i) => i), 16, async (seq) => {
       const r = g.rows[seq];
       const _id = saleDocId(shopId, platform, gBiz, seq, KIND_C);
       writtenIds.add(_id);
@@ -1091,7 +1108,7 @@ async function handleFormCImport({ shopId, userId, clientRequestId, dishDetect, 
         },
       });
       written++;
-    }
+    });
     // 🔴 R587：本组写完后清掉多余的旧行（与形态 A / DSI-1 同一套语义；按 kind 隔离）
     const pr = await pruneStaleGroup(db, shopId, platform, gBiz, writtenIds, now, KIND_C);
     prunedC += pr.pruned;
@@ -1200,7 +1217,7 @@ async function handleDSI1Import({ shopId, userId, clientRequestId, dishDetect, m
   let pruneFailed = 0;     // 清理失败的组数（新数据仍正确，只是可能残留）
   for (const g of groups) {
     const writtenIds = new Set();   // R587：本组写了哪些 _id
-    for (let seq = 0; seq < g.rows.length; seq++) {
+    await poolMap(Array.from({ length: g.rows.length }, (_, i) => i), 16, async (seq) => {
       const r = g.rows[seq];
       // _id 确定性 ⇒ 同一份表重导是**覆盖**而不是翻倍（与 A/C/D 同一套 saleDocId）
       const _id = saleDocId(shopId, g.platform, g.bizDate, seq, 'daily');
@@ -1225,7 +1242,7 @@ async function handleDSI1Import({ shopId, userId, clientRequestId, dishDetect, m
         },
       });
       written++;
-    }
+    });
 
     // 🔴 R587：清掉本组里"这次没再写"的旧行（菜变少 / 换了来源时会出现）。
     //   与形态 A / C/D 共用同一个 pruneStaleGroup —— **同一套语义只许有一份实现**
