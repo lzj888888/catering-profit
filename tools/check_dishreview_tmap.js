@@ -298,7 +298,7 @@ t('H3 反馈锚点存在、唯一、在预览卡之前；滚动指向它且带�
   iAnchor > 0 && iMenuPv > iAnchor
   && (WXML_NOCMT.match(/id="menuFeedbackAnchor"/g) || []).length === 1
   && /selector:\s*'#menuFeedbackAnchor'/.test(srcNoComment)
-  && /_scrollToFeedback\(\)\s*\{[\s\S]{0,600}?left\s*=\s*6[\s\S]{0,400}?fail:\s*\(\)\s*=>\s*\{\s*if\s*\(--left\s*>\s*0\)\s*setTimeout\(go,\s*400\)/.test(srcNoComment));
+  && /_scrollToFeedback\(\)\s*\{[\s\S]{0,600}?left\s*=\s*20[\s\S]{0,400}?fail:\s*\(\)\s*=>\s*\{\s*if\s*\(--left\s*>\s*0\)\s*setTimeout\(go,\s*400\)/.test(srcNoComment));
 const scrollHits = (srcNoComment.match(/this\._scrollToFeedback\(\)/g) || []).length;
 t('H4 预览三出口 + 选文件两处失败 + 确认成功/失败都滚到反馈区（≥8 处）',
   scrollHits >= 8, 'hits=' + scrollHits);
@@ -313,6 +313,14 @@ t('I1 导入卡片只讲两步：① 怎么拿到表（收银导出/四列/时�
   && /menuChooseFile/.test(WXML_NOCMT));
 t('I2 反恒真：第二步文案抽掉「文件传输助手」⇒ I1 判据必须判否',
   twoStep(String(TERMS.card.menuColsTip || ''), '② 传到手机：点按钮选文件') === false);
+
+t('I3 选文件回来 onShow 重载不再整页卸载（loading 只首屏）+ 滚动重试 ≥8s + 预览成功有轻提示',
+  /if \(!this\._loadedOnce\) this\.setData\(\{ loading: true \}\);/.test(srcNoComment)
+  && !/\n    this\.setData\(\{ loading: true \}\);/.test(srcNoComment)
+  && /this\._loadedOnce = true;/.test(srcNoComment)
+  && /let left = 20;/.test(srcNoComment)
+  && /TERMS\.card\.menuPvReady/.test(srcNoComment)
+  && typeof TERMS.card.menuPvReady === 'string' && TERMS.card.menuPvReady.length > 0);
 
 // H5（行为级）：页面桩实跑 —— chooseMessageFile **只走回调、返回 undefined**（模拟不支持 Promise 化的基础库），
 //   断言仍能上传→预览→pv.rows=4 / 确认导入 4 行，且把屏幕滚到反馈锚点。

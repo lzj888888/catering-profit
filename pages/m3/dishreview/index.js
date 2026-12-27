@@ -928,7 +928,11 @@ Page({
   },
 
   async load() {
-    this.setData({ loading: true });
+    // 🔴 R981b：只有首屏第一次加载才盖整页 loading。从微信选完文件返回时 onShow 会重跑 load()，
+    //   若每次都 loading:true ⇒ `<view wx:if="{{!loading}}">` 整棵树被卸载重挂、滚动位置清零，
+    //   刚生成的预览/报错掉到折叠线以下（且 `#menuFeedbackAnchor` 暂时不在树里，滚动选择器扑空）
+    //   ⇒ 真机体感仍是「选完文件没反应」。
+    if (!this._loadedOnce) this.setData({ loading: true });
     // 🔴 R301：**必须传**契约入参 `biz_date_from` / `biz_date_to`（月 → 区间走 `utils/ui.js::monthRange` 单源）。
     //   不传 ⇒ 云端不过滤 ⇒ 榜**跨月累计**（正是 R301 修的缺陷）⇒ 由守卫钉住"必须传"（见 NOTE 的判据）。
     //   `month` 缺省自愈为当前月：与 `init()` 的默认**同一个口径**（只此一处兜底，不新增语义），
@@ -1287,6 +1291,7 @@ Page({
     // 🔴 R926e：**最后**才放行首屏渲染 —— 此时 bills / quadrant / qtRows 全部就位，
     //   不会再出现"先展开导入区→账单到了突然收起"的布局骤变（= 用户说的自动跳页）。
     //   ⚠️ loadBills 内部已有 try/catch（失败也 bills=[]），不会把 loading 永久卡在 true。
+    this._loadedOnce = true;
     this.setData({ loading: false });
   },
 
@@ -1481,7 +1486,7 @@ Page({
   //   ⇒ 任何导入反馈一出就主动滚到反馈锚点；锚点若因 loading 重挂暂时不在树里会有重试。
   _scrollToFeedback() {
     if (this._alive === false) return;
-    let left = 6;
+    let left = 20;   // R981b：20 × 400ms ≈ 8s，覆盖慢网下 onShow 重载/整页渲染的窗口
     const go = () => {
       if (this._alive === false) return;
       wx.pageScrollTo({
@@ -1722,6 +1727,10 @@ Page({
       this.setData({ importBusy: false });
       await this._runPreview({ fileID: up.fileID, platform: 'pos' }, null);
       wx.hideLoading();
+      // R981b：预览成功补一声轻提示 —— 即使极端情况下滚动没落到位，也能感知「表读出来了」
+      if (this.data.pv && !this.data.pvErrText) {
+        wx.showToast({ title: TERMS.card.menuPvReady, icon: 'none', duration: 1600 });
+      }
       return;
     } catch (err) {
       wx.hideLoading();

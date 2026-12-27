@@ -3425,6 +3425,7 @@ const TERMS = {
     menuPvGo: '确认导入 {n} 行',
     menuPvBack: '再看看 / 改一改',
     menuPickFail: '没能打开文件选择，请重试；也可以把表发进微信「文件传输助手」后再选。',
+    menuPvReady: '表读出来了，核对后点确认导入',
     menuPvBusy: '正在识别…',
     menuPvFailed: '没能读出预览，可以直接导入或换个表试试。',
     // R913i：就地导入粘贴框占位（示例直接给四列，老板照着贴）
