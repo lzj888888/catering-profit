@@ -1304,7 +1304,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   // ② 说明必须覆盖易混项（空壳/少项即红）
   const mm = /howtoItems:\s*\[([\s\S]*?)\]/.exec(Tm);
   const items = mm ? (mm[1].match(/'([^']*)'/g) || []).join(' ') : '';
-  const MUST = ['现金保本', '含摊销保本', '目标月营收', '到手毛利率', '水电气物业', '进店人数', '回本', '房租占营收', '涨租需多卖', '抗跌空间'];
+  const MUST = ['现金保本', '含摊销保本', '目标月营收', '到手毛利率', '水电气', '进店人数', '回本', '房租占营收', '涨租需多卖', '抗跌空间'];
   const missing = MUST.filter((k) => items.indexOf(k) < 0);
   chk(items.length > 100 && missing.length === 0, 'R991-B 指标说明缺关键项：' + missing.join('、'));
   // ③ 水电气口径必须写清「固定段 max(面积×25, 1200) + 营业额×3.5%」，且与代码常量一致
@@ -1337,6 +1337,106 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   // 反恒真：旧行为（不补 0）在 noZero 输入下会缺 0 行
   chk(!!tOut && tOut.noZero.indexOf('0') >= 0,
     'R991-F 反恒真：目标档只有 8000/15000 时表里必须仍有 0 元保本行');
+}
+
+// ===== R992：水电气只保留一套可见算法（不再预填一个不参与计算的参考月额）=====
+{
+  const Tm = read('miniprogram/i18n/terms.js') || '';
+  const mtxS = stripSrc(mtxJs, '.js');
+  const W = stripSrc(mtxWxml, '.wxml');
+  const BP = require(path.join(ROOT, 'utils/bizPreset.js'));
+  const refBody = (/refreshEnergyRef\(\)\s*\{[\s\S]*?\n  \},/.exec(mtxS) || [''])[0];
+  chk(refBody.length > 0 && !/energyBillYuan:\s*String\(/.test(refBody)
+      && /energySrc:\s*'ref'/.test(refBody) && /energyRefExplain/.test(refBody),
+    'R992-A refreshEnergyRef 仍在把参考月额预填进输入框（两套数打架）');
+  chk(/<input class="minp" type="digit" value="\{\{energyBillYuan\}\}"[^>]*placeholder="\{\{t\.energyBillPh\}\}"/.test(W)
+      && /energyBillPh: M\.energyBillPh/.test(mtxS)
+      && /energyBillLabel: '水电气（有账单才填）'/.test(Tm)
+      && /energyRefExplain: '[^']*\{area\}[^']*\{raw\}[^']*\{clamp\}[^']*\{base\}[^']*'/s.test(Tm),
+    'R992-B 水电气输入框未改为「有账单才填」或参考说明未含面积/固定段');
+  // 没填账单（ref）也必须进引擎：ref 分支不能只在 eBill>0 里面
+  const bStart = mtxS.indexOf("input.noEnergyRentFallback = true;");
+  const bEnd = mtxS.indexOf("const { fixedItems, varItems } = assembleItems", bStart);
+  const bSeg = bStart >= 0 && bEnd > bStart ? mtxS.slice(bStart, bEnd) : '';
+  chk(/if \(this\.data\.energySrc === 'ref'\)/.test(bSeg) && !/if \(eBill > 0\)\s*\{\s*[\s\S]{0,80}?energySrc === 'ref'/.test(bSeg),
+    'R992-C 没填账单时水电气未进 buildClean（ref 仍被 eBill>0 门住 ⇒ 表里水电=0）');
+  chk(/const _eForBreak[\s\S]{0,260}?if \(this\.data\.energySrc === 'ref'\)/.test(mtxS)
+      && /energyYuan: _eSrcRow === 'ref'/.test(mtxS),
+    'R992-D fixedBreakOf / toRow 的参考模式仍依赖输入框数值');
+  // 面积一定要影响水电气：固定段 = max(面积×25, 1200)（≤48㎡ 走下限 1200，>48㎡ 随面积涨）
+  const base40 = BP.energyFixedBaseYuan(40), base60 = BP.energyFixedBaseYuan(60), base100 = BP.energyFixedBaseYuan(100);
+  chk(base40 === 1200 && base60 === 1500 && base100 === 2500,
+    'R992-E 水电气固定段未随面积变化（应 max(面积×25,1200)）', [base40, base60, base100].join('/'));
+  chk(/if \(String\(val == null \? '' : val\)\.trim\(\) === ''\)[\s\S]{0,180}?energySrc: 'ref'/.test(mtxS)
+      && !/askEnergyRecalc/.test(mtxS),
+    'R992-F 清空账单未回到参考公式，或「问一次改预填数」残留');
+  // 反恒真：把参考月额预填塞回 refreshEnergyRef ⇒ R992-A 必须判红
+  const badRef = refBody.replace("energySrc: 'ref'", "energyBillYuan: String(1), energySrc: 'ref'");
+  chk(/energyBillYuan:\s*String\(/.test(badRef), 'R992-G 反恒真：预填月额回流必须能被 R992-A 抓到');
+  chk(/matrixRerunHint: M\.matrixRerunHint/.test(mtxS) && /\{\{t\.matrixRerunHint\}\}/.test(W)
+      && /matrixRerunHint: '[^']+重新?算|matrixRerunHint: '[^']*生成矩阵/.test(read('miniprogram/i18n/terms.js') || ''),
+    'R992-H 改了面积等参数后「要点生成矩阵才更新」的提示缺失');
+}
+
+// ===== R993：列名去「物业」+ 1200 下限白话解释 + 到手毛利率科学口径 + 备用金与表格同口径 =====
+{
+  const Tm = read('miniprogram/i18n/terms.js') || '';
+  const Ts = read('specs/dev-specs/i18n/terms.js') || '';
+  const mtxS = stripSrc(mtxJs, '.js');
+  const BP = require(path.join(ROOT, 'utils/bizPreset.js'));
+  const MoneyFmt = require(path.join(ROOT, 'utils/moneyFmt.js'));
+  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.matrix;
+  const itemsTxt = T.howtoItems.join(' ') + ' ' + T.energyRefTableHint + ' ' + T.energyRefExplain;
+  // ① 表里只叫「水电气」；物业费已单独有输入项，不能重复挂名
+  chk(Tm === Ts && /colEnergy: '水电气'/.test(Tm) && /energyBillLabel: '水电气（有账单才填）'/.test(Tm)
+      && !/colEnergy: '水电气物业'/.test(Tm) && !/energyBillLabel: '水电气\+物业/.test(Tm)
+      && /manageOptLabel: '物业\/取暖\/管理费（选填）'/.test(Tm)
+      && !/水电气\+物业|水电气物业/.test(itemsTxt),
+    'R993-A 表头/输入框仍带「物业」或与「物业/取暖/管理费」重复');
+  // ② 到手毛利率 = 边际贡献率（管理会计口径），写清科学含义
+  chk(/到手毛利率（即边际贡献率）/.test(itemsTxt) && /菜品毛利率 − 按营业额抽成的费率合计/.test(itemsTxt),
+    'R993-B 到手毛利率未说明「边际贡献率」口径与公式');
+  // ③ 面积→固定段算式 + 1200 触底原因（行为级：实跑 refreshEnergyRef 的 40㎡ / 60㎡）
+  let note40 = '', note60 = '';
+  try {
+    const body = (/refreshEnergyRef\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
+    const runner = new Function('M', 'fmt', 'commaOf', 'energyFixedBaseYuan', 'ENERGY_FC_YUAN', 'ENERGY_FC_MIN', 'ENERGY_VC_PCT', body);
+    const fakeOf = (area) => {
+      let out = '';
+      const ctx = {
+        data: { energyManual: false, energySrc: 'ref', global: { area } },
+        setData: (patch, cb) => { out = patch.energyNoteText || ''; if (cb) cb(); },
+        buildCash: () => {},
+      };
+      runner.call(ctx, T, (tpl, map) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : '')),
+        (n) => MoneyFmt.groupDigits(n), BP.energyFixedBaseYuan, BP.ENERGY_FC_YUAN, BP.ENERGY_FC_MIN, BP.ENERGY_VC_PCT);
+      return out;
+    };
+    note40 = fakeOf(40); note60 = fakeOf(60);
+  } catch (e) { note40 = ''; note60 = ''; }
+  chk(/40㎡ × 25 = 1,000 元\/月，低于下限 1,200 元/.test(note40) && /固定段取 1,200 元\/月/.test(note40)
+      && /60㎡ × 25 = 1,500 元\/月，不低于下限 1,200 元/.test(note60) && /固定段取 1,500 元\/月/.test(note60),
+    'R993-C 1200 下限的触底算式未按面积动态说明（40㎡/60㎡ 实跑）', note40 + ' || ' + note60);
+  // ④ 备用金/现金卡的水电气与明细表同口径，彻底退役面积曲线估月额
+  const cashBody = (/buildCash\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
+  chk(/this\.energyRefRowYuan\(\)/.test(cashBody) && !/energyRefNow/.test(mtxS) && !/energyRefOf/.test(mtxS),
+    'R993-D 备用金仍用退役的面积曲线月额，或 matrix.js 还留着 energyRefNow/energyRefOf');
+  let refRow = null;
+  try {
+    const body = (/energyRefRowYuan\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
+    refRow = new Function('energyFixedBaseYuan', body).call({
+      data: { global: { area: 40 }, cash: { rentYuan: 5000 },
+        result: { rows: [
+          { rent: 5000, targetYuan: 0, breakMonthly: 27890, energyYuan: 2176 },
+          { rent: 7000, targetYuan: 0, breakMonthly: 31560, energyYuan: 2305 },
+        ] } },
+    }, BP.energyFixedBaseYuan);
+  } catch (e) { refRow = null; }
+  chk(refRow === 2176, 'R993-E 备用金水电气未取整到表格保本行值（应 2176）', String(refRow));
+  // 反恒真：把旧面积曲线估月额塞回 buildCash ⇒ R993-D 必须判红
+  const badMtxS = mtxS.replace('this.energyRefRowYuan()', 'Math.round(Number((this.energyRefNow().ref || {}).yuan) || 0)');
+  chk(/energyRefNow/.test(badMtxS) && !/this\.energyRefRowYuan\(\)/.test(badMtxS),
+    'R993-F 反恒真：旧面积曲线估月额回流必须能被 R993-D 抓到');
 }
 
 if (problems.length) {

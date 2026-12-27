@@ -15,8 +15,8 @@ const {
   BIZ_PRESETS, CITY_COEF, assembleItems, resolveBuild, findPreset, bizKeyOfPreset,
   // R297：全局开店投入的年限兜底（与云端 indicatorRef 同口径，不再硬写 1）
   BUILD_DEFAULT_YEARS, buildYearsOf, cashBreakeven,
-  // 🔴 R558：水电费率推导（反算 + 夹带 [2,15]）唯一入口；🔴 R953：半变动预填/面积曲线单源
-  energyFeeRate, energyRefOf, energyFixedBaseYuan, ENERGY_VC_PCT } = require('../../../utils/bizPreset.js');
+  // 🔴 R558：水电费率推导（反算 + 夹带 [2,15]）唯一入口；🔴 R953/R993：半变动固定段与变动段单源
+  energyFeeRate, energyFixedBaseYuan, ENERGY_FC_YUAN, ENERGY_FC_MIN, ENERGY_VC_PCT } = require('../../../utils/bizPreset.js');
 const { deliver } = require('../../../utils/exportFile.js');
 // 🔴 R299：出参 `truncated` 的可见降级（单源）
 const dh = require('../../../utils/dataHealth.js');
@@ -197,7 +197,10 @@ Page({
       cashLead: M.cashLead,
       // 🔴 R944：找铺面 · 能耗单格 / 看铺清单 / 客单价 / 资金卡（押金·预付·备用金可选）
       energyBillLabel: M.energyBillLabel,
+      energyBillPh: M.energyBillPh,
       energyRefTableHint: M.energyRefTableHint,
+      energyClampFloor: M.energyClampFloor,
+      energyClampNormal: M.energyClampNormal,
       checklistTitle: M.checklistTitle,
       checklistNote: M.checklistNote,
       avgPriceLabelRev: M.avgPriceLabelRev,
@@ -207,6 +210,7 @@ Page({
       colGuests: M.colGuests,
       guestsEmptyCell: M.guestsEmptyCell,
       matrixColsHint: M.matrixColsHint,
+      matrixRerunHint: M.matrixRerunHint,
       howtoShow: M.howtoShow,
       howtoHide: M.howtoHide,
       howtoItems: M.howtoItems,
@@ -623,6 +627,10 @@ Page({
       set.energyHint = '';
       set.energyClampedText = '';
       set.energyNoteText = '';
+      // R992：读种子先回到「没账单=参考公式」状态，避免上一次手填残留
+      set.energyBillYuan = '';
+      set.energyManual = false;
+      set.energySrc = 'ref';
       if (eSeed > 0) {
         const bkSeed = this.data.presets[this.data.presetIdx]
           ? bizKeyOfPreset(this.data.presets[this.data.presetIdx].key) : 'other';
@@ -891,35 +899,8 @@ Page({
         this.setData({ 'result.insight': this.buildInsight(this.data.result.rows) });
       }
       this.checkAmounts(); // 🔴 R595：改真实月营收即体检
-      // 🔴 R953：补填营业额后能耗预填会按「面积×25（下限1,200）+ 3.5%×营业额」重算 ——
-      //   必须**问一次**再改，不许静默改数（否则老板会觉得工具在偷偷动手脚）。
-      this.askEnergyRecalc();
-    });
-  },
-  askEnergyRecalc() {
-    if (this.data.energyManual || this.data.energySrc !== 'ref') return;
-    const cur = this.energyRefNow();
-    if (!cur.ref || cur.ref.mode !== 'hv') return;
-    const old = Number(this.data.energyBillYuan) || 0;
-    if (old > 0 && Math.abs(cur.ref.yuan - old) < 1) return;
-    const T = TERMS.matrix;
-    wx.showModal({
-      title: T.energyRecalcTitle,
-      content: fmt(T.energyRecalcAsk, { from: commaOf(old || cur.ref.yuan), to: commaOf(cur.ref.yuan) }),
-      confirmText: T.energyRecalcOk,
-      cancelText: T.energyRecalcCancel,
-      success: (r) => {
-        if (r.confirm) {
-          this.refreshEnergyRef();
-        } else {
-          // 老板说不用重算 ⇒ 按他保持的数走固定额，之后不再自动覆盖
-          this.setData({
-            energyManual: true,
-            energySrc: 'manual',
-            energyNoteText: M.energyManualNote,
-          });
-        }
-      },
+      // 🔴 R992：参考模式没有预填数要改 ⇒ 只更新面积/营收估算说明，不弹窗问改数
+      this.refreshEnergyRef();
     });
   },
 
@@ -982,44 +963,55 @@ Page({
     this.setData({ promoYuan: e.detail.value }, () => { this.checkAmounts(); this.buildCash(); });
   },
 
-  // ===== 🔴 R953：找铺面能耗「水电气+物业费」—— 半变动模型（R950 一致结论 §二）=====
+  // ===== 🔴 R953：找铺面能耗「水电气」（物业费另有输入项）—— 半变动模型（R950 一致结论 §二）=====
   //   有预估营业额：月额 = max(面积×25, 1,200) + 3.5%×预估营业额；
   //   没填营业额：退回面积曲线（线性插值、去跳档）作可改的固定预填额；
   //   预填展示成区间（估算值 ±10%）+ 「先按 X 填上」；有上月账单直接改账单数。
-  energyRefNow() {
-    const p = (this.data.presets || [])[this.data.presetIdx];
-    const bk = p ? (bizKeyOfPreset(p.key) || 'other') : 'other';
+  // 🔴 R993：参考模式下的水电气与明细表同一口径 —— 取最接近租金档的保本行水电气，
+  //   不再用退役的「面积曲线估月额」（那个数既不进表、又和表里数打架）。
+  energyRefRowYuan() {
     const area = Number(this.data.global && this.data.global.area) || 0;
-    const rev = Number(this.data.realMonthYuan) || 0;
-    return { bk: bk, ref: energyRefOf(area, rev), area: area, rev: rev, name: (p && p.name) || '' };
+    const rentYuan = Number(this.data.cash && this.data.cash.rentYuan) || 0;
+    const rows = (this.data.result && this.data.result.rows) || [];
+    let best = null;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.invalid || r.breakMonthly == null || r.targetYuan !== 0) continue;
+      if (!best || Math.abs(r.rent - rentYuan) < Math.abs(best.rent - rentYuan)) best = r;
+    }
+    if (best && best.energyYuan != null) return Number(best.energyYuan) || 0;
+    return energyFixedBaseYuan(area);
   },
   refreshEnergyRef() {
-    // 账单反算（bill）/老板手填（manual）来源不被面积/业态/营业额变化覆盖（与单页同口径）
+    // 账单反算（bill）/老板手填（manual）来源不被面积/业态/营业额变化覆盖
     if (this.data.energyManual || this.data.energySrc === 'bill') return;
-    const cur = this.energyRefNow();
-    if (!cur.ref) {
-      this.setData({ energyBillYuan: '', energySrc: 'ref', energyNoteText: '' });
+    const area = Number(this.data.global && this.data.global.area) || 0;
+    if (!(area > 0)) {
+      this.setData({ energySrc: 'ref', energyNoteText: '' });
       return;
     }
-    const note = cur.ref.mode === 'hv'
-      ? fmt(M.energyRefNote, {
-        base: commaOf(cur.ref.baseYuan), rate: cur.ref.ratePct,
-        lo: commaOf(cur.ref.lo), hi: commaOf(cur.ref.hi), yuan: commaOf(cur.ref.yuan),
-      })
-      : fmt(M.energyRefCurveNote, {
-        area: cur.area, unit: cur.ref.unit,
-        lo: commaOf(cur.ref.lo), hi: commaOf(cur.ref.hi), yuan: commaOf(cur.ref.yuan),
-      });
-    this.setData({
-      energyBillYuan: String(cur.ref.yuan),
-      energySrc: 'ref',
-      energyNoteText: note,
-    }, () => this.buildCash());
+    // 🔴 R993：框里只放老板的真实账单；没填时表里统一按「max(面积×25,1200) + 营业额×3.5%」。
+    //   面积×25 低于 1200 下限时固定段不动，说明里把算式和触底原因都摊开给老板看。
+    const raw = Math.round(area * ENERGY_FC_YUAN);
+    const base = energyFixedBaseYuan(area);
+    const clamp = raw < ENERGY_FC_MIN
+      ? fmt(M.energyClampFloor, { min: commaOf(ENERGY_FC_MIN) })
+      : fmt(M.energyClampNormal, { min: commaOf(ENERGY_FC_MIN) });
+    const note = fmt(M.energyRefExplain, {
+      area: area, raw: commaOf(raw), clamp: clamp, base: commaOf(base), rate: ENERGY_VC_PCT,
+    });
+    this.setData({ energySrc: 'ref', energyManual: false, energyNoteText: note }, () => this.buildCash());
   },
   onEnergyBill(e) {
-    // 老板手改过 ⇒ 以后改面积/业态不再覆盖（改面积时提示要问一下要不要用参考重填）
+    const val = e.detail.value;
+    if (String(val == null ? '' : val).trim() === '') {
+      // 清空账单 ⇒ 回到行业参考公式（不是当 0 水电）
+      this.setData({ energyBillYuan: '', energyManual: false, energySrc: 'ref' }, () => this.refreshEnergyRef());
+      return;
+    }
+    // 老板填了真实月账单 ⇒ 按这个固定月额算（之后改面积不再覆盖）
     this.setData({
-      energyBillYuan: e.detail.value,
+      energyBillYuan: val,
       energyManual: true,
       energySrc: 'manual',
       energyNoteText: M.energyManualNote,
@@ -1124,7 +1116,10 @@ Page({
     const presetNow = (this.data.presets && this.data.presets[this.data.presetIdx])
       ? findPreset(this.data.presets[this.data.presetIdx].key) : null;
     const laborYuan = Number(this.laborEffYuan(presetNow)) || 0;
-    const energyYuan = Number(this.data.energyBillYuan) || 0;
+    // 🔴 R993：参考模式下备用金的水电气与表格同口径（取保本行水电气，不再用面积曲线估月额）
+    const energyYuan = (this.data.energySrc === 'ref')
+      ? this.energyRefRowYuan()
+      : (Number(this.data.energyBillYuan) || 0);
     const manageYuan = Number(g.manageYuan) || 0;
     const reserveBaseYuan = rentYuan + laborYuan + energyYuan + manageYuan;
     const reserveFen = rm > 0 ? Math.round(y2f(Math.round(reserveBaseYuan * rm))) : 0;
@@ -1273,13 +1268,12 @@ Page({
     // 🔴 R944-2a：固定费用构成必须按同一套能耗入参装配（否则与引擎 fixed_ex_amort 对不上 ⇒ 整块被隐掉）
     const _eForBreak = { noEnergyRentFallback: true };
     const _eBillForBreak = Number(this.data.energyBillYuan) || 0;
-    if (_eBillForBreak > 0) {
-      if (this.data.energySrc === 'ref') {
-        // R953：半变动 = 固定段 max(面积×25,1,200)（进 fixed.utility）+ 3.5%×营业额（进 var.energy）
-        const _fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
-        if (_fb > 0) { _eForBreak.energyBaseYuan = _fb; _eForBreak.energyFeePct = ENERGY_VC_PCT; }
-        else _eForBreak.energyYuan = _eBillForBreak;
-      } else if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
+    // 🔴 R992：参考模式不依赖输入框有没有数（没填账单=同一套半变动公式）
+    if (this.data.energySrc === 'ref') {
+      const _fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
+      if (_fb > 0) { _eForBreak.energyBaseYuan = _fb; _eForBreak.energyFeePct = ENERGY_VC_PCT; }
+    } else if (_eBillForBreak > 0) {
+      if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
         _eForBreak.energyFeePct = Number(this.data.energyRate);
       } else {
         _eForBreak.energyYuan = _eBillForBreak;
@@ -1345,14 +1339,14 @@ Page({
     //   随营业额的费率联动在第二批（终裁 A 案）—— 本批先止损：错误数据下线 + 行业参考预填可改。
     input.noEnergyRentFallback = true;
     const eBill = Number(this.data.energyBillYuan) || 0;
-    if (eBill > 0) {
-      // R953：行业参考（ref）走半变动 —— 固定段 max(面积×25,1,200) + 3.5%×营业额（R950 一致结论 §二）；
-      //   老板手填 / 种子账单带入（bill）仍按「每月合计」固定额/反算费率，不重复计。
-      if (this.data.energySrc === 'ref') {
-        const fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
-        if (fb > 0) { input.energyBaseYuan = fb; input.energyFeePct = ENERGY_VC_PCT; }
-        else input.energyYuan = eBill;
-      } else if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
+    // 🔴 R992：只有一套可见算法 —— 没填账单（energySrc='ref'）一律按半变动公式算，不再依赖预填数字；
+    //   填了真实账单/手填月额（manual/manual-seed）按固定月额；种子账单（bill）按反算费率。
+    if (this.data.energySrc === 'ref') {
+      const fb = energyFixedBaseYuan(Number(this.data.global.area) || 0);
+      if (fb > 0) { input.energyBaseYuan = fb; input.energyFeePct = ENERGY_VC_PCT; }
+      else if (eBill > 0) input.energyYuan = eBill;
+    } else if (eBill > 0) {
+      if (this.data.energySrc === 'bill' && Number(this.data.energyRate) > 0) {
         input.energyFeePct = Number(this.data.energyRate);
       } else {
         input.energyYuan = eBill;
@@ -1708,16 +1702,14 @@ Page({
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
       //   面积是已有输入 ⇒ 一个除法，零新增填写负担。
-      // R953：行「水电气+物业/月」按来源：ref = 固定段 + 3.5%×保本营收；bill = 费率×保本营收；manual/seed = 固定合计
-      energyYuan: eBillForRow > 0
-        ? (_eSrcRow === 'ref'
-          ? (eBaseForRow > 0
-            ? Math.round(eBaseForRow + (breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
-            : Math.round(eBillForRow))
-          : (_eSrcRow === 'bill'
+      // R953：行「水电气/月」按来源：ref = 固定段 + 3.5%×保本营收；bill = 费率×保本营收；manual/seed = 固定合计
+      energyYuan: _eSrcRow === 'ref'
+        ? Math.round(eBaseForRow + (breakMonthlyMain != null ? breakMonthlyMain * ENERGY_VC_PCT / 100 : 0))
+        : (eBillForRow > 0
+          ? (_eSrcRow === 'bill'
             ? Math.round((breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
-            : Math.round(eBillForRow)))
-        : null,
+            : Math.round(eBillForRow))
+          : null),
       rentPerM2: (Number(this.data.global.area) > 0)
         ? Math.round(meta.rent / Number(this.data.global.area) * 10) / 10 : null,
       // 房租占目标营收的三色档（≤10 健康 / 10~15 预警 / ≥15 高压 —— 房租越高越差）

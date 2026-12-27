@@ -124,7 +124,7 @@
     <!-- 🔴 R944：水电燃气（每月合计）一个格 —— 预填「业态×面积档」行业参考，可改；房租比例派生已废 -->
     <view class="mfield">
       <text class="mlabel">{{t.energyBillLabel}}</text>
-      <input class="minp" type="digit" value="{{energyBillYuan}}" bindinput="onEnergyBill" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
+      <input class="minp" type="digit" value="{{energyBillYuan}}" bindinput="onEnergyBill" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.energyBillPh}}" />
     </view>
     <view class="hint" wx:if="{{energyNoteText}}">{{energyNoteText}}</view>
     <view class="hint" wx:if="{{energySrc === 'ref'}}">{{t.energyRefTableHint}}</view>
@@ -198,6 +198,7 @@
   <view class="hint" wx:if="{{!result}}">{{t.matrixEmptyTip}}</view>
   <view class="warn-note" wx:if="{{badAmountCount > 0}}">{{t.amountBadTip}}</view>
   <button class="btn-primary" bindtap="onGenerate" disabled="{{loading}}">{{loading ? t.generating : t.generate}}</button>
+  <view class="hint">{{t.matrixRerunHint}}</view>
 
   <!-- 结果区 -->
   <block wx:if="{{result}}">
@@ -321,7 +322,7 @@
         <view class="howto-item" wx:for="{{t.howtoItems}}" wx:key="index">{{item}}</view>
       </view>
       <view class="swipe-hint" wx:if="{{narrow && result}}">{{t.matrixSwipeHint}}</view>
-      <!-- 🔴 R990 因果列序：成本前提（月租金/菜品毛利率/人工/月人工费/水电气物业）
+      <!-- 🔴 R990 因果列序：成本前提（月租金/菜品毛利率/人工/月人工费/水电气）
            → 保本线（现金保本）→ 老板设的目标利润 → 目标月营收 → 每天进店人数
            → 衍生指标（抗跌空间/回本/… 展开可见）。
            ⚠️ 只管显示；导出仍全 17 列且顺序逐列一致（R349/R989 守卫） -->
