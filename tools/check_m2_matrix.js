@@ -1129,6 +1129,38 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     'R977-I guestsTargetText 的 30 天口径与保本列不一致（应 targetMonthly ÷ 客单价 ÷ 30）');
 }
 
+// --- R987：客单价独立成卡 + 进店人数独立成列 + 展开提示明显化 ---
+{
+  const w = stripSrc(mtxWxml, '.wxml');
+  const t1Src = read('miniprogram/i18n/terms.js') || '';
+  const mM = /matrix:\s*\{([\s\S]*?)\n  \},/.exec(t1Src);
+  const tM = {};
+  if (mM) {
+    const re = /(\w+):\s*'([^']*)'/g; let mm;
+    while ((mm = re.exec(mM[1]))) tM[mm[1]] = mm[2];
+  }
+  // 输入区：客单价在独立 card（含 guestsCardTitle）内，不与杂费混卡
+  const guestCard = /<view class="mcard"[^>]*>\s*<view class="card-title">\{\{t\.guestsCardTitle\}\}<\/view>[\s\S]*?avgPriceLabelRev/.test(w);
+  chk(guestCard,
+    'R987-A 客单价未独立成卡（应与杂费/投入分开，卡标题含 guestsCardTitle）');
+  // 输出区：独立「每天进店人数」列；营收格不再夹带人数
+  chk(/<text class="td">\{\{t\.colGuests\}\}<\/text>/.test(w)
+    && /item\.guestsText \? t\.guestsBeLbl/.test(w)
+    && /item\.guestsTargetText \? '\\n' \+ t\.guestsTargetLbl/.test(w)
+    && !/item\.breakMonthly!=null\?item\.breakMonthly:'—'\}<\/text><text class="td-l2" wx:if="\{\{item\.guestsText\}\}/.test(w),
+    'R987-B 每天进店人数未从保本/目标营收格拆出为独立列');
+  // 导出列同步（R349 已守列数相等，这里守新列确实带数据）
+  chk(/t\.colGuests,/.test(mtxJs) && /r\.guestsText \? t\.guestsBeLbl/.test(mtxJs)
+    && /r\.guestsTargetText \? t\.guestsTargetLbl/.test(mtxJs),
+    'R987-C 导出未同步「每天进店人数」列数据');
+  // 展开提示明显化：常驻说明 + 醒目按钮条 + 写明总列数
+  chk(/class="hint cols-hint"[^>]*>\{\{t\.matrixColsHint\}\}/.test(w)
+    && /class="col-toggle" bindtap="onToggleCols"/.test(w)
+    && /\.col-toggle\s*\{[^}]*border:/.test(read('subpkg/tools/sandbox/matrix.wxss') || '')
+    && /17 列/.test(String(tM.moreCols || '')) && /17 列/.test(String(tM.matrixColsHint || '')),
+    'R987-D 展开其余指标的提示不够明显（需常驻说明 + 按钮条 + 写明总列数）');
+}
+
 if (problems.length) {
   console.log('❌ M2 矩阵/对比 + 页面完整性守卫失败 ' + problems.length + ' 处：');
   problems.forEach((m) => console.log('   ' + m));

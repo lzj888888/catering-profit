@@ -192,6 +192,13 @@ Page({
       checklistNote: M.checklistNote,
       avgPriceLabelRev: M.avgPriceLabelRev,
       avgPriceHintRev: M.avgPriceHintRev,
+      guestsCardTitle: M.guestsCardTitle,
+      guestsCardNote: M.guestsCardNote,
+      colGuests: M.colGuests,
+      guestsEmptyCell: M.guestsEmptyCell,
+      matrixColsHint: M.matrixColsHint,
+      guestsBeLbl: M.guestsBeLbl,
+      guestsTargetLbl: M.guestsTargetLbl,
       cashDepositMonths: M.cashDepositMonths,
       cashPrepayMonths: M.cashPrepayMonths,
       cashReserveMonths: M.cashReserveMonths,
@@ -1896,7 +1903,7 @@ Page({
     const header = [
       t.dimRent, t.dimLabor, t.colLaborFee, t.dimMargin, t.colNetMargin, t.colEnergy, t.dimTarget,
       t.colBreakMonthly, t.colBreakCash, t.colBreakDaily,
-      t.colTargetMonthly, t.colTargetDaily,
+      t.colTargetMonthly, t.colTargetDaily, t.colGuests,
       t.rentPct, t.payback, t.colLeverExport, t.colCushionExport,
     ];
     // 🔴 R352：页面对算不出来的档位会在租金后标 `⚠`（见 matrix.wxml 的 item.invalid），
@@ -1912,6 +1919,7 @@ Page({
       r.breakDaily != null ? r.breakDaily : '—',
       r.targetMonthly != null ? r.targetMonthly : '—',
       r.targetDaily != null ? r.targetDaily : '—',
+      [r.guestsText ? t.guestsBeLbl + r.guestsText : '', r.guestsTargetText ? t.guestsTargetLbl + r.guestsTargetText : ''].filter(Boolean).join(' / ') || t.guestsEmptyCell,
       r.rentPct != null ? r.rentPct : '—',
       r.payback != null ? r.payback : '—',
       r.leverYuan != null ? r.leverYuan : '—',

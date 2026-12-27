@@ -82,8 +82,10 @@
 .swipe-hint { font-size: 28rpx; color: #776C5E; padding: 4rpx 8rpx 12rpx; }
 /* 🔴 R528：「更多列 / 收起」开关 —— 字号 ≥28rpx（AD-G1 红线），与「高级维度」开关同一视觉语言。
    ⚠️ 类名已 grep 过 app.wxss，无同名（R362：本页新增类名必须先查全局同名，否则会被全局样式挤成竖排）。 */
-.col-toggle { display: flex; align-items: center; padding: 10rpx 0 14rpx; font-size: 28rpx; color: #1e3a5f; }
-.col-arrow { color: #776C5E; margin-left: 8rpx; font-size: 28rpx; }
+/* 🔴 R987：展开提示做成明显按钮条 + 常驻说明，避免老板以为表格只有几列 */
+.cols-hint { font-size: 28rpx; color: #8A5A00; background: #FFF6E5; border-left: 6rpx solid #D99B2B; padding: 12rpx 16rpx; border-radius: 6rpx; }
+.col-toggle { display: flex; align-items: center; justify-content: center; gap: 10rpx; margin: 8rpx 0 16rpx; padding: 18rpx 24rpx; font-size: 30rpx; font-weight: 600; color: #1e3a5f; background: #EEF3FA; border: 2rpx solid #1e3a5f; border-radius: 12rpx; }
+.col-arrow { color: #1e3a5f; font-size: 32rpx; }
 /* 🔴 R528：透视表专用列宽 —— 透视表的格子只有一个数（如「3.2万」/「保本」），
    不需要明细表那 200rpx 的表头宽度；缩到 130rpx ⇒ 一屏可见档位数从 ~1.7 提到 ~4。
    字号反而加大到 30rpx（格子内容短，缩列宽换来的空间用来放大字，净效果更易读）。 */
