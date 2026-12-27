@@ -1114,11 +1114,12 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     'R977-D checklistFromTerms 未把 checkRestore 纳入（列表仍是 7 项）');
   chk(/checkRestore:\s*M\.checkRestore/.test(mtxS), 'R977-E matrix.js 的 t 映射缺 checkRestore（漏登记 = 第 8 条空白）');
   // C：客单价 → 每天进店人数：保本列 guestsText 之外，目标列也要 guestsTargetText
-  const guestsTargetCount = (mtxS.match(/guestsTargetText:/g) || []).length;
+  const guestsTargetCount = (mtxS.match(/guestsTargetText:/g) || []).length
+    + (mtxS.match(/row\.guestsTargetText\s*=/g) || []).length;
   chk(guestsTargetCount >= 2,
     'R977-F 矩阵目标月营收未折算「每天约几位」（guestsTargetText 应出现在 toRow 与 refreshGuests 两处，实际 ' + guestsTargetCount + '）');
-  chk(/guestsTargetText/.test(stripSrc(mtxWxml, '.wxml')),
-    'R977-G matrix.wxml 目标月营收列未渲染 guestsTargetText');
+  chk(/(item\.guestsCell|guestsTargetText)/.test(stripSrc(mtxWxml, '.wxml')),
+    'R977-G matrix.wxml 未渲染进店人数（guestsCell / guestsTargetText）');
   // 反恒真：客单价为 0 时不产文本（判据本身要能区分 0 与 >0）
   const gtf = /guestsTargetText:\s*\(([^)]*)\)/.exec(mtxS);
   chk(!!gtf && /avgForRow\s*>\s*0|avg\s*>\s*0/.test(gtf[1]),
@@ -1143,16 +1144,15 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const guestCard = /<view class="mcard"[^>]*>\s*<view class="card-title">\{\{t\.guestsCardTitle\}\}<\/view>[\s\S]*?avgPriceLabelRev/.test(w);
   chk(guestCard,
     'R987-A 客单价未独立成卡（应与杂费/投入分开，卡标题含 guestsCardTitle）');
-  // 输出区：独立「每天进店人数」列；营收格不再夹带人数
+  // 输出区：独立「每天进店人数」列；营收格不再夹带人数（R989 起一格只出一个数）
   chk(/<text class="td">\{\{t\.colGuests\}\}<\/text>/.test(w)
-    && /item\.guestsText \? t\.guestsBeLbl/.test(w)
-    && /item\.guestsTargetText \? '\\n' \+ t\.guestsTargetLbl/.test(w)
-    && !/item\.breakMonthly!=null\?item\.breakMonthly:'—'\}<\/text><text class="td-l2" wx:if="\{\{item\.guestsText\}\}/.test(w),
-    'R987-B 每天进店人数未从保本/目标营收格拆出为独立列');
+    && /\{\{item\.guestsCell \|\| t\.guestsEmptyCell\}\}/.test(w)
+    && !/item\.guestsText \? t\.guestsBeLbl/.test(w)
+    && !/item\.guestsTargetText \? '\\n'/.test(w),
+    'R987-B 每天进店人数未从保本/目标营收格拆出为单值独立列');
   // 导出列同步（R349 已守列数相等，这里守新列确实带数据）
-  chk(/t\.colGuests,/.test(mtxJs) && /r\.guestsText \? t\.guestsBeLbl/.test(mtxJs)
-    && /r\.guestsTargetText \? t\.guestsTargetLbl/.test(mtxJs),
-    'R987-C 导出未同步「每天进店人数」列数据');
+  chk(/t\.colGuests,/.test(mtxJs) && /r\.guestsCell \|\| t\.guestsEmptyCell/.test(mtxJs),
+    'R987-C 导出未同步「每天进店人数」单值列数据');
   // 展开提示明显化：常驻说明 + 醒目按钮条 + 写明总列数
   chk(/class="hint cols-hint"[^>]*>\{\{t\.matrixColsHint\}\}/.test(w)
     && /class="col-toggle" bindtap="onToggleCols"/.test(w)
@@ -1162,10 +1162,64 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const thBody = (w.match(/<view class="tr th">([\s\S]*?)<\/view>/) || [])[1] || '';
   const thCols = thBody.match(/<text class="td"[^>]*>[\s\S]*?<\/text>/g) || [];
   const guestsIdx = thCols.findIndex((c) => /t\.colGuests/.test(c));
-  chk(guestsIdx >= 0 && guestsIdx <= 3 && !/colsOpen/.test(thCols[guestsIdx] || ''),
-    'R987-E 进店人数列未放进默认可见前 4 列（填了客单价还要横滑 many 列才看得到）');
+  const targetIdx = thCols.findIndex((c) => /t\.colTargetMonthly/.test(c));
+  chk(guestsIdx > targetIdx && !/colsOpen/.test(thCols[guestsIdx] || ''),
+    'R987-E 进店人数列应放在「目标月营收」之后（层层递进）且默认可见');
   chk(String(tM.moreCols || '').length <= 18,
     'R987-F 展开按钮文案过长会折行（应 ≤18 字，如「展开其余指标（共 17 列）」）');
+}
+
+// ===== R989：屏幕表头 ↔ 单元格逐列对齐（R349 只数了列数、没核配对 ⇒ 展开区 10~15 列错位漏过全部门禁）=====
+{
+  const w = stripSrc(mtxWxml, '.wxml');
+  const th = (w.match(/<view class="tr th">([\s\S]*?)<\/view>/) || [])[1] || '';
+  const tb = (w.match(/<view class="tr \{\{item\.red([\s\S]*?)<\/view>\s*<\/scroll-view>/) || [])[1] || '';
+  const splitCells = (s) => s.split(/(?=<text class="td(?:\s[^"]*)?"[^>]*>)/)
+    .filter((x) => /<text class="td(?:\s[^"]*)?"/.test(x))
+    .map((p) => ({ ifCond: (p.match(/wx:if="([^"]+)"/) || [])[1] || '', text: p }));
+  const hc = splitCells(th), bc = splitCells(tb);
+  // 顺序 = 屏幕表头真实顺序；每对 [表头键, 单元格字段]
+  const EXPECT = [
+    ['colRent', 'item.rent'], ['colMargin', 'item.marginPct'], ['colLabor', 'item.labor'],
+    ['colLaborFee', 'item.laborYuan'], ['colEnergy', 'item.energyYuan'],
+    ['colBreakMonthly', 'item.breakMonthly'], ['colTargetMonthly', 'item.targetMonthly'],
+    ['colGuests', 'item.guestsCell'], ['colCushion', 'item.cushionPct'],
+    ['colNetMargin', 'item.netMarginPct'], ['colTarget', 'item.targetYuan'],
+    ['payback', 'item.payback'], ['colBreakCash', 'item.beCashMonthly'],
+    ['colBreakDaily', 'item.breakDaily'], ['colTargetDaily', 'item.targetDaily'],
+    ['rentPct', 'item.rentPct'], ['colLever', 'item.leverYuan'],
+  ];
+  const pairOk = (hs, bs) => hs.length === EXPECT.length && bs.length === EXPECT.length
+    && EXPECT.every(([head, field], i) =>
+      hs[i].text.indexOf('{{t.' + head + '}}') >= 0
+      && bs[i].text.indexOf(field) >= 0
+      && hs[i].ifCond === bs[i].ifCond);
+  chk(pairOk(hc, bc),
+    'R989-A 屏幕 17 列表头与单元格逐列对齐（含 wx:if 条件，防 10~15 列循环错位复发）',
+    '表头 ' + hc.length + ' 列 / 单元格 ' + bc.length + ' 列');
+
+  const hm = mtxJs.match(/const header = \[([\s\S]*?)\];/);
+  const bm = mtxJs.match(/const body = rows\.map\(\(r\) => \[([\s\S]*?)\]\);/);
+  const expH = hm ? hm[1].split(',').map((x) => x.trim()).filter(Boolean) : [];
+  const expB = bm ? bm[1].split(',').map((x) => x.trim()).filter(Boolean) : [];
+  const EXP_EXPECT = [
+    ['t.dimRent', 'markInvalid(r)'], ['t.dimLabor', 'r.labor'], ['t.colLaborFee', 'r.laborYuan'],
+    ['t.dimMargin', 'r.marginPct'], ['t.colEnergy', 'r.energyYuan'],
+    ['t.colBreakMonthly', 'r.breakMonthly'], ['t.colTargetMonthly', 'r.targetMonthly'],
+    ['t.colGuests', 'r.guestsCell'], ['t.colCushionExport', 'r.cushionPct'],
+    ['t.colNetMargin', 'r.netMarginPct'], ['t.colTarget', 'r.targetYuan'],
+    ['t.payback', 'r.payback'], ['t.colBreakCash', 'r.beCashMonthly'],
+    ['t.colBreakDaily', 'r.breakDaily'], ['t.colTargetDaily', 'r.targetDaily'],
+    ['t.rentPct', 'r.rentPct'], ['t.colLeverExport', 'r.leverYuan'],
+  ];
+  chk(expH.length === 17 && expB.length === 17
+      && EXP_EXPECT.every(([h, b], i) => expH[i] === h && expB[i].indexOf(b) >= 0),
+    'R989-B 导出 17 列表头与 body 逐列对齐且与屏幕同序',
+    'header ' + expH.length + ' / body ' + expB.length);
+  // 反恒真：交换展开区第 10/11 单元格 ⇒ 对齐判据必须转红
+  const mutBc = bc.slice();
+  const tmp = mutBc[9]; mutBc[9] = mutBc[10]; mutBc[10] = tmp;
+  chk(!pairOk(hc, mutBc), 'R989-C 反恒真：交换展开区第 10/11 列必须判红');
 }
 
 if (problems.length) {

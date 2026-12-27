@@ -4571,7 +4571,7 @@ const TERMS = {
     colLabor: '人工',
     // 🔴 R548：原名「人工/月」歧义 ⇒ 改「月人工费」；本列起进默认可见列（人工是第二大刚性成本）。
     colLaborFee: '月人工费',
-    colBreakCash: '含摊销保本',
+    colBreakCash: '含摊销保本/月',
     // 🔴 R333：人数档位不是对所有业态都有效 —— 说清楚，别让老板白调
     // 🔴 R552：原句「已按你填的总额算，人数只影响人效」—— 现在人数真的会算加人了（按当前人均递增），
     //   旧文案会让人以为改人数没用 ⇒ 换成直说每加一人加多少钱。
@@ -4583,7 +4583,7 @@ const TERMS = {
     colMargin: '菜品毛利率',
     colNetMargin: '到手毛利率',
     // 🔴 R558：水电气按月金额进表（= 该行盈亏平衡点营业额 × 费率 ⇒ 每行不同，体现"不同营业额不同水电"）
-    colEnergy: '水电气/月',
+    colEnergy: '水电气物业',
     energyRateHint: '水电气按 {rate}% 算（{src}）',
     energySrcBill: '按你的账单反算',
     energySrcBand: '按行业参考',
@@ -4629,7 +4629,7 @@ const TERMS = {
     rentPctNote: '房租占营收：填了「你现在月营收」就按它算，没填按目标营收算',
     payback: '建店回本/月',
     unfeasible: '不可行',
-    colBreakMonthly: '每月盈亏平衡点',
+    colBreakMonthly: '现金保本',
     colBreakDaily: '保本日均',
     colTargetMonthly: '目标月营收',
     colTargetDaily: '目标日均',
@@ -4666,7 +4666,7 @@ const TERMS = {
     // 🔴 R552：原名有歧义 —— 它算的是「营收比目标最多跌多少仍保本」，不是季节性，也不是现金垫。
     colCushion: '抗跌空间',
     colLeverExport: '房租每涨1000需多做到手(元)',
-    colCushionExport: '淡季安全垫(%)',
+    colCushionExport: '抗跌空间(%)',
     cushionBreakEven: '盈亏平衡点',
     // 🔴 R528：明细表默认只给 6 列——14 列 × 200rpx 在手机上一屏只能看到 2 列半，老板在表里找不到重点。
     //   默认 6 列（房租/人工/目标利润/保本月营收/目标月营收/回本），其余 8 列收进「更多列」，点了才展开。
@@ -4717,7 +4717,7 @@ const TERMS = {
     avgPriceLabelRev: '客单价（选填）',
     avgPriceHintRev: '填了，表格会单独多出「每天进店人数」一列：月营收 ÷ 客单价 ÷ 30 天',    // 🔴 R987：客单价输入独立成卡 + 进店人数独立成列（不再挤在营收格里）
     guestsCardTitle: '按客单价推演每天进店人数（选填）',
-    guestsCardNote: '填了客单价，表格里会单独出现「每天进店人数」列，和营收分开看。',
+    guestsCardNote: '填了客单价，在「目标月营收」后面给出每天进店人数；保本行看保本人数，目标行看目标人数。',
     colGuests: '每天进店人数',
     guestsEmptyCell: '未填客单价',
     guestsBeLbl: '保本',

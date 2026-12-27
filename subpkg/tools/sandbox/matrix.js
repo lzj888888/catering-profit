@@ -36,6 +36,15 @@ function round1Of(n) {
 function fmt(tpl, map) {
   return String(tpl).replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : ''));
 }
+// 🔴 R989：进店人数一格一个数 —— 保本行（targetYuan=0）出保本人数，目标行出目标人数。
+//   不再每行同时塞「保本 / 目标」两行，也不把人数放到营收之前（层层递进：先营业额、后进店人数）。
+function guestsCellOf(x, T, avg) {
+  if (!(Number(avg) > 0)) return T.guestsEmptyCell || '';
+  const isTarget = Number(x.targetYuan) > 0;
+  const txt = isTarget ? x.guestsTargetText : x.guestsText;
+  if (!txt) return T.guestsEmptyCell || '';
+  return (isTarget ? (T.guestsTargetLbl || '') : (T.guestsBeLbl || '')) + ' ' + txt;
+}
 // R953：能耗预填文案里的金额带千分位（3,900 而不是 3900）—— 走金额格式化单源 MoneyFmt.groupDigits（R411）
 function commaOf(n) {
   return MoneyFmt.groupDigits(n);
@@ -994,12 +1003,16 @@ Page({
     if (!r || !r.rows) return;
     const avg = Number(this.data.avgPriceYuan);
     const T = this.data.t;
-    const rows = r.rows.map((x) => Object.assign({}, x, {
-      guestsText: (avg > 0 && x.breakMonthly != null && x.breakMonthly > 0)
-        ? fmt(T.rowGuestsTpl, { n: Math.round(x.breakMonthly / avg / 30) }) : '',
-      guestsTargetText: (avg > 0 && x.targetMonthly != null && x.targetMonthly > 0)
-        ? fmt(T.rowGuestsTpl, { n: Math.round(x.targetMonthly / avg / 30) }) : '',
-    }));
+    const rows = r.rows.map((x) => {
+      const merged = Object.assign({}, x, {
+        guestsText: (avg > 0 && x.breakMonthly != null && x.breakMonthly > 0)
+          ? fmt(T.rowGuestsTpl, { n: Math.round(x.breakMonthly / avg / 30) }) : '',
+        guestsTargetText: (avg > 0 && x.targetMonthly != null && x.targetMonthly > 0)
+          ? fmt(T.rowGuestsTpl, { n: Math.round(x.targetMonthly / avg / 30) }) : '',
+      });
+      merged.guestsCell = guestsCellOf(merged, T, avg);
+      return merged;
+    });
     this.setData({ 'result.rows': rows });
   },
   onOpeningInput(e) {
@@ -1638,7 +1651,7 @@ Page({
     if (meta.targetYuan > 0 && targetMonthly != null && breakMonthlyMain != null && targetMonthly > 0) {
       cushionPct = Math.round((targetMonthly - breakMonthlyMain) / targetMonthly * 100);
     }
-    return {
+    const row = {
       rent: meta.rent,
       labor: meta.labor,
       marginPct: meta.marginPct,
@@ -1661,11 +1674,6 @@ Page({
             ? Math.round((breakMonthlyMain != null ? breakMonthlyMain * eRateForRow / 100 : 0))
             : Math.round(eBillForRow)))
         : null,
-      guestsText: (avgForRow > 0 && breakMonthlyMain != null && breakMonthlyMain > 0)
-        ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(breakMonthlyMain / avgForRow / 30) }) : '',
-      // R977：目标月营收同样折算「每天约几位」（月营收 ÷ 客单价 ÷ 30 天）—— 与保本列同一口径
-      guestsTargetText: (avgForRow > 0 && targetMonthly != null && targetMonthly > 0)
-        ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(targetMonthly / avgForRow / 30) }) : '',
       rentPerM2: (Number(this.data.global.area) > 0)
         ? Math.round(meta.rent / Number(this.data.global.area) * 10) / 10 : null,
       // 房租占目标营收的三色档（≤10 健康 / 10~15 预警 / ≥15 高压 —— 房租越高越差）
@@ -1685,6 +1693,13 @@ Page({
       // 🔴 R332：人工/月（走 assembleItems 同源，与业态的人工形态一致）
       laborYuan: this.laborOf(meta.rent, meta.labor),
     };
+    // R977/R989：保本与目标每天人数仍各算一份（供导出/派生核对），屏幕每格只出对应那一个
+    row.guestsText = (avgForRow > 0 && breakMonthlyMain != null && breakMonthlyMain > 0)
+      ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(breakMonthlyMain / avgForRow / 30) }) : '';
+    row.guestsTargetText = (avgForRow > 0 && targetMonthly != null && targetMonthly > 0)
+      ? fmt(this.data.t.rowGuestsTpl, { n: Math.round(targetMonthly / avgForRow / 30) }) : '';
+    row.guestsCell = guestsCellOf(row, this.data.t, avgForRow);
+    return row;
   },
 
   // ===== #9 结论高亮：在「当前透视固定维度」下从已算 rows 抽可行子集，给出扛租/杠杆/淡季安全垫 =====
@@ -1900,11 +1915,13 @@ Page({
     // 🔴 R349 修漏洞：页面 14 列、导出只有 12 列 —— 少了「人工/月」(R332) 和「现金保本/月」(R336)。
     //   老板在页面看到两列，导出 Excel 却没有 ⇒ 导出件比他看到的少信息，且**不报错**。
     //   顺序与 matrix.wxml 表头逐列一致，改一处必须改另一处（列数由守卫钉住）。
+    // 🔴 R989：导出列顺序与屏幕明细表表头**逐列一致**，进店人数放在「目标月营收」之后、
+    //   一格一个数（guestsCell），不再「保本 / 目标」拼接，也不再排在第 3 列。
     const header = [
-      t.dimRent, t.dimLabor, t.colGuests, t.colLaborFee, t.dimMargin, t.colNetMargin, t.colEnergy, t.dimTarget,
-      t.colBreakMonthly, t.colBreakCash, t.colBreakDaily,
-      t.colTargetMonthly, t.colTargetDaily,
-      t.rentPct, t.payback, t.colLeverExport, t.colCushionExport,
+      t.dimRent, t.dimLabor, t.colLaborFee, t.dimMargin, t.colEnergy, t.colBreakMonthly, t.colTargetMonthly,
+      t.colGuests, t.colCushionExport,
+      t.colNetMargin, t.colTarget, t.payback, t.colBreakCash, t.colBreakDaily, t.colTargetDaily,
+      t.rentPct, t.colLeverExport,
     ];
     // 🔴 R352：页面对算不出来的档位会在租金后标 `⚠`（见 matrix.wxml 的 item.invalid），
     //   导出**必须同样标** —— 否则 Excel 里那行是"5000 | — | — | …"，
@@ -1912,18 +1929,20 @@ Page({
     const markInvalid = (r) => (r.invalid ? String(r.rent) + ' ⚠' : r.rent);
     const body = rows.map((r) => [
       markInvalid(r), r.labor,
-      [r.guestsText ? t.guestsBeLbl + r.guestsText : '', r.guestsTargetText ? t.guestsTargetLbl + r.guestsTargetText : ''].filter(Boolean).join(' / ') || t.guestsEmptyCell,
       r.laborYuan != null ? r.laborYuan : '—',
-      r.marginPct, r.netMarginPct, r.energyYuan, r.targetYuan,   // 🔴 R552：与屏幕列同口径（到手毛利率）
+      r.marginPct, r.energyYuan,
       r.breakMonthly != null ? r.breakMonthly : '—',
+      r.targetMonthly != null ? r.targetMonthly : '—',
+      r.guestsCell || t.guestsEmptyCell,
+      r.cushionPct != null ? r.cushionPct : '—',
+      r.netMarginPct != null ? r.netMarginPct : '—',
+      r.targetYuan,
+      r.payback != null ? r.payback : '—',
       r.beCashMonthly != null ? r.beCashMonthly : '—',
       r.breakDaily != null ? r.breakDaily : '—',
-      r.targetMonthly != null ? r.targetMonthly : '—',
       r.targetDaily != null ? r.targetDaily : '—',
       r.rentPct != null ? r.rentPct : '—',
-      r.payback != null ? r.payback : '—',
       r.leverYuan != null ? r.leverYuan : '—',
-      r.cushionPct != null ? r.cushionPct : '—',
     ]);
     this.setData({ exporting: true });
     try {
