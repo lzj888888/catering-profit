@@ -127,6 +127,7 @@
       <input class="minp" type="digit" value="{{energyBillYuan}}" bindinput="onEnergyBill" adjust-position="{{true}}" cursor-spacing="20" placeholder="{{t.cashYuanPh}}" />
     </view>
     <view class="hint" wx:if="{{energyNoteText}}">{{energyNoteText}}</view>
+    <view class="hint" wx:if="{{energySrc === 'ref'}}">{{t.energyRefTableHint}}</view>
   </view>
 
   <!-- 🔴 R987：客单价与「每天进店人数」独立成卡 —— 不再混在投入/杂费卡里 -->
@@ -190,6 +191,7 @@
         <input class="minp dim-inp" type="digit" value="{{item}}" data-dim="target" data-idx="{{idx}}" bindinput="onDimInput" adjust-position="{{true}}" cursor-spacing="20" />
         <view class="del" wx:if="{{dims.target.length>1}}" bindtap="delDim" data-dim="target" data-idx="{{idx}}">{{t.delDim}}</view>
       </view>
+      <view class="hint">{{t.targetAlwaysHint}}</view>
     </view>
   </view>
 
@@ -311,6 +313,13 @@
            首列（指标名）已冻结（见 matrix.wxss `.td:first-child`），横滑时行名不会跟着滚走。 -->
       <view class="hint">{{t.matrixReadGrid}}</view>
       <view class="hint">{{t.matrixPaybackHint}}</view>
+      <!-- 🔴 R991：容易混的指标说明折叠（默认收起，放在表格正上方；老板看表前/看懵时点开） -->
+      <view class="howto-toggle" bindtap="onHowtoToggle" hover-class="none">
+        <text>{{howtoOpen ? t.howtoHide : t.howtoShow}}</text>
+      </view>
+      <view class="howto-body" wx:if="{{howtoOpen}}">
+        <view class="howto-item" wx:for="{{t.howtoItems}}" wx:key="index">{{item}}</view>
+      </view>
       <view class="swipe-hint" wx:if="{{narrow && result}}">{{t.matrixSwipeHint}}</view>
       <!-- 🔴 R990 因果列序：成本前提（月租金/菜品毛利率/人工/月人工费/水电气物业）
            → 保本线（现金保本）→ 老板设的目标利润 → 目标月营收 → 每天进店人数

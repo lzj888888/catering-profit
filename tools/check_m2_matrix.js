@@ -1282,6 +1282,63 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     'R990-G 人工总额口径文案未统一为「按总额固定、人数不乘工资」');
 }
 
+// ===== R991：易混指标折叠说明 + 水电气口径可解释 + 目标利润无 0 也保留保本行 =====
+{
+  const Tm = read('miniprogram/i18n/terms.js') || '';
+  const Ts = read('specs/dev-specs/i18n/terms.js') || '';
+  const mtxS = stripSrc(mtxJs, '.js');
+  const W = stripSrc(mtxWxml, '.wxml');
+  const S = read('subpkg/tools/sandbox/matrix.wxss') || '';
+  // ① 折叠说明：默认收起、在表格上方、点开列出每条怎么算
+  const howtoAt = W.indexOf('class="howto-toggle"');
+  const tblAt = W.indexOf('class="tbl-scroll"');
+  chk(Tm === Ts && /howtoShow: '[^']+'/.test(Tm) && /howtoHide: '[^']+'/.test(Tm)
+      && /howtoItems:\s*\[[\s\S]*?\]/.test(Tm)
+      && /howtoOpen:\s*false/.test(mtxS)
+      && /onHowtoToggle\(\)\s*\{\s*this\.setData\(\{\s*howtoOpen:\s*!this\.data\.howtoOpen/.test(mtxS)
+      && /bindtap="onHowtoToggle"/.test(W)
+      && /<view class="howto-body" wx:if="\{\{howtoOpen\}\}">/.test(W)
+      && /wx:for="\{\{t\.howtoItems\}\}"/.test(W)
+      && howtoAt > 0 && tblAt > howtoAt,
+    'R991-A 易混指标说明未做成默认收起的折叠块并放在表格上方（或 terms 未双副本同步）');
+  // ② 说明必须覆盖易混项（空壳/少项即红）
+  const mm = /howtoItems:\s*\[([\s\S]*?)\]/.exec(Tm);
+  const items = mm ? (mm[1].match(/'([^']*)'/g) || []).join(' ') : '';
+  const MUST = ['现金保本', '含摊销保本', '目标月营收', '到手毛利率', '水电气物业', '进店人数', '回本', '房租占营收', '涨租需多卖', '抗跌空间'];
+  const missing = MUST.filter((k) => items.indexOf(k) < 0);
+  chk(items.length > 100 && missing.length === 0, 'R991-B 指标说明缺关键项：' + missing.join('、'));
+  // ③ 水电气口径必须写清「固定段 max(面积×25, 1200) + 营业额×3.5%」，且与代码常量一致
+  const bp = read('utils/bizPreset.js') || '';
+  chk(/max\(面积×25, 1200\)/.test(items) && /3\.5%/.test(items)
+      && /ENERGY_VC_PCT\s*=\s*3\.5/.test(bp) && /ENERGY_FC_MIN\s*=\s*1200/.test(bp)
+      && /energyRefTableHint: M\.energyRefTableHint/.test(mtxS)
+      && /\{\{t\.energyRefTableHint\}\}/.test(W)
+      && /wx:if="\{\{energySrc === 'ref'\}\}"[^>]*>\{\{t\.energyRefTableHint\}\}/.test(W),
+    'R991-C 水电气说明未与最终半变动方案（1200 + 3.5%）对齐，或输入框下未说明「表里按公式逐行重算」');
+  // ④ 目标利润档没填 0 也自动补保本行（行为级：抽源码段真跑三种输入）
+  let tOut = null;
+  try {
+    const seg = (mtxS.match(/const targetValid =[\s\S]*?const targetUse = [^;]+;/) || [''])[0];
+    const fn = new Function('target', seg + '\nreturn targetUse;');
+    tOut = {
+      noZero: fn(['8000', '15000']),
+      hasZero: fn(['0', '8000']),
+      empty: fn(['', '']),
+    };
+  } catch (e) { tOut = null; }
+  chk(!!tOut && tOut.noZero.length === 3 && tOut.noZero[0] === '0'
+      && tOut.hasZero.length === 2 && tOut.hasZero[0] === '0'
+      && tOut.empty.length === 2 && tOut.empty[0] === '',
+    'R991-D 目标利润档没填 0 时未自动补一行保本（目标利润=0）',
+    JSON.stringify(tOut));
+  chk(/for \(const tg of targetUse\)/.test(mtxS) && !/for \(const tg of target\)/.test(mtxS)
+      && /\{\{t\.targetAlwaysHint\}\}/.test(W),
+    'R991-E 生成循环未用 targetUse（补的保本行没进表）或页面没说明「始终保留保本行」');
+  // 反恒真：旧行为（不补 0）在 noZero 输入下会缺 0 行
+  chk(!!tOut && tOut.noZero.indexOf('0') >= 0,
+    'R991-F 反恒真：目标档只有 8000/15000 时表里必须仍有 0 元保本行');
+}
+
 if (problems.length) {
   console.log('❌ M2 矩阵/对比 + 页面完整性守卫失败 ' + problems.length + ' 处：');
   problems.forEach((m) => console.log('   ' + m));

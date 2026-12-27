@@ -84,6 +84,12 @@
    ⚠️ 类名已 grep 过 app.wxss，无同名（R362：本页新增类名必须先查全局同名，否则会被全局样式挤成竖排）。 */
 /* 🔴 R987：展开提示做成明显按钮条 + 常驻说明，避免老板以为表格只有几列 */
 .cols-hint { font-size: 28rpx; color: #8A5A00; background: #FFF6E5; border-left: 6rpx solid #D99B2B; padding: 12rpx 16rpx; border-radius: 6rpx; }
+/* 🔴 R991：指标说明折叠（默认收起，放在表格正上方） */
+.howto-toggle { display: flex; align-items: center; justify-content: center; min-height: 88rpx; margin: 4rpx 0 8rpx; padding: 0 24rpx;
+  font-size: 28rpx; font-weight: 600; color: #1e3a5f; background: #F7F4EE; border: 2rpx solid #1e3a5f; border-radius: 12rpx; }
+.howto-body { margin: 4rpx 0 16rpx; padding: 20rpx 22rpx; background: #F7F4EE; border-radius: 12rpx; }
+.howto-item { font-size: 28rpx; line-height: 1.55; color: #6B6157; margin-bottom: 12rpx; }
+.howto-item:last-child { margin-bottom: 0; }
 .col-toggle { display: flex; align-items: center; justify-content: center; gap: 10rpx; margin: 8rpx 0 16rpx; padding: 18rpx 24rpx; font-size: 30rpx; font-weight: 600; color: #1e3a5f; background: #EEF3FA; border: 2rpx solid #1e3a5f; border-radius: 12rpx; }
 .col-arrow { color: #1e3a5f; font-size: 32rpx; }
 /* 🔴 R528：透视表专用列宽 —— 透视表的格子只有一个数（如「3.2万」/「保本」），

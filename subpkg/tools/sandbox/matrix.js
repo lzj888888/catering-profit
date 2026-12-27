@@ -197,6 +197,7 @@ Page({
       cashLead: M.cashLead,
       // 🔴 R944：找铺面 · 能耗单格 / 看铺清单 / 客单价 / 资金卡（押金·预付·备用金可选）
       energyBillLabel: M.energyBillLabel,
+      energyRefTableHint: M.energyRefTableHint,
       checklistTitle: M.checklistTitle,
       checklistNote: M.checklistNote,
       avgPriceLabelRev: M.avgPriceLabelRev,
@@ -206,6 +207,10 @@ Page({
       colGuests: M.colGuests,
       guestsEmptyCell: M.guestsEmptyCell,
       matrixColsHint: M.matrixColsHint,
+      howtoShow: M.howtoShow,
+      howtoHide: M.howtoHide,
+      howtoItems: M.howtoItems,
+      targetAlwaysHint: M.targetAlwaysHint,
       guestsBeLbl: M.guestsBeLbl,
       guestsTargetLbl: M.guestsTargetLbl,
       cashDepositMonths: M.cashDepositMonths,
@@ -342,6 +347,8 @@ Page({
     //     寻找铺面 = 月租金 / 毛利率 / 人工人数 / 月人工费 / 保本月营收 / 目标月营收
     //   ⚠️ 只影响屏幕显示，**导出 Excel 仍是全 14 列**（R349 对齐判据不受影响）。
     colsOpen: false,
+    // 🔴 R991：指标说明折叠（默认收起，不占首屏）
+    howtoOpen: false,
     // 🔴 R553：老板的**真实月营收**（种子带过来，也可在本页直接改）。
     //   为什么必须有：矩阵只回答「要卖多少」时还不构成决策 —— 他要的是「我差多少」。
     realMonthYuan: '',
@@ -1470,6 +1477,10 @@ Page({
   onToggleCols() {
     this.setData({ colsOpen: !this.data.colsOpen });
   },
+  // 🔴 R991：指标说明折叠开关（默认收起，点开看每条怎么算）
+  onHowtoToggle() {
+    this.setData({ howtoOpen: !this.data.howtoOpen });
+  },
 
   async onGenerate() {
     if (this.data.loading) return;
@@ -1508,11 +1519,16 @@ Page({
     const firstLabor = (labor || []).filter((x) => x !== '' && x !== null && x !== undefined)[0];
     const laborUse = ltFixed ? (firstLabor !== undefined ? [firstLabor] : []) : (labor || []);
     const marginUse = margin || [];
+    // 🔴 R991：目标利润档位没填 0 时也自动补一行「目标利润=0（保本）」，保证任何情况下都能看到
+    //   现金保本 / 含摊销保本 / 保本日均 / 保本进店人数这些盈亏平衡指标（老板不知道要手填 0 行）。
+    const targetValid = (target || []).filter((x) => x !== '' && x !== null && x !== undefined && isFinite(Number(x)));
+    const targetHasZero = targetValid.some((x) => Number(x) === 0);
+    const targetUse = (targetValid.length && !targetHasZero) ? ['0'].concat(target || []) : (target || []);
     const otherGlobal = (this.data.otherPct === null || this.data.otherPct === undefined || this.data.otherPct === '')
       ? null : Number(this.data.otherPct);
     const cleanArr = [];
     const meta = []; // 与 cleanArr 对齐的维度标注
-    for (const r of rent) for (const l of laborUse) for (const m of marginUse) for (const tg of target) {
+    for (const r of rent) for (const l of laborUse) for (const m of marginUse) for (const tg of targetUse) {
       // 🔴 R615 审计 P5：空档 = 「没填」，必须与 badDimOf 同语义直接跳过。
       //   旧码 Number('') === 0 ⇒ 生成 rent=0 / labor=0 的假行（人工归零使保本腰斩），
       //   零报错且方向乐观。实测空 1 档 ⇒ 8 行里 6 行含 0。
