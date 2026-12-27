@@ -20,9 +20,10 @@ const MAX_WRITES = 60;
 //   ⚠️ 基础阈值仍保留 60/分钟（`check_rate_limit_params` 的 A3 判据与文档声明都对着它），
 //      这里只做**覆盖**，不改底座 —— 否则要同步改文档声明与 A3/A5 判据，收益不抵风险。
 const SCOPE_LIMITS = {
-  import: { perMin: 3, perDay: 20 },     // 导表：下载 + 解析上千行，最重
-  diagnose: { perMin: 10, perDay: 30 },  // 诊断：读多表 + 引擎
-  export: { perMin: 5, perDay: 50 },     // 导出：生成文件
+  import: { perMin: 3, perDay: 20 },              // 确认导入（真写库）：下载 + 解析上千行 + 写库，最重
+  import_preview: { perMin: 20, perDay: 120 },    // 只读预览/改时段重预览：不写业务库，别把老板锁在门外
+  diagnose: { perMin: 10, perDay: 30 },           // 诊断：读多表 + 引擎
+  export: { perMin: 5, perDay: 50 },              // 导出：生成文件
   default: { perMin: MAX_WRITES, perDay: 0 },
 };
 

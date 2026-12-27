@@ -378,5 +378,14 @@ check('R⑧ 真跑：db 抛错时放行并标记降级（fail open 的行为面�
     return !threw;
   })());
 
+// 🔴 R988a：只读预览与确认写库分档 —— 预览不消耗 import 3/20 额度，否则老板反复选表/改时段即被锁一天
+const impSrc = readRel('cloudfunctions/importSalesBill/index.js').text || '';
+const PV = /import_preview:\s*\{\s*perMin:\s*(\d+),\s*perDay:\s*(\d+)/.exec(RL_SRC);
+check('R⑨ 只读预览独立宽松档 import_preview（20/分+120/天，严格宽于确认导入 3/20）',
+  !!PV && Number(PV[1]) === 20 && Number(PV[2]) === 120);
+const BRANCH_RE = /if \(event && event\.confirm === true\)\s*\{\s*_rl = await rlCheck\(userId, 'import'\);\s*\} else \{\s*_rl = await rlCheck\(userId, 'import_preview'\);\s*\}/;
+check('R⑩ importSalesBill 按 confirm 分档接线，确认写库仍走严格 import（含反恒真）',
+  BRANCH_RE.test(impSrc) && !BRANCH_RE.test(impSrc.replace("rlCheck(userId, 'import_preview')", "rlCheck(userId, 'import')")));
+
 console.log(`\n===== 限流阈值口径守卫结果：${pass} 通过 / ${failN} 失败 =====`);
 process.exit(failN === 0 ? 0 : 1);

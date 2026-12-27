@@ -35,4 +35,20 @@
 /* 🔴 R858：颜色/字号交给全局 .muted（#6B6157 / 28rpx，对比度达标）；
    这里只补内边距。此前写 #8a8a8a 被 check_text_contrast 判低对比（3.4:1 < 4.5:1）。 */
 .id-hint { padding: 0 28rpx 22rpx; line-height: 1.5; }
-.member-sub { padding: 0 28rpx 20rpx; line-height: 1.5; }
+.member-sub { padding: 0 28rpx 8rpx; line-height: 1.5; }
+
+/* 🔴 R988：会员状态条置顶 + 暖色高对比卡片（不靠促销话术，靠位置与层级吸引） */
+.member-bar { background: #FFF4E4; border-left: 8rpx solid #E8852B; padding-top: 6rpx; }
+.member-bar.vip { background: #FFF0D6; border-left-color: #1e3a5f; }
+.member-bar .lbl { font-size: 32rpx; font-weight: 600; color: #1e3a5f; }
+.member-value { padding: 0 28rpx 22rpx; line-height: 1.5; font-size: 28rpx; }
+
+/* 🔴 R988：员工授权三步说明折叠 + 成员权限文字按钮（点热区 ≥88rpx、反馈即时） */
+.member-guide-toggle { padding: 0 28rpx 16rpx; color: #1e3a5f; font-size: 28rpx; font-weight: 600; line-height: 1.5; }
+.member-guide-body { margin: 0 20rpx 16rpx; padding: 18rpx 20rpx; background: #F7F4EE; border-radius: 12rpx; }
+.member-guide-step { font-size: 28rpx; line-height: 1.55; color: #6B6157; margin-bottom: 10rpx; }
+.member-guide-step:last-child { margin-bottom: 0; }
+.primary-cell { background: #F0F5FA; }
+.member-act { display: inline-block; margin-left: 16rpx; padding: 12rpx 22rpx; min-height: 88rpx; line-height: 48rpx;
+  border: 2rpx solid #1e3a5f; border-radius: 10rpx; color: #1e3a5f; font-size: 28rpx; }
+.member-act.busy { opacity: 0.6; }

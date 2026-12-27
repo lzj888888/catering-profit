@@ -212,9 +212,17 @@ exports.main = async (event) => {
   const auth = await resolveAuth(ctx, db);
   if (auth.error) return fail(auth.error);
   const userId = auth.user.id;
-  // R634：重资源接口单独收紧（导入 3/分+20/天）。位置在鉴权之后、干活之前 ——
+  // R634：重资源接口单独收紧（确认导入 3/分+20/天）。位置在鉴权之后、干活之前 ——
   //   非法请求由鉴权当场拒绝、不占额度；走到这里的都是真会耗资源的。
-  const _rl = await rlCheck(userId, 'import');
+  // 🔴 R988a：预览（confirm=false）与改时段重预览**不写业务库**，此前与确认共用 import
+  //   3/分+20/天 ⇒ 老板反复选表/换时段就撞「操作太频繁」，一天额度被预览耗光甚至无法真正导入。
+  //   拆成独立宽松档 import_preview（20/分+120/天），确认仍守 import 3/分+20/天。
+  let _rl;
+  if (event && event.confirm === true) {
+    _rl = await rlCheck(userId, 'import');
+  } else {
+    _rl = await rlCheck(userId, 'import_preview');
+  }
   if (_rl.limited) return fail(_rl.code);
 
   const shopId = event && event.shop_id;

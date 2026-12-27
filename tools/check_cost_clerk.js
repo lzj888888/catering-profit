@@ -146,6 +146,67 @@ const db = mkDb(SHOP);
   check('E-④ 派生鉴权副本已含 assertShopAccess（避免部署包漏同步）',
     /assertShopAccess/.test(fs.readFileSync(path.join(ROOT, 'cloudfunctions/getCostCard/cx_auth.js'), 'utf8')));
 
+  sec('F · R988 员工授权引导 / 按钮手感 / 会员条突出');
+  const mineWxml = read('pages/mine/index.wxml');
+  const mineWxss = read('pages/mine/index.wxss');
+  const mineJs = read('pages/mine/index.js');
+  const tMain = read('miniprogram/i18n/terms.js');
+  const tSpec = read('specs/dev-specs/i18n/terms.js');
+  const GUIDE_KEYS = ['guideToggle', 'guideHide', 'guideStep1', 'guideStep2', 'guideStep3', 'actionWorking'];
+  const guideOk = (src) => GUIDE_KEYS.every((k) => new RegExp('\\b' + k + ":\\s*'[^']+'").test(src))
+    && /员工入口小程序码/.test(src) && /生成邀请码/.test(src) && /暂停或收回/.test(src);
+
+  check('F-① 员工授权三步文案双副本一致，含员工入口码/复制邀请码/权限暂停收回',
+    tMain === tSpec && guideOk(tMain) && /memberValueLine:\s*'[^']+'/.test(tMain));
+
+  const guideBlock = /<view class="member-guide-body" wx:if="\{\{memberGuideOpen\}\}">([\s\S]*?)<\/view>\s*<view class="cell"/.exec(mineWxml);
+  check('F-② 三步说明默认折叠 + toggle 真开关 + WXML 三步全在折叠门内',
+    /memberGuideOpen:\s*false/.test(mineJs)
+    && /onMemberGuideToggle\(\)\s*\{\s*this\.setData\(\{\s*memberGuideOpen:\s*!this\.data\.memberGuideOpen/.test(mineJs)
+    && /bindtap="onMemberGuideToggle"/.test(mineWxml)
+    && !!guideBlock && (guideBlock[1].match(/member-guide-step/g) || []).length === 3);
+
+  check('F-③ 「生成邀请码」主按钮常驻在折叠门外，不与说明一起收起',
+    /<view class="cell primary-cell" bindtap="onInvite">/.test(mineWxml)
+    && mineWxml.indexOf('bindtap="onInvite"') > mineWxml.indexOf('bindtap="onMemberGuideToggle"'));
+
+  check('F-④ 成员列表行末是明确「暂停/恢复」文字按钮（非裸 ›，热区 ≥88rpx）',
+    /class="member-act/.test(mineWxml)
+    && /t\.memberRole\.pauseBtn\s*:\s*t\.memberRole\.resumeBtn/.test(mineWxml)
+    && /\.member-act\s*\{[^}]*min-height:\s*88rpx/.test(mineWxss)
+    && !/data-act="\{\{item\.status === 'active' \? 'paused' : 'resume'\}\}"[^>]*>›</.test(mineWxml));
+
+  check('F-⑤ 成员权限切换点击确认即置「处理中…」防迟钝/防重复点，finally 复位',
+    /this\.setData\(\{\s*memberBusyUid:\s*uid\s*\}\)/.test(mineJs)
+    && /memberBusyUid === item\.user_id \? t\.memberRole\.actionWorking/.test(mineWxml)
+    && /finally\s*\{\s*this\.setData\(\{\s*memberBusyUid:\s*''\s*\}\)/.test(mineJs));
+
+  const barAt = mineWxml.indexOf('class="card2 member-bar');
+  const shopAt = mineWxml.indexOf('{{shopName || t.shopName}}');
+  const roleAt = mineWxml.indexOf('t.memberRole.ownerHint');
+  check('F-⑥ 会员状态条置顶（店名卡后、成员卡前）+ 暖色高对比 + 价值副文案',
+    barAt > shopAt && barAt > 0 && barAt < roleAt
+    && /\.member-bar\s*\{[^}]*background:\s*#FFF4E4/.test(mineWxss)
+    && /\.member-bar\.vip\s*\{[^}]*background:/.test(mineWxss)
+    && /\{\{t\.memberValue\}\}/.test(mineWxml)
+    && /wx:if="\{\{memberText\}\}" bindtap="goPricing"/.test(mineWxml.slice(barAt, barAt + 200)));
+
+  // 反恒真（内存变异，不落盘）：三条核心判据改坏必须转红
+  const gMut = (s) => s.replace('memberGuideOpen: false', 'memberGuideOpen: true');
+  const bMut = (s) => {
+    const start = s.indexOf('  <!-- 🔴 R988：会员状态条提到');
+    const end = s.indexOf('  <!-- 🔴 R912：成本录入员');
+    const block = s.slice(start, end);
+    return s.slice(0, start) + s.slice(end) + '\n' + block;
+  };
+  const aMut = (s) => s.replace('this.setData({ memberBusyUid: uid });', '');
+  check('F-⑦ 反恒真：默认展开员工说明必须判红',
+    !( /memberGuideOpen:\s*false/.test(gMut(mineJs)) ));
+  check('F-⑧ 反恒真：会员条挪回成员卡之后必须判红',
+    !(() => { const m = bMut(mineWxml); return m.indexOf('class="card2 member-bar') < m.indexOf('t.memberRole.ownerHint'); })());
+  check('F-⑨ 反恒真：删掉点击即反馈必须判红',
+    !/this\.setData\(\{\s*memberBusyUid:\s*uid\s*\}\)/.test(aMut(mineJs)));
+
   console.log('\n===== 成本录入员守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   process.exit(failN ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

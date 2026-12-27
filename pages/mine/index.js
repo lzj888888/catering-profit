@@ -42,6 +42,7 @@ Page({
       serviceEntry: TERMS.exp.serviceEntry,
       memberFree: TERMS.exp.memberFree,
       memberMore: TERMS.exp.memberMore,
+      memberValue: TERMS.exp.memberValueLine,
       guideEntry: TERMS.exp.guideEntry,
       guideBody: TERMS.exp.guideBody,
       guideOk: TERMS.exp.guideOk,
@@ -69,6 +70,10 @@ Page({
     members: [],
     pendingInvites: 0,
     inviteCode: '',
+    // R988：员工录入三步说明默认折叠（首屏只留「生成邀请码」主按钮）
+    memberGuideOpen: false,
+    // R988：成员权限切换点击即反馈（防「按钮反应迟钝」）
+    memberBusyUid: '',
   },
 
   // 🔴 R215：本页是 tabBar 页 ⇒ 冷启动直达时补拉店铺上下文（无店铺态会弹引导并返回 null）。
@@ -156,23 +161,35 @@ Page({
   // R912：员工端直达 M3「菜品账」总入口（成本卡 + 原料库 + 全部 M3 子模块）
   onMemberGoCard() { wx.switchTab({ url: '/pages/m3/hub', fail: () => {} }); },
 
-  // R912：暂停 / 恢复 / 收回成员（即时生效，每次请求实时查库）
+  // R988：员工授权三步说明折叠开关（老板首屏只看到「生成邀请码」）
+  onMemberGuideToggle() {
+    this.setData({ memberGuideOpen: !this.data.memberGuideOpen });
+  },
+
+  // R912/R988：暂停 / 恢复 / 收回成员（即时生效，每次请求实时查库）
+  //   R988 手感修复：点确认后立刻把该行置「处理中…」并禁重复点，不再等云函数回来才动。
   onMemberAction(e) {
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
     const act = ds.act;
     const uid = ds.uid;
-    if (!act || !uid) return;
+    if (!act || !uid || this.data.memberBusyUid) return;
     wx.showModal({
       title: TERMS.memberRole.title,
       content: TERMS.memberRole.actionConfirm,
       confirmText: TERMS.buttons.submit,
       cancelText: TERMS.buttons.cancel,
       confirmColor: '#1e3a5f',
-      success: (r) => {
+      success: async (r) => {
         if (!r.confirm) return;
-        api.call('memberManage', { action: act, member_user_id: uid })
-          .then(() => this.loadMembers())
-          .catch((err) => api.toastError(err));
+        this.setData({ memberBusyUid: uid });
+        try {
+          await api.call('memberManage', { action: act, member_user_id: uid });
+          await this.loadMembers();
+        } catch (err) {
+          api.toastError(err);
+        } finally {
+          this.setData({ memberBusyUid: '' });
+        }
       },
     });
   },

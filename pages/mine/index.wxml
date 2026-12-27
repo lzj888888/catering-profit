@@ -17,6 +17,16 @@
     <view class="card-title">{{shopName || t.shopName}}</view>
   </view>
 
+  <!-- 🔴 R988：会员状态条提到「我的」页最前 + 暖色高对比卡片，让想开通的老板一眼看到 -->
+  <view class="card2 member-bar {{memberActive ? 'vip' : 'free'}}" wx:if="{{memberText}}" bindtap="goPricing">
+    <view class="cell">
+      <text class="lbl">{{memberText}}</text>
+      <text class="val muted">›</text>
+    </view>
+    <view class="muted member-sub">{{memberSub}}</view>
+    <view class="muted member-value">{{t.memberValue}}</view>
+  </view>
+
   <!-- 🔴 R912：成本录入员 / 成员管理（老板端生成邀请码、暂停/恢复/收回；员工端显示角色与入口） -->
   <view class="card2" wx:if="{{isClerk}}">
     <view class="cell">
@@ -36,21 +46,35 @@
       <text class="val muted">{{t.memberRole.membersLabel}}</text>
     </view>
     <view class="id-hint muted">{{t.memberRole.ownerHint}}</view>
+    <!-- R988：三步授权说明默认折叠，首屏不挤；主按钮「生成邀请码」常驻 -->
+    <view class="member-guide-toggle" bindtap="onMemberGuideToggle" hover-class="none">
+      {{memberGuideOpen ? t.memberRole.guideHide : t.memberRole.guideToggle}}
+    </view>
+    <view class="member-guide-body" wx:if="{{memberGuideOpen}}">
+      <view class="member-guide-step">{{t.memberRole.guideStep1}}</view>
+      <view class="member-guide-step">{{t.memberRole.guideStep2}}</view>
+      <view class="member-guide-step">{{t.memberRole.guideStep3}}</view>
+    </view>
     <view class="cell" bindtap="onAccept">
       <text class="lbl">{{t.memberRole.acceptTitle}}</text>
       <text class="val muted">›</text>
     </view>
-    <view class="cell" bindtap="onInvite">
+    <view class="cell primary-cell" bindtap="onInvite">
       <text class="lbl">{{t.memberRole.inviteBtn}}</text>
       <text class="val muted">›</text>
     </view>
     <block wx:for="{{members}}" wx:key="user_id">
       <view class="cell">
         <text class="lbl">{{item.user_id}}</text>
-        <text class="val muted" wx:if="{{item.status === 'active'}}">{{t.memberRole.statusActive}} · {{t.memberRole.pauseBtn}}</text>
-        <text class="val muted" wx:elif="{{item.status === 'paused'}}">{{t.memberRole.statusPaused}} · {{t.memberRole.resumeBtn}}</text>
+        <text class="val muted" wx:if="{{item.status === 'active'}}">{{t.memberRole.statusActive}}</text>
+        <text class="val muted" wx:elif="{{item.status === 'paused'}}">{{t.memberRole.statusPaused}}</text>
         <text class="val muted" wx:else>{{t.memberRole.statusRevoked}}</text>
-        <text class="val muted" wx:if="{{item.status === 'active' || item.status === 'paused'}}" bindtap="onMemberAction" data-act="{{item.status === 'active' ? 'paused' : 'resume'}}" data-uid="{{item.user_id}}" style="margin-left:16rpx;">›</text>
+        <text class="member-act {{memberBusyUid === item.user_id ? 'busy' : ''}}"
+          wx:if="{{item.status === 'active' || item.status === 'paused'}}"
+          bindtap="onMemberAction"
+          data-act="{{item.status === 'active' ? 'paused' : 'resume'}}"
+          data-uid="{{item.user_id}}"
+          hover-class="none">{{memberBusyUid === item.user_id ? t.memberRole.actionWorking : (item.status === 'active' ? t.memberRole.pauseBtn : t.memberRole.resumeBtn)}}</text>
       </view>
     </block>
   </view>
@@ -69,14 +93,7 @@
        ① 我的订阅 / 订单：付费用户此前在「我的」里完全找不到自己的有效期与续费入口；
        ② 联系客服：全站此前 0 处客服会话，而付费上限提示里却写着「请联系客服」；
        ③ 使用指引：新用户打开就是四张卡，没有任何"第一次怎么用"。 -->
-  <!-- 🔴 R932：会员状态条（免费版 / 会员有效期）→ 会员权益页 -->
-  <view class="card2 member-bar" wx:if="{{memberText}}" bindtap="goPricing">
-    <view class="cell">
-      <text class="lbl">{{memberText}}</text>
-      <text class="val muted">›</text>
-    </view>
-    <view class="muted member-sub">{{memberSub}}</view>
-  </view>
+  <!-- 🔴 R932/R988：会员状态条已提到上方第一条，不再在此重复 -->
 
   <view class="card2">
     <view class="cell" bindtap="goOrders">
