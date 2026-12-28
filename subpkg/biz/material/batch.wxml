@@ -13,7 +13,8 @@
       <view class="mb-quick-t">{{t.quickTitle}}</view>
       <view class="mb-quick-s">{{t.quick1}}</view>
       <view class="mb-quick-s">{{t.quick2}}</view>
-      <button class="btn-small ghost ops-btn" bindtap="onCopyTemplate">{{t.tplCopy}}</button>
+      <!-- 🔴 R1006：纯小白唯一主路 —— 导出带 3 行「示范-」的 Excel 模板 -->
+      <button class="btn-small ghost ops-btn" bindtap="onExportTpl">{{t.tplExport}}</button>
     </view>
     <view class="mb-quick" wx:else>
       <view class="mb-quick-t">{{t.priceMode}}</view>
@@ -35,9 +36,9 @@
       <view class="tip">{{t.headerAuto}}</view>
       <view class="tip">{{t.convExplain}}</view>
       <view class="tip">{{t.yieldExplain}}</view>
-      <!-- 🔴 R896r：导出 Excel 模板（带现有原料）—— 改价 → Excel 里批量改 → 粘回本页 -->
+      <!-- 备用：复制文字空表模板（不用 Excel、手打或粘贴时用） -->
       <view class="top-row">
-        <button class="btn-small ghost ops-btn" bindtap="onExportTpl">{{t.tplExport}}</button>
+        <button class="btn-small ghost ops-btn" bindtap="onCopyTemplate">{{t.tplCopy}}</button>
       </view>
       <!-- 🔴 R896：本批默认分类 —— 仅对没写分类列的行生效；行级写了以行为准 -->
       <view class="cat-row">
@@ -175,6 +176,9 @@
         </view>
         <view class="warn-row" wx:if="{{item.warnText}}">
           <text class="warn-txt">{{item.warnText}}</text>
+        </view>
+        <view class="warn-row" wx:if="{{item.isDemo}}">
+          <text class="warn-txt">{{t.demoRowHint}}</text>
         </view>
         <view class="err-row" wx:if="{{item.dupOf}}">
           <text class="warn-txt">{{item.dupSkipText}}</text>

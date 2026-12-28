@@ -2400,9 +2400,9 @@ const TERMS = {
     matBatchEntry: '批量录入',
     matBatchGuide: '把电脑 Excel 里的原料表复制过来，粘进下面的框；也可以直接按行手打。',
     // 🔴 R1003 三司终裁：首屏最快 2 步 + 常驻阻断提示 + 更多用法折叠
-    matBatchQuickTitle: '头一回批量录？最快 2 步',
-    matBatchQuick1: '1. 点「复制空表模板」，只改名字和单价',
-    matBatchQuick2: '2. 把填好的内容粘回下面，点「解析」',
+    matBatchQuickTitle: '第一次用？照进货单录一遍',
+    matBatchQuick1: '1. 点下面「导出带示范模板」，表里有 3 行「示范-」照着填',
+    matBatchQuick2: '2. 改完发到微信，点「从微信聊天选表」导回',
     matBatchAlwaysHint: '整块复制 Excel 也能认：带表头、列顺序乱了都行；最简只写 名称 和 单价 两列。',
     matBatchCountHint: '箱/件/包等计数单位没有通用换算，需填「1 箱 = 多少斤」，系统不替你猜。',
     matBatchMoreTitle: '更多用法（六列格式 / 分类 / 导出改价）',
@@ -2416,6 +2416,8 @@ const TERMS = {
     matBatchConvExplain: '换算：1 个采购单位等于多少基本单位（例：1 箱 = 24 斤，就填 24）',
     matBatchYieldExplain: '出成率：去损耗后能用的比例（100 斤处理完剩 80 斤，填 80）',
     matBatchDedupNote: '表内完全重复的行已默认只勾第一条；导入时同指纹也只发一次',
+    // 🔴 R1006：小白主路径 —— 导出带系统示范行的模板 + 示范行默认不导
+    matDemoRowHint: '示范行，照着改成你自己的原料，或删掉；默认不导入',
     // 🔴 R1004 三司终裁：只更新价格受限模式（严格匹配 / 不新建 / 补齐既有全字段）
     matCreateMode: '批量建档',
     matPriceMode: '只更新价格',
@@ -2480,7 +2482,7 @@ const TERMS = {
     matBatchTplCopy: '复制空表模板',
     // 🔴 R896r（S3）：导出 Excel 模板（带现有原料 + 测试示例 + 填写说明）——
     //   与「复制空表模板」并列：文字版教格式，Excel 版供批量改价后粘回。
-    matBatchTplExport: '导出 Excel 模板',
+    matBatchTplExport: '导出带示范模板 ›',
     // 🔴 R896v（三司会诊 R896u）：成本卡列表上的「这张卡是按旧价算的」标记。
     //   两个字的理由：成本行已经挤了三个数；语义上「旧价」比「未同步」更像老板的话。
     //   点不动 —— 重算要先看差异（出口是同一行的「同步」按钮）。

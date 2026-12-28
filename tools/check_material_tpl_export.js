@@ -63,16 +63,22 @@ ck('S-④ 换算拆三列而非自然语言单元格（不许出现「1件=」�
   !/['"]1\s*\+\s*\(.*purchase_unit.*\)\s*\+\s*['"]\s*=\s*['"]/.test(bjs),
   '未发现自然语言拼串');
 
-// S-⑤ 示例行在说明页 + 测试前缀
-ck('S-⑤ 示例行带「测试-」前缀', /测试-巴沙鱼/.test(bjs), '');
-// 精确按索引判：示例必须出现在「填写说明」那一段里，且晚于「原料导入」
+// S-⑤ 🔴 R1006 翻向：系统示范行直接摆在第一张「原料导入」表顶部，小白打开就会填；
+//   带「示范-」前缀且解析默认不勾（不静默跳过、不混进真实原料库）
+ck('S-⑤ 系统示范行带「示范-」前缀且至少 3 行',
+  /示范-巴沙鱼/.test(bjs) && /示范-小葱/.test(bjs) && /示范-生抽/.test(bjs), '');
 const iData = bjs.indexOf("name: '原料导入'");
 const iHelp = bjs.indexOf("name: '填写说明'");
-const iDemo = bjs.indexOf('测试-巴沙鱼');
-ck('S-⑤ 示例行在「填写说明」页（索引晚于数据表，不混进原料导入）',
-  iData >= 0 && iHelp > iData && iDemo > iHelp,
-  'iData=' + iData + ' iHelp=' + iHelp + ' iDemo=' + iDemo);
-ck('S-⑤ 说明里写清「出成率填 95 不是 0.95」', /0\.95/.test(bjs) && /95%/.test(bjs), '');
+const iDemo = bjs.indexOf("'示范-巴沙鱼'");
+const demoInDataSheet = /name:\s*'原料导入'\s*,\s*\n\s*header:\s*HEAD\s*,\s*\n\s*rows:\s*DEMO_ROWS\.concat\(rows\)/.test(bjs);
+ck('S-⑤ 示范行拼进「原料导入」页顶部（早于填写说明），解析默认不勾',
+  iData >= 0 && iHelp > iData && iDemo < iHelp && demoInDataSheet
+  && /const isDemo =/.test(bjs) && /!isDemo/.test(bjs),
+  'iData=' + iData + ' iDemo=' + iDemo + ' iHelp=' + iHelp + ' 拼进数据表=' + demoInDataSheet);
+ck('S-⑤ 说明写清三句口诀且署名页统一「餐饮智算」（不再出现旧「店算」）',
+  /一行一种货/.test(bjs) && /买 1 个采购单位/.test(bjs)
+  && /0\.95/.test(bjs) && /95%/.test(bjs)
+  && /餐饮智算 · 餐饮盈亏平衡测算/.test(exp) && !/店算 · 餐饮盈亏平衡测算/.test(exp), '');
 
 // S-⑥ 反恒真：真实原料能进数据表（桩跑一遍拼表逻辑）
 const list = [

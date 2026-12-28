@@ -656,6 +656,22 @@ function reset() {
     !!seen.pickFile && (seen.pickFile.extension || []).join(',') === 'csv,txt',
     'extension=' + (seen.pickFile && (seen.pickFile.extension || []).join(',')));
 
+  // ===== R1006：导出模板「示范-」行默认不勾（不静默跳过，也不混进真原料） =====
+  sec('R1006 · 系统示范行默认不导（行为级）');
+  reset();
+  r3 = fresh(cfg);
+  r3.data.text = '名称,单价\n示范-巴沙鱼,195\n鸡腿肉,22';
+  await r3.onParse();
+  check('R-⑪ 示范行默认不勾、进「需要你看一眼」并标 isDemo',
+    r3.data.rows[0].isDemo === true && r3.data.rows[0].checked === false
+    && r3.data.directCount === 1 && r3.data.reviewCount === 1
+    && r3.data.reviewRows[0].isDemo === true,
+    'direct=' + r3.data.directCount + ' review=' + r3.data.reviewCount);
+  r3.onSelectAll();
+  check('R-⑪b 全选也不勾示范行（只勾老板自己的真实原料）',
+    r3.data.rows[0].checked === false && r3.data.rows[1].checked === true,
+    '示范=' + r3.data.rows[0].checked + ' 真实=' + r3.data.rows[1].checked);
+
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');
   process.exit(failN ? 1 : 0);
 })().catch((e) => { console.log('ERR', (e && e.stack) || e); process.exit(1); });

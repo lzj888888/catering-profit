@@ -106,6 +106,7 @@ Page({
       // 🔴 R1005：微信聊天 CSV/TXT 直读
       filePick: TERMS.card.matFilePick,
       fileExtHint: TERMS.card.matFileExtHint,
+      demoRowHint: TERMS.card.matDemoRowHint,
       cur: '¥',
       // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
       dataTruncated: TERMS.ui.dataTruncated,
@@ -275,21 +276,27 @@ Page({
           net > 0 ? net.toFixed(6) : '',
         ];
       });
+      // 🔴 R1006：系统示范行直接摆在第一张「原料导入」表顶部 —— 小白打开就会填。
+      //   用「示范-」前缀 + 默认不勾（解析层标 isDemo），不静默跳过、也绝不混进真实原料库。
+      const DEMO_ROWS = [
+        ['', '示范-巴沙鱼', '箱装', '件', '195.00', '20', 'kg', '95', ''],
+        ['', '示范-小葱', '本地', '斤', '3.50', '500', '克', '80', ''],
+        ['', '示范-生抽', '瓶装', '桶', '120.00', '5000', 'ml', '100', ''],
+      ];
       const sheets = [{
         name: '原料导入',
         header: HEAD,
-        rows,
+        rows: DEMO_ROWS.concat(rows),
       }, {
         name: '填写说明',
         header: ['项目', '怎么填', '说明'],
         rows: [
-          ['测试-巴沙鱼', '件 | 195 | 20 | kg | 95', '示例行（请照这个格式填你的原料，示例本身不用导入）'],
-          ['测试-生抽', '桶 | 380 | 5000 | ml | 100', '示例行（液体按毫升，秤重按克，按个数就选「个」）'],
-          ['原料ID（勿改）', '留空=新建；有值=改这条', '改价时这一列别动，系统靠它和「名称+规格」一起认'],
-          ['每采购单位数量 + 规格单位', '例：20 + kg = 一件20公斤', '⚠️ 只填数字和下拉单位，别写「20公斤」这种句子（会被判红）'],
+          ['一行一种货', '进货单 7 种货就填 7 行；同一种买 7 件只填 1 行', '别按件数拆行，也别把 1 件拆成 20 行'],
+          ['单价', '只填「买 1 个采购单位花多少钱」', '例：2 箱 760 元 ⇒ 填 380 元/箱；别写「2箱760」'],
+          ['换算', '填「1 个采购单位 = 多少规格单位」', '例：1 件 = 20 kg ⇒ 数量填 20、规格单位填 kg；只填数字和单位'],
           ['出成率', '填 95 表示 95%', '⚠️ 别填 0.95（那是 0.95%，会差 100 倍，系统会拦你确认）'],
-          ['单价', '元/采购单位', '例：一件 195 元 → 填 195；一桶 380 元 → 填 380'],
-          ['导回方法', '改完保存 → 全选复制 → 粘到批量录入页', '小程序：原料 → 批量录入 → 粘贴 → 解析 → 导入'],
+          ['示范行', '表 1 顶部 3 行「示范-」照着改，或整行删掉', '示范行默认不导入，不会进你的原料库'],
+          ['导回方法', '改完保存 → 从微信聊天选表（或全选复制粘回批量录入页）', '小程序：原料 → 批量录入 → 解析 → 导入'],
         ],
       }];
       const d = await api.call('exportData', {
@@ -472,7 +479,9 @@ Page({
       //   · same（完全相同）⇒ **不勾**（幂等会挡，勾了也是白跑）
       //   · dupSpec（同名不同规格）⇒ 勾（合法两条）
       //   · needsUnit（计数族纯数字，单位不明）⇒ **不勾**（R896e）
-      const defaultChecked = x.ok && !needsUnit && (c.kind === 'new' || c.kind === 'dupSpec');
+      // 🔴 R1006：导出模板顶部的「示范-」行默认不勾（照着改或删掉，不静默跳过）
+      const isDemo = String(x.row.name || '').trim().indexOf('示范-') === 0;
+      const defaultChecked = x.ok && !needsUnit && !isDemo && (c.kind === 'new' || c.kind === 'dupSpec');
       // 回显分两行（豆包/功夫都说一行挤不下 375px）
       const convLine = TERMS.card.matBatchConvLine(
         x.row.purchase_unit, x.row.entry_qty, x.row.entry_unit, x.row.convert_factor, x.row.base_unit);
@@ -519,6 +528,7 @@ Page({
           ? TERMS.card.matBatchDbHas(api.fenToYuan(x.row.purchase_price_fen, 2))
           : '',
         src: (x.cells || []).join(' · '),
+        isDemo,
         checked: defaultChecked,       // 有问题的行**默认不选**（fail-closed：不把脏数据混进去）
         material: x.row,
       };
@@ -582,7 +592,7 @@ Page({
       }
     });
     //   ③ 两段分流：无错、无重复、无冲突、无警告、非 diff/same/needsUnit ⇒ 紧凑「可直接导入」
-    const isDirect = (x) => x.ok && !x.dupOf && !x.priceConflict && !x.warnText
+    const isDirect = (x) => x.ok && !x.isDemo && !x.dupOf && !x.priceConflict && !x.warnText
       && !x.needsUnit && (x.kind === 'new' || x.kind === 'dupSpec');
     const directRows = rows.filter(isDirect);
     const reviewRows = rows.filter((x) => !isDirect(x));
@@ -648,7 +658,7 @@ Page({
     this.data.rows.forEach((x, i) => {
       const v = this.data.mode === 'priceOnly'
         ? (x.ok && x.kind === 'priceDiff' && !!x.targetId)
-        : (x.ok && !x.dupOf && !x.priceConflict); // 只勾可导入、非重复、无冲突的行
+        : (x.ok && !x.isDemo && !x.dupOf && !x.priceConflict); // 只勾可导入、非示范、非重复、无冲突的行
       patch['rows[' + i + '].checked'] = v;
       if (v) n += 1;
     });
