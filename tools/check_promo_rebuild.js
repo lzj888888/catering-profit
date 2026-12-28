@@ -345,5 +345,60 @@ sec('B 工具B：压力测试多档表（独立页 stress）');
     mutantW.indexOf('t.promoSecEffect') >= 0);
 }
 
+// ===================================================================
+sec('R1008 代金券「用券门槛 ≠ 每张抵额」拆分（9.9代100满200用）');
+{
+  const base = (extra) => Object.assign({
+    face: '9.9', threshold: '100', minSpend: '200', limit: '1', avgPrice: '200',
+  }, extra || {});
+
+  const p = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p.data.rule = base();
+  p.recalc();
+  ok('R1008-A 9.9代100/满200/每桌限1张/客单200 ⇒ 5.5折、用1张、优惠90.1',
+    p.data.equiv && p.data.equiv.ok && p.data.equiv.discountText === '5.5折'
+      && p.data.equiv.used === 1 && p.data.equiv.cutTotal === 90.1,
+    JSON.stringify(p.data.equiv));
+  ok('R1008-A2 券面仍 0.99 折（宣传口径），limitInfo 按门槛提示满 200',
+    p.data.conv && p.data.conv.discountText === '0.99折'
+      && p.data.conv.limitInfo && p.data.conv.limitInfo.maxSpend === 200,
+    'conv=' + (p.data.conv && p.data.conv.discountText)
+      + ' limit=' + JSON.stringify(p.data.conv && p.data.conv.limitInfo));
+  ok('R1008-A3 页面把「每张抵多少 / 满多少才能用」两栏都接上',
+    p.data.show.minSpend === true && p.data.show.threshold === true
+      && idxWxml.indexOf('data-f="minSpend"') >= 0 && idxWxml.indexOf('promoParamVoucherFaceValue') >= 0);
+
+  const p2 = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p2.data.rule = base({ avgPrice: '150' });
+  p2.data.marginPct = '55'; p2.data.revenueYuan = '8000'; p2.data.avgPriceYuan = '150';
+  p2.recalc();
+  ok('R1008-B 同券客单150未达门槛 ⇒ 用不了券、back 断路（不按抵额100误放行）',
+    p2.data.equiv && p2.data.equiv.ok === false && p2.data.equiv.reason === 'below_threshold'
+      && p2.data.back === null,
+    'equiv=' + JSON.stringify(p2.data.equiv) + ' back=' + JSON.stringify(p2.data.back));
+
+  const p3 = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p3.data.rule = base({ avgPrice: '300' });
+  p3.recalc();
+  ok('R1008-C 同券客单300仍只用1张 ⇒ 7折（不按 100 面额叠成2张）',
+    p3.data.equiv && p3.data.equiv.ok && p3.data.equiv.used === 1
+      && p3.data.equiv.discountText === '7折',
+    JSON.stringify(p3.data.equiv && { zhe: p3.data.equiv.discountText, used: p3.data.equiv.used }));
+
+  const p4 = pickVoucher(stubPage('subpkg/tools/promo/index.js'));
+  p4.data.rule = base({ limit: '', avgPrice: '400' }); // 每满 200 可用 1 张
+  p4.recalc();
+  ok('R1008-D 满200可用1张（limit留空=每满可叠）·客单400 ⇒ 用2张、5.5折',
+    p4.data.equiv && p4.data.equiv.ok && p4.data.equiv.used === 2
+      && p4.data.equiv.discountText === '5.5折',
+    JSON.stringify(p4.data.equiv && { zhe: p4.data.equiv.discountText, used: p4.data.equiv.used }));
+
+  // 反恒真/变异回灌：旧口径把门槛=抵额100，客单150 会算 3.99折并放行
+  const old = promoEquivalent({ face: 9.9, threshold: 100, limit: 1, avgPrice: 150 });
+  ok('R1008-E 变异回灌：旧口径门槛=抵额时客单150误算3.99折，新判据能判红',
+    old.ok && Math.abs(old.d - 0.3993) < 0.001 && p2.data.equiv.ok === false,
+    'old=' + JSON.stringify(old && { d: old.d, used: old.used }));
+}
+
 console.log('\n==== 活动重构守卫：' + pass + ' 通过 / ' + failN + ' 失败 ====');
 process.exit(failN === 0 ? 0 : 1);

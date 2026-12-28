@@ -1888,6 +1888,11 @@ const TERMS = {
     //   旧文案「券面额」让老板把「80代100」填成80却按减额算成2折 —— 与心智相反。
     promoParamFace: '实付多少钱',
     promoParamFaceHint: '80代100填80；满100减30填70',
+    // 🔴 R1008：券的「抵额」与「用券门槛」分离（9.9代100满200用、每桌限1张）
+    promoParamVoucherFaceValue: '每张抵多少（面额）',
+    promoParamMinSpend: '满多少才能用',
+    promoParamMinSpendHint: '例：9.9代100满200用 ⇒ 面额填100、门槛填200；不填门槛就按面额当门槛',
+    promoParamLimitHint: '留空＝每满门槛可用1张；每桌只许用1张就填1',
     promoParamLimit: '每单限用几张',
     promoLimitPrefix: '要凑满',
     promoLimitSuffix: '元，才能用最多这几张（几折不随张数变）',

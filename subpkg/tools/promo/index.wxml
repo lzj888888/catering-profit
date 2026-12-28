@@ -43,7 +43,8 @@
   </block>
   <block wx:if="{{show.threshold}}">
     <view class="pw-row">
-      <text class="pw-lbl">{{t.promoParamThreshold}}</text>
+      <!-- 🔴 R1008：满减叫「满多少」，代金券叫「每张抵多少（面额）」；用券门槛另起一栏 -->
+      <text class="pw-lbl">{{kind === 'voucher' ? t.promoParamVoucherFaceValue : t.promoParamThreshold}}</text>
       <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="threshold" value="{{rule.threshold}}" bindinput="onInput" placeholder="例：100" />
     </view>
   </block>
@@ -123,11 +124,21 @@
     </view>
     <view class="pw-hint">{{t.promoParamFaceHint}}</view>
   </block>
+  <!-- 🔴 R1008：用券门槛（满多少才能用）与每张抵额分离 -->
+  <block wx:if="{{show.minSpend}}">
+    <view class="pw-row">
+      <text class="pw-lbl">{{t.promoParamMinSpend}}</text>
+      <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="digit" data-f="minSpend" value="{{rule.minSpend}}" bindinput="onInput" placeholder="例：200" />
+      <text class="pw-unit">{{t.promoYuanUnit}}</text>
+    </view>
+    <view class="pw-hint">{{t.promoParamMinSpendHint}}</view>
+  </block>
   <block wx:if="{{show.limit}}">
     <view class="pw-row">
       <text class="pw-lbl">{{t.promoParamLimit}}</text>
       <input catchtap="noop" class="pw-in" placeholder-class="pw-ph" cursor-spacing="100" confirm-type="done" bindconfirm="onConfirm" type="number" data-f="limit" value="{{rule.limit}}" bindinput="onInput" placeholder="例：2" />
     </view>
+    <view class="pw-hint">{{t.promoParamLimitHint}}</view>
   </block>
   <block wx:if="{{show.people}}">
     <view class="pw-row">

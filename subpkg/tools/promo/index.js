@@ -56,6 +56,11 @@ Page({
       promoParamN: t.promoParamN,
       promoParamFace: t.promoParamFace,
       promoParamFaceHint: t.promoParamFaceHint,
+      // 🔴 R1008：券的「抵额」与「用券门槛」分离
+      promoParamVoucherFaceValue: t.promoParamVoucherFaceValue,
+      promoParamMinSpend: t.promoParamMinSpend,
+      promoParamMinSpendHint: t.promoParamMinSpendHint,
+      promoParamLimitHint: t.promoParamLimitHint,
       // R763/R764：满减客单价 + 单档/每满 + 封顶
       promoParamAvgPrice: t.promoParamAvgPrice,
       promoParamAvgPriceHint: t.promoParamAvgPriceHint,
@@ -176,7 +181,7 @@ Page({
       discount: '', origPrice: '', finalPrice: '',
       threshold: '', cut: '', avgPrice: '', cap: '', mode: 'once',
       giftValue: '', giftCostPct: '',
-      buy: '', free: '', n: '', face: '', limit: '', people: '',
+      buy: '', free: '', n: '', face: '', limit: '', minSpend: '', people: '',
       principal: '', bonus: '', payable: '', offset: '',
     },
     // 第二段三填（李老师要的"都他自己填"）
@@ -221,7 +226,7 @@ Page({
       bogo: { buy: true, free: true },
       nth: { n: true },
       // 🔴 R896nzf4：券的真实等效折扣依赖每单金额 ⇒ 提为主参数（不再折叠）
-      voucher: { face: true, threshold: true, limit: true, avgPrice: true },
+      voucher: { face: true, threshold: true, minSpend: true, limit: true, avgPrice: true },
       share: { people: true, free: true },
       stored: { principal: true, bonus: true },
       offset: { payable: true, offset: true },
@@ -351,7 +356,8 @@ Page({
       showEquiv = true;
       const er = promoEquivalent({
         avgPrice: Number(d.rule.avgPrice), face: Number(d.rule.face),
-        threshold: Number(d.rule.threshold), limit: Number(d.rule.limit),
+        threshold: Number(d.rule.threshold), minSpend: Number(d.rule.minSpend || 0),
+        limit: Number(d.rule.limit),
       });
       if (er && er.ok) {
         equiv = {

@@ -190,8 +190,12 @@ function promoConvert(kind, rule) {
   if (String(kind) === 'voucher') {
     const n = Number(q.limit);
     const x = Number(q.threshold);
+    // 🔴 R1008：填了用券门槛时，「凑够几张门槛」按 minSpend 算，不按抵额算
+    //   （9.9代100满200限1张 ⇒ 提示满200，而不是满100）。
+    const ms = Number(q.minSpend);
+    const spendBase = (isFinite(ms) && ms > 0) ? ms : x;
     if (isFinite(n) && n >= 1 && isFinite(x) && x > 0) {
-      limitInfo = { count: Math.floor(n), maxSpend: round2(Math.floor(n) * x) };
+      limitInfo = { count: Math.floor(n), maxSpend: round2(Math.floor(n) * spendBase) };
     }
   }
   // 🔴 R764：统一对比口径 = 每 100 元原价流水的商家成本损失（元）。
@@ -553,8 +557,18 @@ function promoEffect(p) {
  * @param {object} p
  * @param {number} p.avgPrice    每单金额（元，一单平均实收原价，不是人均）
  * @param {number} p.face        每张券实付（元，39代100 填 39）
- * @param {number} p.threshold   每张券抵额/用券门槛（元，39代100 填 100）
- * @param {number} [p.limit]     每单限用张数（选填，不填则按客单能用尽用）
+ * @param {number} p.threshold   每张券抵额/面额（元，39代100 填 100）
+ * @param {number} [p.minSpend]  用券门槛（元，选填；不填则沿用旧口径「门槛=抵额」）
+ * @param {number} [p.limit]     每单/每桌限用张数（选填，不填则按门槛能用尽用）
+ *
+ * 🔴 R1008（李老师「9.9代100满200用、每桌限一张 vs 满200可用1张」）：
+ *   门槛与抵额不是同一个数 ⇒ 拆出 minSpend：
+ *   · 填了 minSpend 且 limit=1（每桌限一张）⇒ n = avg>=minSpend ? 1 : 0，绝不按抵额叠用；
+ *   · 填了 minSpend 且 limit>1/留空（每满门槛可用一张）⇒ n = min(limit, floor(avg/minSpend))；
+ *   · 未填 minSpend ⇒ 完全沿用旧公式 n = min(limit, floor(avg/threshold))（零回归）。
+ *   优惠总额 = n × (抵额 − 实付)；等效 d = (每单金额 − 优惠总额) / 每单金额。
+ *   实跑：9.9代100满200限1张，客单200 ⇒ 5.5折；客单150 ⇒ 用不了券（below_threshold）；
+ *         9.9代100每满200可用1张，客单400 ⇒ 用2张、5.5折。
  */
 function promoEquivalent(p) {
   const q = p || {};
@@ -562,11 +576,21 @@ function promoEquivalent(p) {
   const face = Number(q.face);
   const threshold = Number(q.threshold);
   const limit = Number(q.limit);
+  const minSpend = Number(q.minSpend);
   const okNum = (v) => isFinite(v) && v > 0;
   if (!okNum(face) || !okNum(threshold) || face > threshold) return { ok: false, reason: 'badVoucher' };
+  if (minSpend && !okNum(minSpend)) return { ok: false, reason: 'badVoucher' };
   if (!okNum(avg)) return { ok: false, reason: 'need_avg_price' };
-  const nByPrice = Math.floor(avg / threshold);
-  if (nByPrice < 1) return { ok: false, reason: 'below_threshold', minSpend: threshold };
+  const hasMin = okNum(minSpend);
+  const spendBase = hasMin ? minSpend : threshold;
+  let nByPrice;
+  if (hasMin && okNum(limit) && Math.floor(limit) === 1) {
+    // 每桌限一张：只判够不够门槛，不按 floor(avg/抵额) 叠用
+    nByPrice = avg >= spendBase ? 1 : 0;
+  } else {
+    nByPrice = Math.floor(avg / spendBase);
+  }
+  if (nByPrice < 1) return { ok: false, reason: 'below_threshold', minSpend: spendBase };
   const n = okNum(limit) ? Math.min(Math.floor(limit), nByPrice) : nByPrice;
   const perCut = round2(threshold - face);
   const cutTotal = round2(perCut * n);
@@ -575,6 +599,7 @@ function promoEquivalent(p) {
   return {
     ok: true, d: d, discountPct: round2((1 - d) * 100),
     used: n, perCut: perCut, cutTotal: cutTotal, avgPrice: round2(avg),
+    minSpend: hasMin ? spendBase : 0,
     formula: '(' + round2(avg) + '−' + n + '×' + perCut + ')÷' + round2(avg),
     faceDiscount: round4(face / threshold), // 券面口径（宣传用），不参与算账
   };
