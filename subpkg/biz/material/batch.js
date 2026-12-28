@@ -93,6 +93,16 @@ Page({
       convExplain: TERMS.card.matBatchConvExplain,
       yieldExplain: TERMS.card.matBatchYieldExplain,
       dedupNote: TERMS.card.matBatchDedupNote,
+      // 🔴 R1004：只更新价格受限模式
+      createMode: TERMS.card.matCreateMode,
+      priceMode: TERMS.card.matPriceMode,
+      priceLead: TERMS.card.matPriceLead,
+      priceSame: TERMS.card.matPriceSame,
+      priceNoMatch: TERMS.card.matPriceNoMatch,
+      priceSave: TERMS.card.matPriceSave,
+      priceSnapshotNote: TERMS.card.matPriceSnapshotNote,
+      priceIgnoreFields: TERMS.card.matPriceIgnoreFields,
+      priceDbFailed: TERMS.card.matPriceDbFailed,
       cur: '¥',
       // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
       dataTruncated: TERMS.ui.dataTruncated,
@@ -134,6 +144,9 @@ Page({
     dupCount: 0,
     conflictCount: 0,
     dedupNote: '',
+    // 🔴 R1004：模式切换（create 批量建档 / priceOnly 只更新价格）
+    mode: 'create',
+    priceDiffCount: 0,
   },
 
   onLoad() {
@@ -144,6 +157,22 @@ Page({
 
   // 🔴 R1003：更多用法折叠（入门两步外露，6 列/分类/导出改价收进来）
   onToggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
+
+  // 🔴 R1004：模式切换 —— 只改价是受限模式，清掉上一模式预览，不沿用勾选态
+  onMode(e) {
+    const mode = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.mode : '';
+    if (mode !== 'create' && mode !== 'priceOnly') return;
+    if (mode === this.data.mode) return;
+    this.setData({
+      mode,
+      parsed: false,
+      rows: [], directRows: [], reviewRows: [],
+      directCount: 0, reviewCount: 0, dupCount: 0, conflictCount: 0,
+      dedupNote: '', doneText: '', priceNote: '', failText: '', priceDbFailed: '',
+      blocked: false, blockSample: '', allBadTitle: '', countText: '',
+      checkedCount: 0, priceDiffCount: 0, saveBtn: TERMS.card.matBatchSave,
+    });
+  },
 
   // R896：本批默认分类（只对未写分类列的行生效；行级优先）
   onBatchCat(e) {
@@ -230,6 +259,73 @@ Page({
     }
   },
 
+  // 🔴 R1004 只更新价格：严格「名称 + 规格 + 采购单位」匹配库内唯一档案。
+  //   不新建、不默认勾、不改任何非价字段；提交时由 onSave 补齐 existing 全字段再带 id 更新。
+  buildPriceRows(r) {
+    const db = this._dbList || [];
+    const keyOf = (m) => String(m.name || '').trim() + '|'
+      + String(m.brand_spec || '').trim() + '|'
+      + String(m.purchase_unit || '').trim();
+    const byKey = {};
+    for (const m of db) {
+      if (!m || m.is_virtual || !String(m.name || '').trim()) continue;
+      const k = keyOf(m);
+      if (!byKey[k]) byKey[k] = [];
+      byKey[k].push(m);
+    }
+    // 表内同规格两个新价：不自动选一个（防止两次并发更新同一原料、结果看运气）
+    const conflictKeys = {};
+    const byRowKey = {};
+    for (const x of (r.rows || [])) {
+      const k = keyOf(x.row || {});
+      if (!byRowKey[k]) byRowKey[k] = [];
+      byRowKey[k].push(x);
+    }
+    Object.keys(byRowKey).forEach((k) => {
+      const prices = {};
+      byRowKey[k].forEach((x) => { prices[String((x.row || {}).purchase_price_fen)] = true; });
+      if (Object.keys(prices).length > 1) conflictKeys[k] = true;
+    });
+    return (r.rows || []).map((x) => {
+      const row = x.row || {};
+      const k = keyOf(row);
+      const hits = byKey[k] || [];
+      let kind = 'noMatch', existing = null, oldFen = 0, priceLine = TERMS.card.matPriceNoMatch;
+      if (conflictKeys[k]) {
+        kind = 'priceConflict';
+        priceLine = TERMS.card.matBatchConflictTitle;
+      } else if (hits.length > 1) {
+        kind = 'ambiguous';
+        priceLine = TERMS.card.matPriceAmbiguous.replace('{n}', String(hits.length));
+      } else if (hits.length === 1) {
+        existing = hits[0];
+        oldFen = existing.purchase_price_fen != null ? existing.purchase_price_fen : existing.purchase_price;
+        const oldTxt = api.fenToYuan(oldFen, 2);
+        const newTxt = api.fenToYuan(row.purchase_price_fen, 2);
+        kind = Number(oldFen) === Number(row.purchase_price_fen) ? 'priceSame' : 'priceDiff';
+        priceLine = kind === 'priceDiff'
+          ? TERMS.card.matPriceDiff.replace('{old}', oldTxt).replace('{new}', newTxt)
+          : TERMS.card.matPriceSame;
+      }
+      return {
+        index: x.index,
+        ok: !!x.ok,
+        errors: (x.errors || []).slice(),
+        name: row.name || TERMS.card.matBatchUnnamed,
+        priceText: api.fenToYuan(row.purchase_price_fen, 2),
+        convLine: TERMS.card.matBatchConvLine(row.purchase_unit, row.entry_qty, row.entry_unit,
+          row.convert_factor, row.base_unit),
+        priceLine,
+        kind,
+        targetId: existing ? (existing.id || '') : '',
+        existing,
+        checked: false,
+        material: row,
+        src: (x.cells || []).join(' · '),
+      };
+    });
+  },
+
   async onParse() {
     const text = this.data.text;
     if (!String(text || '').trim()) {
@@ -256,6 +352,7 @@ Page({
       dupCount: 0,
       conflictCount: 0,
       dedupNote: '',
+      priceDbFailed: '',
     };
     // 🔴 R705：整表拦截 —— 老板把菜品销售表当原料表粘了。
     //   为什么不产出行：红行会让他以为「要一条条补单位」，真实原因是**表选错了**，
@@ -278,10 +375,34 @@ Page({
     //   ⇒ diff 行**默认不勾选**，让老板显式决定"更新价 / 另建 / 跳过"（不静默改他的档案）。
     //   ⚠️ 读失败不阻断解析（比对是增强信息，不是解析前提）：失败则全部按 new 处理。
     let cls = [];
+    this._dbList = [];
+    let dbFailed = false;
     try {
       const dm = await api.call('getMaterial', {});
-      cls = batch.classifyAgainstDb(r.rows, (dm && dm.list) || []);
-    } catch (e) { cls = []; }
+      this._dbList = (dm && dm.list) || [];
+      cls = batch.classifyAgainstDb(r.rows, this._dbList);
+    } catch (e) { dbFailed = true; this._dbList = []; cls = []; }
+    // 🔴 R1004 只更新价格：严格匹配库内唯一档案，不新建、不默认勾；
+    //   读库失败也必须给出可见提示（不能静默变成"库里没有"或停在空预览）
+    if (this.data.mode === 'priceOnly') {
+      const prows = dbFailed ? [] : this.buildPriceRows(r);
+      const diffN = prows.filter((x) => x.ok && x.kind === 'priceDiff').length;
+      this.setData(Object.assign({}, reset, {
+        rows: prows,
+        okCount: diffN,
+        priceDiffCount: diffN,
+        badCount: prows.length - diffN,
+        checkedCount: 0,
+        directRows: [],
+        reviewRows: prows,
+        directCount: 0,
+        reviewCount: prows.length,
+        saveBtn: TERMS.card.matPriceSave,
+        priceDbFailed: dbFailed ? TERMS.card.matPriceDbFailed : '',
+        countText: TERMS.card.matBatchCountOf(diffN, prows.length - diffN),
+      }));
+      return;
+    }
     const clsByIndex = {};
     for (const c of cls) clsByIndex[c.index] = c;
     // 展示态在 js 里算好 —— WXML 里不得调方法（check_list_ux 判据）
@@ -465,6 +586,8 @@ Page({
     const row = this.data.rows[i];
     // 🔴 R1003：完全重复行 / 同规格价格冲突行不许勾（避免重复建档与自造冲突）
     if (!row || !row.ok || row.dupOf || row.priceConflict) return;
+    // 🔴 R1004：只改价模式只允许勾「库内唯一命中且价格有变」的行
+    if (this.data.mode === 'priceOnly' && !(row.kind === 'priceDiff' && row.targetId)) return;
     const key = 'rows[' + i + '].checked';
     const checkedCount = this.data.rows.filter((x, k) => (k === i ? !row.checked : x.checked)).length;
     this.setData({ [key]: !row.checked, checkedCount });
@@ -474,7 +597,9 @@ Page({
     let n = 0;
     const patch = {};
     this.data.rows.forEach((x, i) => {
-      const v = x.ok && !x.dupOf && !x.priceConflict; // 只勾可导入、非重复、无冲突的行
+      const v = this.data.mode === 'priceOnly'
+        ? (x.ok && x.kind === 'priceDiff' && !!x.targetId)
+        : (x.ok && !x.dupOf && !x.priceConflict); // 只勾可导入、非重复、无冲突的行
       patch['rows[' + i + '].checked'] = v;
       if (v) n += 1;
     });
@@ -511,7 +636,9 @@ Page({
     let n = 0;
     const patch = {};
     this.data.rows.forEach((x, i) => {
-      const canDiff = x.ok && x.kind === 'diff' && !x.priceConflict;
+      const canDiff = this.data.mode === 'priceOnly'
+        ? (x.ok && x.kind === 'priceDiff' && !!x.targetId)
+        : (x.ok && x.kind === 'diff' && !x.priceConflict);
       if (canDiff) { patch['rows[' + i + '].checked'] = true; }
       if (x.checked || canDiff) n += 1;
     });
@@ -523,12 +650,17 @@ Page({
     if (this.data.saving) return;
     // 🔴 R1003：导入前按指纹再去重一次 —— 堵住 5 并发下同指纹两行同时过幂等预检的双建风险。
     //   服务端 saveMaterial 是「先查后写 + 事后登记」非原子，前端去重是这一轮的安全底线。
+    const priceMode = this.data.mode === 'priceOnly';
     const seenSend = {};
     const targets = this.data.rows.filter((x) => {
       if (!x.checked || !x.ok) return false;
-      if (x.fingerprint) {
-        if (seenSend[x.fingerprint]) return false;
-        seenSend[x.fingerprint] = true;
+      if (priceMode && !(x.kind === 'priceDiff' && x.targetId)) return false;
+      const dedupKey = priceMode
+        ? ('p_' + x.targetId + '_' + x.material.purchase_price_fen)
+        : (x.fingerprint || '');
+      if (dedupKey) {
+        if (seenSend[dedupKey]) return false;
+        seenSend[dedupKey] = true;
       }
       return true;
     });
@@ -547,20 +679,30 @@ Page({
         //   即把库里那条的 id 带上（saveMaterial 带 id = 更新既有档案，不带 = 新建）。
         //   ⚠️ 只有老板勾了才会走到这里；默认不勾 ⇒ 绝不静默改他的档案。
         //   ⚠️ 更新后写库用的是新价，但**成本卡仍是旧快照**（导入完成后另行提示，不自动同步）。
-        material: (r.kind === 'diff' && r.targetId)
-          ? Object.assign({}, r.material, { id: r.targetId })
-          : r.material,
+        // 🔴 R1004：只改价必须**补齐既有档案全字段**再带 id 更新 ——
+        //   saveMaterial 更新分支会把未传字段覆写为空/0，只传「名称+新价」会清掉规格/单位/换算/分类。
+        material: priceMode
+          ? Object.assign({}, r.existing, {
+            id: r.targetId,
+            purchase_price_fen: r.material.purchase_price_fen,
+          })
+          : ((r.kind === 'diff' && r.targetId)
+            ? Object.assign({}, r.material, { id: r.targetId })
+            : r.material),
         // 🔴 R896（李老师问「再导一次有没有影响」）：幂等键 = **内容指纹**，不是时间戳。
         //   改前是 'matb_' + Date.now() + '_' + i ⇒ 每次点导入都是新键 ⇒ 同一份表重导
         //   会在库里堆出同名原料（实测 1→2→3 条，成本卡按 id 取价会拿到两个价）。
         //   改成指纹后：同表重导 = 同键 = 幂等命中 = 不重复建档；
         //   同名但规格/价格不同 = 指纹不同 = 仍会新建（那是合法的两条，不替老板合并）。
-        client_request_id: 'matb_' + (r.fingerprint || (stamp + '_' + r.index)),
+        // 🔴 R1004：只改价幂等键含「原料 id + 规范化新价（分）」，避免同名不同规格撞键。
+        client_request_id: priceMode
+          ? ('matb_p_' + r.targetId + '_' + r.material.purchase_price_fen)
+          : ('matb_' + (r.fingerprint || (stamp + '_' + r.index))),
       }).then(() => {
         okN += 1;
         // 🔴 R896b：按**实际成功**的条目统计（不是按勾选数）——否则失败 1 条仍报"新增 2 条"，
         //   等于给老板一个假回执（check_material_pages_stub B-⑭ 真跑抓到）。
-        if (r.kind === 'diff') okUpd.push(r); else okNew.push(r);
+        if (r.kind === 'diff' || priceMode) okUpd.push(r); else okNew.push(r);
       }).catch(() => { failed.push(r.name); }));
       await Promise.all(tasks);
     }
@@ -573,11 +715,13 @@ Page({
     const skipped = this.data.rows.filter((r) => r.ok && !r.checked).length;
     this.setData({
       saving: false,
-      doneText: TERMS.card.matBatchDoneSplit(nNew, nDiff, skipped),
+      doneText: priceMode ? TERMS.card.matPriceDone(nDiff) : TERMS.card.matBatchDoneSplit(nNew, nDiff, skipped),
       // 🔴 R896b（三家一致）：更新了价就必须说清"成本卡不会自动跟着变"。
       //   本仓成本卡是**快照隔离**（有意的财务设计：3 月成本不能用 4 月价重算），
       //   所以只提示、绝不自动同步 —— 自动改历史成本卡等于篡改已确认的财务数据。
-      priceNote: nDiff > 0 ? TERMS.card.matBatchPriceNote : '',
+      priceNote: priceMode
+        ? TERMS.card.matPriceSnapshotNote
+        : (nDiff > 0 ? TERMS.card.matBatchPriceNote : ''),
       failText: failed.length ? TERMS.card.matBatchFailOf(failed.length) + '：' + failed.slice(0, 5).join('、') : '',
     });
   },

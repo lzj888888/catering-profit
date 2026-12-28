@@ -1,17 +1,28 @@
 <view class="container safe-bottom">
   <!-- 🔴 R299：数据截断的可见降级（单源 TERMS.ui.dataTruncated） -->
   <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
+  <!-- 🔴 R1004：模式切换「批量建档 / 只更新价格」 -->
+  <view class="mb-mode">
+    <view class="mb-mode-tab {{mode === 'create' ? 'on' : ''}}" data-mode="create" bindtap="onMode" hover-class="none">{{t.createMode}}</view>
+    <view class="mb-mode-tab {{mode === 'priceOnly' ? 'on' : ''}}" data-mode="priceOnly" bindtap="onMode" hover-class="none">{{t.priceMode}}</view>
+  </view>
+
   <!-- ① 粘贴区 · 🔴 R1003 三司终裁：首屏两步引导，完整规则收进「更多用法」 -->
   <view class="card2">
-    <view class="mb-quick">
+    <view class="mb-quick" wx:if="{{mode !== 'priceOnly'}}">
       <view class="mb-quick-t">{{t.quickTitle}}</view>
       <view class="mb-quick-s">{{t.quick1}}</view>
       <view class="mb-quick-s">{{t.quick2}}</view>
       <button class="btn-small ghost ops-btn" bindtap="onCopyTemplate">{{t.tplCopy}}</button>
     </view>
+    <view class="mb-quick" wx:else>
+      <view class="mb-quick-t">{{t.priceMode}}</view>
+      <view class="mb-quick-s">{{t.priceLead}}</view>
+      <view class="mb-quick-s">{{t.priceIgnoreFields}}</view>
+    </view>
     <!-- 常驻两行：Excel 整块复制能认 + 计数族换算不猜（功夫边界，收起也不能漏） -->
-    <view class="tip">{{t.alwaysHint}}</view>
-    <view class="tip">{{t.countHint}}</view>
+    <view class="tip" wx:if="{{mode !== 'priceOnly'}}">{{t.alwaysHint}}</view>
+    <view class="tip" wx:if="{{mode !== 'priceOnly'}}">{{t.countHint}}</view>
 
     <view class="mb-more-head" bindtap="onToggleMore" hover-class="none">
       <text>{{moreOpen ? t.moreHide : t.moreTitle}}</text>
@@ -66,10 +77,14 @@
     <view wx:if="{{!blocked && rows.length === 0}}" class="empty">{{t.none}}</view>
 
     <!-- 🔴 R705：一条可导行都没有时，不给「全选 / 全不选 / 导入」 -->
-    <view class="guard guard-bad" wx:if="{{allBadTitle}}">
+    <view class="guard guard-bad" wx:if="{{allBadTitle && mode !== 'priceOnly'}}">
       <text class="guard-t">{{allBadTitle}}</text>
       <text class="guard-b">{{t.allBadBody}}</text>
       <button class="btn ghost guard-btn" bindtap="onBackTop">{{t.backTop}}</button>
+    </view>
+    <!-- 🔴 R1004：只改价读库失败 ⇒ fail-closed，明确说没更新任何价格 -->
+    <view class="guard guard-bad" wx:if="{{priceDbFailed}}">
+      <text class="guard-t">{{priceDbFailed}}</text>
     </view>
 
     <view class="muted map-note" wx:if="{{colMapNote}}">{{colMapNote}}</view>
@@ -90,8 +105,30 @@
       <text class="guard-b">{{diffTip}}</text>
     </view>
 
+    <!-- 🔴 R1004 只更新价格：旧价→新价对照，默认不勾；未匹配/多条命中不导、不新建 -->
+    <block wx:if="{{mode === 'priceOnly' && reviewCount > 0}}">
+      <view class="sec">
+        <text class="sec-title">{{t.priceMode}}</text>
+        <text class="sec-count">{{priceDiffCount}} / {{reviewCount}}</text>
+      </view>
+      <view class="mb-direct-row {{item.checked ? 'row-on' : ''}}" wx:for="{{reviewRows}}" wx:key="index"
+            data-i="{{item.index}}" catchtap="onToggleRow">
+        <view class="mb-chk {{item.checked ? 'on' : ''}}">{{item.checked ? '✓' : ''}}</view>
+        <view class="mb-direct-bd">
+          <view class="mb-direct-l1">
+            <text class="mb-direct-name">{{item.name}}</text>
+            <text class="mb-direct-price">{{t.cur}}{{item.priceText}}</text>
+          </view>
+          <view class="mb-direct-l2" wx:if="{{item.kind !== 'priceConflict'}}">{{item.priceLine}}</view>
+          <view class="warn-row" wx:if="{{item.kind === 'priceConflict'}}">
+            <text class="warn-txt">{{t.conflictTitle}} —— 请确认采用哪个新价</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
     <!-- 🔴 R1003 两段①：可直接导入 —— 紧凑一行，默认勾，触区 ≥88rpx -->
-    <block wx:if="{{directCount > 0}}">
+    <block wx:if="{{mode !== 'priceOnly' && directCount > 0}}">
       <view class="sec">
         <text class="sec-title">{{t.directTitle}}</text>
         <text class="sec-count">{{directCount}}</text>
@@ -111,7 +148,7 @@
     </block>
 
     <!-- 🔴 R1003 两段②：需要你看一眼 —— 价格变动 / 重复 / 冲突 / 缺换算 / 报错，默认不勾 -->
-    <block wx:if="{{reviewCount > 0}}">
+    <block wx:if="{{mode !== 'priceOnly' && reviewCount > 0}}">
       <view class="sec">
         <text class="sec-title">{{t.reviewTitle}}</text>
         <text class="sec-count">{{reviewCount}}</text>
@@ -149,9 +186,6 @@
         </view>
         <view class="db-row" wx:if="{{item.dbText}}">
           <text class="db-txt">{{item.dbText}}</text>
-        </view>
-        <view class="warn-row" wx:if="{{item.dupInBatch && !item.dupOf}}">
-          <text class="warn-txt">{{item.dupText}}</text>
         </view>
         <view class="tip">{{item.src}}</view>
         <view class="err-row" wx:for="{{item.errors}}" wx:for-item="e" wx:key="*this">

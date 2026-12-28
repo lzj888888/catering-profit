@@ -122,9 +122,11 @@ check('B-④ 保存复用既有 saveMaterial（不新增云函数，避免牵动
 // 🔴 R896b 翻向（原判据：「幂等键 = matb_ + stamp」，即时间戳）——
 //   实测该形态导致同表重导堆出同名原料（1→2→3 条），已改**内容指纹**。
 //   现在判：键必须是 fingerprint（跨批次稳定），且**不得**再用 Date.now/stamp。
-check('B-⑤ 幂等键用内容指纹（跨批次稳定，同表重导不重复建档）',
-  /client_request_id:\s*'matb_'\s*\+\s*\(r\.fingerprint/.test(bJs) && !/client_request_id:\s*'matb_'\s*\+\s*stamp/.test(bJs),
-  '命中 matb_ + fingerprint，且不再用 stamp');
+check('B-⑤ 幂等键用内容指纹（跨批次稳定，同表重导不重复建档；只改价含 id+新价）',
+  /'matb_'\s*\+\s*\(r\.fingerprint/.test(bJs)
+  && !/'matb_'\s*\+\s*stamp/.test(bJs)
+  && /'matb_p_'\s*\+\s*r\.targetId\s*\+\s*'_'\s*\+\s*r\.material\.purchase_price_fen/.test(bJs),
+  '命中 matb_ + fingerprint、只改价 matb_p_ + id + 新价，且不再用 stamp');
 
 // 🔴 R896b 翻向（原判据：「checked: x.ok」，即所有合法行默认勾）——
 //   三家一致：diff（库里已有同规格但价变了）与 same（完全相同）**默认不勾**，

@@ -109,3 +109,10 @@
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mb-direct-price { flex: none; font-size: 30rpx; font-weight: 600; color: #1e3a5f; }
 .mb-direct-l2 { font-size: 28rpx; color: #776C5E; line-height: 1.5; }
+
+/* 🔴 R1004：模式切换「批量建档 / 只更新价格」 */
+.mb-mode { display: flex; margin: 0 0 16rpx; padding: 6rpx; background: #EFEAE0;
+  border-radius: 14rpx; }
+.mb-mode-tab { flex: 1; display: flex; align-items: center; justify-content: center;
+  min-height: 88rpx; font-size: 30rpx; color: #6B6157; border-radius: 10rpx; }
+.mb-mode-tab.on { background: #FFFDF8; color: #1e3a5f; font-weight: 600; }

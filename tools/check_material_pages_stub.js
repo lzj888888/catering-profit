@@ -44,12 +44,16 @@ let saveFailNames = [];   // 这些名字的 saveMaterial 会失败
 let materialList = [];
 let shopContext = {};
 let shopContextThrows = false;
+let getMaterialThrows = false;
 let globalData = {};
 
 const mockApi = {
   call: async (name, params) => {
     calls.push({ name: name, params: params });
-    if (name === 'getMaterial') return { list: materialList };
+    if (name === 'getMaterial') {
+      if (getMaterialThrows) throw new Error('stub: getMaterial fail');
+      return { list: materialList };
+    }
     if (name === 'getShopContext') { if (shopContextThrows) throw new Error('stub: 偏好读失败'); return shopContext; }
     if (name === 'saveMaterial') {
       const nm = (params && params.material && params.material.name) || '';
@@ -119,7 +123,10 @@ function fresh(c) {
   };
   return p;
 }
-function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows = false; globalData = {}; }
+function reset() {
+  calls = []; seen = {}; saveFailNames = [];
+  shopContextThrows = false; getMaterialThrows = false; globalData = {};
+}
 
 (async () => {
   console.log('[R1-4] 原料两页行为守卫（batch 批量录入 / pick 选原料）');
@@ -565,6 +572,54 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   const sent = calls.filter((c) => c.name === 'saveMaterial');
   check('R-④ 导入前按指纹再去重：同指纹两行只发 1 次 saveMaterial（堵 5 并发双建）',
     sent.length === 1, '实发 ' + sent.length + ' 次');
+
+  // ===== R1004：只更新价格受限模式（严格匹配 / 不新建 / 补齐既有全字段 / 快照提示） =====
+  sec('R1004 · 只更新价格受限模式（行为级）');
+  reset();
+  materialList = [{
+    id: 'mat_1', name: '冻虾', brand_spec: '', purchase_unit: '斤',
+    purchase_price_fen: 2800, convert_factor: 500, yield_rate: 100, category: 'meat',
+    base_unit: '克', entry_qty: 1, entry_unit: '斤', aliases: '', remark: '', std_key: '',
+  }];
+  r3 = fresh(cfg);
+  r3.data.mode = 'priceOnly';
+  r3.data.text = '名称,单价\n冻虾,32\n鸡腿,18';
+  await r3.onParse();
+  check('R-⑤ 只改价严格匹配：旧价→新价对照、默认不勾、未匹配不新建',
+    r3.data.priceDiffCount === 1 && r3.data.reviewRows.length === 2
+    && r3.data.reviewRows[0].kind === 'priceDiff'
+    && /28\.00/.test(r3.data.reviewRows[0].priceLine || '')
+    && /32\.00/.test(r3.data.reviewRows[0].priceLine || '')
+    && r3.data.reviewRows[0].checked === false
+    && r3.data.reviewRows[1].kind === 'noMatch' && r3.data.reviewRows[1].checked === false,
+    '对照=' + (r3.data.reviewRows[0].priceLine || '') + ' / 未匹配=' + (r3.data.reviewRows[1].kind || ''));
+
+  r3.data.rows[0].checked = true;
+  await r3.onSave();
+  const priceCalls = calls.filter((c) => c.name === 'saveMaterial');
+  const priceParam = priceCalls[0] && priceCalls[0].params;
+  check('R-⑥ 只改价提交补齐既有全字段（防覆写为空）+ id+新价幂等 + 成本卡快照提示',
+    priceCalls.length === 1 && priceParam.material.id === 'mat_1'
+    && priceParam.material.purchase_price_fen === 3200 && priceParam.material.convert_factor === 500
+    && priceParam.material.category === 'meat' && priceParam.material.yield_rate === 100
+    && /matb_p_mat_1_3200/.test(priceParam.client_request_id || '')
+    && r3.data.priceNote === TERMS.card.matPriceSnapshotNote,
+    '实发=' + priceCalls.length + ' 幂等=' + (priceParam && priceParam.client_request_id)
+    + ' 换算=' + (priceParam && priceParam.material.convert_factor));
+
+  reset();
+  getMaterialThrows = true;
+  r3 = fresh(cfg);
+  r3.data.mode = 'priceOnly';
+  r3.data.text = '名称,单价\n冻虾,32';
+  await r3.onParse();
+  const dbFailTitle = r3.data.priceDbFailed;
+  await r3.onSave();
+  check('R-⑦ 只改价读库失败 ⇒ fail-closed：给可见提示、可导数为 0、不发任何保存',
+    !!dbFailTitle && r3.data.priceDiffCount === 0 && r3.data.reviewCount === 0
+    && r3.data.checkedCount === 0
+    && calls.filter((c) => c.name === 'saveMaterial').length === 0,
+    '提示=' + (dbFailTitle || '(空)'));
 
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');
   process.exit(failN ? 1 : 0);
