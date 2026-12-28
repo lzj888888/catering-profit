@@ -582,5 +582,19 @@ check('H-⑨ units 单位池含 袋/盒/罐（且在池者必有族+倍率，单
     && units.familyOf(u) === 'count' && units.factorOf(u) === 1),
   ['袋', '盒', '罐'].map((u) => u + ':' + units.familyOf(u)).join('/'));
 
+// 🔴 R1007：真实导出模板 9 列回导 —— 只读列（原料ID/净料成本）排除 + 「20 + kg」两列合成
+//   此前「原料ID」撞 name、「规格单位」被忽略 ⇒ 导出表自己导回来全表错乱、20kg 被当 20 个。
+const TPL_HEAD = [
+  '原料ID（勿改）', '原料名称', '规格', '采购单位', '单价(元/采购单位)',
+  '每采购单位数量', '规格单位', '出成率(%)', '净料成本(元/规格单位)',
+].join('\t');
+const tplR = batch.parsePaste(TPL_HEAD + '\n\t巴沙鱼\t箱装\t件\t195.00\t20\tkg\t95\t', '斤', '');
+check('H-⑩ 导出模板 9 列回导：只读列排除 + 20/kg 两列合成 20000 克/件',
+  !!tplR.colMap && tplR.colMap.name === 1 && tplR.colMap.convert === 5 && tplR.colMap.base_unit === 6
+  && tplR.rows.length === 1 && tplR.rows[0].ok
+  && tplR.rows[0].row.convert_factor === 20000 && !tplR.rows[0].row.conv_was_plain,
+  'colMap=' + JSON.stringify(tplR.colMap)
+  + ' conv=' + (tplR.rows[0] && tplR.rows[0].row.convert_factor));
+
 console.log('\n===== 原料批量录入守卫：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);

@@ -85,9 +85,12 @@ const HEAD_KEYS = {
   brand_spec: ['规格', '品牌', '包装', '规格型号', '型号'],
   purchase_unit: ['采购单位', '单位', '计价单位'],
   price: ['单价', '价格', '进价', '采购价', '报价', '成本价', '进货价'],
-  convert: ['换算系数', '换算', '克重', '每件克重', '包装克重', '净重', '内容量', '单重'],
+  convert: ['每采购单位数量', '换算系数', '换算', '克重', '每件克重', '包装克重', '净重', '内容量', '单重'],
   // ⚠️ 键名必须与 buildColumnMap 的 need 数组 / pickColumns 的读取名**完全一致**（本轮踩过：写成 yield 导致永远匹配不上）
   yield_rate: ['出成率', '净料率', '成品率', '出料率'],
+  // 🔴 R1007：导出模板的「规格单位」列（kg/克/ml）是换算的配套列，必须读进来与「每采购单位数量」拼成「20kg」；
+  //   此前被当只读列忽略 ⇒ 模板里「20 | kg」被读成纯数字 20，计数族按「20个」默认不勾、净料价差 1000 倍。
+  base_unit: ['规格单位', '换算单位', '基准单位', '基本单位'],
   category: ['分类', '类别'],
 };
 // 关键词 → 字段。**按长度倒序**匹配（"每件克重"先于"克重"，"采购单位"先于"单位"），防短词抢占。
@@ -99,8 +102,15 @@ const HEAD_TOKENS = (() => {
   return out.sort((a, b) => b.kw.length - a.kw.length);
 })();
 
+// 🔴 R1007（真实导出表回导审计抓到的 P0）：导出模板 9 列中「原料ID（勿改）」「净料成本(元/规格单位)」
+//   「规格单位」三列是只读/配套列，却分别命中 name / brand_spec ⇒ 与「原料名称」「规格」撞车，
+//   导致 buildColumnMap 判定「同字段多列」整体回退，按固定位置读 ⇒ 导出的表自己导回来全表错乱。
+//   这里显式排除只读/派生列（确定性排除，不猜），并剥离括号里的单位说明（「单价(元/采购单位)」→「单价」）。
+const META_HEAD_RE = /(?:^|[（(])?(?:原料)?id(?:[）)]|$)|编号|勿改|净料成本/i;
 function matchField(cell) {
-  const s = String(cell == null ? '' : cell).normalize('NFKC').toLowerCase().replace(/\s/g, '');
+  const s0 = String(cell == null ? '' : cell).normalize('NFKC').toLowerCase();
+  if (META_HEAD_RE.test(s0)) return '';
+  const s = s0.replace(/[（(][^）)]*[）)]/g, '').replace(/\s/g, '');
   if (!s) return '';
   for (const t of HEAD_TOKENS) {
     if (s === t.kw.toLowerCase()) return t.field;          // 精确
@@ -180,12 +190,17 @@ function pickColumns(cells, colMap) {
   // 🔴 R896e（改动3）：有表头映射 ⇒ 按映射读，不再走位置语义/速记形态。
   //   这是「表头写了每件克重却按单价读」那个 11000 倍静默错误的修复点。
   if (colMap) {
+    const rawConv = colMap.convert != null ? c[colMap.convert] : '';
+    const baseUnit = colMap.base_unit != null ? c[colMap.base_unit] : '';
+    // 🔴 R1007：模板「每采购单位数量=20 + 规格单位=kg」两列合成「20kg」再走 parseConvertValue；
+    //   换算列已经自带单位（「20kg」「500克」）时不拼，避免重复。
+    const convert = (rawConv && isNumLike(rawConv) && baseUnit) ? (rawConv + baseUnit) : rawConv;
     return {
       name: colMap.name != null ? c[colMap.name] : '',
       brand_spec: colMap.brand_spec != null ? c[colMap.brand_spec] : '',
       purchase_unit: colMap.purchase_unit != null ? c[colMap.purchase_unit] : '',
       priceYuan: colMap.price != null ? c[colMap.price] : '',
-      convert: colMap.convert != null ? c[colMap.convert] : '',
+      convert,
       yieldRate: colMap.yield_rate != null ? c[colMap.yield_rate] : '',
       category: colMap.category != null ? c[colMap.category] : '',
     };

@@ -1,0 +1,174 @@
+{
+  "parsed": true,
+  "okCount": 11,
+  "badCount": 5,
+  "directCount": 3,
+  "reviewCount": 13,
+  "dupCount": 1,
+  "conflictCount": 2,
+  "checkedCount": 3,
+  "blocked": false,
+  "fileNote": "已读取文件：01_进货价目表_主表.csv",
+  "direct": [
+    {
+      "i": 5,
+      "name": "巴沙鱼",
+      "price": "195.00",
+      "kind": "new",
+      "checked": true
+    },
+    {
+      "i": 9,
+      "name": "小葱",
+      "price": "3.50",
+      "kind": "new",
+      "checked": true
+    },
+    {
+      "i": 10,
+      "name": "小葱",
+      "price": "5.00",
+      "kind": "new",
+      "checked": true
+    }
+  ],
+  "review": [
+    {
+      "i": 1,
+      "name": "·",
+      "ok": false,
+      "checked": false,
+      "demo": false,
+      "err": [
+        "单价缺失，不能按 0 元入库"
+      ],
+      "warn": ""
+    },
+    {
+      "i": 2,
+      "name": "示范-巴沙鱼",
+      "ok": true,
+      "checked": false,
+      "demo": true,
+      "dupOf": 0,
+      "err": [],
+      "warn": ""
+    },
+    {
+      "i": 3,
+      "name": "示范-小葱",
+      "ok": true,
+      "checked": false,
+      "demo": true,
+      "dupOf": 0,
+      "err": [],
+      "warn": ""
+    },
+    {
+      "i": 4,
+      "name": "示范-生抽",
+      "ok": true,
+      "checked": false,
+      "demo": true,
+      "dupOf": 0,
+      "err": [],
+      "warn": ""
+    },
+    {
+      "i": 6,
+      "name": "巴沙鱼",
+      "ok": true,
+      "checked": false,
+      "demo": false,
+      "dupOf": 5,
+      "err": [],
+      "warn": ""
+    },
+    {
+      "i": 7,
+      "name": "鸡腿",
+      "ok": true,
+      "checked": false,
+      "demo": false,
+      "dupOf": 0,
+      "conflict": true,
+      "err": [],
+      "warn": ""
+    },
+    {
+      "i": 8,
+      "name": "鸡腿",
+      "ok": true,
+      "checked": false,
+      "demo": false,
+      "dupOf": 0,
+      "conflict": true,
+      "err": [],
+      "warn": ""
+    },
+    {
+      "i": 11,
+      "name": "鸡蛋",
+      "ok": false,
+      "checked": false,
+      "demo": false,
+      "err": [
+        "换算系数必填（件 没有通用换算）"
+      ],
+      "warn": ""
+    },
+    {
+      "i": 12,
+      "name": "五花肉",
+      "ok": false,
+      "checked": false,
+      "demo": false,
+      "err": [
+        "单位不在可选池：筐"
+      ],
+      "warn": ""
+    },
+    {
+      "i": 13,
+      "name": "八角",
+      "ok": false,
+      "checked": false,
+      "demo": false,
+      "err": [
+        "单价不是数字：十二块"
+      ],
+      "warn": ""
+    },
+    {
+      "i": 14,
+      "name": "牛肉",
+      "ok": true,
+      "checked": false,
+      "demo": false,
+      "dupOf": 0,
+      "err": [],
+      "warn": "出成率填了 0.95，是按 0.95% 算还是 95%？"
+    },
+    {
+      "i": 15,
+      "name": "土豆",
+      "ok": true,
+      "checked": false,
+      "demo": false,
+      "dupOf": 0,
+      "err": [],
+      "warn": ""
+    },
+    {
+      "i": 16,
+      "name": "合计",
+      "ok": false,
+      "checked": false,
+      "demo": false,
+      "err": [
+        "这是汇总/备注行，请删除后再导入"
+      ],
+      "warn": ""
+    }
+  ]
+}

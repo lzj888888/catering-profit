@@ -1,0 +1,124 @@
+{
+  "okCount": 0,
+  "badCount": 16,
+  "priceDiffCount": 0,
+  "kinds": {
+    "noMatch": 13,
+    "priceConflict": 2,
+    "priceSame": 1
+  },
+  "rows": [
+    {
+      "name": "·",
+      "kind": "noMatch",
+      "ok": false,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "示范-巴沙鱼",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "示范-小葱",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "示范-生抽",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "巴沙鱼",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "巴沙鱼",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "鸡腿",
+      "kind": "priceConflict",
+      "ok": true,
+      "checked": false,
+      "line": "同名同规格，表里出现两个单价"
+    },
+    {
+      "name": "鸡腿",
+      "kind": "priceConflict",
+      "ok": true,
+      "checked": false,
+      "line": "同名同规格，表里出现两个单价"
+    },
+    {
+      "name": "小葱",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "小葱",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "鸡蛋",
+      "kind": "noMatch",
+      "ok": false,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "五花肉",
+      "kind": "noMatch",
+      "ok": false,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "八角",
+      "kind": "noMatch",
+      "ok": false,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "牛肉",
+      "kind": "noMatch",
+      "ok": true,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    },
+    {
+      "name": "土豆",
+      "kind": "priceSame",
+      "ok": true,
+      "checked": false,
+      "line": "价格没变，不用更新"
+    },
+    {
+      "name": "合计",
+      "kind": "noMatch",
+      "ok": false,
+      "checked": false,
+      "line": "库里没有同名同规格原料，不新建"
+    }
+  ]
+}

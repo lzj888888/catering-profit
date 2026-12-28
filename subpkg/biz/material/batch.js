@@ -481,7 +481,10 @@ Page({
       //   · needsUnit（计数族纯数字，单位不明）⇒ **不勾**（R896e）
       // 🔴 R1006：导出模板顶部的「示范-」行默认不勾（照着改或删掉，不静默跳过）
       const isDemo = String(x.row.name || '').trim().indexOf('示范-') === 0;
-      const defaultChecked = x.ok && !needsUnit && !isDemo && (c.kind === 'new' || c.kind === 'dupSpec');
+      // 🔴 R1007 真实表审计抓到：出成率 0.95 这类警告行此前默认勾上并发出去（净料成本放大 100 倍）。
+      //   与 isDirect 同口径：带警告的行一律默认不勾，等老板确认。
+      const defaultChecked = x.ok && !needsUnit && !isDemo && !(x.warns && x.warns.length)
+        && (c.kind === 'new' || c.kind === 'dupSpec');
       // 回显分两行（豆包/功夫都说一行挤不下 375px）
       const convLine = TERMS.card.matBatchConvLine(
         x.row.purchase_unit, x.row.entry_qty, x.row.entry_unit, x.row.convert_factor, x.row.base_unit);
@@ -529,6 +532,8 @@ Page({
           : '',
         src: (x.cells || []).join(' · '),
         isDemo,
+        // 🔴 R1007：diff 行的库内既有档案 —— 提交时以其为底补齐全字段，防 saveMaterial 覆写分类/别名/备注
+        existing: c.targetId ? ((this._dbList || []).find((m) => m.id === c.targetId) || null) : null,
         checked: defaultChecked,       // 有问题的行**默认不选**（fail-closed：不把脏数据混进去）
         material: x.row,
       };
@@ -658,7 +663,8 @@ Page({
     this.data.rows.forEach((x, i) => {
       const v = this.data.mode === 'priceOnly'
         ? (x.ok && x.kind === 'priceDiff' && !!x.targetId)
-        : (x.ok && !x.isDemo && !x.dupOf && !x.priceConflict); // 只勾可导入、非示范、非重复、无冲突的行
+        // 🔴 R1007：带警告的行（如出成率 0.95 会差 100 倍）全选也不勾，必须老板逐条确认
+        : (x.ok && !x.isDemo && !x.dupOf && !x.priceConflict && !x.warnText);
       patch['rows[' + i + '].checked'] = v;
       if (v) n += 1;
     });
@@ -697,7 +703,7 @@ Page({
     this.data.rows.forEach((x, i) => {
       const canDiff = this.data.mode === 'priceOnly'
         ? (x.ok && x.kind === 'priceDiff' && !!x.targetId)
-        : (x.ok && x.kind === 'diff' && !x.priceConflict);
+        : (x.ok && x.kind === 'diff' && !x.priceConflict && !x.dupOf && !x.warnText);
       if (canDiff) { patch['rows[' + i + '].checked'] = true; }
       if (x.checked || canDiff) n += 1;
     });
@@ -748,7 +754,14 @@ Page({
             purchase_price_fen: r.material.purchase_price_fen,
           })
           : ((r.kind === 'diff' && r.targetId)
-            ? Object.assign({}, r.material, { id: r.targetId })
+            // 🔴 R1007 真实导出表回导审计抓到：此前直接用 r.material 覆盖，分类列空时会被默认分类
+            //   （other）顶掉库里的 meat，且 aliases/remark 被覆写为空 ⇒ 改个价把分品类核算污染了。
+            ? Object.assign({}, r.existing || {}, r.material, {
+              id: r.targetId,
+              category: (r.existing && r.existing.category) || r.material.category,
+              aliases: (r.existing && r.existing.aliases) || r.material.aliases,
+              remark: (r.existing && r.existing.remark) || r.material.remark,
+            })
             : r.material),
         // 🔴 R896（李老师问「再导一次有没有影响」）：幂等键 = **内容指纹**，不是时间戳。
         //   改前是 'matb_' + Date.now() + '_' + i ⇒ 每次点导入都是新键 ⇒ 同一份表重导

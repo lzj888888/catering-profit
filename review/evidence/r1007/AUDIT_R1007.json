@@ -1,0 +1,181 @@
+{
+  "generated": "2026-12-28T15:58:50.982Z",
+  "pass": 29,
+  "fail": 0,
+  "results": [
+    {
+      "group": "S1",
+      "name": "主表未误判为销售表",
+      "ok": true,
+      "detail": "blocked=null"
+    },
+    {
+      "group": "S1",
+      "name": "主表启用表头列映射且无回退",
+      "ok": true,
+      "detail": "已按表头识别列顺序"
+    },
+    {
+      "group": "S1",
+      "name": "示范 3 行均解析为 ok",
+      "ok": true,
+      "detail": "ok=11 条"
+    },
+    {
+      "group": "S1",
+      "name": "合计行判红拦下（不静默跳过、也不静默入库）",
+      "ok": true,
+      "detail": "这是汇总/备注行，请删除后再导入"
+    },
+    {
+      "group": "S1",
+      "name": "导错行全部判红（非法单位 / 单价非数字 / 计数族缺换算）",
+      "ok": true,
+      "detail": "·:单价缺失，不能按 0 元入库 | 鸡蛋:换算系数必填（件 没有通用换算） | 五花肉:单位不在可选池：筐 | 八角:单价不是数字：十二块 | 合计:这是汇总/备注行，请删除后再导入"
+    },
+    {
+      "group": "S1",
+      "name": "出成率 0.95 给出 100 倍警告；模板「20 + kg」两列合成且换算系数正确",
+      "ok": true,
+      "detail": "牛肉=出成率填了 0.95，是按 0.95% 算还是 95%？ 巴沙鱼换算=20000 克/件"
+    },
+    {
+      "group": "S1",
+      "name": "同名不同规格被标记但不报错",
+      "ok": true,
+      "detail": "dupNames=[\"巴沙鱼\",\"鸡腿\",\"小葱\"]"
+    },
+    {
+      "group": "S2",
+      "name": "乱序表头按列映射，排骨单价正确取 26 而非 500",
+      "ok": true,
+      "detail": "colMap={\"price\":0,\"name\":1,\"yield_rate\":2,\"purchase_unit\":3,\"convert\":4,\"base_unit\":5,\"brand_spec\":6} 排骨=2600"
+    },
+    {
+      "group": "S2",
+      "name": "销售表误粘整表拦下",
+      "ok": true,
+      "detail": "blocked=sales_table"
+    },
+    {
+      "group": "P1",
+      "name": "文件直读自动体检并解析",
+      "ok": true,
+      "detail": "已读取文件：01_进货价目表_主表.csv"
+    },
+    {
+      "group": "P1",
+      "name": "示范 3 行全部落在「需要你看一眼」且默认不勾",
+      "ok": true,
+      "detail": "demo=示范-巴沙鱼,示范-小葱,示范-生抽"
+    },
+    {
+      "group": "P1",
+      "name": "表内完全重复 1 条被去重，首条勾/重复行不勾并标行号",
+      "ok": true,
+      "detail": "dupCount=1 skip=与第 6 行完全相同，默认不勾（避免重复建档）"
+    },
+    {
+      "group": "P1",
+      "name": "同名同规格不同价冲突 2 条都不勾",
+      "ok": true,
+      "detail": "conflictCount=2"
+    },
+    {
+      "group": "P1",
+      "name": "坏行全部默认不勾且 onToggleRow 拒绝勾选",
+      "ok": true,
+      "detail": "坏行=·,鸡蛋,五花肉,八角,合计"
+    },
+    {
+      "group": "P1",
+      "name": "两段分流：可直接导入默认勾、需核对默认不勾",
+      "ok": true,
+      "detail": "direct=3 review=13 checked=3"
+    },
+    {
+      "group": "P1",
+      "name": "出成率 0.95 警告行默认不勾、未发给 saveMaterial（防 100 倍净料价错）",
+      "ok": true,
+      "detail": "出成率填了 0.95，是按 0.95% 算还是 95%？ checked=false"
+    },
+    {
+      "group": "P1",
+      "name": "首次提交条数与默认勾选一致、指纹幂等键无重复",
+      "ok": true,
+      "detail": "sent=3 checked=3"
+    },
+    {
+      "group": "P1",
+      "name": "示范行 / 坏行 / 冲突行 / 重复行均未发给 saveMaterial",
+      "ok": true,
+      "detail": "sentNames=巴沙鱼,小葱,小葱"
+    },
+    {
+      "group": "P2",
+      "name": "重复导入：同表两次提交的幂等键集合完全一致",
+      "ok": true,
+      "detail": "run1=3 run2=3 same=true"
+    },
+    {
+      "group": "P2",
+      "name": "服务端返回 action=skipped 时前端回执给出「重复跳过 N 条」",
+      "ok": true,
+      "detail": "新增 0 条 · 更新 0 条 · 重复跳过 3 条 · 失败 0 条"
+    },
+    {
+      "group": "P3",
+      "name": "GBK 错码文件整表拦下并给编码提示、零预览行",
+      "ok": true,
+      "detail": "文件编码不是 UTF-8，容易把价格读错。请在 Excel 用「另存为 → CSV UTF-8」重存后重选。"
+    },
+    {
+      "group": "P3",
+      "name": "销售表误粘整表拦下",
+      "ok": true,
+      "detail": "blocked=true 我看到的第一行是：12-28 · 红烧肉 · 38 · 3800 · 100 · 100 · 3800 · 100"
+    },
+    {
+      "group": "X1",
+      "name": "导出改价回导：两条改价识别为 diff 且默认不勾，真实新增行默认勾、示范行不勾",
+      "ok": true,
+      "detail": "diff=鸡腿→mat_002,土豆→mat_003 new=青椒"
+    },
+    {
+      "group": "X1",
+      "name": "改价提交补齐既有全字段（防 saveMaterial 更新分支覆写分类/别名/备注）+ 内容指纹幂等键",
+      "ok": true,
+      "detail": "id=mat_002 cat=meat fen=39800 key=matb_鸡腿|冻品|箱|39800|10000|85"
+    },
+    {
+      "group": "X2",
+      "name": "只更新价格模式：严格匹配鸡腿 380→398/400 冲突、土豆 2.2→2.5，示范行与未匹配不导",
+      "ok": true,
+      "detail": "ok=0 bad=16 priceDiff=0 checked=0"
+    },
+    {
+      "group": "X2",
+      "name": "只改价模式：同规格两新价判冲突、同价判无需更新、示范行不新建",
+      "ok": true,
+      "detail": "{\"noMatch\":13,\"priceConflict\":2,\"priceSame\":1}"
+    },
+    {
+      "group": "C1",
+      "name": "返回体区分 created / updated / skipped 动作",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "group": "C2",
+      "name": "幂等仍为先查后写（audit_log 唯一索引未闭环）",
+      "ok": true,
+      "detail": "并发窗口依赖前端指纹去重 + 幂等键"
+    },
+    {
+      "group": "C3",
+      "name": "audit_log.idx_audit_idem 当前仍非唯一索引（如实登记）",
+      "ok": true,
+      "detail": "{ name: 'idx_audit_idem', keys: { idempotency_key: 1 } },"
+    }
+  ]
+}

@@ -672,6 +672,38 @@ function reset() {
     r3.data.rows[0].checked === false && r3.data.rows[1].checked === true,
     '示范=' + r3.data.rows[0].checked + ' 真实=' + r3.data.rows[1].checked);
 
+  // ===== R1007：真实表审计抓到的两处财务安全回归 =====
+  sec('R1007 · 警告行默认不勾 + 导出改价回导补齐全字段（行为级）');
+  reset();
+  materialList = [
+    { id: 'mat_1', name: '鸡腿', brand_spec: '冻品', purchase_unit: '箱', purchase_price_fen: 38000,
+      convert_factor: 10000, base_unit: '克', yield_rate: 85, category: 'meat', aliases: '["琵琶腿"]', remark: '冻品', is_virtual: false },
+  ];
+  r3 = fresh(cfg);
+  r3.data.text = '名称,采购单位,单价,换算,出成率\n牛肉,斤,42,500克,0.95';
+  await r3.onParse();
+  check('R-⑫ 出成率 0.95 警告行默认不勾且全选也不勾（防净料价放大 100 倍）',
+    r3.data.rows.length === 1 && /0\.95/.test(r3.data.rows[0].warnText || '')
+    && r3.data.rows[0].checked === false,
+    'warn=' + (r3.data.rows[0] && r3.data.rows[0].warnText) + ' checked=' + (r3.data.rows[0] && r3.data.rows[0].checked));
+  r3.onSelectAll();
+  check('R-⑫b 全选也不勾带警告的行', r3.data.rows[0].checked === false);
+
+  reset();
+  r3 = fresh(cfg);
+  r3.data.text = '原料名称,规格,采购单位,单价,换算,出成率\n鸡腿,冻品,箱,398,20斤,85';
+  await r3.onParse();
+  const diffRow = r3.data.rows[0];
+  r3.onToggleRow({ currentTarget: { dataset: { i: 0 } } });
+  await r3.onSave();
+  const dcall = calls.filter((c) => c.name === 'saveMaterial')[0];
+  check('R-⑬ 建档模式 diff 更新以既有档案为底，保留分类/别名/备注不被默认分类覆盖',
+    !!diffRow && diffRow.kind === 'diff' && !!dcall
+    && dcall.params.material.id === 'mat_1' && dcall.params.material.category === 'meat'
+    && dcall.params.material.aliases === '["琵琶腿"]' && dcall.params.material.remark === '冻品'
+    && dcall.params.material.purchase_price_fen === 39800,
+    dcall ? JSON.stringify(dcall.params.material) : 'NO CALL');
+
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');
   process.exit(failN ? 1 : 0);
 })().catch((e) => { console.log('ERR', (e && e.stack) || e); process.exit(1); });
