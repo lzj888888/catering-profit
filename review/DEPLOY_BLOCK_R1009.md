@@ -1,0 +1,32 @@
+# R1009 云函数部署权限阻塞与最小解阻清单
+
+> 取证时间：2026-12-29 00:33–00:34（本机时钟），环境 `cloud1-d4gphpoxy337f2a25`，HEAD `4ebc446`。
+
+## 一、结论
+
+**本地代码已就绪，但当前登录微信号不是 A 号小程序 `wx33c110dc57a9c8dc` 的开发者，A 号云环境不可部署也不可回读。** 这不是代码问题，不能自行绕过，需 A 号开发者在微信开发者工具登录后再部署。
+
+## 二、逐条实证
+
+| 试法 | AppID | 结果 | 证据 |
+|---|---|---|---|
+| 直接部署 `exportData` / `saveMaterial` | A 号 | `code 10`：错误 登录用户不是该小程序的开发者 | `_m3/deploy_logs/archive_r1009/deploy_exportData_1.log`、`deploy_saveMaterial_1.log` |
+| 切 B 号部署（沿用 A 号环境 ID） | B 号 `wxe6e6e769ce2b8b57` | `code 10`：env `cloud1-d4gphpoxy337f2a25` not exists | 干净日志 `_m3/deploy_logs/deploy_exportData_1.log` |
+| A 号只读 `cloud functions info` | A 号 | `code 10`：错误 登录用户不是该小程序的开发者 | 本轮终端回显 |
+
+## 三、顺手修掉的判据假绿
+
+`review/evidence/_deploy_fns.py` 此前以 `ab` 追加写日志，而 `_judge_deploy.js` 判「全文存在 `函数名 + true`」⇒ **历史成功行会把本次失败判成 HIT**（本轮第一次汇总「2/2 OK」即假绿，末尾日志实为 `code 10`）。已改为每次尝试前截断日志，并打印首条 `[error]` 行。旧日志已归档至 `_m3/deploy_logs/archive_r1009/`。
+
+## 四、待 A 号开发者操作的最小清单
+
+1. 微信开发者工具切回 A 号小程序 `wx33c110dc57a9c8dc`，用**有 A 号开发者权限**的微信扫码登录。
+2. 部署两个函数（一次一个、必带 `-r`，环境 `cloud1-d4gphpoxy337f2a25`）：
+   ```bash
+   python review/evidence/_deploy_fns.py exportData saveMaterial
+   ```
+   判据：干净日志命中 `│ <fn> │ true │ N │ 'x KB' │` + `deploy cloudfunctions`；再用 `cli cloud functions info` 回读 `status=Active`、`timeout`（`exportData` 应 60、`saveMaterial` 应 20，部署不会改 timeout）。
+   生效内容：`exportData` 署名页「店算→餐饮智算」（R1006）、`saveMaterial` 返回 `action: created/updated/skipped`（R1005 真回执）。
+3. 可选（非阻塞）：`audit_log.idx_audit_idem` 改唯一索引 + 捕获唯一键冲突，才能从根上解决跨设备并发原子幂等（现靠前端指纹去重守住正常批内并发）。
+4. 真机 A 号环境验收：导出署名、重复导入真回执、R1007 导出改价回导 diff、R1008 代金券 9.9 代 100 满 200 限 1 张。
+5. 正式版发布另需按 `review/CHECKLIST_正式版发布前必做.md` 建独立 prod 环境并把 `miniprogram/config/env.js` 切过去；线上当前 0.1.31、0.1.32 审核中，R988–R1009 均未提审。

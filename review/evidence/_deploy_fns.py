@@ -10,6 +10,9 @@
 
 铁律：漏 `-r` 会连云端 wx-server-sdk 一起覆盖 ⇒ 前端全站报「网络不可用」。
       `rc` 永不作判据（cli 失败也返回 0）。首轮常因 IDE 通道未起而失败 ⇒ 直接重跑，别改代码。
+      🔴 R1009：`project.config.json` 切 B 号只适用于**出码/预览**；A 号云环境
+      `cloud1-d4gphpoxy337f2a25` 在 B 号下报 `env not exists`，在 A 号下若登录微信不是
+      A 号小程序开发者则报 `code 10`。两条均为账号权限阻塞，不能自行绕过，须 A 号开发者登录。
 """
 import io, os, sys, json, time, subprocess
 
@@ -85,6 +88,11 @@ def main():
         hit, t_all = False, time.time()
         for attempt in (1, 2):
             log = os.path.join(OUT, "deploy_%s_%d.log" % (fn, attempt))
+            # 🔴 R1009 实测假绿修复：此前用 "ab" 追加，_judge_deploy.js 判「全文存在函数名+true」
+            #   ⇒ 历史成功行会把本次 code 10 失败判成 HIT（A 号环境「登录用户不是该小程序开发者」）。
+            #   每次尝试前截断本次日志，保证判据只看本次真实输出。
+            with open(log, "wb"):
+                pass
             cmd = ["cmd", "/c", CLI, "cloud", "functions", "deploy",
                    "--project", REPO, "-e", env, "--names", fn, "-r"]
             t0, rc = time.time(), None
@@ -94,8 +102,14 @@ def main():
                 except subprocess.TimeoutExpired:
                     rc = "TIMEOUT"
             ok, msg = judge(log, fn)
-            print("[%s] try%d rc=%s 用时=%.1fs %s | %s"
-                  % (fn, attempt, rc, time.time() - t0, "HIT" if ok else "MISS", msg), flush=True)
+            # 失败时把首条 error 行打出来，避免只看 HIT/MISS 猜原因
+            err = ""
+            if not ok:
+                raw = open(log, "rb").read().decode("utf-8", errors="replace")
+                err = next((l.strip()[:160] for l in raw.splitlines() if "[error]" in l or "code: 10" in l), "")
+            print("[%s] try%d rc=%s 用时=%.1fs %s | %s%s"
+                  % (fn, attempt, rc, time.time() - t0, "HIT" if ok else "MISS", msg,
+                     (" | ERR=" + err) if err else ""), flush=True)
             if ok:
                 hit = True
                 break
