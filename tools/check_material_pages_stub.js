@@ -45,6 +45,7 @@ let materialList = [];
 let shopContext = {};
 let shopContextThrows = false;
 let getMaterialThrows = false;
+let saveAction = null;
 let globalData = {};
 
 const mockApi = {
@@ -58,7 +59,7 @@ const mockApi = {
     if (name === 'saveMaterial') {
       const nm = (params && params.material && params.material.name) || '';
       if (saveFailNames.indexOf(nm) >= 0) throw new Error('stub: save fail');
-      return { ok: true };
+      return saveAction ? { ok: true, action: saveAction } : { ok: true };
     }
     return {};
   },
@@ -79,6 +80,8 @@ global.wx = {
   pageScrollTo: (o) => { seen.scrollTo = o; },
   stopPullDownRefresh: () => {},
   getStorageSync: () => '', setStorageSync: () => {},
+  chooseMessageFile: (o) => { seen.pickFile = o; },
+  getFileSystemManager: () => ({ readFile: (o) => { seen.readFile = o; } }),
 };
 
 const MOCKS = {
@@ -125,7 +128,7 @@ function fresh(c) {
 }
 function reset() {
   calls = []; seen = {}; saveFailNames = [];
-  shopContextThrows = false; getMaterialThrows = false; globalData = {};
+  shopContextThrows = false; getMaterialThrows = false; saveAction = null; globalData = {};
 }
 
 (async () => {
@@ -620,6 +623,38 @@ function reset() {
     && r3.data.checkedCount === 0
     && calls.filter((c) => c.name === 'saveMaterial').length === 0,
     '提示=' + (dbFailTitle || '(空)'));
+
+  // ===== R1005：微信聊天 CSV/TXT 直读 + 服务端真动作回执 =====
+  sec('R1005 · 文件直读体检与真回执（行为级）');
+  reset();
+  r3 = fresh(cfg);
+  const norm = r3.normalizeFileText('\uFEFF名称,单价\n炸鸡腿,18.5');
+  check('R-⑧ CSV 直读体检：BOM 剥离 / UTF-8 乱码整表拦 / 大小上限',
+    norm.ok && norm.text.indexOf('\uFEFF') !== 0
+    && !r3.normalizeFileText('名称,单价\n\uFFFD\uFFFD\uFFFD,18.5').ok
+    && !r3.normalizeFileText('x'.repeat(5 * 1024 * 1024 + 10)).ok,
+    'BOM=' + (norm.ok ? '已剥' : '异常') + ' 乱码拦=' + (!r3.normalizeFileText('\uFFFD\uFFFD').ok));
+
+  await r3.onFileText('\uFEFF名称,单价\n炸鸡腿,18.5', '价目表.csv');
+  check('R-⑧b 选文件后自动填入粘贴框并解析（复用同一套解析器）',
+    r3.data.parsed === true && r3.data.rows.length === 1 && r3.data.fileNote.indexOf('价目表.csv') >= 0,
+    'rows=' + r3.data.rows.length + ' note=' + r3.data.fileNote);
+
+  reset();
+  saveAction = 'skipped';
+  r3 = fresh(cfg);
+  r3.data.text = '名称,单价\n炸鸡腿,18.5';
+  await r3.onParse();
+  await r3.onSave();
+  check('R-⑨ 服务端 action=skipped ⇒ 真回执说「重复跳过 1 条」（不靠前端猜）',
+    /重复跳过 1 条/.test(r3.data.doneText || ''), 'done=' + r3.data.doneText);
+
+  reset();
+  r3 = fresh(cfg);
+  r3.onPickFile();
+  check('R-⑩ 从微信聊天选表只放行 csv/txt（不承诺任意 Excel）',
+    !!seen.pickFile && (seen.pickFile.extension || []).join(',') === 'csv,txt',
+    'extension=' + (seen.pickFile && (seen.pickFile.extension || []).join(',')));
 
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');
   process.exit(failN ? 1 : 0);

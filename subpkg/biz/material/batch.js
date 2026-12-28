@@ -103,6 +103,9 @@ Page({
       priceSnapshotNote: TERMS.card.matPriceSnapshotNote,
       priceIgnoreFields: TERMS.card.matPriceIgnoreFields,
       priceDbFailed: TERMS.card.matPriceDbFailed,
+      // 🔴 R1005：微信聊天 CSV/TXT 直读
+      filePick: TERMS.card.matFilePick,
+      fileExtHint: TERMS.card.matFileExtHint,
       cur: '¥',
       // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
       dataTruncated: TERMS.ui.dataTruncated,
@@ -147,6 +150,7 @@ Page({
     // 🔴 R1004：模式切换（create 批量建档 / priceOnly 只更新价格）
     mode: 'create',
     priceDiffCount: 0,
+    fileNote: '',
   },
 
   onLoad() {
@@ -157,6 +161,51 @@ Page({
 
   // 🔴 R1003：更多用法折叠（入门两步外露，6 列/分类/导出改价收进来）
   onToggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
+
+  // 🔴 R1005：文件文本体检（纯函数口径，可被桩测真跑）—— BOM 剥离 / 乱码整表拦 / 大小与行数上限
+  normalizeFileText(raw) {
+    const s = String(raw == null ? '' : raw);
+    if (s.length > 5 * 1024 * 1024) return { ok: false, msg: TERMS.card.matFileTooBig };
+    const clean = s.replace(/^\uFEFF/, '');
+    if (clean.split(/\r?\n/).length > 5000) return { ok: false, msg: TERMS.card.matFileTooMany };
+    const bad = (clean.match(/\uFFFD/g) || []).length;
+    if (bad >= 2 || (bad > 0 && bad / Math.max(1, clean.length) > 0.01)) {
+      return { ok: false, msg: TERMS.card.matFileBadUtf8 };
+    }
+    return { ok: true, text: clean };
+  },
+
+  // 收到文件文本 → 体检 → 填进粘贴框并自动解析（复用同一套解析器与预览）
+  async onFileText(raw, name) {
+    const res = this.normalizeFileText(raw);
+    if (!res.ok) {
+      this.setData({ fileNote: res.msg, parsed: false, rows: [], directRows: [], reviewRows: [] });
+      return false;
+    }
+    this.setData({ text: res.text, fileNote: name ? TERMS.card.matFileLoaded.replace('{name}', name) : '' });
+    await this.onParse();
+    return true;
+  },
+
+  // 从微信聊天直选 CSV/TXT —— 只放行标准纯文本表，不另写一套列识别逻辑
+  onPickFile() {
+    wx.chooseMessageFile({
+      count: 1,
+      type: 'file',
+      extension: ['csv', 'txt'],
+      success: (res) => {
+        const f = res && res.tempFiles && res.tempFiles[0];
+        if (!f) return;
+        wx.getFileSystemManager().readFile({
+          filePath: f.path,
+          encoding: 'utf8',
+          success: (r) => this.onFileText(r.data, f.name),
+          fail: () => this.setData({ fileNote: TERMS.card.matFileReadFail }),
+        });
+      },
+      fail: () => {}, // 老板取消选文件，不弹打扰
+    });
+  },
 
   // 🔴 R1004：模式切换 —— 只改价是受限模式，清掉上一模式预览，不沿用勾选态
   onMode(e) {
@@ -669,6 +718,8 @@ Page({
     wx.showLoading({ title: TERMS.card.matBatchSaving, mask: true });
     const stamp = Date.now();
     let okN = 0;
+    let actionSeen = false;
+    let createdReal = 0, updatedReal = 0, skippedDup = 0;
     const failed = [];
     const okNew = [];
     const okUpd = [];
@@ -698,8 +749,16 @@ Page({
         client_request_id: priceMode
           ? ('matb_p_' + r.targetId + '_' + r.material.purchase_price_fen)
           : ('matb_' + (r.fingerprint || (stamp + '_' + r.index))),
-      }).then(() => {
+      }).then((d) => {
         okN += 1;
+        // 🔴 R1005：服务端返回真实动作（created/updated/skipped）⇒ 真回执，不靠前端猜幂等
+        const act = d && d.action;
+        if (act) {
+          actionSeen = true;
+          if (act === 'skipped') skippedDup += 1;
+          else if (act === 'updated') updatedReal += 1;
+          else createdReal += 1;
+        }
         // 🔴 R896b：按**实际成功**的条目统计（不是按勾选数）——否则失败 1 条仍报"新增 2 条"，
         //   等于给老板一个假回执（check_material_pages_stub B-⑭ 真跑抓到）。
         if (r.kind === 'diff' || priceMode) okUpd.push(r); else okNew.push(r);
@@ -715,7 +774,9 @@ Page({
     const skipped = this.data.rows.filter((r) => r.ok && !r.checked).length;
     this.setData({
       saving: false,
-      doneText: priceMode ? TERMS.card.matPriceDone(nDiff) : TERMS.card.matBatchDoneSplit(nNew, nDiff, skipped),
+      doneText: actionSeen
+        ? TERMS.card.matBatchDoneReal(createdReal, updatedReal, skippedDup, failed.length)
+        : (priceMode ? TERMS.card.matPriceDone(nDiff) : TERMS.card.matBatchDoneSplit(nNew, nDiff, skipped)),
       // 🔴 R896b（三家一致）：更新了价就必须说清"成本卡不会自动跟着变"。
       //   本仓成本卡是**快照隔离**（有意的财务设计：3 月成本不能用 4 月价重算），
       //   所以只提示、绝不自动同步 —— 自动改历史成本卡等于篡改已确认的财务数据。

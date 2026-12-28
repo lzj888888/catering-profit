@@ -2428,6 +2428,16 @@ const TERMS = {
     matPriceDone: (n) => '已更新 ' + n + ' 条原料价格，未新建原料',
     matPriceSnapshotNote: '已有成本卡仍保留建卡时的旧价；要按新价算，请进成本卡点「同步最新价」。',
     matPriceDbFailed: '暂时没读到原料库，没法核对旧价；没有更新任何价格。请稍后点「重新解析」重试。',
+    // 🔴 R1005 三司终裁后续：微信聊天 CSV/TXT 直读（只认标准格式，复用现有解析器）
+    matFilePick: '从微信聊天选表 ›',
+    matFileExtHint: '只支持 CSV / TXT：Excel 里选「另存为 → CSV UTF-8」，发到微信后在这里直接选，不用长按复制。',
+    matFileBadUtf8: '文件编码不是 UTF-8，容易把价格读错。请在 Excel 用「另存为 → CSV UTF-8」重存后重选。',
+    matFileTooBig: '文件过大（上限 5MB），请只保留需要的行再另存为 CSV。',
+    matFileTooMany: '超过 5000 行，请分两批导入。',
+    matFileReadFail: '文件没读出来，可改用复制粘贴的方式导入。',
+    matFileLoaded: '已读取文件：{name}',
+    // 🔴 R1005：服务端真实动作回执（未部署时前端回退旧口径，不伪造跳过数）
+    matBatchDoneReal: (created, updated, skipped, failed) =>      '新增 ' + created + ' 条 · 更新 ' + updated + ' 条 · 重复跳过 ' + skipped + ' 条 · 失败 ' + failed + ' 条',
     matPriceIgnoreFields: '当前是「只更新价格」模式：规格、单位、换算、分类等字段不会被修改。',
     matBatchPh: '每行一个原料，例如：炸鸡腿  箱装24  件  195  24000  95',
     matBatchCols: '列顺序：名称 · 规格 · 采购单位 · 单价(元) · 换算系数 · 出成率(%)',

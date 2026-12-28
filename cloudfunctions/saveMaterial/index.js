@@ -50,7 +50,8 @@ exports.main = async (event) => {
   //   命中即返回首次结果、不再落库。空 client_request_id ⇒ 单源返回 null ⇒ 不做约束（守卫已登记在案）。
   const clientRequestId = v.input.client_request_id;
   const prior = await common.idempotency.findPriorResult(db, shopId, clientRequestId);
-  if (prior) return ok(prior);
+  // 🔴 R1005：回执带真实动作，批量录入据此给出「重复跳过 N 条」的真回执（不靠前端猜）
+  if (prior) return ok(Object.assign({}, prior, { action: 'skipped' }));
 
   // ===== 4. Service 计算净料单位成本（万分整数，4 位精度）=====
   const m = v.material;
@@ -110,7 +111,7 @@ exports.main = async (event) => {
         std_key: m.std_key,
       },
     });
-    out = { shop_id: shopId, id: m.id, client_request_id: clientRequestId || '' };
+    out = { shop_id: shopId, id: m.id, client_request_id: clientRequestId || '', action: 'updated' };
   } else {
     // ===== 新增原料 =====
     const id = common.genId('mat_');
@@ -136,7 +137,7 @@ exports.main = async (event) => {
       // M3.20（批次 B 收尾）：std_key 原样落库
       std_key: m.std_key,
     });
-    out = { shop_id: shopId, id, client_request_id: clientRequestId || '' };
+    out = { shop_id: shopId, id, client_request_id: clientRequestId || '', action: 'created' };
   }
 
   // ===== 5. 幂等登记（键与上面查重键**同源**，一律走单源 shopKey）=====

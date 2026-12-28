@@ -53,6 +53,12 @@
       <view class="tip">{{t.pasteTip}}</view>
       <view class="tip">{{t.needConv}}</view>
     </view>
+    <!-- 🔴 R1005：从微信聊天直选 CSV/TXT（只认标准格式，复用现有解析器） -->
+    <view class="top-row">
+      <button class="btn-small ghost ops-btn" bindtap="onPickFile">{{t.filePick}}</button>
+    </view>
+    <view class="tip">{{t.fileExtHint}}</view>
+    <view class="tip" wx:if="{{fileNote}}">{{fileNote}}</view>
     <textarea class="paste" value="{{text}}" placeholder="{{t.ph}}" bindinput="onText" maxlength="-1" />
   </view>
 
