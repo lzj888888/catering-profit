@@ -325,7 +325,7 @@
       <!-- 🔴 R990 因果列序：成本前提（月租金/菜品毛利率/人工/月人工费/水电气）
            → 保本线（现金保本）→ 老板设的目标利润 → 目标月营收 → 每天进店人数
            → 衍生指标（抗跌空间/回本/… 展开可见）。
-           ⚠️ 只管显示；导出仍全 17 列且顺序逐列一致（R349/R989 守卫） -->
+           ⚠️ 只管显示；导出仍全 16 列且顺序逐列一致（R349/R989 守卫） -->
       <view class="hint cols-hint">{{t.matrixColsHint}}</view>
       <view class="col-toggle" bindtap="onToggleCols">
         <text class="col-arrow">{{colsOpen ? '▾' : '▸'}}</text>
@@ -345,7 +345,6 @@
             <text class="td">{{t.colTargetMonthly}}</text>
             <text class="td">{{t.colGuests}}</text>
             <text class="td" wx:if="{{colsOpen || mode === 'forward'}}">{{t.colCushion}}</text>
-            <text class="td" wx:if="{{colsOpen}}">{{t.colNetMargin}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{t.colBreakCash}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{t.colBreakDaily}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{t.colTargetDaily}}</text>
@@ -368,7 +367,6 @@
             <text class="td">{{item.targetMonthly!=null?item.targetMonthly:'—'}}</text>
             <text class="td">{{item.guestsCell || t.guestsEmptyCell}}</text>
             <text class="td" wx:if="{{colsOpen || mode === 'forward'}}">{{item.cushionPct!=null?item.cushionPct+t.pct:t.cushionBreakEven}}</text>
-            <text class="td" wx:if="{{colsOpen}}">{{item.netMarginPct!=null?item.netMarginPct:'—'}}{{t.pct}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.beCashMonthly!=null?item.beCashMonthly:'—'}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.breakDaily!=null?item.breakDaily:'—'}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.targetDaily!=null?item.targetDaily:'—'}}</text>

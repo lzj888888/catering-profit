@@ -133,7 +133,6 @@ Page({
       matrixReadGrid: M.matrixReadGrid,
       colLabor: M.colLabor,
       colMargin: M.colMargin,
-      colNetMargin: M.colNetMargin,
       colEnergy: M.colEnergy,
       energyRateHint: M.energyRateHint,
       energySrcBill: M.energySrcBill,
@@ -1616,7 +1615,7 @@ Page({
         rent: meta.rent, labor: meta.labor, marginPct: meta.marginPct, targetYuan: meta.targetYuan,
         breakMonthly: null, breakDaily: null, targetMonthly: null, targetDaily: null,
         rentPct: null, leverYuan: null, cushionPct: null, payback: null, rentCls: '',
-        netMarginPct: null, platformPct: null, rentPerM2: null, otherPct: meta.otherPct, energyYuan: null,
+        platformPct: null, rentPerM2: null, otherPct: meta.otherPct, energyYuan: null,
         red: false, invalid: true, fixedExAmort: null, laborYuan: null, beCashMonthly: null,
       };
     }
@@ -1678,10 +1677,7 @@ Page({
       labor: meta.labor,
       marginPct: meta.marginPct,
       otherPct: (meta.otherPct == null ? null : meta.otherPct),
-      // 🔴 R552：**到手毛利率** = 菜品毛利率 − 平台与杂支扣点（= 引擎的 margin_rate）。
-      //   为什么默认列要给它而不是账面毛利率：老板按 60% 心算保本会**低估约 29%**
-      //   （实测四类店：账面 55~65% → 到手只有 41~49%）。账面值仍在档位区看得见。
-      netMarginPct: round1Of(meta.marginPct - (Number(res.platform_pct) || 0)),
+      // 🔴 R997：到手毛利率列已下线（矩阵填不进平台抽成、默认偏乐观）；保本仍按引擎综合变动率算，不受影响
       platformPct: round1Of(Number(res.platform_pct) || 0),
       // 🔴 R555：**元/㎡/月** —— 找铺面时唯一可横向比的口径。
       //   中介报「8000/月 60㎡」和「8000/月 45㎡」完全是两回事，只给总租金没法比。
@@ -1940,7 +1936,7 @@ Page({
     const header = [
       t.dimRent, t.dimMargin, t.dimLabor, t.colLaborFee, t.colEnergy, t.colBreakMonthly,
       t.dimTarget, t.colTargetMonthly, t.colGuests, t.colCushionExport,
-      t.colNetMargin, t.colBreakCash, t.colBreakDaily, t.colTargetDaily, t.payback,
+      t.colBreakCash, t.colBreakDaily, t.colTargetDaily, t.payback,
       t.rentPct, t.colLeverExport,
     ];
     // 🔴 R352：页面对算不出来的档位会在租金后标 `⚠`（见 matrix.wxml 的 item.invalid），
@@ -1956,7 +1952,6 @@ Page({
       r.targetMonthly != null ? r.targetMonthly : '—',
       r.guestsCell || t.guestsEmptyCell,
       r.cushionPct != null ? r.cushionPct : '—',
-      r.netMarginPct != null ? r.netMarginPct : '—',
       r.beCashMonthly != null ? r.beCashMonthly : '—',
       r.breakDaily != null ? r.breakDaily : '—',
       r.targetDaily != null ? r.targetDaily : '—',

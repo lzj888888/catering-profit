@@ -1163,7 +1163,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   chk(/class="hint cols-hint"[^>]*>\{\{t\.matrixColsHint\}\}/.test(w)
     && /class="col-toggle" bindtap="onToggleCols"/.test(w)
     && /\.col-toggle\s*\{[^}]*border:/.test(read('subpkg/tools/sandbox/matrix.wxss') || '')
-    && /17 列/.test(String(tM.moreCols || '')) && /17 列/.test(String(tM.matrixColsHint || '')),
+    && /16 列/.test(String(tM.moreCols || '')) && /16 列/.test(String(tM.matrixColsHint || '')),
     'R987-D 展开其余指标的提示不够明显（需常驻说明 + 按钮条 + 写明总列数）');
   const thBody = (w.match(/<view class="tr th">([\s\S]*?)<\/view>/) || [])[1] || '';
   const thCols = thBody.match(/<text class="td"[^>]*>[\s\S]*?<\/text>/g) || [];
@@ -1172,7 +1172,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   chk(guestsIdx > targetIdx && !/colsOpen/.test(thCols[guestsIdx] || ''),
     'R987-E 进店人数列应放在「目标月营收」之后（层层递进）且默认可见');
   chk(String(tM.moreCols || '').length <= 18,
-    'R987-F 展开按钮文案过长会折行（应 ≤18 字，如「展开其余指标（共 17 列）」）');
+    'R987-F 展开按钮文案过长会折行（应 ≤18 字，如「展开其余指标（共 16 列）」）');
 }
 
 // ===== R989：屏幕表头 ↔ 单元格逐列对齐（R349 只数了列数、没核配对 ⇒ 展开区 10~15 列错位漏过全部门禁）=====
@@ -1190,7 +1190,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     ['colLaborFee', 'item.laborYuan'], ['colEnergy', 'item.energyYuan'],
     ['colBreakMonthly', 'item.breakMonthly'], ['colTarget', 'item.targetYuan'],
     ['colTargetMonthly', 'item.targetMonthly'], ['colGuests', 'item.guestsCell'],
-    ['colCushion', 'item.cushionPct'], ['colNetMargin', 'item.netMarginPct'],
+    ['colCushion', 'item.cushionPct'],
     ['colBreakCash', 'item.beCashMonthly'], ['colBreakDaily', 'item.breakDaily'],
     ['colTargetDaily', 'item.targetDaily'], ['payback', 'item.payback'],
     ['rentPct', 'item.rentPct'], ['colLever', 'item.leverYuan'],
@@ -1201,7 +1201,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
       && bs[i].text.indexOf(field) >= 0
       && hs[i].ifCond === bs[i].ifCond);
   chk(pairOk(hc, bc),
-    'R989-A 屏幕 17 列表头与单元格逐列对齐（含 wx:if 条件，防 10~15 列循环错位复发）',
+    'R989-A 屏幕 16 列表头与单元格逐列对齐（含 wx:if 条件，防展开区循环错位复发）',
     '表头 ' + hc.length + ' 列 / 单元格 ' + bc.length + ' 列');
 
   const hm = mtxJs.match(/const header = \[([\s\S]*?)\];/);
@@ -1213,14 +1213,14 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     ['t.colLaborFee', 'r.laborYuan'], ['t.colEnergy', 'r.energyYuan'],
     ['t.colBreakMonthly', 'r.breakMonthly'], ['t.dimTarget', 'r.targetYuan'],
     ['t.colTargetMonthly', 'r.targetMonthly'], ['t.colGuests', 'r.guestsCell'],
-    ['t.colCushionExport', 'r.cushionPct'], ['t.colNetMargin', 'r.netMarginPct'],
+    ['t.colCushionExport', 'r.cushionPct'],
     ['t.colBreakCash', 'r.beCashMonthly'], ['t.colBreakDaily', 'r.breakDaily'],
     ['t.colTargetDaily', 'r.targetDaily'], ['t.payback', 'r.payback'],
     ['t.rentPct', 'r.rentPct'], ['t.colLeverExport', 'r.leverYuan'],
   ];
-  chk(expH.length === 17 && expB.length === 17
+  chk(expH.length === 16 && expB.length === 16
       && EXP_EXPECT.every(([h, b], i) => expH[i] === h && expB[i].indexOf(b) >= 0),
-    'R989-B 导出 17 列表头与 body 逐列对齐且与屏幕同序',
+    'R989-B 导出 16 列表头与 body 逐列对齐且与屏幕同序',
     'header ' + expH.length + ' / body ' + expB.length);
   // 反恒真：交换展开区第 10/11 单元格 ⇒ 对齐判据必须转红
   const mutBc = bc.slice();
@@ -1304,7 +1304,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   // ② 说明必须覆盖易混项（空壳/少项即红）
   const mm = /howtoItems:\s*\[([\s\S]*?)\]/.exec(Tm);
   const items = mm ? (mm[1].match(/'([^']*)'/g) || []).join(' ') : '';
-  const MUST = ['现金保本', '含摊销保本', '目标月营收', '到手毛利率', '水电气', '进店人数', '回本', '房租占营收', '涨租需多卖', '抗跌空间'];
+  const MUST = ['现金保本', '含摊销保本', '目标月营收', '水电气', '进店人数', '回本', '房租占营收', '涨租需多卖', '抗跌空间'];
   const missing = MUST.filter((k) => items.indexOf(k) < 0);
   chk(items.length > 100 && missing.length === 0, 'R991-B 指标说明缺关键项：' + missing.join('、'));
   // ③ 水电气口径必须写清「固定段 max(面积×25, 1200) + 营业额×3.5%」，且与代码常量一致
@@ -1392,9 +1392,11 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
       && /manageOptLabel: '物业\/取暖\/管理费（选填）'/.test(Tm)
       && !/水电气\+物业|水电气物业/.test(itemsTxt),
     'R993-A 表头/输入框仍带「物业」或与「物业/取暖/管理费」重复');
-  // ② 到手毛利率 = 边际贡献率（管理会计口径），写清科学含义
-  chk(/到手毛利率（即边际贡献率）/.test(itemsTxt) && /菜品毛利率 − 按营业额抽成的费率合计/.test(itemsTxt),
-    'R993-B 到手毛利率未说明「边际贡献率」口径与公式');
+  // ② R997：到手毛利率列已下线，现金保本分母改写成「菜品毛利率 − 按营业额抽成的费率合计」
+  chk(!/colNetMargin|netMarginPct/.test(itemsTxt + Tm + mtxS + mtxWxml)
+      && !/到手毛利率/.test(itemsTxt)
+      && /菜品毛利率 − 按营业额抽成的费率合计/.test(itemsTxt),
+    'R993-B 到手毛利率列未删净，或现金保本分母口径未改写');
   // ③ 1,200 下限与 25/3.5% 算式收进折叠说明，常显区不摊开中间量（行为级：实跑 refreshEnergyRef）
   let note60 = null;
   try {
@@ -1487,6 +1489,26 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     badInput, BP.energyFixedBaseYuan, BP.ENERGY_VC_PCT);
   chk(badInput.energyFeePct === undefined && badInput.energyYuan === 5000,
     'R996-D 反恒真：纯面积固定额回灌必须能被 R996-B 抓到');
+}
+
+// ===== R997：下线「到手毛利率」列（屏幕/导出 17→16，折叠说明 10→9 条，计算零影响）=====
+{
+  const Tm = read('miniprogram/i18n/terms.js') || '';
+  const mtxS = stripSrc(mtxJs, '.js');
+  const W = stripSrc(mtxWxml, '.wxml');
+  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.matrix;
+  const thCols = (W.match(/<view class="tr th">([\s\S]*?)<\/view>/) || [])[1] || '';
+  const expH = (mtxS.match(/const header = \[([\s\S]*?)\];/) || [])[1] || '';
+  chk((thCols.match(/\{\{t\.\w+\}\}/g) || []).length === 16
+      && expH.split(',').map((x) => x.trim()).filter(Boolean).length === 16
+      && T.howtoItems.length === 9
+      && /共 16 列/.test(T.moreCols) && /共 16 列/.test(T.matrixColsHint),
+    'R997-A 屏幕/导出未同步降到 16 列，或折叠说明未降到 9 条');
+  // 反恒真：把被删的列塞回表头 ⇒ 必须判红
+  const badTh = thCols + '<text class="td" wx:if="{{colsOpen}}">{{t.colNetMargin}}</text>';
+  chk((badTh.match(/\{\{t\.\w+\}\}/g) || []).length === 17
+      && (thCols.match(/\{\{t\.\w+\}\}/g) || []).length === 16,
+    'R997-B 反恒真：回灌到手毛利率列必须能被 R997-A 抓到');
 }
 
 if (problems.length) {
