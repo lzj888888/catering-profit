@@ -162,7 +162,6 @@ Page({
       count: M.count,
       rentPct: M.rentPct,
       rentPctNote: M.rentPctNote,
-      matrixPaybackHint: M.matrixPaybackHint,
       paybackNoteTpl: M.paybackNoteTpl,
       paybackNoteItem: M.paybackNoteItem,
       paybackNoteNone: M.paybackNoteNone,

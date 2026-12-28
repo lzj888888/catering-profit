@@ -4546,7 +4546,6 @@ const TERMS = {
     // 🔴 R443：进来看不出这表在算什么的人不少 —— 两句短话（<18 字，保持平铺、不触发折叠判据）
     matrixEmptyTip: '选几档，一次算出各自盈亏平衡点',
     matrixReadGrid: '每格 = 该档每月要卖多少',
-    matrixPaybackHint: '回本参考已移到上方「建店成本」卡，随投入和目标利润实时更新；与租金档无关。',
     paybackNoteTpl: '静态回本参考：建店投入 {total} ÷ 目标月利润 —— {list}（按目标反推，与租金无关；不含押金/首批物料/周转金；超 24 个月偏高）',
     paybackNoteItem: '目标 {target} ≈ {m} 个月',
     paybackNoteNone: '填了目标月利润才能估静态回本',

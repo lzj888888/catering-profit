@@ -92,8 +92,6 @@
     <view class="hint">{{t.buildTransferNote}}</view>
     <view class="build-sum" wx:if="{{buildSumText}}">{{buildSumText}}</view>
     <view class="hint">{{t.buildSumNote}}</view>
-    <!-- 🔴 R998：静态回本参考随建店投入与目标利润实时联动，不进逐行矩阵 -->
-    <view class="payback-note" wx:if="{{paybackNote}}">{{paybackNote}}</view>
     <view class="mfield">
       <text class="mlabel">{{t.areaLabel}}</text>
       <input class="minp" type="digit" value="{{global.area}}" data-key="area" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="㎡" />
@@ -244,6 +242,8 @@
         <view class="insight-rule">{{t.leverRule}}</view>
       </view>
       <view class="insight none" wx:elif="{{result.insight}}">{{t.insightNone}}</view>
+      <!-- 🔴 R999：静态回本参考放在「结论速读」下方 —— 先填投入与目标利润，再看结论，因果顺序不倒挂 -->
+      <view class="payback-note" wx:if="{{paybackNote}}">{{paybackNote}}</view>
 
       <!-- 🔴 R331：固定费用构成 —— 让老板能核对「这个保本点是怎么来的」。
            前端用同一个 assembleItems 重算，并与引擎对账；对不上就整块不显示（fail-closed）。
@@ -315,7 +315,6 @@
       <!-- 🔴 R378：14 列 × 200rpx ≈ 1400px，手机只能看到 2 列半 ⇒ 窄屏明说"可以横滑"。
            首列（指标名）已冻结（见 matrix.wxss `.td:first-child`），横滑时行名不会跟着滚走。 -->
       <view class="hint">{{t.matrixReadGrid}}</view>
-      <view class="hint">{{t.matrixPaybackHint}}</view>
       <!-- 🔴 R991：容易混的指标说明折叠（默认收起，放在表格正上方；老板看表前/看懵时点开） -->
       <view class="howto-toggle" bindtap="onHowtoToggle" hover-class="none">
         <text>{{howtoOpen ? t.howtoHide : t.howtoShow}}</text>

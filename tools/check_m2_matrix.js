@@ -1520,12 +1520,15 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const MoneyFmt = require(path.join(ROOT, 'utils/moneyFmt.js'));
   const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.matrix;
   // ① 表头/单元格/导出均已无回本列；投入卡常显 paybackNote，结果区提示指向投入卡
+  const pbAt = W.indexOf('class="payback-note"');
   chk(Tm === Ts && !/\{\{t\.payback\}\}|item\.payback|t\.payback,|r\.payback/.test(W + mtxS)
-      && /buildSumNote[\s\S]{0,160}?payback-note/.test(W)
+      && !/matrixPaybackHint/.test(W + Tm + mtxS)
       && /\{\{paybackNote\}\}/.test(W)
       && /\.payback-note\s*\{/.test(read('subpkg/tools/sandbox/matrix.wxss') || '')
-      && /已移到上方「建店成本」卡/.test(T.matrixPaybackHint),
-    'R998-A 回本列未从逐行表/导出撤净，或投入卡实时提示未就位');
+      && pbAt > W.indexOf('class="insight"') && pbAt > W.indexOf('data-dim="target"')
+      && pbAt < W.indexOf('class="tbl-scroll"'),
+    'R998-A 回本列未撤净，或静态回本参考未放在结论速读下方（输入之后、结果表之前）',
+    'payback-note@' + pbAt);
   // ② 实时联动：投入四项、目标利润档增删改、开办费、转让摊销、进页与生成后都刷新
   const hooks = (mtxS.match(/refreshPaybackNote\(\)/g) || []).length;
   chk(hooks >= 10 && /if \(String\(key\)\.indexOf\('build'\) === 0\)[\s\S]{0,160}?refreshPaybackNote\(\)/.test(mtxS)
