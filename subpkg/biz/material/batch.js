@@ -78,6 +78,21 @@ Page({
       selectDiff: TERMS.card.matBatchSelectDiff,
       priceNote: TERMS.card.matBatchPriceNote,
       tplCopied: TERMS.card.matBatchTplCopied,
+      // 🔴 R1003：两步引导 / 分段预览 / 重复与冲突文案
+      quickTitle: TERMS.card.matBatchQuickTitle,
+      quick1: TERMS.card.matBatchQuick1,
+      quick2: TERMS.card.matBatchQuick2,
+      alwaysHint: TERMS.card.matBatchAlwaysHint,
+      countHint: TERMS.card.matBatchCountHint,
+      moreTitle: TERMS.card.matBatchMoreTitle,
+      moreHide: TERMS.card.matBatchMoreHide,
+      directTitle: TERMS.card.matBatchDirectTitle,
+      reviewTitle: TERMS.card.matBatchReviewTitle,
+      conflictTitle: TERMS.card.matBatchConflictTitle,
+      sameSpecDiff: TERMS.card.matBatchSameSpecDiff,
+      convExplain: TERMS.card.matBatchConvExplain,
+      yieldExplain: TERMS.card.matBatchYieldExplain,
+      dedupNote: TERMS.card.matBatchDedupNote,
       cur: '¥',
       // R299：数据截断的可见降级文案（单源 TERMS.ui.dataTruncated）
       dataTruncated: TERMS.ui.dataTruncated,
@@ -110,6 +125,15 @@ Page({
     blocked: false,      // 整表拦下（这是销售表，不是原料表）
     blockSample: '',     // 拦下时把我们读到的第一行摆给他看
     allBadTitle: '',     // 表是对的，但一条可导行都没有
+    // 🔴 R1003：更多用法折叠 + 预览两段
+    moreOpen: false,
+    directRows: [],
+    reviewRows: [],
+    directCount: 0,
+    reviewCount: 0,
+    dupCount: 0,
+    conflictCount: 0,
+    dedupNote: '',
   },
 
   onLoad() {
@@ -117,6 +141,9 @@ Page({
   },
 
   onText(e) { this.setData({ text: e.detail.value }); },
+
+  // 🔴 R1003：更多用法折叠（入门两步外露，6 列/分类/导出改价收进来）
+  onToggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
 
   // R896：本批默认分类（只对未写分类列的行生效；行级优先）
   onBatchCat(e) {
@@ -222,6 +249,13 @@ Page({
       blocked: false,
       blockSample: '',
       allBadTitle: '',
+      directRows: [],
+      reviewRows: [],
+      directCount: 0,
+      reviewCount: 0,
+      dupCount: 0,
+      conflictCount: 0,
+      dedupNote: '',
     };
     // 🔴 R705：整表拦截 —— 老板把菜品销售表当原料表粘了。
     //   为什么不产出行：红行会让他以为「要一条条补单位」，真实原因是**表选错了**，
@@ -321,8 +355,68 @@ Page({
     });
     const okCount = rows.filter((x) => x.ok).length;
     const badCount = rows.length - okCount;
-    const checkedCount = rows.filter((x) => x.checked).length;
     const diffCount = rows.filter((x) => x.kind === 'diff').length;
+
+    // 🔴 R1003 三司终裁：表内完全重复去重 + 同名同规格价格冲突 + 预览两段分流
+    //   ① 完全重复（指纹相同）：首条保留默认勾选，其余默认不勾并标「与第 X 行完全相同」
+    const seenFp = {};
+    let dupCount = 0;
+    for (const x of rows) {
+      if (!x.ok || !x.fingerprint) continue;
+      if (seenFp[x.fingerprint] !== undefined) {
+        x.dupOf = seenFp[x.fingerprint];
+        x.dupSkipText = TERMS.card.matBatchDupSkip(seenFp[x.fingerprint] + 1);
+        x.checked = false;
+        dupCount += 1;
+      } else {
+        seenFp[x.fingerprint] = x.index;
+        x.dupOf = 0;
+      }
+    }
+    //   ② 同名同规格不同价：两条都不勾，集中到「需要你看一眼」；同名不同规格只灰字提示
+    const specKey = (x) => String(x.material.name || '').trim() + '|'
+      + String(x.material.brand_spec || '').trim() + '|'
+      + String(x.material.purchase_unit || '').trim();
+    const bySpec = {};
+    const byName = {};
+    for (const x of rows) {
+      if (!x.ok) continue;
+      const sk = specKey(x);
+      if (!bySpec[sk]) bySpec[sk] = [];
+      bySpec[sk].push(x);
+      const nm = String(x.material.name || '').trim();
+      if (!byName[nm]) byName[nm] = [];
+      byName[nm].push(x);
+    }
+    let conflictCount = 0;
+    Object.keys(bySpec).forEach((k) => {
+      const g = bySpec[k];
+      const prices = {};
+      g.forEach((x) => { prices[String(x.material.purchase_price_fen)] = true; });
+      if (Object.keys(prices).length > 1) {
+        const sorted = g.slice().sort((a, b) => a.material.purchase_price_fen - b.material.purchase_price_fen);
+        const lo = api.fenToYuan(sorted[0].material.purchase_price_fen, 2);
+        const hi = api.fenToYuan(sorted[sorted.length - 1].material.purchase_price_fen, 2);
+        g.forEach((x) => {
+          x.priceConflict = true;
+          x.conflictText = TERMS.card.matBatchConflictBody(x.name, lo, hi);
+          x.checked = false;
+        });
+        conflictCount += g.length;
+      }
+    });
+    Object.keys(byName).forEach((n) => {
+      const g = byName[n];
+      if (g.length > 1 && new Set(g.map(specKey)).size > 1) {
+        g.forEach((x) => { x.sameSpecDiff = true; });
+      }
+    });
+    //   ③ 两段分流：无错、无重复、无冲突、无警告、非 diff/same/needsUnit ⇒ 紧凑「可直接导入」
+    const isDirect = (x) => x.ok && !x.dupOf && !x.priceConflict && !x.warnText
+      && !x.needsUnit && (x.kind === 'new' || x.kind === 'dupSpec');
+    const directRows = rows.filter(isDirect);
+    const reviewRows = rows.filter((x) => !isDirect(x));
+    const checkedCount = rows.filter((x) => x.checked).length;
     // 🔴 R896e：只统计**合格行**里的纯数字行 —— 判红的行已经在报错了，
     //   再算进"按个算"的提示里是双重噪音（全维度桩测抓到：3 行里 1 坏行，needUnitCount 却报了 2）。
     const needUnitCount = rows.filter((x) => x.needsUnit && x.ok).length;
@@ -331,6 +425,13 @@ Page({
       okCount,
       badCount,
       checkedCount,
+      directRows,
+      reviewRows,
+      directCount: directRows.length,
+      reviewCount: reviewRows.length,
+      dupCount,
+      conflictCount,
+      dedupNote: dupCount > 0 ? TERMS.card.matBatchDedupNote : '',
       countText: TERMS.card.matBatchCountOf(okCount, badCount),
       // R896：有 diff 就提示"这些是库里已有的，价格不一样，默认没勾"
       diffCount,
@@ -362,7 +463,8 @@ Page({
     const i = Number(raw);
     if (!Number.isInteger(i) || i < 0) return;
     const row = this.data.rows[i];
-    if (!row || !row.ok) return;
+    // 🔴 R1003：完全重复行 / 同规格价格冲突行不许勾（避免重复建档与自造冲突）
+    if (!row || !row.ok || row.dupOf || row.priceConflict) return;
     const key = 'rows[' + i + '].checked';
     const checkedCount = this.data.rows.filter((x, k) => (k === i ? !row.checked : x.checked)).length;
     this.setData({ [key]: !row.checked, checkedCount });
@@ -372,7 +474,7 @@ Page({
     let n = 0;
     const patch = {};
     this.data.rows.forEach((x, i) => {
-      const v = x.ok;               // 只勾可导入的行
+      const v = x.ok && !x.dupOf && !x.priceConflict; // 只勾可导入、非重复、无冲突的行
       patch['rows[' + i + '].checked'] = v;
       if (v) n += 1;
     });
@@ -409,8 +511,9 @@ Page({
     let n = 0;
     const patch = {};
     this.data.rows.forEach((x, i) => {
-      if (x.ok && x.kind === 'diff') { patch['rows[' + i + '].checked'] = true; }
-      if (x.checked || (x.ok && x.kind === 'diff')) n += 1;
+      const canDiff = x.ok && x.kind === 'diff' && !x.priceConflict;
+      if (canDiff) { patch['rows[' + i + '].checked'] = true; }
+      if (x.checked || canDiff) n += 1;
     });
     patch.checkedCount = n;
     this.setData(patch);
@@ -418,7 +521,17 @@ Page({
 
   async onSave() {
     if (this.data.saving) return;
-    const targets = this.data.rows.filter((x) => x.checked && x.ok);
+    // 🔴 R1003：导入前按指纹再去重一次 —— 堵住 5 并发下同指纹两行同时过幂等预检的双建风险。
+    //   服务端 saveMaterial 是「先查后写 + 事后登记」非原子，前端去重是这一轮的安全底线。
+    const seenSend = {};
+    const targets = this.data.rows.filter((x) => {
+      if (!x.checked || !x.ok) return false;
+      if (x.fingerprint) {
+        if (seenSend[x.fingerprint]) return false;
+        seenSend[x.fingerprint] = true;
+      }
+      return true;
+    });
     if (targets.length === 0) return;
     this.setData({ saving: true, doneText: '', priceNote: '', failText: '' });
     wx.showLoading({ title: TERMS.card.matBatchSaving, mask: true });

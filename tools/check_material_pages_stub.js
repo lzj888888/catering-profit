@@ -403,7 +403,8 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
     });
 
   // D-2 去掉脏行禁勾
-  await mut('D-2 去掉脏行禁勾', BATCH, BATCH_SRC, 'if (!row || !row.ok) return;', 'if (!row) return;',
+  await mut('D-2 去掉脏行禁勾', BATCH, BATCH_SRC,
+    'if (!row || !row.ok || row.dupOf || row.priceConflict) return;', 'if (!row) return;',
     'B-③ 脏行点了不许勾', async (mc) => {
       reset();
       const mp = fresh(mc);
@@ -457,7 +458,9 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
     });
 
   // D-6 保存不筛合格行
-  await mut('D-6 保存不筛合格行', BATCH, BATCH_SRC, 'this.data.rows.filter((x) => x.checked && x.ok);', 'this.data.rows.filter((x) => x.checked);',
+  await mut('D-6 保存不筛合格行', BATCH, BATCH_SRC,
+    'const targets = this.data.rows.filter((x) => {\n      if (!x.checked || !x.ok) return false;',
+    'const targets = this.data.rows.filter((x) => {\n      if (!x.checked) return false;',
     'B-⑪ 只发勾选且合格的行', async (mc) => {
       reset();
       const mp = fresh(mc);
@@ -524,6 +527,44 @@ function reset() { calls = []; seen = {}; saveFailNames = []; shopContextThrows 
   check('E-⑨ 单价空 ⇒ 判红且默认不勾（缺数≠0）',
     e.data.rows[0].ok === false && e.data.rows[0].checked === false,
     'ok=' + e.data.rows[0].ok + ' 错误=' + (e.data.rows[0].errors || []).join('/'));
+
+  // ===== R1003 三司终裁：两段预览 / 重复去重 / 同规格价格冲突 / 导入前去重 =====
+  sec('R · R1003 两段预览与重复冲突收口（行为级）');
+  reset();
+  let r3 = fresh(cfg);
+  r3.data.text = '名称,单价\n炸鸡腿,18.5\n炸鸡腿,18.5\n鸡腿肉,22';
+  await r3.onParse();
+  check('R-① 表内完全重复：首条勾、重复行默认不勾并标出首次出现的行号',
+    r3.data.rows[0].checked === true && r3.data.rows[1].checked === false
+    && r3.data.rows[1].dupOf === r3.data.rows[0].index
+    && (r3.data.rows[1].dupSkipText || '').indexOf('第 ' + (r3.data.rows[0].index + 1) + ' 行') >= 0
+    && r3.data.dupCount === 1 && !!r3.data.dedupNote,
+    'dup=' + r3.data.dupCount + ' direct=' + r3.data.directCount + ' review=' + r3.data.reviewCount
+    + ' skip=' + (r3.data.rows[1].dupSkipText || ''));
+  check('R-② 预览两段分流：正常行进 directRows、重复行进 reviewRows',
+    r3.data.directCount === 2 && r3.data.reviewCount === 1
+    && r3.data.directRows.every((x) => !x.dupOf) && r3.data.reviewRows.every((x) => !!x.dupOf),
+    'direct=' + r3.data.directCount + ' review=' + r3.data.reviewCount);
+
+  reset();
+  r3 = fresh(cfg);
+  r3.data.text = '名称,单价\n冻虾,28\n冻虾,30';
+  await r3.onParse();
+  check('R-③ 同名同规格不同价：两条都不勾、集中进「需要你看一眼」并给冲突文案',
+    r3.data.rows.every((x) => x.priceConflict === true && x.checked === false)
+    && r3.data.conflictCount === 2 && r3.data.directCount === 0 && r3.data.reviewCount === 2
+    && !!r3.data.rows[0].conflictText,
+    'conflict=' + r3.data.conflictCount + ' 文案=' + (r3.data.rows[0].conflictText || ''));
+
+  reset();
+  r3 = fresh(cfg);
+  r3.data.text = '名称,单价\n青菜,4.2\n青菜,4.2';
+  await r3.onParse();
+  r3.data.rows[1].checked = true;   // 强行勾上重复行（模拟用户/脚本绕过默认）
+  await r3.onSave();
+  const sent = calls.filter((c) => c.name === 'saveMaterial');
+  check('R-④ 导入前按指纹再去重：同指纹两行只发 1 次 saveMaterial（堵 5 并发双建）',
+    sent.length === 1, '实发 ' + sent.length + ' 次');
 
   console.log('\n' + (failN ? '❌ ' + failN + ' 失败 / ' : '✅ ') + pass + ' 通过');
   process.exit(failN ? 1 : 0);

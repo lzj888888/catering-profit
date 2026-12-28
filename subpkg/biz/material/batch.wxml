@@ -1,35 +1,48 @@
 <view class="container safe-bottom">
   <!-- 🔴 R299：数据截断的可见降级（单源 TERMS.ui.dataTruncated） -->
   <view class="muted warn-line" wx:if="{{truncated}}">{{t.dataTruncated}}</view>
-  <!-- ① 粘贴区 -->
+  <!-- ① 粘贴区 · 🔴 R1003 三司终裁：首屏两步引导，完整规则收进「更多用法」 -->
   <view class="card2">
-    <view class="cell"><text class="lbl">{{t.guide}}</text></view>
-    <view class="tip">{{t.cols}}</view>
-    <view class="tip">{{t.quick}}</view>
-    <view class="tip">{{t.headerAuto}}</view>
-    <!-- 🔴 R896（三家一致 A）：一键复制标准空表（含示例行 + 填写规则）。
-         老板"不知道怎么排列"是最大的录入门槛，示例行是最低成本的教程。 -->
-    <view class="top-row">
+    <view class="mb-quick">
+      <view class="mb-quick-t">{{t.quickTitle}}</view>
+      <view class="mb-quick-s">{{t.quick1}}</view>
+      <view class="mb-quick-s">{{t.quick2}}</view>
       <button class="btn-small ghost ops-btn" bindtap="onCopyTemplate">{{t.tplCopy}}</button>
-      <!-- 🔴 R896r（S3）：导出 Excel 模板（带现有原料）—— 改价 → Excel 里批量改 → 粘回本页。
-           与「复制文字模板」并列：文字模板给新手照格式，Excel 模板给已有原料的店批量改价。 -->
-      <button class="btn-small ghost ops-btn" bindtap="onExportTpl">{{t.tplExport}}</button>
     </view>
-    <!-- 🔴 R896（三家一致 C）：本批默认分类 —— 整批同一类（如全是冷冻品）时选一次即可。
-         仅对**没写分类列**的行生效；行级写了分类就以行为准。 -->
-    <view class="cat-row">
-      <text class="lbl cat-lbl">{{t.batchCatLabel}}</text>
-      <picker range="{{catOptions}}" range-key="label" value="{{catIndex}}" bindchange="onBatchCat">
-        <view class="cat-val-wrap">
-          <text class="val cat-val">{{catOptions[catIndex].label}}</text>
-          <text class="cat-caret">▾</text>
-        </view>
-      </picker>
+    <!-- 常驻两行：Excel 整块复制能认 + 计数族换算不猜（功夫边界，收起也不能漏） -->
+    <view class="tip">{{t.alwaysHint}}</view>
+    <view class="tip">{{t.countHint}}</view>
+
+    <view class="mb-more-head" bindtap="onToggleMore" hover-class="none">
+      <text>{{moreOpen ? t.moreHide : t.moreTitle}}</text>
+      <text class="mb-more-arrow">{{moreOpen ? '▴' : '▾'}}</text>
+    </view>
+    <view class="mb-more-body" wx:if="{{moreOpen}}">
+      <view class="cell"><text class="lbl">{{t.guide}}</text></view>
+      <view class="tip">{{t.cols}}</view>
+      <view class="tip">{{t.quick}}</view>
+      <view class="tip">{{t.headerAuto}}</view>
+      <view class="tip">{{t.convExplain}}</view>
+      <view class="tip">{{t.yieldExplain}}</view>
+      <!-- 🔴 R896r：导出 Excel 模板（带现有原料）—— 改价 → Excel 里批量改 → 粘回本页 -->
+      <view class="top-row">
+        <button class="btn-small ghost ops-btn" bindtap="onExportTpl">{{t.tplExport}}</button>
+      </view>
+      <!-- 🔴 R896：本批默认分类 —— 仅对没写分类列的行生效；行级写了以行为准 -->
+      <view class="cat-row">
+        <text class="lbl cat-lbl">{{t.batchCatLabel}}</text>
+        <picker range="{{catOptions}}" range-key="label" value="{{catIndex}}" bindchange="onBatchCat">
+          <view class="cat-val-wrap">
+            <text class="val cat-val">{{catOptions[catIndex].label}}</text>
+            <text class="cat-caret">▾</text>
+          </view>
+        </picker>
+      </view>
+      <view class="tip">{{t.catHint}}</view>
+      <view class="tip">{{t.pasteTip}}</view>
+      <view class="tip">{{t.needConv}}</view>
     </view>
     <textarea class="paste" value="{{text}}" placeholder="{{t.ph}}" bindinput="onText" maxlength="-1" />
-    <view class="tip">{{t.pasteTip}}</view>
-    <view class="tip">{{t.needConv}}</view>
-    <view class="tip">{{t.catHint}}</view>
   </view>
 
   <view class="top-row">
@@ -43,8 +56,7 @@
       <text class="sec-count">{{countText}}</text>
     </view>
 
-    <!-- 🔴 R705：整表拦截（菜品销售表被当成原料表粘进来）——
-         不再产 12 条红行。红行会让老板以为"要一条条补单位"，而真实原因是**表选错了**。 -->
+    <!-- 🔴 R705：整表拦截（菜品销售表被当成原料表粘进来） -->
     <view class="guard guard-block" wx:if="{{blocked}}">
       <text class="guard-t">{{t.blockTitle}}</text>
       <text class="guard-b">{{t.blockBody}}</text>
@@ -53,19 +65,17 @@
 
     <view wx:if="{{!blocked && rows.length === 0}}" class="empty">{{t.none}}</view>
 
-    <!-- 🔴 R705：一条可导行都没有时，**不给**「全选 / 全不选 / 导入」——
-         一排点下去毫无反应、还被禁用的按钮，体感就是"这页面卡死了"（李老师原话「都点不动」）。
-         这里只留一件事：告诉他怎么改，并且**不用退出重来**。 -->
+    <!-- 🔴 R705：一条可导行都没有时，不给「全选 / 全不选 / 导入」 -->
     <view class="guard guard-bad" wx:if="{{allBadTitle}}">
       <text class="guard-t">{{allBadTitle}}</text>
       <text class="guard-b">{{t.allBadBody}}</text>
       <button class="btn ghost guard-btn" bindtap="onBackTop">{{t.backTop}}</button>
     </view>
 
-    <!-- 🔴 R896e（改动3）：表头映射说明 —— 认全了/回退了都摆出来，让老板能自查 -->
     <view class="muted map-note" wx:if="{{colMapNote}}">{{colMapNote}}</view>
-
-    <!-- 🔴 R896e（改动2）：计数族纯数字的批量确认 —— 默认不勾，老板主动点这一下才导 -->
+    <view class="guard guard-diff" wx:if="{{dedupNote}}">
+      <text class="guard-b">{{dedupNote}}</text>
+    </view>
     <view class="guard guard-diff" wx:if="{{needUnitTip}}">
       <text class="guard-b">{{needUnitTip}}</text>
       <button class="btn ghost guard-btn" bindtap="onSelectNeedUnit">{{needUnitBtn}}</button>
@@ -74,54 +84,81 @@
     <view class="top-row" wx:if="{{okCount > 0}}">
       <button class="btn-small ghost ops-btn" bindtap="onSelectAll">{{t.selectAll}}</button>
       <button class="btn-small ghost ops-btn" bindtap="onUnselect">{{t.unselect}}</button>
-      <!-- 🔴 R896b（三家一致 C）：批量勾"价格有变的" —— 老板主动点这一下才更新，默认仍不勾 -->
       <button class="btn-small ghost ops-btn" wx:if="{{diffCount > 0}}" bindtap="onSelectDiff">{{t.selectDiff}}</button>
     </view>
-
-    <!-- 🔴 R896b：diff 提示 —— 不自动勾、不自动改档案，先让老板知道"库里已有但价不一样" -->
     <view class="guard guard-diff" wx:if="{{diffTip}}">
       <text class="guard-b">{{diffTip}}</text>
     </view>
 
-    <view class="card2 stripe-material {{item.checked ? 'row-on' : ''}}" wx:for="{{rows}}" wx:key="index" data-i="{{index}}" catchtap="onToggleRow">
-      <view class="cell">
-        <text class="lbl">{{item.name}}</text>
-        <text class="val">{{t.cur}}{{item.priceText}}</text>
+    <!-- 🔴 R1003 两段①：可直接导入 —— 紧凑一行，默认勾，触区 ≥88rpx -->
+    <block wx:if="{{directCount > 0}}">
+      <view class="sec">
+        <text class="sec-title">{{t.directTitle}}</text>
+        <text class="sec-count">{{directCount}}</text>
       </view>
-      <view class="cell">
-        <text class="lbl">{{item.convLine}}</text>
-        <text class="val" wx:if="{{item.checked}}">{{t.checked}}</text>
+      <view class="mb-direct-row {{item.checked ? 'row-on' : ''}}" wx:for="{{directRows}}" wx:key="index"
+            data-i="{{item.index}}" catchtap="onToggleRow">
+        <view class="mb-chk {{item.checked ? 'on' : ''}}">{{item.checked ? '✓' : ''}}</view>
+        <view class="mb-direct-bd">
+          <view class="mb-direct-l1">
+            <text class="mb-direct-name">{{item.name}}</text>
+            <text class="mb-direct-price">{{t.cur}}{{item.priceText}}</text>
+          </view>
+          <view class="mb-direct-l2">{{item.convLine}}</view>
+          <view class="mb-direct-l2" wx:if="{{item.sameSpecDiff}}">{{t.sameSpecDiff}}</view>
+        </view>
       </view>
-      <!-- 🔴 R896e（改动6）：回显分两行 —— 375px 一行放不下，豆包/功夫都实测过 -->
-      <view class="cell">
-        <text class="lbl price-line">{{item.priceLine}}</text>
+    </block>
+
+    <!-- 🔴 R1003 两段②：需要你看一眼 —— 价格变动 / 重复 / 冲突 / 缺换算 / 报错，默认不勾 -->
+    <block wx:if="{{reviewCount > 0}}">
+      <view class="sec">
+        <text class="sec-title">{{t.reviewTitle}}</text>
+        <text class="sec-count">{{reviewCount}}</text>
       </view>
-      <!-- R896e（改动2）：计数族纯数字 ⇒ 标黄说明按什么算 -->
-      <view class="warn-row" wx:if="{{item.needsUnit}}">
-        <text class="warn-txt">{{item.needsUnitText}}</text>
+      <view class="card2 stripe-material {{item.checked ? 'row-on' : ''}}" wx:for="{{reviewRows}}" wx:key="index"
+            data-i="{{item.index}}" catchtap="onToggleRow">
+        <view class="cell">
+          <text class="lbl">{{item.name}}</text>
+          <text class="val">{{t.cur}}{{item.priceText}}</text>
+        </view>
+        <view class="cell">
+          <text class="lbl">{{item.convLine}}</text>
+          <text class="val" wx:if="{{item.checked}}">{{t.checked}}</text>
+        </view>
+        <view class="cell"><text class="lbl price-line">{{item.priceLine}}</text></view>
+        <view class="warn-row" wx:if="{{item.needsUnit}}">
+          <text class="warn-txt">{{item.needsUnitText}}</text>
+        </view>
+        <view class="warn-row" wx:if="{{item.warnText}}">
+          <text class="warn-txt">{{item.warnText}}</text>
+        </view>
+        <view class="err-row" wx:if="{{item.dupOf}}">
+          <text class="warn-txt">{{item.dupSkipText}}</text>
+        </view>
+        <view class="err-row" wx:if="{{item.priceConflict}}">
+          <text class="err">{{t.conflictTitle}}</text>
+          <text class="warn-txt">{{item.conflictText}}</text>
+        </view>
+        <view class="warn-row" wx:if="{{item.sameSpecDiff}}">
+          <text class="warn-txt">{{t.sameSpecDiff}}</text>
+        </view>
+        <view class="cell">
+          <text class="lbl">{{t.catLabel}}</text>
+          <text class="val">{{item.catText}}</text>
+        </view>
+        <view class="db-row" wx:if="{{item.dbText}}">
+          <text class="db-txt">{{item.dbText}}</text>
+        </view>
+        <view class="warn-row" wx:if="{{item.dupInBatch && !item.dupOf}}">
+          <text class="warn-txt">{{item.dupText}}</text>
+        </view>
+        <view class="tip">{{item.src}}</view>
+        <view class="err-row" wx:for="{{item.errors}}" wx:for-item="e" wx:key="*this">
+          <text class="err">{{e}}</text>
+        </view>
       </view>
-      <!-- R896e：解析时的提醒（换算格混写备注被忽略 / 出成率歧义） -->
-      <view class="warn-row" wx:if="{{item.warnText}}">
-        <text class="warn-txt">{{item.warnText}}</text>
-      </view>
-      <!-- R896：分类摆出来（老板要能看见"这条会归到哪类"，而不是导完才发现进了「其他」） -->
-      <view class="cell">
-        <text class="lbl">{{t.catLabel}}</text>
-        <text class="val">{{item.catText}}</text>
-      </view>
-      <!-- R896b：库里已有同规格（价格可能变了）—— 摆出来，让老板勾之前就知道会更新谁 -->
-      <view class="db-row" wx:if="{{item.dbText}}">
-        <text class="db-txt">{{item.dbText}}</text>
-      </view>
-      <!-- R896：本表内同名（多半是粘了两遍）—— 只提示，让老板自己决定勾哪条 -->
-      <view class="warn-row" wx:if="{{item.dupInBatch}}">
-        <text class="warn-txt">{{item.dupText}}</text>
-      </view>
-      <view class="tip">{{item.src}}</view>
-      <view class="err-row" wx:for="{{item.errors}}" wx:for-item="e" wx:key="*this">
-        <text class="err">{{e}}</text>
-      </view>
-    </view>
+    </block>
 
     <view class="top-row" wx:if="{{okCount > 0}}">
       <button class="btn primary full-btn" bindtap="onSave" disabled="{{saving || checkedCount === 0}}">{{saveBtn}}</button>
@@ -131,7 +168,6 @@
   <!-- ③ 结果区 -->
   <view class="card2" wx:if="{{doneText}}">
     <view class="cell"><text class="val ok-text">{{doneText}}</text></view>
-    <!-- 🔴 R896b（三家一致）：更新了价 ⇒ 必须说清"已建成本卡不会自动跟着变"（快照隔离是财务要求） -->
     <view class="db-row" wx:if="{{priceNote}}"><text class="db-txt">{{priceNote}}</text></view>
     <view class="err" wx:if="{{failText}}">{{failText}}</view>
     <view class="top-row">
