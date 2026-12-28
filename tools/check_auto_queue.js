@@ -273,7 +273,7 @@ sec('N 轮次编号（单源 review/ROUND_INDEX.md）');
       if (!ms) continue;
       for (const s of ms) {
         const n = Number(s.slice(1));
-        if (n >= 1 && n <= 999) {
+        if (n >= 1 && n <= 9999) {
           if (n > maxUsed) maxUsed = n;
           if (n === nextNo) hitFiles.push(path.relative(ROOT, f));
           if (n === curNo) curFiles.push(path.relative(ROOT, f));
@@ -305,7 +305,7 @@ sec('N 轮次编号（单源 review/ROUND_INDEX.md）');
         const t = fs.readFileSync(f, 'utf8');
         for (const s of (t.match(/\bR(\d{3,4})\b/g) || [])) {
           const n = Number(s.slice(1));
-          if (n >= 1 && n <= 999 && n !== nextNo) return n;
+          if (n >= 1 && n <= 9999 && n !== nextNo) return n;
         }
       }
       return 0;

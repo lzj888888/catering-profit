@@ -64,7 +64,9 @@ Page({
       dataTruncated: TERMS.ui.dataTruncated,
       amountBadTip: TERMS.ui.amountBadTip,
       pickEmpty: G.reviewMapNoCard,
-      goCard: G.emptyBtn,
+      // 🔴 R1001：原写 G.emptyBtn，但 TERMS.card 无此键 ⇒ 真机蓝按钮空白；
+      //   复用枢纽页已定稿文案「新建成本卡」，点了仍进成本卡列表页（顶部「+ 新增」带配额预检）
+      goCard: TERMS.hub.emptyBtn,
       heroLoadError: TERMS.ui.heroLoadError,
       heroLoadErrorHint: TERMS.ui.heroLoadErrorHint,
       retry: TERMS.pay.retry,

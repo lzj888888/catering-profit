@@ -171,6 +171,16 @@
     p1Miss.length === 0,
     p1Miss.length ? ('悬空 ' + p1Miss.length + ' 处：' + p1Miss.slice(0, 6).join(' | ')) : ('解析 ' + p1Hits + ' 处引用，全部命中'));
 
+  // 🔴 R1001：别名引用补漏（P1 只认 TERMS.<组>.<键>；`const G = TERMS.card` 后的
+  //   `G.emptyBtn` 组内并无此键 ⇒ 团购空态蓝色主按钮真机无字）
+  const gpCode = stripComments(fs.readFileSync(path.join(ROOT, 'subpkg/biz/groupon/index.js'), 'utf8'));
+  const gpVal = (gpCode.match(/goCard:\s*([A-Za-z_$][\w$.]*)\s*,/) || [])[1] || '';
+  const gpResolved = gpVal === 'TERMS.hub.emptyBtn' ? terms.hub && terms.hub.emptyBtn
+    : (gpVal === 'G.emptyBtn' ? terms.card && terms.card.emptyBtn : undefined);
+  check('P1-2 团购空态蓝色按钮文案必须真解析得出（R1001：TERMS.card 无 emptyBtn）',
+    typeof gpResolved === 'string' && gpResolved.length > 0 && !/G\.emptyBtn/.test(gpCode),
+    gpResolved ? ('文案已就位：' + gpResolved) : '按钮仍是空白（术语键悬空）');
+
   // ================= 判据 ②：wxml 的 t.<键> 必须在同页 t 里 =================
   console.log('\n===== P2 · .wxml 用到的 t.<键> 必须在同页 .js 的 t:{} 里 =====');
   const p2Miss = [];
