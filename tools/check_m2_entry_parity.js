@@ -337,11 +337,13 @@ sec('F 现金口径 v2 黄金用例（新 cash_* 主口径 + 旧字段冻结）'
   const mtxSrc = stripComments(readRel('subpkg/tools/sandbox/matrix.js'));
   const cmpSrc = stripComments(readRel('subpkg/tools/sandbox/compare.js'));
   const lstSrc = stripComments(readRel('subpkg/tools/sandbox/list.js'));
+  // 🔴 R998：矩阵回本列已撤、改投入卡静态回本参考（只读 buildItems + dims.target 两个输入）
   check('F-⑪ 单页/矩阵/对比/列表 全部读 cash_* 主口径（同源，不各写一套）',
     /cash_break_even_monthly_fen/.test(idxSrc) && /cash_break_even_monthly_fen/.test(mtxSrc)
     && /cash_break_even_monthly_fen/.test(cmpSrc) && /cash_break_even_monthly_fen/.test(lstSrc)
-    && /cash_target_monthly_fen/.test(mtxSrc) && /cash_payback_months/.test(mtxSrc),
-    '四页均含 cash_* 读取');
+    && /cash_target_monthly_fen/.test(mtxSrc) && !/cash_payback_months/.test(mtxSrc)
+    && /paybackNoteOf\(\)/.test(mtxSrc),
+    '四页均含 cash_* 读取，且矩阵已撤逐行回本列');
   // F-⑭ 正推/目标公式一致性：在现金保本线上利润=0，在目标营收上利润=目标月利润（用现金固定支出）
   {
     const k = r.margin_rate_ratio;

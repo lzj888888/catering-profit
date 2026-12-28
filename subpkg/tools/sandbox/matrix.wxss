@@ -178,3 +178,8 @@
 .chk-box.on { background: #1e3a5f; border-color: #1e3a5f; }
 .chk-tx { flex: 1; font-size: 28rpx; color: #4a4137; line-height: 1.5; }
 .cash-pick { font-size: 28rpx; color: #1e3a5f; padding: 8rpx 12rpx; }
+
+/* 🔴 R998：投入卡静态回本参考（随投入与目标利润实时更新，不进逐行矩阵） */
+.payback-note { font-size: 28rpx; color: #1e3a5f; background: #F0F5FA;
+  border-left: 6rpx solid #1e3a5f; border-radius: 6rpx;
+  padding: 12rpx 16rpx; margin: 10rpx 0; line-height: 1.5; }

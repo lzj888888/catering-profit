@@ -92,6 +92,8 @@
     <view class="hint">{{t.buildTransferNote}}</view>
     <view class="build-sum" wx:if="{{buildSumText}}">{{buildSumText}}</view>
     <view class="hint">{{t.buildSumNote}}</view>
+    <!-- 🔴 R998：静态回本参考随建店投入与目标利润实时联动，不进逐行矩阵 -->
+    <view class="payback-note" wx:if="{{paybackNote}}">{{paybackNote}}</view>
     <view class="mfield">
       <text class="mlabel">{{t.areaLabel}}</text>
       <input class="minp" type="digit" value="{{global.area}}" data-key="area" bindinput="onGlobalInput" adjust-position="{{true}}" cursor-spacing="20" placeholder="㎡" />
@@ -325,7 +327,7 @@
       <!-- 🔴 R990 因果列序：成本前提（月租金/菜品毛利率/人工/月人工费/水电气）
            → 保本线（现金保本）→ 老板设的目标利润 → 目标月营收 → 每天进店人数
            → 衍生指标（抗跌空间/回本/… 展开可见）。
-           ⚠️ 只管显示；导出仍全 16 列且顺序逐列一致（R349/R989 守卫） -->
+           ⚠️ 只管显示；导出仍全 15 列且顺序逐列一致（R349/R989 守卫） -->
       <view class="hint cols-hint">{{t.matrixColsHint}}</view>
       <view class="col-toggle" bindtap="onToggleCols">
         <text class="col-arrow">{{colsOpen ? '▾' : '▸'}}</text>
@@ -348,7 +350,6 @@
             <text class="td" wx:if="{{colsOpen}}">{{t.colBreakCash}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{t.colBreakDaily}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{t.colTargetDaily}}</text>
-            <text class="td" wx:if="{{colsOpen || mode !== 'forward'}}">{{t.payback}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{t.rentPct}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{t.colLever}}</text>
           </view>
@@ -370,7 +371,6 @@
             <text class="td" wx:if="{{colsOpen}}">{{item.beCashMonthly!=null?item.beCashMonthly:'—'}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.breakDaily!=null?item.breakDaily:'—'}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.targetDaily!=null?item.targetDaily:'—'}}</text>
-            <text class="td" wx:if="{{colsOpen || mode !== 'forward'}}">{{item.payback!=null?item.payback:(item.targetYuan>0?t.paybackNeedBuild:t.paybackNeedTarget)}}</text>
             <text class="td rent-{{item.rentCls}}" wx:if="{{colsOpen}}">{{item.rentPct!=null?item.rentPct:'—'}}</text>
             <text class="td" wx:if="{{colsOpen}}">{{item.leverYuan!=null?item.leverYuan:'—'}}</text>
           </view>

@@ -162,10 +162,10 @@ Page({
       count: M.count,
       rentPct: M.rentPct,
       rentPctNote: M.rentPctNote,
-      payback: M.payback,
       matrixPaybackHint: M.matrixPaybackHint,
-      paybackNeedBuild: M.paybackNeedBuild,
-      paybackNeedTarget: M.paybackNeedTarget,
+      paybackNoteTpl: M.paybackNoteTpl,
+      paybackNoteItem: M.paybackNoteItem,
+      paybackNoteNone: M.paybackNoteNone,
       unfeasible: M.unfeasible,
       colBreakMonthly: M.colBreakMonthly,
       colBreakDaily: M.colBreakDaily,
@@ -333,6 +333,8 @@ Page({
     },
     // 合计 / 每月摊销 一行话（纯展示派生，改任一项就跟着变）
     buildSumText: '',
+    // 🔴 R998：投入卡里的静态回本参考（随建店投入与目标利润实时联动，不进逐行矩阵）
+    paybackNote: '',
     // 🔴 R331：老板手改过毛利率档位 ⇒ 切业态时不再覆盖（与 index 页 fieldTouched 同一判据）
     fieldTouched: { margin: false, labor: false, unit: false },
     // 🔴 round273：多一个 `rent` —— A 场景透视主轴是毛利率 ⇒ 被固定住的是月租金（反之亦然）
@@ -459,6 +461,7 @@ Page({
     // 🔴 R944：看铺必查清单 + 能耗参考底子预填（种子有账单时 applySeed 会覆盖为「账单带入」）
     this.setData({ checklist: this.checklistFromTerms() });
     if (!(seed && seed.mode === mode)) this.refreshEnergyRef();
+    this.refreshPaybackNote();
   },
 
   // R977：看铺必查清单（8 项 = 7 项 + 退租复原，纯提示、不参与计算）
@@ -519,7 +522,10 @@ Page({
       const u = this.laborUnitRefYuan(p);
       if (u > 0) g.laborUnitYuan = String(u);
     }
-    this.setData({ global: g }, () => this.setData({ buildSumText: this.buildSumOf(), laborHint: this.laborHintOf() }));
+    this.setData({ global: g }, () => {
+      this.setData({ buildSumText: this.buildSumOf(), laborHint: this.laborHintOf() });
+      this.refreshPaybackNote();
+    });
   },
 
   onPresetChange(e) {
@@ -668,8 +674,9 @@ Page({
       if (seed.area !== undefined) set['fieldTouched.area'] = true;
       this.setData(set, () => {
         // 汇总行依赖 global 的最终值 ⇒ 必须**写完种子之后**再算一次（syncBuildDefault 里那次算早了）
-        this.setData({ buildSumText: this.buildSumOf(), laborHint: this.laborHintOf() });
-        this.refreshEnergyRef();   // 🔴 R944：种子无账单 ⇒ 预填行业参考底子
+      this.setData({ buildSumText: this.buildSumOf(), laborHint: this.laborHintOf() });
+      this.refreshPaybackNote();
+      this.refreshEnergyRef();   // 🔴 R944：种子无账单 ⇒ 预填行业参考底子
         if (!silent) wx.showToast({ title: M.seedRead, icon: 'none' });
       });
     });
@@ -741,7 +748,7 @@ Page({
           'fieldTouched.margin': false, 'fieldTouched.labor': false,
           'fieldTouched.rent': false, 'fieldTouched.area': false, 'fieldTouched.unit': false,
           // 清空后旧结果必须撤掉，否则屏上留着上一套参数的保本额
-          result: null, fixedBreak: null, realGap: null, buildSumText: '', countText: '',
+          result: null, fixedBreak: null, realGap: null, buildSumText: '', paybackNote: '', countText: '',
         }, () => {
           // R990：重置后按当前业态/城市把参考人均重新显性带出
           const ru = this.laborUnitRefYuan();
@@ -834,20 +841,22 @@ Page({
     // 🔴 R345：改过租金档位就是"手改过" —— 没有这一行，onCityChange 的保护就是空修复
     else if (dim === 'rent') this.setData({ dims, 'fieldTouched.rent': true });
     else this.setData({ dims });
+    // 🔴 R998：目标利润档改了 ⇒ 投入卡静态回本参考实时重算
+    if (dim === 'target') this.refreshPaybackNote();
     this.checkAmounts(); // 🔴 R595：改档位即体检
   },
   addDim(e) {
     const dim = e.currentTarget.dataset.dim;
     const dims = this.data.dims;
     dims[dim] = dims[dim].concat(['']);
-    this.setData({ dims });
+    this.setData({ dims }, () => { if (dim === 'target') this.refreshPaybackNote(); });
   },
   delDim(e) {
     const { dim, idx } = e.currentTarget.dataset;
     const dims = this.data.dims;
     if (dims[dim].length <= 1) return; // 至少保留一档
     dims[dim].splice(idx, 1);
-    this.setData({ dims });
+    this.setData({ dims }, () => { if (dim === 'target') this.refreshPaybackNote(); });
   },
 
   onGlobalInput(e) {
@@ -867,7 +876,10 @@ Page({
     if (key === 'laborTotalYuan') patch.laborHint = this.laborHintOf();
     this.setData(patch, () => {
       // 🔴 R336：投入 4 项任一项或年限变了 ⇒ 合计/月摊销必须跟着变（否则显示旧数）
-      if (String(key).indexOf('build') === 0) this.setData({ buildSumText: this.buildSumOf() });
+      if (String(key).indexOf('build') === 0) {
+        this.setData({ buildSumText: this.buildSumOf() });
+        this.refreshPaybackNote();
+      }
       // 🔴 R944：面积变了 ⇒ 能耗参考底子跟着换档（老板手改过能耗就不动）
       if (key === 'area') this.refreshEnergyRef();
       this.checkAmounts(); // 🔴 R595：改金额即体检
@@ -1022,7 +1034,9 @@ Page({
     this.setData({ 'result.rows': rows });
   },
   onOpeningInput(e) {
-    this.setData({ openingYuan: e.detail.value }, () => { this.checkAmounts(); this.buildCash(); });
+    this.setData({ openingYuan: e.detail.value }, () => {
+      this.checkAmounts(); this.buildCash(); this.refreshPaybackNote();
+    });
   },
   onDepositMonth(e) { this.setData({ depositMonthIdx: Number(e.detail.value) || 0 }, () => this.buildCash()); },
   onPrepayMonth(e) { this.setData({ prepayMonthIdx: Number(e.detail.value) || 0 }, () => this.buildCash()); },
@@ -1417,11 +1431,41 @@ Page({
       .replace('{amort}', money(amortFen));
   },
 
+  // 🔴 R998：按「建店投入 ÷ 目标月利润」给一句静态回本参考，只取 dims.target 这个输入数组；
+  //   与租金/人数/毛利率无关，故不进逐行矩阵；改投入或目标档即实时重算。
+  paybackNoteOf() {
+    const T = this.data.t || {};
+    let fen = 0;
+    const items = this.buildItems();
+    for (let i = 0; i < items.length; i++) fen += Number(items[i].fen) || 0;
+    const totalYuan = fen / 100;
+    const tg = (this.data.dims && this.data.dims.target) || [];
+    const nums = [];
+    for (let i = 0; i < tg.length; i++) {
+      const v = Number(tg[i]);
+      if (isFinite(v) && v > 0 && nums.indexOf(v) < 0) nums.push(v);
+    }
+    if (!(totalYuan > 0) || !nums.length) return T.paybackNoteNone || '';
+    nums.sort((a, b) => a - b);
+    // 档位多时只给最小/最大两档，避免一句话拉太长
+    const picks = nums.length > 2 ? [nums[0], nums[nums.length - 1]] : nums;
+    const parts = picks.map((v) => fmt(T.paybackNoteItem, {
+      target: commaOf(v), m: Math.round((totalYuan / v) * 10) / 10,
+    }));
+    return fmt(T.paybackNoteTpl, { total: commaOf(Math.round(totalYuan)), list: parts.join('、') });
+  },
+  refreshPaybackNote() {
+    this.setData({ paybackNote: this.paybackNoteOf() });
+  },
+
   // 转让费「计入摊销」勾选（默认不勾 = 买位置的钱不摊）
   onTransferAmortTap() {
     const global = this.data.global;
     global.buildTransferAmort = !global.buildTransferAmort;
-    this.setData({ global }, () => this.setData({ buildSumText: this.buildSumOf() }));
+    this.setData({ global }, () => {
+      this.setData({ buildSumText: this.buildSumOf() });
+      this.refreshPaybackNote();
+    });
   },
 
   // ===== R297 第二轮：四档维度体检（越界即人话，绝不静默送云）=====
@@ -1589,6 +1633,7 @@ Page({
       shown = true;
       // 🔴 R325：结果变了 ⇒ 反推的「每月固定支出」也变了，现金卡必须跟着重算（否则显示上一次的数）
       this.buildCash();
+      this.refreshPaybackNote();
       // 🔴 R331：固定费用构成（前端同源装配 + 与引擎对账）
       this.setData({ fixedBreak: this.fixedBreakOf() });
       // 🔴 R553：结果就绪后立刻算「你差多少」（否则要等老板改一次输入才出现）
@@ -1614,7 +1659,7 @@ Page({
       return {
         rent: meta.rent, labor: meta.labor, marginPct: meta.marginPct, targetYuan: meta.targetYuan,
         breakMonthly: null, breakDaily: null, targetMonthly: null, targetDaily: null,
-        rentPct: null, leverYuan: null, cushionPct: null, payback: null, rentCls: '',
+        rentPct: null, leverYuan: null, cushionPct: null, rentCls: '',
         platformPct: null, rentPerM2: null, otherPct: meta.otherPct, energyYuan: null,
         red: false, invalid: true, fixedExAmort: null, laborYuan: null, beCashMonthly: null,
       };
@@ -1703,7 +1748,6 @@ Page({
       rentPct,
       leverYuan,
       cushionPct,
-      payback: (res.cash_payback_months != null ? res.cash_payback_months : res.payback_months) != null ? (res.cash_payback_months != null ? res.cash_payback_months : res.payback_months) : null,
       red: !!res.red_alert,
       fixedExAmort,
       // 🔴 R332：人工/月（走 assembleItems 同源，与业态的人工形态一致）
@@ -1936,7 +1980,7 @@ Page({
     const header = [
       t.dimRent, t.dimMargin, t.dimLabor, t.colLaborFee, t.colEnergy, t.colBreakMonthly,
       t.dimTarget, t.colTargetMonthly, t.colGuests, t.colCushionExport,
-      t.colBreakCash, t.colBreakDaily, t.colTargetDaily, t.payback,
+      t.colBreakCash, t.colBreakDaily, t.colTargetDaily,
       t.rentPct, t.colLeverExport,
     ];
     // 🔴 R352：页面对算不出来的档位会在租金后标 `⚠`（见 matrix.wxml 的 item.invalid），
@@ -1955,7 +1999,6 @@ Page({
       r.beCashMonthly != null ? r.beCashMonthly : '—',
       r.breakDaily != null ? r.breakDaily : '—',
       r.targetDaily != null ? r.targetDaily : '—',
-      r.payback != null ? r.payback : '—',
       r.rentPct != null ? r.rentPct : '—',
       r.leverYuan != null ? r.leverYuan : '—',
     ]);

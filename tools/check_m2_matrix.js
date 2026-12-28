@@ -1163,7 +1163,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   chk(/class="hint cols-hint"[^>]*>\{\{t\.matrixColsHint\}\}/.test(w)
     && /class="col-toggle" bindtap="onToggleCols"/.test(w)
     && /\.col-toggle\s*\{[^}]*border:/.test(read('subpkg/tools/sandbox/matrix.wxss') || '')
-    && /16 列/.test(String(tM.moreCols || '')) && /16 列/.test(String(tM.matrixColsHint || '')),
+    && /15 列/.test(String(tM.moreCols || '')) && /15 列/.test(String(tM.matrixColsHint || '')),
     'R987-D 展开其余指标的提示不够明显（需常驻说明 + 按钮条 + 写明总列数）');
   const thBody = (w.match(/<view class="tr th">([\s\S]*?)<\/view>/) || [])[1] || '';
   const thCols = thBody.match(/<text class="td"[^>]*>[\s\S]*?<\/text>/g) || [];
@@ -1172,7 +1172,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   chk(guestsIdx > targetIdx && !/colsOpen/.test(thCols[guestsIdx] || ''),
     'R987-E 进店人数列应放在「目标月营收」之后（层层递进）且默认可见');
   chk(String(tM.moreCols || '').length <= 18,
-    'R987-F 展开按钮文案过长会折行（应 ≤18 字，如「展开其余指标（共 16 列）」）');
+    'R987-F 展开按钮文案过长会折行（应 ≤18 字，如「展开其余指标（共 15 列）」）');
 }
 
 // ===== R989：屏幕表头 ↔ 单元格逐列对齐（R349 只数了列数、没核配对 ⇒ 展开区 10~15 列错位漏过全部门禁）=====
@@ -1192,7 +1192,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     ['colTargetMonthly', 'item.targetMonthly'], ['colGuests', 'item.guestsCell'],
     ['colCushion', 'item.cushionPct'],
     ['colBreakCash', 'item.beCashMonthly'], ['colBreakDaily', 'item.breakDaily'],
-    ['colTargetDaily', 'item.targetDaily'], ['payback', 'item.payback'],
+    ['colTargetDaily', 'item.targetDaily'],
     ['rentPct', 'item.rentPct'], ['colLever', 'item.leverYuan'],
   ];
   const pairOk = (hs, bs) => hs.length === EXPECT.length && bs.length === EXPECT.length
@@ -1201,7 +1201,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
       && bs[i].text.indexOf(field) >= 0
       && hs[i].ifCond === bs[i].ifCond);
   chk(pairOk(hc, bc),
-    'R989-A 屏幕 16 列表头与单元格逐列对齐（含 wx:if 条件，防展开区循环错位复发）',
+    'R989-A 屏幕 15 列表头与单元格逐列对齐（含 wx:if 条件，防展开区循环错位复发）',
     '表头 ' + hc.length + ' 列 / 单元格 ' + bc.length + ' 列');
 
   const hm = mtxJs.match(/const header = \[([\s\S]*?)\];/);
@@ -1215,12 +1215,12 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     ['t.colTargetMonthly', 'r.targetMonthly'], ['t.colGuests', 'r.guestsCell'],
     ['t.colCushionExport', 'r.cushionPct'],
     ['t.colBreakCash', 'r.beCashMonthly'], ['t.colBreakDaily', 'r.breakDaily'],
-    ['t.colTargetDaily', 'r.targetDaily'], ['t.payback', 'r.payback'],
+    ['t.colTargetDaily', 'r.targetDaily'],
     ['t.rentPct', 'r.rentPct'], ['t.colLeverExport', 'r.leverYuan'],
   ];
-  chk(expH.length === 16 && expB.length === 16
+  chk(expH.length === 15 && expB.length === 15
       && EXP_EXPECT.every(([h, b], i) => expH[i] === h && expB[i].indexOf(b) >= 0),
-    'R989-B 导出 16 列表头与 body 逐列对齐且与屏幕同序',
+    'R989-B 导出 15 列表头与 body 逐列对齐且与屏幕同序',
     'header ' + expH.length + ' / body ' + expB.length);
   // 反恒真：交换展开区第 10/11 单元格 ⇒ 对齐判据必须转红
   const mutBc = bc.slice();
@@ -1304,7 +1304,7 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   // ② 说明必须覆盖易混项（空壳/少项即红）
   const mm = /howtoItems:\s*\[([\s\S]*?)\]/.exec(Tm);
   const items = mm ? (mm[1].match(/'([^']*)'/g) || []).join(' ') : '';
-  const MUST = ['现金保本', '含摊销保本', '目标月营收', '水电气', '进店人数', '回本', '房租占营收', '涨租需多卖', '抗跌空间'];
+  const MUST = ['现金保本', '含摊销保本', '目标月营收', '水电气', '进店人数', '房租占营收', '涨租需多卖', '抗跌空间'];
   const missing = MUST.filter((k) => items.indexOf(k) < 0);
   chk(items.length > 100 && missing.length === 0, 'R991-B 指标说明缺关键项：' + missing.join('、'));
   // ③ 水电气口径必须写清「固定段 max(面积×25, 1200) + 营业额×3.5%」，且与代码常量一致
@@ -1499,16 +1499,62 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
   const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.matrix;
   const thCols = (W.match(/<view class="tr th">([\s\S]*?)<\/view>/) || [])[1] || '';
   const expH = (mtxS.match(/const header = \[([\s\S]*?)\];/) || [])[1] || '';
-  chk((thCols.match(/\{\{t\.\w+\}\}/g) || []).length === 16
-      && expH.split(',').map((x) => x.trim()).filter(Boolean).length === 16
-      && T.howtoItems.length === 9
-      && /共 16 列/.test(T.moreCols) && /共 16 列/.test(T.matrixColsHint),
-    'R997-A 屏幕/导出未同步降到 16 列，或折叠说明未降到 9 条');
+  chk((thCols.match(/\{\{t\.\w+\}\}/g) || []).length === 15
+      && expH.split(',').map((x) => x.trim()).filter(Boolean).length === 15
+      && T.howtoItems.length === 8
+      && /共 15 列/.test(T.moreCols) && /共 15 列/.test(T.matrixColsHint),
+    'R997-A 屏幕/导出未同步降到 15 列，或折叠说明未降到 8 条');
   // 反恒真：把被删的列塞回表头 ⇒ 必须判红
   const badTh = thCols + '<text class="td" wx:if="{{colsOpen}}">{{t.colNetMargin}}</text>';
-  chk((badTh.match(/\{\{t\.\w+\}\}/g) || []).length === 17
-      && (thCols.match(/\{\{t\.\w+\}\}/g) || []).length === 16,
+  chk((badTh.match(/\{\{t\.\w+\}\}/g) || []).length === 16
+      && (thCols.match(/\{\{t\.\w+\}\}/g) || []).length === 15,
     'R997-B 反恒真：回灌到手毛利率列必须能被 R997-A 抓到');
+}
+
+// ===== R998：建店回本撤出逐行矩阵，改为投入卡实时联动的一句静态回本参考 =====
+{
+  const Tm = read('miniprogram/i18n/terms.js') || '';
+  const Ts = read('specs/dev-specs/i18n/terms.js') || '';
+  const mtxS = stripSrc(mtxJs, '.js');
+  const W = stripSrc(mtxWxml, '.wxml');
+  const MoneyFmt = require(path.join(ROOT, 'utils/moneyFmt.js'));
+  const T = require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.matrix;
+  // ① 表头/单元格/导出均已无回本列；投入卡常显 paybackNote，结果区提示指向投入卡
+  chk(Tm === Ts && !/\{\{t\.payback\}\}|item\.payback|t\.payback,|r\.payback/.test(W + mtxS)
+      && /buildSumNote[\s\S]{0,160}?payback-note/.test(W)
+      && /\{\{paybackNote\}\}/.test(W)
+      && /\.payback-note\s*\{/.test(read('subpkg/tools/sandbox/matrix.wxss') || '')
+      && /已移到上方「建店成本」卡/.test(T.matrixPaybackHint),
+    'R998-A 回本列未从逐行表/导出撤净，或投入卡实时提示未就位');
+  // ② 实时联动：投入四项、目标利润档增删改、开办费、转让摊销、进页与生成后都刷新
+  const hooks = (mtxS.match(/refreshPaybackNote\(\)/g) || []).length;
+  chk(hooks >= 10 && /if \(String\(key\)\.indexOf\('build'\) === 0\)[\s\S]{0,160}?refreshPaybackNote\(\)/.test(mtxS)
+      && /if \(dim === 'target'\) this\.refreshPaybackNote\(\)/.test(mtxS)
+      && /addDim\(e\)[\s\S]{0,220}?refreshPaybackNote\(\)/.test(mtxS)
+      && /delDim\(e\)[\s\S]{0,300}?refreshPaybackNote\(\)/.test(mtxS),
+    'R998-B 静态回本参考未接到投入输入与目标利润档的实时回调', 'hooks=' + hooks);
+  // ③ 行为级实跑：50 万投入 + 默认目标档 [0,1万,1.5万] ⇒ 50 / 33.3 个月；仅 0 档给提示
+  let note50 = '', note0 = '';
+  try {
+    const body = (/paybackNoteOf\(\)\s*\{([\s\S]*?)\n  \},/.exec(mtxS) || [])[1] || '';
+    const runner = new Function('fmt', 'commaOf', body);
+    const fmt = (tpl, map) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : ''));
+    const commaOf = (n) => MoneyFmt.groupDigits(n);
+    const run = (totalFen, target) => runner.call({
+      data: { t: T, dims: { target } }, buildItems: () => [{ key: 'decor', fen: totalFen }],
+    }, fmt, commaOf);
+    note50 = run(50000000, ['0', '10000', '15000']);
+    note0 = run(50000000, ['0']);
+  } catch (e) { note50 = ''; note0 = ''; }
+  chk(/建店投入 500,000 ÷ 目标月利润/.test(note50)
+      && /目标 10,000 ≈ 50 个月/.test(note50) && /目标 15,000 ≈ 33\.3 个月/.test(note50)
+      && /与租金无关/.test(note50) && /超 24 个月偏高/.test(note50)
+      && note0 === T.paybackNoteNone,
+    'R998-C 静态回本参考实跑不符（50万 / 1万≈50个月、1.5万≈33.3个月；仅0档给提示）', note50);
+  // 反恒真：把非空提示改成恒空 ⇒ C 必须判红
+  const badNote50 = '';
+  chk(badNote50 !== note50 && /目标 10,000 ≈ 50 个月/.test(note50),
+    'R998-D 反恒真：回本提示被掏空必须能被 R998-C 抓到');
 }
 
 if (problems.length) {
