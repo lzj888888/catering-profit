@@ -307,19 +307,21 @@
 .th-dot { margin-right: 8rpx; }
 /* 结果吸底条：测算出数后常驻屏幕底部，老板滚长表单也看得见核心数 */
 .container.has-stick { padding-bottom: calc(env(safe-area-inset-bottom) + 180rpx); }
+/* 🔴 R1000：`.stick-bar` 漏了 flex-direction: column —— 原本「两行」被排成左右并排的一行，
+   填出「月赚」「评级」后四段文字挤在同一水平线上互相压住。显式纵向排列两行 + 行间留缝。 */
 .stick-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 18rpx 24rpx calc(env(safe-area-inset-bottom) + 18rpx);
+  display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8rpx;
+  padding: 16rpx 24rpx calc(env(safe-area-inset-bottom) + 16rpx);
   background: #1e3a5f; box-shadow: 0 -4rpx 16rpx rgba(30, 58, 95, 0.18); }
-.stick-row { display: flex; align-items: baseline; justify-content: space-between; }
-.stick-row2 { display: flex; align-items: center; justify-content: space-between; margin-top: 6rpx; }
-.stick-l { display: flex; align-items: baseline; min-width: 0; }
+.stick-row { display: flex; align-items: baseline; justify-content: space-between; gap: 20rpx; }
+.stick-row2 { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.stick-l { display: flex; align-items: baseline; min-width: 0; flex: 0 1 auto; }
 /* 🔴 R364 + G1：标签 28rpx 是无障碍底线（selftest_ad_gates 禁 <28），
-   原来想用 22/24rpx 塞下三段，改成**两行**：第一行两个数、第二行评级 + 入口。 */
+   两行：第一行两个数、第二行评级 + 入口；数字过长折行，绝不压到相邻文字。 */
 .stick-lbl { font-size: 30rpx; color: #cfe0f2; margin-right: 8rpx; flex: 0 0 auto; }
-.stick-val { font-size: 34rpx; font-weight: 700; color: #fff; }
-.stick-m { display: flex; align-items: baseline; min-width: 0; flex: 0 0 auto; }
-.stick-val2 { font-size: 34rpx; font-weight: 700; color: #fff; }
+.stick-val { font-size: 34rpx; font-weight: 700; color: #fff; word-break: break-all; }
+.stick-m { display: flex; align-items: baseline; min-width: 0; flex: 0 1 auto; }
+.stick-val2 { font-size: 34rpx; font-weight: 700; color: #fff; word-break: break-all; }
 .stick-lv { font-size: 30rpx; color: #1e3a5f; background: #cfe0f2; border-radius: 999rpx;
   padding: 2rpx 14rpx; flex: 0 0 auto; }
 .stick-go { font-size: 30rpx; color: #9ec3e8; flex: 0 0 auto; }

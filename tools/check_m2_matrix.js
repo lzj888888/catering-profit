@@ -1560,6 +1560,49 @@ chk(/if \(pool\.indexOf\(fixVal\) < 0\) fixVal = pool\[0\]/.test(mtxJs),
     'R998-D 反恒真：回本提示被掏空必须能被 R998-C 抓到');
 }
 
+// --- R1000：吸底条不重叠 / 清单折叠 / 每维 3 档 / 矩阵也能保存方案 ---
+{
+  const idxWxss = read('subpkg/tools/sandbox/index.wxss');
+  const stickCss = (idxWxss.match(/\.stick-bar\s*\{[\s\S]*?\}/) || [''])[0];
+  const rowCss = (idxWxss.match(/\.stick-row\s*\{[\s\S]*?\}/) || [''])[0];
+  chk(/flex-direction:\s*column/.test(stickCss) && /gap:\s*\d+rpx/.test(rowCss),
+    'R1000-A 吸底条两行必须纵向排列并留缝（漏 column 会让「保本/月赚/评级/入口」挤成一行互相重叠）');
+
+  const badStickCss = stickCss.replace(/flex-direction:\s*column/, '');
+  chk(!/flex-direction:\s*column/.test(badStickCss) && /flex-direction:\s*column/.test(stickCss),
+    'R1000-A2 反恒真：抽掉 column 后必须能被 A 判红');
+
+  const ci = mtxWxml.indexOf('t.checklistTitle');
+  const chkBlock = ci >= 0 ? mtxWxml.slice(Math.max(0, ci - 200), ci + 800) : '';
+  chk(/checklistOpen:\s*false/.test(mtxJs) && /onChecklistToggle\s*\(\s*\)/.test(mtxJs)
+    && /bindtap="onChecklistToggle"/.test(chkBlock) && /wx:if="\{\{checklistOpen\}\}"/.test(chkBlock),
+    'R1000-B 看铺 8 项清单必须默认折叠成按钮（不参与计算，别把表单拉太长）');
+
+  const rb = mtxJs.match(/const RENT_DIMS\s*=\s*\{([\s\S]*?)\n\};/);
+  const lb = mtxJs.match(/const LABOR_DIMS\s*=\s*\{([\s\S]*?)\n\};/);
+  const db = mtxJs.match(/const DEFAULT_DIMS\s*=\s*\{([\s\S]*?)\n\};/);
+  const lensOf = (blk) => {
+    const out = [];
+    if (!blk) return out;
+    const re = /\w+:\s*\[([^\]]+)\]/g;
+    let x;
+    while ((x = re.exec(blk[1]))) out.push(x[1].split(',').filter((s) => s.trim() !== '').length);
+    return out;
+  };
+  const rl = lensOf(rb), ll = lensOf(lb), dl = lensOf(db);
+  chk(rl.length === 3 && rl.every((n) => n === 3) && ll.length === 5 && ll.every((n) => n === 3)
+    && dl.length === 2 && dl.every((n) => n === 3),
+    'R1000-C 可调参数档位默认每维 3 档（租金三套/人数五业态/毛利率/目标利润），仍可 + 添加');
+
+  const saveBody = (mtxJs.match(/async onSaveMatrixPlan\(\)\s*\{([\s\S]*?)\n  \},/) || [])[1] || '';
+  const snake14 = ['mode', 'city_tier', 'biz_type', 'build_items', 'fixed_items', 'var_items',
+    'gross_margin_pct', 'target_profit_fen', 'expected_revenue_fen', 'rev_price_fen',
+    'seats', 'open_days', 'target_rent_rate', 'pixel_eff_fen'];
+  chk(snake14.every((k) => new RegExp('\\b' + k + ':').test(saveBody))
+    && /api\.call\('savePlan'/.test(saveBody) && /bindtap="onSaveMatrixPlan"/.test(mtxWxml),
+    'R1000-D 矩阵结果区须能「保存这次测算」（forward 14 snake 字段 + savePlan + 页面按钮）⇒ 方案对比不再是空页');
+}
+
 if (problems.length) {
   console.log('❌ M2 矩阵/对比 + 页面完整性守卫失败 ' + problems.length + ' 处：');
   problems.forEach((m) => console.log('   ' + m));

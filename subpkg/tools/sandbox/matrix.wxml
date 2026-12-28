@@ -141,13 +141,18 @@
     <view class="hint">{{t.avgPriceHintRev}}</view>
   </view>
 
-  <!-- 🔴 R944：看铺必查清单（找铺面 · 勾选提示，不参与计算） -->
+  <!-- 🔴 R1000：看铺必查清单不参与计算，默认收成按钮，别把表单拉得太长；点开才显示 8 项勾选 -->
   <view class="mcard" wx:if="{{mode === 'reverse'}}">
-    <view class="card-title">{{t.checklistTitle}}</view>
-    <view class="hint">{{t.checklistNote}}</view>
-    <view class="chk-row" wx:for="{{checklist}}" wx:key="key" data-idx="{{index}}" bindtap="onChecklistTap">
-      <view class="chk-box {{item.on ? 'on' : ''}}">{{item.on ? '✓' : ''}}</view>
-      <text class="chk-tx">{{item.label}}</text>
+    <view class="howto-toggle" bindtap="onChecklistToggle" hover-class="none">
+      <text>{{t.checklistTitle}}</text>
+      <text class="col-arrow">{{checklistOpen ? '▴' : '▾'}}</text>
+    </view>
+    <view class="howto-body" wx:if="{{checklistOpen}}">
+      <view class="hint">{{t.checklistNote}}</view>
+      <view class="chk-row" wx:for="{{checklist}}" wx:key="key" data-idx="{{index}}" bindtap="onChecklistTap">
+        <view class="chk-box {{item.on ? 'on' : ''}}">{{item.on ? '✓' : ''}}</view>
+        <text class="chk-tx">{{item.label}}</text>
+      </view>
     </view>
   </view>
 
@@ -421,6 +426,11 @@
     </view>
   </block>
 
+  <!-- 🔴 R1000：先有测算结果才能存方案；存完进「我的方案对比」才不是空页 -->
+  <view wx:if="{{result}}">
+    <button class="btn-ghost" bindtap="onSaveMatrixPlan" disabled="{{savePlanSaving}}">{{t.savePlanBtn}}</button>
+    <view class="hint">{{t.savePlanValueNote}}</view>
+  </view>
   <view class="nav-row">
     <button class="btn-ghost" bindtap="goSandbox">{{t.backToSandbox}}</button>
     <button class="btn-ghost" bindtap="goCompare">{{t.toCompare}}</button>

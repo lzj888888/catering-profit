@@ -645,13 +645,20 @@ const gLegacyHint = /legacyScopeHint/.test(jsRaw) && /legacyScopeHint/.test(wxml
 check('W-⑤ 不再 push 渠道三项；旧草稿/旧口径走 legacyScopeHint 提示核对',
   gNoPushComm && gLegacyHint,
   gNoPushComm ? (gLegacyHint ? '无渠道三项 + 有提示' : '旧草稿提示缺失') : '仍在 push 渠道抽成项');
-// 🔴 R946（李老师纠正）：毛利率只扣食材成本，平台抽成不是毛利率 ⇒ 文案改为严格口径：
-//   毛利率=营业额−食材成本；平台抽成按营业额 % 填「其他杂支」（不再叫「到手毛利率」）。
+// 🔴 R946 + R1000（李老师拍板）：毛利率只扣食材成本、平台抽成不是毛利率的口径不变；
+//   但删掉「平台抽成按营业额 % 填到『其他杂支』」这句引导（R1000：其他杂支只留零星杂费）。
 const gStrict = /菜品毛利率/.test(gNote) && /食材成本/.test(gNote)
-  && /平台抽成/.test(gNote) && /其他杂支/.test(gNote);
-check('W-⑥ 毛利率文案按「只扣食材成本」口径写清（平台抽成不算毛利率 → 其他杂支）',
+  && /平台抽成/.test(gNote) && /不混进毛利率里/.test(gNote)
+  && !/填到「其他杂支」|填到其他杂支/.test(gNote);
+check('W-⑥ 毛利率文案按「只扣食材成本」口径写清，且不含「平台抽成填到其他杂支」',
   gStrict,
-  gStrict ? '口径词在（菜品毛利率/食材成本/平台抽成/其他杂支）' : '文案未按严格口径改');
+  gStrict ? '口径词在，且无抽成转入其他杂支的引导' : '文案未按 R1000 口径改');
+const oVarNote = String((M2T && M2T.otherVarNote) || '');
+const oVarClean = /清洁用品/.test(oVarNote) && /收银纸/.test(oVarNote) && /零星抹零/.test(oVarNote)
+  && !/平台抽成|抽成|打包耗材|外卖占|40%/.test(oVarNote);
+check('W-⑦ 其他杂支说明只列零星杂费，不再要求把平台抽成/打包耗材折进去',
+  oVarClean,
+  oVarClean ? '只列清洁用品/收银纸/低值易耗/零星抹零' : '其他杂支说明仍含抽成或打包耗材引导');
 
 // ============ E 下界 ============
 sec('E 下界：断言数不得被悄悄删掉');

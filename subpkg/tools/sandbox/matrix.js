@@ -51,14 +51,15 @@ function commaOf(n) {
 }
 
 // 默认扫维度档位（照搬小面表 + 毛利率 4 档，即「升级」核心）
-// 🔴 R335：每个业态的合理人数档位 —— 快餐 2/3 人，火锅与正餐 5/6 人（2 人的火锅店不现实）。
+// 🔴 R1000：每维默认只留 3 档（老板知道「+ 添加一档」怎么用就行，不必一上来铺 8 行）。
+// 🔴 R335：每个业态的合理人数档位 —— 快餐 2/3/4 人，火锅与正餐 5/6/7 人（2 人的火锅店不现实）。
 //   这张表替代原来的「全业态都用 2/3 人」。
 const LABOR_DIMS = {
-  fastfood: [2, 3],
-  hotpot: [5, 6],
-  dining: [5, 6],
-  cafe: [2, 3],
-  other: [3, 4],
+  fastfood: [2, 3, 4],
+  hotpot: [5, 6, 7],
+  dining: [5, 6, 7],
+  cafe: [2, 3, 4],
+  other: [3, 4, 5],
 };
 
 // 🔴 R346：面积按业态给建议值 —— 原来固定 60㎡，而 60㎡ 开火锅和开面馆都不对。
@@ -72,19 +73,19 @@ const AREA_DEFAULT = {
   other: 60,
 };
 
-// 🔴 R345：租金档位按城市给三套 —— 原来县城和一线用同一套 3000~10000，
+// 🔴 R345 + R1000：租金档位按城市给三套 —— 原来县城和一线用同一套 3000~10000，
 //   县城老板扫到的全是"不可能租得起"的档，一线老板扫到的全是"根本租不到"的档，两端都失真。
-//   档数固定 8 个（与原一致）：行数不变，透视/导出不受影响。
+//   R1000：每套只留低/中/高 3 档（够看出趋势，要更多点「+ 添加一档」），三套等长、严格递增、首档不同。
 const RENT_DIMS = {
-  tier1: [6000, 8000, 10000, 12000, 15000, 18000, 22000, 28000],
-  tier23: [3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000],
-  county: [1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000],
+  tier1: [6000, 12000, 20000],
+  tier23: [3000, 6000, 10000],
+  county: [1000, 2500, 5000],
 };
 
 const DEFAULT_DIMS = {
   rent: RENT_DIMS.tier23.slice(),
-  labor: [2, 3],
-  margin: [45, 55, 60, 65],
+  labor: LABOR_DIMS.fastfood.slice(),
+  margin: [45, 55, 65],
   target: [0, 10000, 15000], // 0=保本
   // 🔴 R926an：删除「其他杂费档位」维度（R926ak 已撤 UI）——杂支% 只保留沙盘页单输入框口径，
   //   矩阵读同一份 otherPct（seed/其它入口带入），不再在矩阵里隐藏地多扫一档。
@@ -179,6 +180,9 @@ Page({
       pivotCellTarget: M.pivotCellTarget,
       backToSandbox: M.backToSandbox,
       toCompare: M.toCompare,
+      // 🔴 R1000：矩阵结果也能存成方案，进「我的方案对比」横向比（复用已有铺面的文案）
+      savePlanBtn: TERMS.m2.savePlanBtn,
+      savePlanValueNote: TERMS.m2.savePlanValueNote,
       yuan: M.yuan,
       pct: M.pct,
       person: M.person,
@@ -351,6 +355,10 @@ Page({
     colsOpen: false,
     // 🔴 R991：指标说明折叠（默认收起，不占首屏）
     howtoOpen: false,
+    // 🔴 R1000：看铺必查 8 项不参与计算，默认收起成按钮，点开才勾选
+    checklistOpen: false,
+    // 🔴 R1000：把当前基准档存成一个方案，供「我的方案对比」读取
+    savePlanSaving: false,
     // 🔴 R553：老板的**真实月营收**（种子带过来，也可在本页直接改）。
     //   为什么必须有：矩阵只回答「要卖多少」时还不构成决策 —— 他要的是「我差多少」。
     realMonthYuan: '',
@@ -469,6 +477,7 @@ Page({
     return [T.checkSmoke, T.checkGas, T.checkWater, T.checkPower, T.checkLicense, T.checkLease, T.checkTransfer, T.checkRestore]
       .map((label, i) => ({ key: 'c' + i, label: label, on: false }));
   },
+  onChecklistToggle() { this.setData({ checklistOpen: !this.data.checklistOpen }); },
   onChecklistTap(e) {
     const idx = Number(e.currentTarget.dataset.idx);
     const list = (this.data.checklist || []).map((x, i) => (i === idx ? Object.assign({}, x, { on: !x.on }) : x));
@@ -703,7 +712,7 @@ Page({
     const rentPool = RENT_DIMS[cityTier] || RENT_DIMS.tier23;
     const presetNow = findPreset(this.data.presets[this.data.presetIdx].key);
     const bk = presetNow ? presetNow.bizKey : '';
-    const laborDef = LABOR_DIMS[bk] || [2, 3];
+    const laborDef = LABOR_DIMS[bk] || [2, 3, 4];
     const num = (v) => { const n = Number(v); return isFinite(n) && n > 0 ? Math.round(n) : 0; };
     const rentIn = num(opt.rent);
     const rentAnchor = rentIn > 0 ? rentIn : rentPool[Math.floor(rentPool.length / 2)];
@@ -2015,6 +2024,72 @@ Page({
       api.toastError(e);
     } finally {
       this.setData({ exporting: false });
+    }
+  },
+
+  // 🔴 R1000：矩阵页也能「保存这次测算」—— 之前只有「我的方案对比」入口却没生成过方案，
+  //   点进去必然空。这里把基准档（租金/人数/毛利率取首档、目标利润取最高档）存成一份
+  //   forward 契约的 param_json，与已有铺面保存的方案同库、可比。
+  async onSaveMatrixPlan() {
+    if (this.data.savePlanSaving) return;
+    if (!this.data.result) { api.toastError({ msg: M.matrixEmptyTip }); return; }
+    const badDim = this.badDimOf();
+    if (badDim) { api.toastError({ msg: badDim }); return; }
+    const badAmounts = AmountInput.findUnreadable(this.amountFields());
+    if (badAmounts.length) { api.toastError({ msg: TERMS.ui.amountBadTip }); return; }
+    const modal = await new Promise((resolve) => wx.showModal({
+      editable: true,
+      title: TERMS.m2.savePlanModalTitle,
+      placeholderText: TERMS.m2.planNamePh,
+      success: resolve,
+      fail: () => resolve({ confirm: false }),
+    }));
+    if (!modal || !modal.confirm) return;
+    const name = String((modal.content || '').trim());
+    if (!name) { api.toastError({ msg: TERMS.m2.planNameRequired }); return; }
+    const preset = findPreset(this.data.presets[this.data.presetIdx].key);
+    if (!preset) { api.toastError({ msg: '请选择经营类型' }); return; }
+    const tiers = ['tier1', 'tier23', 'county'];
+    const cityTier = tiers[this.data.cityIdx] || 'tier23';
+    const coef = CITY_COEF[cityTier] || CITY_COEF.tier23;
+    const d = this.data.dims || {};
+    const rent = Number((d.rent || [])[0]);
+    const labor = Number((d.labor || [])[0]);
+    const margin = Number((d.margin || [])[0]);
+    const targets = (d.target || []).map((x) => Number(x)).filter((x) => isFinite(x));
+    const target = targets.length ? Math.max.apply(null, targets) : 0;
+    const otherRaw = (this.data.otherPct === null || this.data.otherPct === undefined || this.data.otherPct === '')
+      ? undefined : Number(this.data.otherPct);
+    const oraw = (otherRaw !== undefined && isFinite(otherRaw) && otherRaw >= 0) ? otherRaw : undefined;
+    const clean = this.buildClean(preset, coef, rent, labor, margin, target, cityTier, oraw);
+    // 存库面一律 snake_case 14 字段（savePlan/paramMap.js 唯一转换处），不得带 camelCase
+    const paramJson = {
+      mode: 'forward',
+      city_tier: cityTier,
+      biz_type: clean.bizType,
+      build_items: clean.buildItems,
+      fixed_items: clean.fixedItems,
+      var_items: clean.varItems,
+      gross_margin_pct: clean.grossMarginPct,
+      target_profit_fen: clean.targetProfitFen,
+      expected_revenue_fen: api.yuanToFen(this.data.realMonthYuan),
+      rev_price_fen: api.yuanToFen(this.data.avgPriceYuan),
+      seats: 0,
+      open_days: 30,
+      target_rent_rate: 0,
+      pixel_eff_fen: 0,
+    };
+    this.setData({ savePlanSaving: true });
+    try {
+      await api.call('savePlan', {
+        plan: { name, sandbox_type: 'site_select', param_json: paramJson },
+        client_request_id: 'm2m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+      });
+      wx.showToast({ title: TERMS.m2.planSavedOk, icon: 'success' });
+    } catch (e) {
+      api.toastError(e);
+    } finally {
+      this.setData({ savePlanSaving: false });
     }
   },
 
