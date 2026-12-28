@@ -1,10 +1,9 @@
-// pages/help/index.js —— R808：怎么用（静态说明页）
+// pages/help/index.js —— R1002：怎么用（按「有没有账」分叉的引导页）
 //
-// 零请求、零写库、零计算：全部文案来自 terms.js。本文件只负责一个跳转。
-// 🔴 t 用**逐键映射**而不是 `t: TERMS.card.helpPage.head` 整块透传：
-//    check_page_terms 的 P2-2 靠静态解析 `t: { ... }` 字面量来判「用了 t. 的页面必须能解析出 t 块」，
-//    整块引用会让该守卫对本页成为盲区（它自己也写明「否则本守卫对该页是盲区，须显式处理」）。
-//    逐键写还顺带保证了「wxml 用的键一定在 t 里」这条能被机器核。
+// 零请求、零写库、零计算：全部文案来自 terms.js；是否已有账由首页 goHelp 带
+// `?hasData=1|0` 过来，避免为一句引导多打一次 getLedger。
+// 🔴 t 用**逐键映射**而不是整块透传：check_page_terms 的 P2 靠静态解析 `t: { ... }`
+//   字面量判「wxml 用的键必须在同页 t 里」，整块引用会让它成为盲区。
 const { TERMS } = require('../../miniprogram/i18n/terms.js');
 
 const HP = TERMS.card.helpPage;
@@ -15,17 +14,41 @@ Page({
       title: HP.head.title,
       lead: HP.head.lead,
       tabTitle: HP.head.tabTitle,
+      stepTitle: HP.head.stepTitle,
       start: HP.head.start,
+      startEmpty: HP.head.startEmpty,
+      startHasData: HP.head.startHasData,
       foot: HP.head.foot,
+      demoTitle: HP.demoTitle,
+      demoDesc: HP.demoDesc,
+      demoBtn: HP.demoBtn,
+      hasDataTitle: HP.hasDataTitle,
+      hasDataDesc: HP.hasDataDesc,
+      faqTitle: HP.faqTitle,
     },
     steps: HP.steps,
     tabs: HP.tabs,
+    faqItems: HP.faqItems,
+    faqOpen: false,
+    hasData: false,
   },
 
-  // 「从第一步开始」→ 月度核算录入页（M1）。
-  // ⚠️ 用 navigateTo 而不是 switchTab：M1 是**分包页**不在 tabBar 里；
-  //    底栏那个「核算」tab 其实就是首页本身（pages/index/index）。
+  onLoad(options) {
+    this.setData({ hasData: !!(options && options.hasData === '1') });
+  },
+
+  onToggleFaq() { this.setData({ faqOpen: !this.data.faqOpen }); },
+
+  // 四步与常见卡壳里的跳转按钮：目标均为非 tabBar 页，统一 navigateTo
+  onGoUrl(e) {
+    const url = e.currentTarget.dataset.url;
+    if (url) wx.navigateTo({ url });
+  },
+
+  onDemo() { wx.navigateTo({ url: '/pages/demo/index' }); },
+
+  // 底部主按钮按状态分叉：没账先看示范店，有账直接录本月（原来是写死进 M1）
   onStart() {
-    wx.navigateTo({ url: '/subpkg/biz/month/index' });
+    wx.navigateTo({ url: this.data.hasData ? '/subpkg/biz/month/index' : '/pages/demo/index' });
   },
 });

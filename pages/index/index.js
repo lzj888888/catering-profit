@@ -313,7 +313,8 @@ Page({
   //   「第一次用」从首页折叠条改成**独立页**：折叠条 = 首页又多一块字，
   //   弹窗 = 关掉就找不回、也不能返回（李老师：「点进去分别是各是各，然后能带返回」）。
   goShowcase() { wx.navigateTo({ url: '/pages/showcase/index' }); },
-  goHelp() { wx.navigateTo({ url: '/pages/help/index' }); },
+  // 🔴 R1002：把「有没有账」带进怎么用页做状态分叉（零新增云调用）
+  goHelp() { wx.navigateTo({ url: '/pages/help/index?hasData=' + (this.data.hasProfit ? '1' : '0') }); },
   // A 方案：空态「先看示范店怎么填」→ 静态只读样例页（零云函数）
   goDemo() { wx.navigateTo({ url: '/pages/demo/index' }); },
 

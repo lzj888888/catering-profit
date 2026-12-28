@@ -1,12 +1,10 @@
-<!-- pages/help/index.wxml —— R808：怎么用（独立页，带返回）
-     为什么是独立页而不是首页折叠条 / 弹窗：
-       李老师 2026-11-30「这整个全是字全太乱了」「你肯定有一个第一次用看这里这四步
-       这个单独弄一个小圆按钮放那……点进去分别是各是各，然后能带返回」。
-       折叠条 = 首页又多一块字；showModal = 弹窗关掉就找不回、也不能返回。
-       独立页两头都解决：首页只剩三个圆，这里想写多少写多少，左上角自带返回。
-     🔴 术语必须用**底栏上真实存在的字**（核算 / 菜品账 / 我的）。
-        旧 guideBody 写的是「月度盈利核算」「菜品成本毛利核算」——老板在底栏找不到这几个字，
-        等于照着一张对不上的地图找路。本页是唯一权威版，首页三圆只做入口不重复文案。 -->
+<!-- pages/help/index.wxml —— R1002：怎么用（按状态分叉的引导页，独立页带返回）
+     零请求：首页 goHelp 带 ?hasData=1|0 过来，不另打 getLedger。
+     ① 没账 ⇒ 顶部主推「先看示范店」，有账 ⇒ 顶部转「接着往下走」；
+     ② 四步每步挂一个真按钮，从读说明书变成照着点；
+     ③ 「常见卡壳」预设 4 问折叠（不做 AI 自由问答，零加载零幻觉）；
+     ④ 底栏三个分别是什么 + 底部主按钮按状态分叉。
+     🔴 术语继续用底栏上真实存在的字（核算 / 菜品账 / 我的）。 -->
 <view class="hp-page">
   <!-- 头 -->
   <view class="hp-hero">
@@ -14,12 +12,25 @@
     <view class="hp-lead">{{t.lead}}</view>
   </view>
 
-  <!-- 四步 -->
+  <!-- 🔴 R1002：按有没有账分叉，没账先逛示范店（样例数据不进真店） -->
+  <view class="hp-branch" wx:if="{{!hasData}}" bindtap="onDemo" hover-class="none">
+    <view class="hp-branch-title">{{t.demoTitle}}</view>
+    <view class="hp-branch-desc">{{t.demoDesc}}</view>
+    <view class="hp-branch-btn">{{t.demoBtn}}</view>
+  </view>
+  <view class="hp-branch has" wx:else>
+    <view class="hp-branch-title">{{t.hasDataTitle}}</view>
+    <view class="hp-branch-desc">{{t.hasDataDesc}}</view>
+  </view>
+
+  <!-- 四步：每步都可直接点进对应页 -->
+  <view class="hp-sec-title">{{t.stepTitle}}</view>
   <view class="hp-step" wx:for="{{steps}}" wx:key="no">
     <view class="hp-step-no">{{item.no}}</view>
     <view class="hp-step-bd">
       <view class="hp-step-t">{{item.title}}</view>
       <view class="hp-step-m">{{item.desc}}</view>
+      <view class="hp-step-go" data-url="{{item.url}}" bindtap="onGoUrl" hover-class="none">{{item.btn}}</view>
     </view>
   </view>
 
@@ -30,7 +41,20 @@
     <view class="hp-tab-v">{{item.desc}}</view>
   </view>
 
-  <!-- 底部：从第一步开始 -->
-  <button class="hp-go" bindtap="onStart" hover-class="none">{{t.start}}</button>
+  <!-- 🔴 R1002：常见卡壳（默认收起，点开给答案 + 一键跳对应页） -->
+  <view class="hp-faq-head" bindtap="onToggleFaq" hover-class="none">
+    <text>{{t.faqTitle}}</text>
+    <text class="hp-faq-arrow">{{faqOpen ? '▴' : '▾'}}</text>
+  </view>
+  <view class="hp-faq-body" wx:if="{{faqOpen}}">
+    <view class="hp-faq-item" wx:for="{{faqItems}}" wx:key="q">
+      <view class="hp-faq-q">{{item.q}}</view>
+      <view class="hp-faq-a">{{item.a}}</view>
+      <view class="hp-faq-go" wx:if="{{item.btn}}" data-url="{{item.url}}" bindtap="onGoUrl" hover-class="none">{{item.btn}}</view>
+    </view>
+  </view>
+
+  <!-- 底部：按状态分叉（没账先看示范店 / 有账去录本月） -->
+  <button class="hp-go" bindtap="onStart" hover-class="none">{{hasData ? t.startHasData : t.startEmpty}}</button>
   <view class="hp-foot">{{t.foot}}</view>
 </view>

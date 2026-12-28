@@ -26,6 +26,14 @@
 
   <!-- ② 致餐饮老板的一封信 -->
   <view class="sc-letter-wrap">
+    <!-- 🔴 R1002：示范样板店前移到首屏下方，并写明「样例数据不进你的店」；末屏仍留呼应入口 -->
+    <view class="sc-demo-band" bindtap="onDemo" hover-class="none">
+      <view class="sc-demo-bd">
+        <view class="sc-demo-t">{{cta.demoLink}}</view>
+        <view class="sc-demo-s">{{cta.demoSafeNote}}</view>
+      </view>
+      <text class="sc-demo-go">›</text>
+    </view>
     <view class="sc-letter">
       <view class="sc-letter-cap">{{letter.cap}}</view>
       <view class="sc-letter-p" wx:for="{{letter.paras}}" wx:key="index">

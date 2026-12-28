@@ -92,7 +92,7 @@ if (js) {
     no('H3', 'goHelp 未用 navigateTo 打开页面（或写法已变，判据需同步）');
   } else {
     const url = m[1];
-    const base = url.replace(/^\//, '');
+    const base = url.split('?')[0].replace(/^\//, '');
     const missing = ['.js', '.wxml', '.wxss', '.json'].filter((ext) => !fs.existsSync(path.join(ROOT, base + ext)));
     const app = read(P_APP);
     const registered = new RegExp('"' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"').test(app);
@@ -139,6 +139,29 @@ if (!wxss) {
   if (Number(fs1) >= 28) ok('H6', `圆下标签字号 ${fs1}rpx ≥ 28（AD-G1）`);
   else no('H6', `圆下标签字号 ${fs1 || 0}rpx < 28 ⇒ 违反 AD-G1`);
 }
+
+// 🔴 R1002：示范样板店前移 + 怎么用改成按状态分叉的可点引导页
+(function () {
+  const hpJs = read('pages/help/index.js');
+  const hpWxml = read('pages/help/index.wxml');
+  const scWxml = read('pages/showcase/index.wxml');
+  const scWxss = read('pages/showcase/index.wxss');
+  const passData = /goHelp\(\)\s*\{\s*wx\.navigateTo\(\{\s*url:\s*'\/pages\/help\/index\?hasData='/.test(js)
+    && /options\s*&&\s*options\.hasData\s*===\s*'1'/.test(hpJs)
+    && /wx:if="\{\{!hasData\}\}"/.test(hpWxml);
+  if (passData) ok('R1002-A', '怎么用按有无账分叉（首页带 hasData，help 页零新增云调用）');
+  else no('R1002-A', '怎么用未按有无账分叉（首页带参 / help 解析 / wxml 分叉缺一）');
+
+  const passGuide = /bindtap="onGoUrl"/.test(hpWxml) && /bindtap="onToggleFaq"/.test(hpWxml)
+    && /faqOpen:\s*false/.test(hpJs) && !/<web-view|aiChat/i.test(hpWxml);
+  if (passGuide) ok('R1002-B', '四步每步挂真实跳转 + 常见卡壳预设折叠（不内嵌网站/AI 对话）');
+  else no('R1002-B', '引导页退化为静态说明书（缺可点步骤 / 折叠问答 / 混入网站或 AI 对话）');
+
+  const passBand = /class="sc-demo-band"[\s\S]{0,300}bindtap="onDemo"/.test(scWxml)
+    && /\{\{cta\.demoSafeNote\}\}/.test(scWxml) && /\.sc-demo-band/.test(scWxss);
+  if (passBand) ok('R1002-C', '示范样板店前移到「能算什么」首屏下方并标明样例不进真店');
+  else no('R1002-C', '示范样板店横条缺失（仍只藏在末屏，或没写明样例数据不进真店）');
+})();
 
 // HV 反恒真：判据必须能判红退化形态
 (function () {

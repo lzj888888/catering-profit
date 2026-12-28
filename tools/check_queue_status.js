@@ -128,10 +128,10 @@ function roundHit(rnd) {
   ROUND_CACHE[rnd] = v;
   return v;
 }
-// 提取备注里的轮次号：R + 2~3 位数字
+// 提取备注里的轮次号：R + 2~4 位数字（R1000 起进入四位，仍须能在 commit message 检索到）
 function findRounds(note) {
   const out = [];
-  const re = /(?:^|[^A-Za-z0-9])(R\d{2,3})\b/g;
+  const re = /(?:^|[^A-Za-z0-9])(R\d{2,4})\b/g;
   let m;
   while ((m = re.exec(note)) !== null) out.push(m[1]);
   return out;
