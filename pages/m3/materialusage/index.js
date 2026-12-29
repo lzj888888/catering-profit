@@ -84,7 +84,8 @@ Page({
         theoryYuan: (totalFen / 100).toFixed(2),
         actualYuan: v ? (v.actualFen / 100).toFixed(2) : '',
         varianceText: v ? ((v.diffFen >= 0 ? '+' : '') + (v.diffFen / 100).toFixed(2)
-          + ' 元（' + (v.diffPct == null ? '—' : v.diffPct + '%') + '）') : '',
+          + ' 元' + (v.periodMatch === false ? '（期间不同，仅供参考）'
+            : (v.diffPct == null ? '' : '（' + Number(v.diffPct).toFixed(2) + '%）'))) : '',
         statusText: mu ? (mu.aligned ? this.data.t.aligned
           : String(this.data.t.diff).replace('{x}', (Math.abs(mu.diffFen || 0) / 100).toFixed(2))) : '',
         rows,

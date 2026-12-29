@@ -1066,6 +1066,7 @@ function getDishReview(payload) {
   const materialUsage = expandMaterialUsage(allRanked, {
     cardsByCodeVersion, latestByCode, linesByRowId, materialsById,
     costTotalFen: totals.costFen, actualConsumeFen,
+    periodMatch: false, // 示范店销量样例只覆盖阶段日期，整月盘点数不可直接相减
   });
   return {
     material_usage: materialUsage,

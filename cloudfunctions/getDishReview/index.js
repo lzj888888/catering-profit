@@ -219,9 +219,17 @@ exports.main = async (event) => {
         if (Array.isArray(pr)) expandedRanked.push(...pr);
       }
     }
+    // 期间是否完整覆盖一个月：只有「整月销量 vs 整月盘点」才可直接相减，否则差额仅供参考
+    let periodMatch = false;
+    if (rangeFrom && rangeTo && toMonth(rangeFrom) === toMonth(rangeTo)) {
+      const ym = toMonth(rangeTo);
+      const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
+      const last = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
+      periodMatch = (rangeFrom === ym + '-01' && rangeTo === ym + '-' + last);
+    }
     materialUsage = expandMaterialUsage(expandedRanked, {
       cardsByCodeVersion, latestByCode, linesByRowId, materialsById,
-      costTotalFen: totals.costFen, actualConsumeFen,
+      costTotalFen: totals.costFen, actualConsumeFen, periodMatch,
     });
   } catch (e) { materialUsage = null; }
 

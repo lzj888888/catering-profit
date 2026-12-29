@@ -157,12 +157,16 @@ function expandMaterialUsage(ranked, ctx) {
   let variance = null;
   if (c.actualConsumeFen != null && isFinite(Number(c.actualConsumeFen))) {
     const actual = Number(c.actualConsumeFen);
+    const periodMatch = c.periodMatch !== false;
     variance = {
       theoreticalFen: costTotalFen,
       actualFen: actual,
       diffFen: actual - costTotalFen,
-      diffPct: costTotalFen > 0 ? round2((actual - costTotalFen) / costTotalFen * 10000) / 100 : null,
-      note: '差额常见于损耗、出成率偏差、赠品、老油/卤水回用、盗损与盘点误差；标准 BOM 不计入这些',
+      diffPct: periodMatch && costTotalFen > 0 ? round2((actual - costTotalFen) / costTotalFen * 10000) / 100 : null,
+      periodMatch,
+      note: periodMatch
+        ? '差额常见于损耗、出成率偏差、赠品、老油/卤水回用、盗损与盘点误差；标准 BOM 不计入这些'
+        : '注意：实际消耗是整月盘点数，而所选销量只覆盖其中一段日期，两者期间不同，差额仅供参考、不可直接当损耗',
     };
   }
 

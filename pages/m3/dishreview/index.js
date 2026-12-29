@@ -1234,7 +1234,8 @@ Page({
         : String(TERMS.card.muDiff).replace('{x}', ((Math.abs(mu.diffFen || 0)) / 100).toFixed(2))) : TERMS.card.muUnavailable,
       varianceText: (mu && mu.variance)
         ? ('实际 ' + (mu.variance.actualFen / 100).toFixed(2) + ' 元 · 差异 '
-          + ((mu.variance.diffFen >= 0 ? '+' : '') + (mu.variance.diffFen / 100).toFixed(2)) + ' 元')
+          + ((mu.variance.diffFen >= 0 ? '+' : '') + (mu.variance.diffFen / 100).toFixed(2)) + ' 元'
+          + (mu.variance.periodMatch === false ? '（期间不同，仅供参考）' : ''))
         : '',
     };
 

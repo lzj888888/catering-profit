@@ -162,6 +162,23 @@ console.log('===== R1017 原料级标准理论消耗展开守卫 =====');
     'leaf=' + r.buckets.leafFen + ' loss=' + r.buckets.lossFen);
 }
 
+// T11 期间口径：阶段销量 vs 整月盘点不可直接相减，不给百分比、显式标注仅供参考
+{
+  const c = card('dish1', 'row_dish1');
+  const base = ctxOf({ latestByCode: new Map([['dish1', c]]),
+    linesByRowId: new Map([['row_dish1', [line({ material_id: 'chicken', material_name: '鸡胸肉', quantity: 100, net_unit_cost: 300 })]]]),
+    materialsById: new Map([['chicken', mat('chicken', '鸡胸肉')]]),
+    costTotalFen: 300, actualConsumeFen: 22000 });
+  const r1 = expandMaterialUsage([{ card_code: 'dish1', name: '菜', qty: 1, totalCostFen: 300 }],
+    Object.assign({}, base, { periodMatch: false }));
+  const r2 = expandMaterialUsage([{ card_code: 'dish1', name: '菜', qty: 1, totalCostFen: 300 }],
+    Object.assign({}, base, { periodMatch: true }));
+  check('T11 期间不同不给百分比并明示仅供参考；整月对整月才给 diffPct',
+    r1.variance.periodMatch === false && r1.variance.diffPct === null && /期间不同/.test(r1.variance.note)
+    && r2.variance.periodMatch === true && r2.variance.diffPct !== null,
+    'r1.pct=' + r1.variance.diffPct + ' r2.pct=' + r2.variance.diffPct);
+}
+
 // T8 云端接线与付费边界：会员档给原料级+差异，免费档只给总额标量
 {
   const fs = require('fs');
