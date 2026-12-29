@@ -12,6 +12,7 @@ Page({
   data: {
     hero: TERMS.card.showcaseHero,
     letter: TERMS.card.showcaseLetter,
+    fit: TERMS.card.showcaseFit,
     modules: TERMS.card.showcaseModules,
     cta: TERMS.card.showcaseCta,
   },

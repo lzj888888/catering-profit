@@ -42,6 +42,18 @@
       </view>
       <view class="sc-letter-sign">{{letter.sign}}</view>
     </view>
+
+    <!-- 🔴 R1019：对号入座信息卡（PPT 式编号行，紧接信件、不打断信的语气） -->
+    <view class="sc-fit">
+      <view class="sc-fit-cap">{{fit.cap}}</view>
+      <view class="sc-fit-item" wx:for="{{fit.items}}" wx:key="no">
+        <text class="sc-fit-no">{{item.no}}</text>
+        <view class="sc-fit-bd">
+          <view class="sc-fit-tag">{{item.tag}}</view>
+          <view class="sc-fit-desc">{{item.desc}}</view>
+        </view>
+      </view>
+    </view>
   </view>
 
   <!-- ③ 三个模块：只讲「用了能得到什么」 -->

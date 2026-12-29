@@ -147,6 +147,45 @@
   font-size: 28rpx;
 }
 
+/* 🔴 R1019「适合谁」信息卡：PPT 式编号行，沿用深蓝/描金/米白，字号一律 ≥28rpx */
+.sc-fit {
+  margin-top: 24rpx;
+  padding: 36rpx 36rpx 12rpx;
+  background: #FFFDF8;
+  border-top: 6rpx solid #1E3A5F;
+  border-radius: 32rpx;
+  box-shadow: 0 16rpx 48rpx rgba(30, 58, 95, 0.10);
+}
+.sc-fit-cap {
+  margin-bottom: 12rpx;
+  color: #1E3A5F;
+  font-size: 34rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+}
+.sc-fit-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 22rpx 0;
+  border-top: 1rpx solid #EDE6D8;
+}
+.sc-fit-no {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  margin-right: 20rpx;
+  text-align: center;
+  border-radius: 16rpx;
+  background: #1E3A5F;
+  color: #FFFDF8;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+.sc-fit-bd { flex: 1; min-width: 0; }
+.sc-fit-tag { color: #B77A2A; font-size: 30rpx; font-weight: 700; line-height: 1.4; }
+.sc-fit-desc { margin-top: 8rpx; color: #3A332B; font-size: 28rpx; line-height: 1.65; }
+
 /* ---------- ③ 三个模块 ---------- */
 .sc-module { padding: 68rpx 36rpx 0; }
 .sc-mod-head {
