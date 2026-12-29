@@ -1,0 +1,145 @@
+- initialize
+
+(node:12112) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `微信开发者工具 --trace-deprecation ...` to show where the warning was created)
+√ IDE server has started, listening on http://127.0.0.1:10896
+- query cloudfunctions info
+- Preparing to fetch cloudfunctions info
+- Fetching info of cloudfunction adminExport
+- Fetching info of cloudfunction adminGrantEntitlement
+- Fetching info of cloudfunction adminInit
+- Fetching info of cloudfunction adminLogin
+- Fetching info of cloudfunction adminLogout
+- Fetching info of cloudfunction adminManualOrder
+- Fetching info of cloudfunction adminOrderList
+- Fetching info of cloudfunction adminQueryUser
+- Fetching info of cloudfunction adminRefreshToken
+- Fetching info of cloudfunction adminRefundMark
+- Fetching info of cloudfunction adminRevokeToken
+- Fetching info of cloudfunction applyRefund
+- Fetching info of cloudfunction archiveMonth
+- Fetching info of cloudfunction calcAmortize
+- Fetching info of cloudfunction calcBom
+- Fetching info of cloudfunction calcMonthlyProfit
+- Fetching info of cloudfunction calcSandbox
+- Fetching info of cloudfunction checkQuota
+- Fetching info of cloudfunction clearMonth
+- Fetching info of cloudfunction clearSalesBills
+- Fetching info of cloudfunction dbBackup
+- Fetching info of cloudfunction dbHealthCheck
+- Fetching info of cloudfunction deleteAccount
+- Fetching info of cloudfunction detectCycle
+- Fetching info of cloudfunction ensureCollections
+- Fetching info of cloudfunction exportData
+- Fetching info of cloudfunction getAiConsent
+- Fetching info of cloudfunction getAmortSchedule
+- Fetching info of cloudfunction getCardVersions
+- Fetching info of cloudfunction getCostCard
+- Fetching info of cloudfunction getDiagnosis
+- Fetching info of cloudfunction getDishReview
+- Fetching info of cloudfunction getLedger
+- Fetching info of cloudfunction getMaterial
+- Fetching info of cloudfunction getMonthList
+- Fetching info of cloudfunction getPlan
+- Fetching info of cloudfunction getSalesBills
+- Fetching info of cloudfunction getShopContext
+- Fetching info of cloudfunction getShopList
+- Fetching info of cloudfunction grantAiConsent
+- Fetching info of cloudfunction importSalesBill
+- Fetching info of cloudfunction initDb
+- Fetching info of cloudfunction manageShop
+- Fetching info of cloudfunction memberAccept
+- Fetching info of cloudfunction memberInvite
+- Fetching info of cloudfunction memberManage
+- Fetching info of cloudfunction payCallback
+- Fetching info of cloudfunction payCreateOrder
+- Fetching info of cloudfunction payExpireNotify
+- Fetching info of cloudfunction payOrderList
+- Fetching info of cloudfunction payQueryEntitlement
+- Fetching info of cloudfunction payRenew
+- Fetching info of cloudfunction purgeDeletedData
+- Fetching info of cloudfunction revokeAiConsent
+- Fetching info of cloudfunction saveAsset
+- Fetching info of cloudfunction saveCostCard
+- Fetching info of cloudfunction saveDishMapping
+- Fetching info of cloudfunction saveLedger
+- Fetching info of cloudfunction saveMaterial
+- Fetching info of cloudfunction savePlan
+- Fetching info of cloudfunction saveShopSetting
+- Fetching info of cloudfunction smokeTest
+- Fetching info of cloudfunction submitFeedback
+- Fetching info of cloudfunction syncCostCard
+- Fetching info of cloudfunction verifyTangshi
+- Fetching info of cloudfunction xpayNotify
+√ query cloudfunctions info
+
+┌───────────────────────┬──────────┬─────────┬───────────────┐
+│ (index)               │ status   │ timeout │ runtime       │
+├───────────────────────┼──────────┼─────────┼───────────────┤
+│ adminExport           │ 'Active' │ 60      │ 'Nodejs8.9'   │
+│ adminGrantEntitlement │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminInit             │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminLogin            │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminLogout           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminManualOrder      │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminOrderList        │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminQueryUser        │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminRefreshToken     │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminRefundMark       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ adminRevokeToken      │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ applyRefund           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ archiveMonth          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ calcAmortize          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ calcBom               │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ calcMonthlyProfit     │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ calcSandbox           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ checkQuota            │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ clearMonth            │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ clearSalesBills       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ dbBackup              │ 'Active' │ 60      │ 'Nodejs8.9'   │
+│ dbHealthCheck         │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ deleteAccount         │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ detectCycle           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ ensureCollections     │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ exportData            │ 'Active' │ 60      │ 'Nodejs8.9'   │
+│ getAiConsent          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getAmortSchedule      │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getCardVersions       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getCostCard           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getDiagnosis          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getDishReview         │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getLedger             │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getMaterial           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getMonthList          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getPlan               │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getSalesBills         │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getShopContext        │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ getShopList           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ grantAiConsent        │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ importSalesBill       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ initDb                │ 'Active' │ 3       │ 'Nodejs16.13' │
+│ manageShop            │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ memberAccept          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ memberInvite          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ memberManage          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ payCallback           │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ payCreateOrder        │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ payExpireNotify       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ payOrderList          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ payQueryEntitlement   │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ payRenew              │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ purgeDeletedData      │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ revokeAiConsent       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ saveAsset             │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ saveCostCard          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ saveDishMapping       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ saveLedger            │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ saveMaterial          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ savePlan              │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ saveShopSetting       │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ smokeTest             │ 'Active' │ 15      │ 'Nodejs8.9'   │
+│ submitFeedback        │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ syncCostCard          │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ verifyTangshi         │ 'Active' │ 20      │ 'Nodejs8.9'   │
+│ xpayNotify            │ 'Active' │ 20      │ 'Nodejs8.9'   │
+└───────────────────────┴──────────┴─────────┴───────────────┘

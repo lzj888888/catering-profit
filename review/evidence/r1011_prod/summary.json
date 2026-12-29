@@ -1,0 +1,601 @@
+{
+  "env": "cater-prod-d8ghfpb540d516bed",
+  "total": 66,
+  "ok": 66,
+  "results": [
+    {
+      "fn": "adminExport",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 19.9,
+      "row": "│ adminExport │ true    │ 30         │ '118.4 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "adminGrantEntitlement",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.4,
+      "row": "│ adminGrantEntitlement │ true    │ 30         │ '113.3 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "adminInit",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 18.3,
+      "row": "│ adminInit │ true    │ 29         │ '110.7 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "adminLogin",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.8,
+      "row": "│ adminLogin │ true    │ 29         │ '113.2 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "adminLogout",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 19.8,
+      "row": "│ adminLogout │ true    │ 29         │ '110.2 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "adminManualOrder",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.5,
+      "row": "│ adminManualOrder │ true    │ 30         │ '113.4 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "adminOrderList",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.8,
+      "row": "│ adminOrderList │ true    │ 29         │ '109.3 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "adminQueryUser",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.9,
+      "row": "│ adminQueryUser │ true    │ 30         │ '115.2 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "adminRefreshToken",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.1,
+      "row": "│ adminRefreshToken │ true    │ 29         │ '110.8 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "adminRefundMark",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.0,
+      "row": "│ adminRefundMark │ true    │ 30         │ '118.1 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "adminRevokeToken",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.7,
+      "row": "│ adminRevokeToken │ true    │ 29         │ '110.3 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "applyRefund",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 20.1,
+      "row": "│ applyRefund │ true    │ 29         │ '115.3 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "archiveMonth",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.3,
+      "row": "│ archiveMonth │ true    │ 29         │ '110.1 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "calcAmortize",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 13.6,
+      "row": "│ calcAmortize │ true    │ 30         │ '117.1 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "calcBom",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.3,
+      "row": "│ calcBom │ true    │ 30         │ '117.9 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "calcMonthlyProfit",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.1,
+      "row": "│ calcMonthlyProfit │ true    │ 30         │ '120.7 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "calcSandbox",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.2,
+      "row": "│ calcSandbox │ true    │ 30         │ '127.3 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "checkQuota",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.5,
+      "row": "│ checkQuota │ true    │ 30         │ '110.2 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "clearMonth",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.7,
+      "row": "│ clearMonth │ true    │ 29         │ '106.5 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "clearSalesBills",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.1,
+      "row": "│ clearSalesBills │ true    │ 30         │ '110.3 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "dbBackup",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.6,
+      "row": "│ dbBackup │ true    │ 29         │ '111.2 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "dbHealthCheck",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.8,
+      "row": "│ dbHealthCheck │ true    │ 29         │ '107.9 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "deleteAccount",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.7,
+      "row": "│ deleteAccount │ true    │ 28         │ '108.7 KB' │",
+      "local_files": 28
+    },
+    {
+      "fn": "detectCycle",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.2,
+      "row": "│ detectCycle │ true    │ 30         │ '108.4 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "ensureCollections",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 13.4,
+      "row": "│ ensureCollections │ true    │ 27         │ '105.7 KB' │",
+      "local_files": 27
+    },
+    {
+      "fn": "exportData",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 26.7,
+      "row": "│ exportData │ true    │ 29         │ '142.3 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "getAiConsent",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.9,
+      "row": "│ getAiConsent │ true    │ 30         │ '113.0 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "getAmortSchedule",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 124.4,
+      "row": "│ getAmortSchedule │ true    │ 30         │ '114.9 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "getCardVersions",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.6,
+      "row": "│ getCardVersions │ true    │ 30         │ '110.4 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "getCostCard",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.0,
+      "row": "│ getCostCard │ true    │ 31         │ '123.3 KB' │",
+      "local_files": 31
+    },
+    {
+      "fn": "getDiagnosis",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.5,
+      "row": "│ getDiagnosis │ true    │ 31         │ '123.6 KB' │",
+      "local_files": 31
+    },
+    {
+      "fn": "getDishReview",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 34.8,
+      "row": "│ getDishReview │ true    │ 28         │ '128.0 KB' │",
+      "local_files": 28
+    },
+    {
+      "fn": "getLedger",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.7,
+      "row": "│ getLedger │ true    │ 31         │ '130.8 KB' │",
+      "local_files": 31
+    },
+    {
+      "fn": "getMaterial",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.5,
+      "row": "│ getMaterial │ true    │ 30         │ '107.8 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "getMonthList",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.3,
+      "row": "│ getMonthList │ true    │ 29         │ '106.4 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "getPlan",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 18.0,
+      "row": "│ getPlan │ true    │ 29         │ '108.1 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "getSalesBills",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 18.8,
+      "row": "│ getSalesBills │ true    │ 30         │ '111.9 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "getShopContext",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.1,
+      "row": "│ getShopContext │ true    │ 30         │ '117.2 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "getShopList",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.3,
+      "row": "│ getShopList │ true    │ 28         │ '106.2 KB' │",
+      "local_files": 28
+    },
+    {
+      "fn": "grantAiConsent",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.2,
+      "row": "│ grantAiConsent │ true    │ 30         │ '113.8 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "importSalesBill",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 19.9,
+      "row": "│ importSalesBill │ true    │ 32         │ '176.1 KB' │",
+      "local_files": 32
+    },
+    {
+      "fn": "initDb",
+      "ok": true,
+      "try": 2,
+      "rc": 0,
+      "sec": 18.8,
+      "row": "│ initDb  │ true    │ 29         │ '117.9 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "manageShop",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.2,
+      "row": "│ manageShop │ true    │ 30         │ '120.8 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "memberAccept",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.7,
+      "row": "│ memberAccept │ true    │ 27         │ '104.4 KB' │",
+      "local_files": 27
+    },
+    {
+      "fn": "memberInvite",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.2,
+      "row": "│ memberInvite │ true    │ 27         │ '104.9 KB' │",
+      "local_files": 27
+    },
+    {
+      "fn": "memberManage",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 13.7,
+      "row": "│ memberManage │ true    │ 27         │ '104.6 KB' │",
+      "local_files": 27
+    },
+    {
+      "fn": "payCallback",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.5,
+      "row": "│ payCallback │ true    │ 30         │ '111.5 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "payCreateOrder",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.2,
+      "row": "│ payCreateOrder │ true    │ 31         │ '110.3 KB' │",
+      "local_files": 31
+    },
+    {
+      "fn": "payExpireNotify",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.6,
+      "row": "│ payExpireNotify │ true    │ 30         │ '107.0 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "payOrderList",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.7,
+      "row": "│ payOrderList │ true    │ 30         │ '106.1 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "payQueryEntitlement",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.0,
+      "row": "│ payQueryEntitlement │ true    │ 30         │ '108.2 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "payRenew",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.0,
+      "row": "│ payRenew │ true    │ 30         │ '106.8 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "purgeDeletedData",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.0,
+      "row": "│ purgeDeletedData │ true    │ 29         │ '114.2 KB' │",
+      "local_files": 29
+    },
+    {
+      "fn": "revokeAiConsent",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.8,
+      "row": "│ revokeAiConsent │ true    │ 30         │ '111.3 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "saveAsset",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.6,
+      "row": "│ saveAsset │ true    │ 30         │ '118.8 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "saveCostCard",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 17.1,
+      "row": "│ saveCostCard │ true    │ 30         │ '136.0 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "saveDishMapping",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.6,
+      "row": "│ saveDishMapping │ true    │ 30         │ '118.3 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "saveLedger",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 18.0,
+      "row": "│ saveLedger │ true    │ 30         │ '123.2 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "saveMaterial",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 16.4,
+      "row": "│ saveMaterial │ true    │ 30         │ '110.5 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "savePlan",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.7,
+      "row": "│ savePlan │ true    │ 31         │ '121.6 KB' │",
+      "local_files": 31
+    },
+    {
+      "fn": "saveShopSetting",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.4,
+      "row": "│ saveShopSetting │ true    │ 30         │ '115.8 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "smokeTest",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.5,
+      "row": "│ smokeTest │ true    │ 27         │ '109.1 KB' │",
+      "local_files": 27
+    },
+    {
+      "fn": "submitFeedback",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.6,
+      "row": "│ submitFeedback │ true    │ 27         │ '104.2 KB' │",
+      "local_files": 27
+    },
+    {
+      "fn": "syncCostCard",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.6,
+      "row": "│ syncCostCard │ true    │ 30         │ '123.7 KB' │",
+      "local_files": 30
+    },
+    {
+      "fn": "verifyTangshi",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 14.4,
+      "row": "│ verifyTangshi │ true    │ 27         │ '105.0 KB' │",
+      "local_files": 27
+    },
+    {
+      "fn": "xpayNotify",
+      "ok": true,
+      "try": 1,
+      "rc": 0,
+      "sec": 15.0,
+      "row": "│ xpayNotify │ true    │ 30         │ '127.0 KB' │",
+      "local_files": 30
+    }
+  ]
+}

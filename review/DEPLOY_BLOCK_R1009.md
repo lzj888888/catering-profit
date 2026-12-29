@@ -47,3 +47,13 @@ btest 实测（干净日志 `_m3/deploy_logs/btest_r1009_*.log`）：
 
 ⇒ R1006「餐饮智算」署名与 R1005 真回执代码已在 btest 生效；`project.config.json` 已还原 A 号。
 **prod 未动**，待李老师拍板「直接上 prod」或「先在 btest 体验版验一轮再上 prod」。
+
+## 六、R1011 正式号 prod 全量上云成功（2026-12-29 01:09）
+
+李老师拍板「直接 prod」。因 `cloudfunctions/common/` 自 R966 起改过 4 个单源，派生副本覆盖全部 66 个函数目录，
+故按部署铁律做**全量 66/66 部署**（逐个 `-r`、干净日志 + `_judge_deploy.js` 判据、`initDb` try1 失败自动 try2 成功），
+环境 `cater-prod-d8ghfpb540d516bed`，部署时切 B 号、完毕还原 A 号。
+回读：66/66 `Active`，`filesCount` 66/66 本地≡云端；timeout 61×20 / 3×60(`adminExport`/`dbBackup`/`exportData`) / 1×15(`smokeTest`) / 1×3(`initDb`)。
+唯一残留 `initDb` timeout=3（首次上 prod 的平台默认），CI 脚本抬 30s 被 `-10008 invalid ip: 106.92.193.224` 拦；
+因 `initDb` 的 `gate()` 禁止 prod 调用，不影响正式业务，待控制台手抬或加 CI IP 白名单。
+逐函数证据见 `review/evidence/r1011_prod/DEPLOY_R1011.md`。
