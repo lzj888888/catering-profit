@@ -9,7 +9,7 @@
     "postcss": true,
     "minified": true,
     "compileWorklet": false,
-    "uglifyFileName": false,
+    "uglifyFileName": true,
     "uploadWithSourceMap": true,
     "enhance": false,
     "packNpmManually": false,
