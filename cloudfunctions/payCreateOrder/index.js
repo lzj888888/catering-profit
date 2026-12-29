@@ -127,9 +127,18 @@ exports.main = async (event) => {
     payParams = null; enableReal = false;
     if (!payDiag) payDiag = 'EXC:' + String((e && (e.errCode || e.code || e.errcode)) || '') + ':' + String((e && (e.errMsg || e.message)) || e || '');
   }
+  // 🔴 R1018：诊断码脱敏后随订单返回并落库 —— 此前前端只看到「功能完善中」，
+  //   后台日志（个人版常未收集）又拿不到 ⇒ 支付链路故障完全不可观测。
+  //   仅保留类别与微信 errcode；绝不回传 AppKey / AppSecret / session_key / errmsg 原文。
+  const diagCategory = payDiag
+    ? String(payDiag).split(':')[0].split('&')[0].replace(/\([^)]*\)/g, '').slice(0, 32)
+    : '';
+  const diagCodeMatch = payDiag && String(payDiag).match(/errcode["']?\s*[:=]\s*(-?\d+)/);
+  const safeDiag = !enableReal ? (diagCategory || 'PAY_PARAM_NULL') + (diagCodeMatch ? ':' + diagCodeMatch[1] : '') : '';
   if (!enableReal) console.log('[payCreateOrder][xpayDiag]', payDiag, '| openapi?', typeof (cloud.openapi && cloud.openapi.auth && cloud.openapi.auth.code2Session));
   order.enable_real_payment = enableReal;
   order.pay_params = payParams;
+  order.pay_diag = safeDiag;
 
   // ===== 5. 写 shop_payment_flow（status=pending；主体=user_id，shop_id 为下单来源）=====
   const da = makeAdapter(db);
@@ -142,6 +151,7 @@ exports.main = async (event) => {
     plan_name: order.plan_name,
     status: order.status,
     channel: order.channel,
+    pay_diag: safeDiag,
     paid_at: 0,
   });
 
@@ -153,6 +163,7 @@ exports.main = async (event) => {
     plan_name: order.plan_name,
     enable_real_payment: order.enable_real_payment,
     pay_params: order.pay_params,
+    pay_diag: order.pay_diag,
     status: order.status,
     client_request_id: v.input.client_request_id || '',
   });

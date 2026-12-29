@@ -550,6 +550,24 @@ check('L9-⑨ 🔴 售后客服入口可见文案不得用含"开通"的 contact
     : (kfScanned < 3 ? `仅扫到 ${kfScanned} 处客服入口（期望 ≥3：我的/订单/诊断）`
       : `三处入口文案合规，文案键均为 serviceEntry（反恒真样本可判红）`));
 
+// L9-⑩ 🔴 R1018 真云支付诊断：btest 缺 WX_XPAY_* ⇒ pay_params=null，前端旧兜底弹「功能完善中」
+//   让老板误以为功能没做完；须改为明确「支付暂不可用 + 客服」，后端脱敏回传 pay_diag 供定位。
+const PLANS_JS = read('pages/plans/index.js');
+const PAY_FN = read('cloudfunctions/payCreateOrder/index.js');
+const noParamsAt = PLANS_JS.indexOf('if (!r || !r.pay_params)');
+const noParamsWin = noParamsAt >= 0 ? PLANS_JS.slice(noParamsAt, noParamsAt + 900) : '';
+const payOkAt = PLANS_JS.indexOf('if (!payOk)');
+const payOkWin = payOkAt >= 0 ? PLANS_JS.slice(payOkAt, payOkAt + 400) : '';
+check('L9-⑩ 🔴 支付通道未就绪/SDK 失败须明确提示（禁误弹「功能完善中」），并回传脱敏 pay_diag',
+  noParamsWin.indexOf('P.payUnavailableTitle') >= 0
+  && noParamsWin.indexOf('notOpenTitle') < 0
+  && noParamsWin.indexOf("track('pay_param_fail'") >= 0
+  && noParamsWin.indexOf('openService()') >= 0
+  && payOkWin.indexOf('P.payFailTitle') >= 0
+  && PAY_FN.indexOf('pay_diag: safeDiag') >= 0
+  && PAY_FN.indexOf('diagCategory') >= 0,
+  `noParamsWin=${noParamsWin.length} payOkWin=${payOkWin.length}`);
+
 // ⚠️ R69：本守卫的**最后一行必须**是「N 通过 / M 失败」收尾行 —— 收尾文案一律排在它**之前**。
 if (fails.length) console.log('失败项：' + fails.join(' | '));
 console.log(fails.length === 0

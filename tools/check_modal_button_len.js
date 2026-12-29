@@ -81,6 +81,13 @@ const PAGE_ALIAS = [
     file: 'subpkg/biz/takeaway/index.js',
     bind: /const\s+TK\s*=\s*TERMS\.ledger\.takeaway/,
   },
+  // R1018：会员权益页 `const P = TERMS.card.plansPage`
+  {
+    prefix: 'P.',
+    to: 'card.plansPage.',
+    file: 'pages/plans/index.js',
+    bind: /const\s+P\s*=\s*TERMS\.card\.plansPage/,
+  },
 ];
 
 let pass = 0, fail = 0;
@@ -112,7 +119,12 @@ function parseButtons(src, tag) {
 // 返回 { cands: [{kind:'terms'|'lit', key|value}], unknown: [片段] }
 function candidatesOf(expr) {
   const cands = [], unknown = [];
-  for (const rawPart of String(expr).split('||')) {
+  // R1018：三元按钮文案（`isDelete ? TERMS.a : TERMS.b`）两条分支都要纳入 ≤4 字检查，
+  //   否则条件表达式落进 unknown 就等于把该调用点的长度红线整段放行（fail-open）。
+  const src = String(expr);
+  const tern = src.match(/^[^?]+\?\s*(.+?)\s*:\s*(.+)$/);
+  const expanded = tern ? (tern[1] + ' || ' + tern[2]) : src;
+  for (const rawPart of expanded.split('||')) {
     const part = rawPart.trim();
     if (!part) continue;
     if (part.indexOf('TERMS.') === 0) {

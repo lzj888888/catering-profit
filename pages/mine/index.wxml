@@ -63,18 +63,28 @@
       <text class="lbl">{{t.memberRole.inviteBtn}}</text>
       <text class="val muted">›</text>
     </view>
+    <!-- R1018：状态做圆点+柔和胶囊（去四方框），并补「删除」供员工离职清理 -->
     <block wx:for="{{members}}" wx:key="user_id">
-      <view class="cell">
-        <text class="lbl">{{item.user_id}}</text>
-        <text class="val muted" wx:if="{{item.status === 'active'}}">{{t.memberRole.statusActive}}</text>
-        <text class="val muted" wx:elif="{{item.status === 'paused'}}">{{t.memberRole.statusPaused}}</text>
-        <text class="val muted" wx:else>{{t.memberRole.statusRevoked}}</text>
-        <text class="member-act {{memberBusyUid === item.user_id ? 'busy' : ''}}"
-          wx:if="{{item.status === 'active' || item.status === 'paused'}}"
-          bindtap="onMemberAction"
-          data-act="{{item.status === 'active' ? 'paused' : 'resume'}}"
-          data-uid="{{item.user_id}}"
-          hover-class="none">{{memberBusyUid === item.user_id ? t.memberRole.actionWorking : (item.status === 'active' ? t.memberRole.pauseBtn : t.memberRole.resumeBtn)}}</text>
+      <view class="cell member-row">
+        <view class="member-row-main">
+          <text class="lbl">{{item.user_id}}</text>
+          <text class="member-status {{item.status === 'active' ? 'on' : 'off'}}">
+            <text class="member-status-dot"></text>{{item.status === 'active' ? t.memberRole.statusActive : (item.status === 'paused' ? t.memberRole.statusPaused : t.memberRole.statusRevoked)}}
+          </text>
+        </view>
+        <view class="member-row-acts">
+          <text class="member-act {{memberBusyUid === item.user_id ? 'busy' : ''}}"
+            wx:if="{{item.status === 'active' || item.status === 'paused'}}"
+            bindtap="onMemberAction"
+            data-act="{{item.status === 'active' ? 'paused' : 'resume'}}"
+            data-uid="{{item.user_id}}"
+            hover-class="none">{{memberBusyUid === item.user_id ? t.memberRole.actionWorking : (item.status === 'active' ? t.memberRole.pauseBtn : t.memberRole.resumeBtn)}}</text>
+          <text class="member-act member-del {{memberBusyUid === item.user_id ? 'busy' : ''}}"
+            bindtap="onMemberAction"
+            data-act="delete"
+            data-uid="{{item.user_id}}"
+            hover-class="none">{{memberBusyUid === item.user_id ? t.memberRole.actionWorking : t.memberRole.deleteBtn}}</text>
+        </view>
       </view>
     </block>
   </view>

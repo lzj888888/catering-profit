@@ -1,5 +1,6 @@
-// cloudfunctions/memberManage/index.js —— R912 · 老板查看/暂停/恢复/收回成员（owner-only）
-// 收回用 paused 不物理删（可一键恢复；revoked 才是真断），每次请求实时查 shop.members 不缓存。
+// cloudfunctions/memberManage/index.js —— R912/R1018 · 老板查看/暂停/恢复/收回/删除成员（owner-only）
+// 暂停/收回仅改 status（可一键恢复），**delete 才是物理移除**（员工离职后不再出现在成员列表）；
+// 每次请求实时查 shop.members 不缓存 ⇒ 删除后该员工下一次请求 assertShopAccess 立即失权。
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -8,7 +9,7 @@ const common = require('./common');
 const { resolveAuth, assertShopAccess, findShop, ERROR_CODES, ok, fail } = common;
 const { nowUtc } = common.utilTime;
 
-const STATUS_OK = ['paused', 'resume', 'revoke'];
+const STATUS_OK = ['paused', 'resume', 'revoke', 'delete'];
 
 function sanitize(m) {
   return {
@@ -47,6 +48,21 @@ exports.main = async (event) => {
   if (!memberUserId) return fail(ERROR_CODES.INVALID_PARAM, 'member_user_id 必填');
   const idx = members.findIndex((m) => m && m.user_id === memberUserId);
   if (idx < 0) return fail(ERROR_CODES.RESOURCE_NOT_FOUND);
+  // 🔴 R1018：员工离职 = 物理移除（不是再挂一个 revoked 状态占着列表）。
+  //   写后即时生效：assertShopAccess 实时查 shop.members，找不到即拒绝。
+  if (action === 'delete') {
+    const removed = members[idx];
+    const next = members.filter((m) => !(m && m.user_id === memberUserId));
+    await db.collection('shop').doc(shop._id).update({ data: { members: next, updated_at: now } });
+    await db.collection('audit_log').add({
+      data: {
+        action: 'MEMBER_DELETE', operator_type: 'user', operator_id: userId,
+        shop_id: shopId, before_data: { status: removed.status, role: removed.role, user_id: memberUserId },
+        after_data: { removed: true }, remark: '成员删除（离职）', idempotency_key: '', created_at: now,
+      },
+    });
+    return ok({ shop_id: shopId, member_user_id: memberUserId, status: 'deleted', client_request_id: (event && event.client_request_id) || '' });
+  }
   const nextStatus = action === 'paused' ? 'paused' : (action === 'resume' ? 'active' : 'revoked');
   const next = members.slice();
   next[idx] = Object.assign({}, next[idx], { status: nextStatus, updated_at: now });

@@ -49,6 +49,19 @@
 .member-guide-step { font-size: 28rpx; line-height: 1.55; color: #6B6157; margin-bottom: 10rpx; }
 .member-guide-step:last-child { margin-bottom: 0; }
 .primary-cell { background: #F0F5FA; }
-.member-act { display: inline-block; margin-left: 16rpx; padding: 12rpx 22rpx; min-height: 88rpx; line-height: 48rpx;
-  border: 2rpx solid #1e3a5f; border-radius: 10rpx; color: #1e3a5f; font-size: 28rpx; }
-.member-act.busy { opacity: 0.6; }
+
+/* 🔴 R1018：成员行重排 —— 状态用圆点+柔和胶囊、操作用轻量圆角文字按钮，
+   去掉原先「录入中/暂停」套四方框的生硬观感；按钮热区仍 ≥88rpx。 */
+.member-row { flex-wrap: wrap; gap: 8rpx 16rpx; }
+.member-row-main { display: flex; align-items: center; flex-wrap: wrap; gap: 12rpx; flex: 1; min-width: 0; }
+.member-row-main .lbl { max-width: 100%; word-break: break-all; }
+.member-status { display: inline-flex; align-items: center; padding: 6rpx 16rpx; border-radius: 999rpx;
+  font-size: 28rpx; line-height: 1.4; font-weight: 600; }
+.member-status.on { background: #E7F3EA; color: #2F6B4F; }
+.member-status.off { background: #EFEBE3; color: #6B6157; }
+.member-status-dot { width: 10rpx; height: 10rpx; border-radius: 50%; margin-right: 8rpx; background: currentColor; }
+.member-row-acts { display: flex; align-items: center; gap: 8rpx; flex: none; }
+.member-act { display: inline-flex; align-items: center; justify-content: center; padding: 12rpx 20rpx; min-height: 88rpx;
+  line-height: 1.2; border: none; border-radius: 999rpx; background: #F0F5FA; color: #1e3a5f; font-size: 28rpx; font-weight: 600; }
+.member-act.member-del { background: transparent; color: #C0392B; }
+.member-act.busy { opacity: 0.55; }

@@ -58,10 +58,11 @@ Page({
     },
     shopName: '',
     userId: '',
-    // 🔴 R932/R939：会员状态条字段初值（page-top-bindings P-①）
+    // 🔴 R932/R939/R1018：会员状态条同步初值 —— 首屏立即可见，
+    //   不再等 fetchEntitlement 回来才弹出来（进页/后退零迟到）。
     memberActive: false,
-    memberText: '',
-    memberSub: '',
+    memberText: TERMS.exp.memberFree,
+    memberSub: PAYWALL_ENABLED ? TERMS.exp.memberOpen : TERMS.exp.memberMore,
     avatarUrl: '',
     nickname: '',
     loadingLogout: false,
@@ -166,19 +167,21 @@ Page({
     this.setData({ memberGuideOpen: !this.data.memberGuideOpen });
   },
 
-  // R912/R988：暂停 / 恢复 / 收回成员（即时生效，每次请求实时查库）
+  // R912/R988/R1018：暂停 / 恢复 / 收回 / 删除成员（即时生效，每次请求实时查库）
   //   R988 手感修复：点确认后立刻把该行置「处理中…」并禁重复点，不再等云函数回来才动。
+  //   R1018：员工离职可彻底删除（物理移出 shop.members），不再只能长期挂在列表上。
   onMemberAction(e) {
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
     const act = ds.act;
     const uid = ds.uid;
     if (!act || !uid || this.data.memberBusyUid) return;
+    const isDelete = act === 'delete';
     wx.showModal({
       title: TERMS.memberRole.title,
-      content: TERMS.memberRole.actionConfirm,
-      confirmText: TERMS.buttons.submit,
+      content: isDelete ? TERMS.memberRole.deleteConfirm : TERMS.memberRole.actionConfirm,
+      confirmText: isDelete ? TERMS.memberRole.deleteBtn : TERMS.buttons.submit,
       cancelText: TERMS.buttons.cancel,
-      confirmColor: '#1e3a5f',
+      confirmColor: isDelete ? '#e74c3c' : '#1e3a5f',
       success: async (r) => {
         if (!r.confirm) return;
         this.setData({ memberBusyUid: uid });
@@ -194,9 +197,19 @@ Page({
     });
   },
 
-  // 🔴 R932：会员状态条（免费版｜能记账、看参考利润和保本点 → 会员多拿 3 类分析；会员版｜有效期至…）
-  //   失败静默（不拿权益接口错误打扰「我的」页其它入口）。
+  // 🔴 R932/R1018：会员状态条（免费版突出「开通会员能拿到什么」；会员版有效期/续费）
+  //   先用缓存同步渲染（后退即时），再拉真云刷新；失败静默，不打扰其它入口。
   async loadMember() {
+    try {
+      const cached = wx.getStorageSync('mine_entitlement_cache');
+      if (cached && typeof cached === 'object' && cached.memberText) {
+        this.setData({
+          memberActive: !!cached.memberActive,
+          memberText: cached.memberText,
+          memberSub: cached.memberSub || (PAYWALL_ENABLED ? TERMS.exp.memberOpen : TERMS.exp.memberMore),
+        });
+      }
+    } catch (e) { /* 缓存不可用不影响主流程 */ }
     try {
       const ent = await require('../../utils/entitlement.js').fetchEntitlement();
       const active = !!(ent && ent.is_active);
@@ -220,7 +233,8 @@ Page({
         }
       }
       this.setData({ memberActive: active, memberText, memberSub });
-    } catch (e) { /* 静默：状态条缺省不显示 */ }
+      try { wx.setStorageSync('mine_entitlement_cache', { memberActive: active, memberText, memberSub, at: Date.now() }); } catch (e) { /* 静默 */ }
+    } catch (e) { /* 静默：状态条保留同步初值/缓存，不空白 */ }
   },
 
   // G5：头像选择（新能力 chooseAvatar，不用 getUserProfile）

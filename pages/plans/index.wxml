@@ -9,20 +9,25 @@
     <view class="plan-cur">{{curText}}</view>
   </view>
 
-  <!-- 🔴 R932：权益清单（免费已看 / 会员解锁；文案单源 terms.pricingPage） -->
-  <view class="mem-card">
-    <view class="mem-sec"><text class="mem-bar mem-bar-free"></text>{{t.freeTitle}}</view>
-    <view class="mem-item" wx:for="{{freeItems}}" wx:key="*this">
-      <view class="mem-dot"></view>
-      <view class="mem-txt">{{item}}</view>
-    </view>
-  </view>
+  <!-- 🔴 R932/R1018：会员权益在前完整展开，免费版清单默认折叠弱化；文案单源 terms.pricingPage -->
   <view class="mem-card mem-card-vip">
     <view class="mem-sec mem-sec-vip"><text class="mem-bar mem-bar-vip"></text>{{t.paidTitle}}</view>
     <view class="mem-item" wx:for="{{paidItems}}" wx:key="*this">
       <view class="mem-dot mem-dot-vip"></view>
       <view class="mem-txt">{{item}}</view>
     </view>
+  </view>
+  <view class="mem-card mem-card-free">
+    <view class="mem-sec mem-sec-free" bindtap="onFreeToggle" hover-class="none">
+      <text class="mem-bar mem-bar-free"></text>{{t.freeTitle}}
+      <text class="mem-toggle">{{freeOpen ? '▾' : '▸'}}</text>
+    </view>
+    <block wx:if="{{freeOpen}}">
+      <view class="mem-item" wx:for="{{freeItems}}" wx:key="*this">
+        <view class="mem-dot"></view>
+        <view class="mem-txt">{{item}}</view>
+      </view>
+    </block>
   </view>
 
   <view class="plan-loading" wx:if="{{loading}}">{{t.loading}}</view>

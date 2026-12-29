@@ -16,8 +16,12 @@
 .mem-card-vip { background: linear-gradient(180deg, #FFFDF8 0%, #FBF6EC 100%); border-color: #E8D8BC; }
 .mem-sec { display: flex; align-items: center; font-size: 32rpx; font-weight: 700; color: #1E3A5F; margin-bottom: 8rpx; }
 .mem-sec-vip { color: #7A4E12; }
+.mem-card-free { padding: 18rpx 24rpx; background: #FAF7F0; }
+.mem-sec-free { font-size: 28rpx; font-weight: 600; color: #6B6157; margin-bottom: 0; min-height: 88rpx; }
+.mem-toggle { margin-left: auto; font-size: 28rpx; color: #6B6157; }
 .mem-bar { width: 8rpx; height: 28rpx; border-radius: 4rpx; margin-right: 12rpx; background: #2F6B4F; }
 .mem-bar-vip { background: #B77A2A; }
+.mem-bar-free { background: #9C9184; }
 .mem-item { display: flex; margin-top: 8rpx; }
 .mem-dot { flex: none; width: 12rpx; height: 12rpx; border-radius: 50%; background: #2F6B4F; margin: 15rpx 14rpx 0 2rpx; }
 .mem-dot-vip { background: #B77A2A; }

@@ -8,6 +8,9 @@
 const { TERMS } = require('../../miniprogram/i18n/terms.js');
 const api = require('../../utils/api.js');
 const { PAYWALL_ENABLED } = require('../../utils/featureFlags.js');
+const track = require('../../utils/track.js').track;
+const { openService } = require('../../utils/paywall.js');
+const ENT_CACHE = 'plans_entitlement_cache';
 
 const P = TERMS.card.plansPage;
 const fmtYuan = (fen) => {
@@ -25,8 +28,11 @@ Page({
   data: {
     loading: true,
     errText: '',
-    curText: '',
+    // 🔴 R1018：首屏同步给「当前：免费版 + 开通引导」，不再等 payQueryEntitlement 回来才弹出
+    //   （此前 curText 初始为空 ⇒ 进页与后退都能看到状态条迟到/闪烁）
+    curText: P.curFree,
     plans: [],
+    freeOpen: false, // R1018：免费版清单默认折叠，主视觉留给会员权益与开通按钮
     // 权益清单单源 = pricingPage（免费/会员边界全站一处写，不在本页另抄一份）
     freeItems: TERMS.card.pricingPage.freeItems,
     paidItems: TERMS.card.pricingPage.paidItems,
@@ -59,7 +65,22 @@ Page({
   onShow() { this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
 
+  // 权益状态文案（缓存与真云共用一处，避免两处口径漂移）
+  curTextOf(d) {
+    const active = !!(d && d.is_active);
+    return active
+      ? P.curActive.replace('{date}', fmtDate(d.expire_at)).replace('{days}', String(Number(d.days_left) || 0))
+      : P.curFree;
+  },
+
   async load() {
+    // 🔴 R1018：先用本地缓存同步渲染权益状态，再拉真云刷新 —— 进页/后退零迟到、零空白
+    try {
+      const cached = wx.getStorageSync(ENT_CACHE);
+      if (cached && typeof cached === 'object' && cached.curText) {
+        this.setData({ curText: cached.curText });
+      }
+    } catch (e) { /* 缓存不可用不影响主流程 */ }
     this.setData({ loading: true, errText: '' });
     try {
       const d = await api.call('payQueryEntitlement', {});
@@ -88,10 +109,8 @@ Page({
         };
       });
       this._singleMap = singleMap;
-      const active = !!(d && d.is_active);
-      const curText = active
-        ? P.curActive.replace('{date}', fmtDate(d.expire_at)).replace('{days}', String(Number(d.days_left) || 0))
-        : P.curFree;
+      const curText = this.curTextOf(d);
+      try { wx.setStorageSync(ENT_CACHE, { curText, at: Date.now() }); } catch (e) { /* 静默 */ }
       this.setData({ plans, curText, loading: false });
     } catch (e) {
       this.setData({ loading: false, errText: (e && e.msg) || P.loadFail });
@@ -120,10 +139,21 @@ Page({
       });
       const r = await api.call('payCreateOrder', { plan_id: planId, login_code: code });
       if (!r || !r.pay_params) {
+        // 🔴 R1018：虚拟支付已开通， pay_params 为空是「支付通道未就绪」的真实故障，
+        //   绝不再弹提审期「功能完善中」—— 后者让老板以为功能没做完（实测 btest 缺 WX_XPAY_* 即此形态）。
+        //   pay_diag 是脱敏诊断码（NO_CFG / NO_LOGIN_CODE / JSC2S_FAIL:40001 …），只进埋点枚举与日志。
+        const diag = String((r && r.pay_diag) || 'PAY_PARAM_NULL').split(':')[0].slice(0, 20);
+        track('pay_param_fail', { diag });
+        console.warn('[plans][payCreateOrder] pay_params missing, pay_diag=', diag, 'order_no=', r && r.order_no);
         wx.showModal({
-          title: TERMS.pay.notOpenTitle, content: TERMS.pay.notOpenBody, showCancel: false,
-          confirmColor: '#1e3a5f',
+          title: P.payUnavailableTitle,
+          content: P.payUnavailableBody,
+          cancelText: P.payUnavailableCancel,
           confirmText: TERMS.buttons.gotIt,
+          confirmColor: '#1e3a5f',
+          success: (mr) => {
+            if (mr && !mr.confirm) openService();
+          },
         });
         return;
       }
@@ -135,7 +165,16 @@ Page({
           success: () => resolve(true), fail: () => resolve(false),
         });
       });
-      if (!payOk) return;
+      if (!payOk) {
+        // R1018：此前静默 return —— 用户点了没反应，以为按钮坏了
+        track('pay_sdk_fail', { plan: planId.slice(0, 20) });
+        wx.showModal({
+          title: P.payFailTitle, content: P.payFailBody, showCancel: false,
+          confirmText: TERMS.buttons.gotIt,
+          confirmColor: '#1e3a5f',
+        });
+        return;
+      }
       // 兼容历史单次额度档（若线上仍有 is_single 档）：不走 is_active 轮询，额度由回调发放
       if (this._singleMap && this._singleMap[planId]) {
         wx.showModal({ title: P.paySingleTitle, content: P.paySingleBody, showCancel: false, confirmText: TERMS.buttons.gotIt, confirmColor: '#1e3a5f' });
@@ -175,6 +214,9 @@ Page({
       api.toastError(err);
     }
   },
+
+  // R1018：免费版清单默认折叠，主视觉留给「开通会员」
+  onFreeToggle() { this.setData({ freeOpen: !this.data.freeOpen }); },
 
   goPricing() { wx.navigateTo({ url: '/pages/pricing/index' }); },
   // R971：未付款老板先逛示范店，再决定开不开

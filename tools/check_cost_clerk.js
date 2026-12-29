@@ -120,8 +120,9 @@ const db = mkDb(SHOP);
     /setClipboardData\(\{\s*data: code/.test(mineSrc) && /confirmText: TERMS\.memberRole\.copyBtn/.test(mineSrc));
   check('D-② memberAccept 只认云端 OPENID 且接受后清码',
     /resolveAuth\(ctx, db\)/.test(acc) && /invite_code: ''/.test(acc));
-  check('D-③ memberManage 只软状态切换（paused/resume/revoke）',
-    /'paused'/.test(man) && /'resume'/.test(man) && /'revoked'/.test(man));
+  check('D-③ memberManage 软状态切换（paused/resume/revoke）+ 离职物理删除（delete / MEMBER_DELETE）',
+    /'paused'/.test(man) && /'resume'/.test(man) && /'revoked'/.test(man)
+    && /'delete'/.test(man) && /MEMBER_DELETE/.test(man) && /members\.filter/.test(man));
   check('D-④ 反恒真：把 A-③ 的 role 改成未知角色必须被拒',
     (await assertShopAccess(mkDb(Object.assign({}, SHOP, {
       members: [{ user_id: 'u_clerk', role: 'partner', status: 'active' }],
@@ -170,10 +171,13 @@ const db = mkDb(SHOP);
     /<view class="cell primary-cell" bindtap="onInvite">/.test(mineWxml)
     && mineWxml.indexOf('bindtap="onInvite"') > mineWxml.indexOf('bindtap="onMemberGuideToggle"'));
 
-  check('F-④ 成员列表行末是明确「暂停/恢复」文字按钮（非裸 ›，热区 ≥88rpx）',
+  check('F-④ 成员行有「暂停/恢复 + 删除」文字按钮（去四方框、胶囊状态标、热区 ≥88rpx）',
     /class="member-act/.test(mineWxml)
     && /t\.memberRole\.pauseBtn\s*:\s*t\.memberRole\.resumeBtn/.test(mineWxml)
+    && /data-act="delete"/.test(mineWxml) && /t\.memberRole\.deleteBtn/.test(mineWxml)
     && /\.member-act\s*\{[^}]*min-height:\s*88rpx/.test(mineWxss)
+    && /\.member-act\s*\{[^}]*border:\s*none/.test(mineWxss)
+    && /\.member-status-dot/.test(mineWxss)
     && !/data-act="\{\{item\.status === 'active' \? 'paused' : 'resume'\}\}"[^>]*>›</.test(mineWxml));
 
   check('F-⑤ 成员权限切换点击确认即置「处理中…」防迟钝/防重复点，finally 复位',
@@ -189,7 +193,8 @@ const db = mkDb(SHOP);
     && /\.member-bar\s*\{[^}]*background:\s*#FFF4E4/.test(mineWxss)
     && /\.member-bar\.vip\s*\{[^}]*background:/.test(mineWxss)
     && /\{\{t\.memberValue\}\}/.test(mineWxml)
-    && /wx:if="\{\{memberText\}\}" bindtap="goPricing"/.test(mineWxml.slice(barAt, barAt + 200)));
+    && /wx:if="\{\{memberText\}\}" bindtap="goPricing"/.test(mineWxml.slice(barAt, barAt + 200))
+    && /memberText:\s*TERMS\.exp\.memberFree/.test(mineJs));
 
   // 反恒真（内存变异，不落盘）：三条核心判据改坏必须转红
   const gMut = (s) => s.replace('memberGuideOpen: false', 'memberGuideOpen: true');

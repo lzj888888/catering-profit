@@ -169,7 +169,8 @@ const CLASSES = {
   //   为什么必须缓存：getTempFileURL 只认 fileID，而 fileID 要靠 env/bucket 拼。
   // R978：首页首次欢迎卡「本机只显示一次」标记——设备级偏好，与店铺无关，故不按 shop 拼
   //   （切店不该重弹欢迎卡；欢迎卡也不展示任何店铺数据）。
-  SESSION_SCOPE: ['EXPORTED_FILES_KEY', 'BUCKET_KEY', 'welcome_shown_r978'],
+  // R1018：会员状态首屏同步初值的设备级临时缓存（每次 onShow 均拉真云覆盖，不承载店铺业务数据）
+  SESSION_SCOPE: ['EXPORTED_FILES_KEY', 'BUCKET_KEY', 'welcome_shown_r978', 'ENT_CACHE', 'mine_entitlement_cache'],
   CLEAR: [''],                                                   // clearStorageSync()
   // R972 示范店退出清理：只遍历删 key 含 `_shop_demo_shop` 的示范店命名空间缓存（真实店 key 不匹配、永不触碰），
   //   由 check_demo_page E6-⑧ 真跑验证「只清 demo 的、真实店 key 仍在」。
