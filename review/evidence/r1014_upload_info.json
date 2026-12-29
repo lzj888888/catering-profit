@@ -1,0 +1,23 @@
+{
+  "size": {
+    "total": 2192520,
+    "packages": [
+      {
+        "name": "TOTAL",
+        "size": 2192520
+      },
+      {
+        "name": "main",
+        "size": 1467202
+      },
+      {
+        "name": "/subpkg/biz/",
+        "size": 450072
+      },
+      {
+        "name": "/subpkg/tools/",
+        "size": 275246
+      }
+    ]
+  }
+}
