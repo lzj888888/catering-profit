@@ -30,3 +30,20 @@
 3. 可选（非阻塞）：`audit_log.idx_audit_idem` 改唯一索引 + 捕获唯一键冲突，才能从根上解决跨设备并发原子幂等（现靠前端指纹去重守住正常批内并发）。
 4. 真机 A 号环境验收：导出署名、重复导入真回执、R1007 导出改价回导 diff、R1008 代金券 9.9 代 100 满 200 限 1 张。
 5. 正式版发布另需按 `review/CHECKLIST_正式版发布前必做.md` 建独立 prod 环境并把 `miniprogram/config/env.js` 切过去；线上当前 0.1.31、0.1.32 审核中，R988–R1009 均未提审。
+
+## 五、R1010 更正与 btest 验证成功（2026-12-29 00:40）
+
+上一轮把部署目标判成 **A 号 dev**（千云环境 `cloud1-d4gphpoxy337f2a25`），是我判错了目标环境，不是账号权限问题。
+R1005 / R1006 两处改动属于**正式号 B「餐饮智算」**，目标环境是 B 号 `prod: cater-prod-d8ghfpb540d516bed`
+与 `btest: btest-d8g0bppi973b7d85b`。当前微信开发者工具登录的**正式号管理员微信**（`islogin=true`）对 B 号有权限，
+**不需要换千云登录**，只需部署时临时切 `project.config.json` 到 B 号、部署完还原 A 号。
+
+btest 实测（干净日志 `_m3/deploy_logs/btest_r1009_*.log`）：
+
+| 函数 | 结果 | filesCount（本地≡云端） | packSize | status / timeout |
+|---|---|---|---|---|
+| `exportData` | HIT rc=0 29.3s | 29 ≡ 29 | 142.3 KB | Active / 60 |
+| `saveMaterial` | HIT rc=0 15.4s | 30 ≡ 30 | 110.5 KB | Active / 20 |
+
+⇒ R1006「餐饮智算」署名与 R1005 真回执代码已在 btest 生效；`project.config.json` 已还原 A 号。
+**prod 未动**，待李老师拍板「直接上 prod」或「先在 btest 体验版验一轮再上 prod」。
