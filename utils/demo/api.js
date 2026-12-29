@@ -14,7 +14,10 @@ const DEMO_SHOP_NAME = '示范店 · 川湘小馆（虚拟）';
 const T0 = 1767200000000;
 const UPDATED_AT = 1767225600000;
 
-const MAT_CAT = { chicken: 'meat', peanut: 'dry', chili: 'dry', aromatics: 'season', oil: 'season' };
+const MAT_CAT = { chicken: 'meat', peanut: 'dry', chili: 'dry', aromatics: 'season', oil: 'season',
+  pork_belly: 'meat', chicken_leg: 'meat', fish: 'meat', chili_green: 'veg', green_bean: 'veg',
+  tomato: 'veg', potato: 'veg', egg: 'egg', tofu: 'veg', rice: 'staple', douban: 'season',
+  soy: 'season', scallion: 'veg', soup_base: 'season', pack_box: 'pack' };
 
 // 会话内版本/方案等「类库表」：仅内存，退出/重新进入归零
 let versions = {};
@@ -935,28 +938,115 @@ function getPlan() {
   return { list: clone(plans) };
 }
 
-// ===== 菜品复盘：示范店没有销量表（不造假销量）→ 返回如实空态（页面显示「还没有数据」与导入引导）=====
+// ===== 菜品复盘：🔴 R1017 示范店放开四象限可测（本地样例销量 + 真成本卡价格，零云调用）=====
+//   口径与 cloudfunctions/getDishReview/service.js::rankReview 对齐：
+//   单品总物料成本 = 销售份数 × 卡内单份标准成本；未匹配/0成本/0销量单列不归零。
+function normDishName(s) {
+  let x = String(s == null ? '' : s).trim();
+  try { x = x.normalize('NFKC'); } catch (e) { /* 老运行时忽略 */ }
+  return x;
+}
+function localRank(sales, cards) {
+  const byName = new Map();
+  for (const c of (cards || [])) {
+    const n = normDishName(c.name);
+    if (n && !byName.has(n)) byName.set(n, c);
+  }
+  const agg = new Map();
+  for (const s of (sales || [])) {
+    const k = normDishName(s.dish_key);
+    if (!k) continue;
+    const a = agg.get(k) || { qty: 0, amountFen: 0 };
+    a.qty += Number(s.qty) || 0;
+    a.amountFen += Number(s.amount) || 0;
+    agg.set(k, a);
+  }
+  const ranked = [], unmatched = [], noCost = [], zeroQty = [];
+  for (const [k, a] of agg) {
+    const card = byName.get(k);
+    if (!card) { unmatched.push({ dish_key: k, name: k, qty: a.qty, amountFen: a.amountFen, suggest: null }); continue; }
+    const unitCostFen = Number(card.total_cost) || 0;
+    if (!(unitCostFen > 0)) { noCost.push({ dish_key: k, name: card.name, qty: a.qty, amountFen: a.amountFen, card_code: card.card_code }); continue; }
+    if (!(a.qty > 0)) { zeroQty.push({ dish_key: k, name: card.name, qty: a.qty, amountFen: a.amountFen, card_code: card.card_code }); continue; }
+    const totalCostFen = Math.round(a.qty * unitCostFen);
+    const grossFen = a.amountFen - totalCostFen;
+    ranked.push({
+      dish_key: k, name: card.name, card_code: card.card_code, qty: a.qty, amountFen: a.amountFen,
+      totalCostFen, grossFen, marginPct: a.amountFen > 0 ? Math.round((grossFen / a.amountFen) * 10000) / 100 : 0,
+      category: card.category || '', snapshot_month: '2026-07',
+    });
+  }
+  ranked.sort((x, y) => y.grossFen - x.grossFen);
+  const totals = {
+    qty: ranked.reduce((s, x) => s + x.qty, 0) + unmatched.reduce((s, x) => s + x.qty, 0),
+    amountFen: ranked.reduce((s, x) => s + x.amountFen, 0) + unmatched.reduce((s, x) => s + x.amountFen, 0),
+    costFen: ranked.reduce((s, x) => s + x.totalCostFen, 0),
+    grossFen: ranked.reduce((s, x) => s + x.grossFen, 0),
+    dishCount: ranked.length, unmatchedCount: unmatched.length, noCostCount: noCost.length,
+  };
+  return { ranked, unmatched, noCost, zeroQty, totals };
+}
 function getDishReview(payload) {
+  const st = store.getState();
+  const p = payload || {};
+  const from = p.biz_date_from || '';
+  const to = p.biz_date_to || '';
+  const rows = (st.salesRows || []).filter((r) => (!from || r.biz_date >= from) && (!to || r.biz_date <= to));
+  const calc = seed.calcAll(st);
+  const cards = (calc.cards || []).map((c) => {
+    const src = (st.cards || []).find((x) => x.card_code === c.card_code) || {};
+    return { card_code: c.card_code, name: src.name || '', category: src.category || '', total_cost: c.unit_cost_fen };
+  });
+  // 团购套餐也作为可匹配菜品卡参与复盘（引用子卡的真实套餐成本）；销售表常用短名亦注册
+  for (const cb of (calc.combos || [])) {
+    const full = String(cb.name || '').trim();
+    const short = full.replace(/[（(][^）)]*[）)]/g, '').trim();
+    if (short) cards.push({ card_code: cb.card_code, name: short, category: '套餐', total_cost: cb.unit_cost_fen });
+    cards.push({ card_code: cb.card_code, name: full, category: '套餐', total_cost: cb.unit_cost_fen });
+  }
+  const dineIn = rows.filter((r) => !r.platform || r.platform === 'pos');
+  const dine = localRank(dineIn, cards);
+  const byPlatform = {};
+  const takeTotals = { qty: 0, amountFen: 0, costFen: 0, grossFen: 0, dishCount: 0, unmatchedCount: 0, noCostCount: 0 };
+  const extNames = Array.from(new Set(rows.map((r) => r.platform).filter((x) => x && x !== 'pos')));
+  for (const plat of extNames) {
+    const r = localRank(rows.filter((x) => x.platform === plat), cards);
+    byPlatform[plat] = { ranked: r.ranked, unmatched: r.unmatched, noCost: r.noCost, totals: r.totals };
+    takeTotals.qty += r.totals.qty; takeTotals.amountFen += r.totals.amountFen;
+    takeTotals.costFen += r.totals.costFen; takeTotals.grossFen += r.totals.grossFen;
+    takeTotals.dishCount += r.totals.dishCount; takeTotals.unmatchedCount += r.totals.unmatchedCount;
+    takeTotals.noCostCount += r.totals.noCostCount;
+  }
+  const totals = {
+    qty: dine.totals.qty + takeTotals.qty, amountFen: dine.totals.amountFen + takeTotals.amountFen,
+    costFen: dine.totals.costFen + takeTotals.costFen, grossFen: dine.totals.grossFen + takeTotals.grossFen,
+    dishCount: dine.totals.dishCount + takeTotals.dishCount,
+    unmatchedCount: dine.totals.unmatchedCount + takeTotals.unmatchedCount,
+    noCostCount: dine.totals.noCostCount + takeTotals.noCostCount,
+  };
+  const dates = Array.from(new Set(rows.map((r) => r.biz_date))).sort();
+  const matchedAmt = totals.amountFen - dine.unmatched.concat(...Object.values(byPlatform).map((x) => x.unmatched))
+    .reduce((s, x) => s + x.amountFen, 0);
   return {
     shop_id: DEMO_SHOP_ID, tier: 'full',
     mapping: [],
-    range: { from: '', to: '', days: 0, covered_days: 0, has_interval: false, has_unknown: false },
-    dine_in: [],
-    takeaway: null,
-    unmatched: [],
-    no_cost: [],
-    dup_names: [],
-    zero_qty: [],
-    totals: { qty: 0, amountFen: 0, dishCount: 0, unmatchedCount: 0 },
-    coverageA: { pct: 0 },
-    coverageC: { pct: 0, madeRevenueFen: 0, buffetRevenueFen: 0, retailRevenueFen: 0, matchedMadeRevenueFen: 0 },
+    range: { from: dates[0] || '', to: dates[dates.length - 1] || '', days: dates.length,
+      covered_days: dates.length, has_interval: dates.length > 1, has_unknown: false },
+    dine_in: dine.ranked,
+    takeaway: extNames.length ? { by_platform: byPlatform, totals: takeTotals } : null,
+    unmatched: dine.unmatched.concat(...Object.values(byPlatform).map((x) => x.unmatched)),
+    no_cost: dine.noCost.concat(...Object.values(byPlatform).map((x) => x.noCost)),
+    dup_names: [], zero_qty: dine.zeroQty,
+    totals,
+    coverageA: { pct: totals.amountFen > 0 ? Math.round((matchedAmt / totals.amountFen) * 10000) / 100 : 0 },
+    coverageC: { pct: 0, madeRevenueFen: totals.amountFen, buffetRevenueFen: 0, retailRevenueFen: 0, matchedMadeRevenueFen: matchedAmt },
     buffet: {
       revenueFen: 0, meals: 0, perCapitaPriceFen: 0, perCapitaCostFen: null, grossMarginPct: null,
       benchCostLowFen: 0, benchCostMidFen: 0, benchCostHighFen: 0,
       actualRatePct: null, actualFlagCode: '', actualRateText: '',
     },
     truncated: false,
-    client_request_id: (payload && payload.client_request_id) || '',
+    client_request_id: p.client_request_id || '',
   };
 }
 

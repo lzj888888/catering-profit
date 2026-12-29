@@ -394,6 +394,20 @@
     emptyMut !== fnCode && !mutStillGuarded,
     '变异后仍守着=' + mutStillGuarded);
 
+  // 🔴 R1017：统一排版（老表自动列宽/金额格式/斑马纹）+ logo + 导入导出格式标注
+  check('R1017-A 老表自动估列宽 + 金额右对齐千分位 + 明细斑马纹',
+    /function inferWidths\(s\)/.test(fnCode) && /cell\.numFmt = '#,##0\.00'/.test(fnCode)
+    && /FFF7F9FC/.test(fnCode) && /const widths = inferWidths\(s\)/.test(fnCode),
+    '统一排版三件套在场');
+  check('R1017-B 「关于本表」嵌餐饮智算 logo（放右侧空列，不挪动单元格坐标）且失败降级',
+    /LOGO_B64 = require\('\.\/logo_b64'\)/.test(fnCode) && /ws\.addImage\(imgId/.test(fnCode)
+    && /tl: \{ col: colCount \+ 1, row: 0 \}/.test(fnCode) && /logo: true/.test(fnCode)
+    && fs.existsSync(path.join(ROOT, 'cloudfunctions/exportData/logo_b64.js')),
+    'logo_b64.js 存在 + 右侧空列插图');
+  check('R1017-C 关于本表统一标注导出格式与导入支持格式（Excel/CSV UTF-8/xls/csv）',
+    /\['导出格式'/.test(fnCode) && /\['导入格式'/.test(fnCode) && /CSV UTF-8/.test(fnCode) && /xlsx \/ xls \/ csv/.test(fnCode),
+    '格式标注在场');
+
   console.log('\n===== R265 导出投递守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   if (failN) bad.forEach((b) => console.log('   ❌ ' + b));
   process.exit(failN === 0 ? 0 : 1);

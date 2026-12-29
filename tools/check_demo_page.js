@@ -130,8 +130,8 @@ function mkPage(file) {
   const home = mkPage('pages/index/index.js');
   home.onShow();
   await new Promise((r) => nativeST(r, 350));
-  judge('E4-①', home.data.hasProfit === true && home.data.refProfit === '9160.00',
-    '真实首页（demo）：显示 ¥9,160.00 经营参考利润');
+  judge('E4-①', home.data.hasProfit === true && home.data.refProfit === '5493.33',
+    '真实首页（demo）：含 3 笔固定资产摊销后显示 ¥5,493.33 真实利润（盈利店）');
   judge('E4-②', home.data.demoMode === true, '真实首页显示「示范店 · 仅本机试算」声明条状态');
 
   const mIdx = mkPage('subpkg/biz/month/index.js');
@@ -201,17 +201,19 @@ await (async () => {
   storage['m3_cards_cats_shop_demo_shop'] = ['热菜'];
   demo.enterDemo();
 
-  // ① 成本卡列表（真页面）：4 张（3 单品 + 1 套餐），数字来自引擎
+  // ① 成本卡列表（真页面）：16 张（12 单品 + 4 引用型套餐，含 3 个点评/抖音团购套餐），数字来自引擎
   const cardList = mkPage('subpkg/biz/card/index.js');
   cardList.onShow();
   await new Promise((r) => nativeST(r, 400));
   const rows = cardList.data.all || [];
   const gRow = rows.find((c) => c.card_code === 'demo_gongbao');
   const cbRow = rows.find((c) => c.card_code === 'demo_combo_a');
-  judge('E6-①', cardList.data.loading === false && cardList.data.loadError === false && rows.length === 4
+  const grp2 = rows.find((c) => c.card_code === 'demo_groupon_2');
+  judge('E6-①', cardList.data.loading === false && cardList.data.loadError === false && rows.length === 16
     && !!gRow && gRow.total_cost === '9.75' && gRow.margin === 65.18
-    && !!cbRow && cbRow.card_type === 3 && cbRow.total_cost === '13.77' && cbRow.margin === 42.63,
-    '真实成本卡列表（demo）：3 单品 + 1 套餐；宫保鸡丁 ¥9.75/65.18%，套餐 ¥13.77/42.63%');
+    && !!cbRow && cbRow.card_type === 3 && cbRow.total_cost === '13.77' && cbRow.margin === 42.63
+    && !!grp2 && grp2.card_type === 3 && grp2.total_cost === '29.38',
+    '真实成本卡列表（demo）：12 单品 + 4 套餐（含双人/三人/四人团购套餐）；宫保 ¥9.75/65.18%、双拼 ¥13.77/42.63%、双人团购 ¥29.38');
 
   // ② 成本卡编辑页（真页面）：回填 5 行明细 + 试算；改用量/售价保存 ⇒ 本地样例收下
   const ce = mkPage('subpkg/biz/card/edit.js');
@@ -219,7 +221,7 @@ await (async () => {
   await new Promise((r) => nativeST(r, 500));
   const ceOk = ce.data.loading === false && ce.data.loadMissing === false && ce.data.name === '宫保鸡丁'
     && (ce.data.lines || []).length === 5 && ce.data.previewCost === '9.75' && ce.data.priceYuan === '28.00'
-    && (ce.data.materials || []).length === 5;
+    && (ce.data.materials || []).length === 20;
   ce.setData({ priceYuan: '30' });
   ce.data.lines[0].qty = '250';
   await ce.onSave();
@@ -246,7 +248,7 @@ await (async () => {
   const me = mkPage('subpkg/biz/material/edit.js');
   me.onLoad({ id: 'chicken' });
   await new Promise((r) => nativeST(r, 400));
-  const matOk = (ml.data.all || []).length === 5 && me.data.name === '鸡胸肉' && me.data.priceYuan === '15.00' && me.data.yield_rate === '90';
+  const matOk = (ml.data.all || []).length === 20 && me.data.name === '鸡胸肉' && me.data.priceYuan === '15.00' && me.data.yield_rate === '90';
   await demoApi.call('saveMaterial', { material: { id: 'chicken', name: '鸡胸肉', brand_spec: '', purchase_unit: '斤', base_unit: '克', entry_qty: 0, entry_unit: '', purchase_price_fen: 2000, convert_factor: 500, yield_rate: 90, category: 'meat', aliases: '[]', remark: '', std_key: '' } });
   let cNow = await demoApi.call('getCostCard', {});
   const staleCard = cNow.list.find((c) => c.card_code === 'demo_gongbao');
@@ -350,8 +352,8 @@ await (async () => {
   const gp = mkPage('subpkg/biz/groupon/index.js');
   gp.onLoad();
   await new Promise((r) => nativeST(r, 500));
-  judge('E8-②', gp.data.loading === false && gp.data.loadError === false && (gp.data.dishes || []).length === 4,
-    '真实团购渠道页（demo）：候选 4 张卡（3 单品 + 1 套餐），可试算到手');
+  judge('E8-②', gp.data.loading === false && gp.data.loadError === false && (gp.data.dishes || []).length === 16,
+    '真实团购渠道页（demo）：候选 16 张卡（12 单品 + 4 引用型套餐含 3 个团购套餐），可试算到手');
 
   // ③ 外卖每单赚多少（真页面）：R976 只认实收 —— 选宫保鸡丁（只取成本 ¥9.75）+ 实收 26 ⇒ 这单赚 16.25
   const tw2 = mkPage('subpkg/biz/takeaway/index.js');
@@ -361,7 +363,7 @@ await (async () => {
   tw2.onItemPick({ currentTarget: { dataset: { idx: 0 } }, detail: { value: gbIdx } });
   tw2.onActual({ detail: { value: '26' } });
   await tw2.onCalc();
-  judge('E8-③', tw2.data.loading === false && (tw2.data.dishes || []).length === 4
+  judge('E8-③', tw2.data.loading === false && (tw2.data.dishes || []).length === 16
     && tw2.data.hasDish === true && tw2.data.dishCostTotalYuan === '9.75'
     && !!tw2.data.view && tw2.data.view.receipt === '26.00' && tw2.data.view.dish_cost === '9.75'
     && tw2.data.view.profit === '16.25',
@@ -467,7 +469,8 @@ await (async () => {
     && lgClr.account_id === '' && lgClr.result.income_total_fen === 0,
     '真实月度主页（demo）：扎账→已归档、取消扎账→恢复、清空本月→未建档（收入 0）');
 
-  // ③ 摊销台账：新增一笔装修 120,000 摊 36 期（2026-05 起）⇒ 本月摊 3,333.33；参考利润 9,160 不变、真实利润 5,826.67
+  // ③ 摊销台账：初始 3 笔固定资产（月摊 3,666.67），再新增一笔装修 120,000 摊 36 期（2026-05 起）
+  //    ⇒ 本月合计摊 7,000.00；参考利润 9,160 不变、真实利润 2,160（仍盈利）
   demo.exitDemo(); demo.enterDemo();
   const ae = mkPage('subpkg/biz/month/assetEdit.js');
   ae.onLoad({ kind: 'amort', month: '2026-07' });
@@ -480,16 +483,16 @@ await (async () => {
   amPage.onShow();
   await new Promise((r) => nativeST(r, 500));
   const lgAm = await demoApi.call('getLedger', { month: '2026-07' });
+  const aNew = (amPage.data.assets || []).find((x) => x.name === '门店装修') || {};
   const aeEdit = mkPage('subpkg/biz/month/assetEdit.js');
-  aeEdit.onLoad({ kind: 'amort', month: '2026-07', asset_id: (amPage.data.assets || [])[0] && amPage.data.assets[0].asset_id });
+  aeEdit.onLoad({ kind: 'amort', month: '2026-07', asset_id: aNew.asset_id });
   await new Promise((r) => nativeST(r, 400));
-  const a0 = (amPage.data.assets || [])[0] || {};
-  judge('E9-③', amPage.data.loading === false && (amPage.data.assets || []).length === 1
-    && a0.name === '门店装修' && a0.amountYuan === '3333.33' && a0.paid_months === 3 && a0.total_periods === 36
-    && lgAm.result.operation_ref_profit_fen === 916000 && lgAm.result.total_factor_real_profit_fen === 582667
-    && lgAm.result.effective_amortize_fen === 333333
+  judge('E9-③', amPage.data.loading === false && (amPage.data.assets || []).length === 4
+    && aNew.name === '门店装修' && aNew.amountYuan === '3333.33' && aNew.paid_months === 3 && aNew.total_periods === 36
+    && lgAm.result.operation_ref_profit_fen === 916000 && lgAm.result.total_factor_real_profit_fen === 216000
+    && lgAm.result.effective_amortize_fen === 700000
     && aeEdit.data.name === '门店装修' && aeEdit.data.amountYuan === '120000.00' && aeEdit.data.startMonth === '2026-05',
-    '真实摊销台账（demo）：新增装修 12 万/36 期（2026-05 起）→ 本月摊 3,333.33，参考利润 9,160 不变、真实利润 5,826.67');
+    '真实摊销台账（demo）：初始 3 笔 + 新增装修 12 万/36 期 → 本月摊 7,000.00，参考利润 9,160 不变、真实利润 2,160（仍盈利）');
 
   // ④ 成本卡版本历史页（真页面）：改价保存后显示 2 版
   await demoApi.call('saveCostCard', { card: { card_code: 'demo_gongbao', name: '宫保鸡丁', category: '热菜', mode: 'A', lines: [{ material_id: 'chicken', qty: 200 }, { material_id: 'peanut', qty: 50 }, { material_id: 'chili', qty: 10 }, { material_id: 'aromatics', qty: 30 }, { material_id: 'oil', qty: 20 }], loss_pct: 5, auxYuan: 0.5, priceYuan: 30, aliases: [], specs: [] } });
@@ -521,7 +524,7 @@ await (async () => {
 })();
 
 
-// ===== E10 菜品复盘（无销量表 ⇒ 如实空态，不造假销量）=====
+// ===== E10 菜品复盘（🔴 R1017 示范店放开四象限可测：本地样例销量 + 真成本卡，零云调用）=====
 await (async () => {
   const demo = require('../utils/demo/enter.js');
   const baseCloud = cloudCalls;
@@ -531,9 +534,12 @@ await (async () => {
   if (dr.onLoad) dr.onLoad({});
   if (dr.onShow) dr.onShow();
   await new Promise((r) => nativeST(r, 800));
-  judge('E10-①', dr.data.loading === false && dr.data.empty === true
-    && /共 0 天/.test(String(dr.data.rangeText || '')) && toasts.length === tBase && cloudCalls === baseCloud,
-    '真实菜品复盘页（demo）：无销量表 → 如实空态「共 0 天」，不造假销量、零云调用');
+  const qt = dr.data.quadrant || {};
+  judge('E10-①', dr.data.loading === false && dr.data.empty === false && qt.ok === true
+    && dr.data.qtTotal === 15 && (dr.data.unmatched || []).length === 1
+    && /2026-07-01 至 2026-07-15/.test(String(dr.data.rangeText || ''))
+    && toasts.length === tBase && cloudCalls === baseCloud,
+    '真实菜品复盘页（demo）：30 行样例销量 → 四象限 15 道菜（含团购套餐）+ 1 条未匹配单列，零云调用');
 
   // E10-② R975 最后版统一：同行基准（getLedger.indicators）与深度诊断（11 项）重叠口径同数、同档、同词
   const demoApi2 = require('../utils/demo/api.js');
@@ -590,6 +596,31 @@ mutationRed('删掉首页示范条', homeWxml, 'class="demo-bar"', 'class="x-dem
   (t) => /class="demo-bar"/.test(t));
 mutationRed('本地后端偷发云调用', read('utils/demo/api.js'), 'async function call(name, payload) {', "async function call(name, payload) { wx.cloud.callFunction({ name });",
   (t) => !/wx\.cloud|callFunction/.test(t));
+
+// ===== R1017 示范店做厚专项守卫（团购套餐 / 摊销盘点 / 四象限可测）=====
+const stR = seed.createInitialState();
+const calcR = seed.calcAll(stR);
+const groupons = stR.combos.slice(1); // COMBOS[0]=双拼锚点，其余 3 个为点评/抖音团购套餐
+judge('R1017-A', stR.materials.length === 20 && stR.cards.length === 12 && stR.combos.length === 4
+  && groupons.length === 3 && groupons.every((g) => (g.subs || []).length >= 5
+    && g.subs.every((s) => stR.cards.some((c) => c.card_code === s.card_code))),
+  '真实川湘菜馆 20 原料 / 12 菜品卡 / 1 双拼 + 3 点评抖音团购套餐（全部引用子卡构成）');
+const invR = stR.inventory;
+judge('R1017-B', stR.assets.length === 3 && seed.ANCHORS.amortizeFen === 366667
+  && (invR.openingFen + invR.purchaseFen - invR.closingFen) === 2200000
+  && stR.switches.inventorySwitchOn === true && stR.switches.amortizeSwitchOn === true
+  && calcR.monthly.totalFactorRealProfitFen === 549333 && calcR.monthly.totalFactorRealProfitFen > 0,
+  '摊销 3 笔（月 3,666.67）+ 盘点倒轧 22,000 + 真实利润 5,493.33 ＞ 0（盈利样板店）');
+const demoApiR = require('../utils/demo/api.js');
+const drR = await demoApiR.call('getDishReview', { biz_date_from: '2026-07-01', biz_date_to: '2026-07-15' });
+const sumRank = (arr) => (arr || []).reduce((s, x) => s + x.totalCostFen, 0);
+const platSum = Object.values((drR.takeaway && drR.takeaway.by_platform) || {})
+  .reduce((s, p) => s + sumRank(p.ranked), 0);
+judge('R1017-C', drR.tier === 'full' && drR.totals.costFen > 0
+  && drR.totals.costFen === sumRank(drR.dine_in) + platSum
+  && drR.unmatched.length === 1 && drR.unmatched[0].dish_key === '时令青菜'
+  && drR.range.days === 2,
+  '示范店四象限可测：阶段总成本守恒（菜级=堂食+外卖）、1 条未匹配单列不归零、覆盖 2 天');
 
 console.log('\n===== 示范店 1:1 守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) bad.forEach((b) => console.log('   ❌ ' + b));

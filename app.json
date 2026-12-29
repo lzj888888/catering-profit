@@ -3,6 +3,7 @@
     "pages/index/index",
     "pages/m3/hub",
     "pages/m3/dishreview/index",
+    "pages/m3/materialusage/index",
     "pages/showcase/index",
     "pages/demo/index",
     "pages/help/index",

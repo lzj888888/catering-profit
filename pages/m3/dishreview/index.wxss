@@ -385,3 +385,12 @@
 .menu-paste-lbl { font-size: 28rpx; color: #776C5E; line-height: 1.5; margin-bottom: 12rpx; }
 /* WorkBuddy 三步话术下的「不用也可以」提示 */
 .dr-wb-note { margin-top: 12rpx; font-size: 28rpx; color: #776C5E; line-height: 1.55; }
+
+/* 🔴 R1017：阶段标准理论食材消耗摘要（字号 ≥28rpx，AD 门禁） */
+.mu-sum { margin: 16rpx 0 8rpx; padding: 20rpx; background: #F2F7FC; border: 1rpx solid #D6E4F2; border-radius: 12rpx; }
+.mu-sum-hd { font-size: 30rpx; font-weight: 700; color: #1e3a5f; line-height: 1.5; }
+.mu-sum-note { font-size: 28rpx; color: #6C6256; line-height: 1.55; margin-top: 8rpx; }
+.mu-sum-foot { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 10rpx; }
+.mu-sum-st { font-size: 28rpx; color: #236B3B; }
+.mu-sum-var { font-size: 28rpx; color: #A65B12; }
+.mu-sum-btn { margin: 14rpx 0 0; min-height: 88rpx; line-height: 88rpx; font-size: 28rpx; font-weight: 600; color: #fff; background: #1e3a5f; border-radius: 10rpx; }

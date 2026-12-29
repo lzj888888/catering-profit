@@ -71,6 +71,13 @@ Page({
       // 🔴 R876/R877：四象限命名/边界/速查表/导出/外卖折叠（wxml 用到即登记，守 check_page_terms）
       quadSectionTitle: TERMS.card.quadSectionTitle,
       quadBoundary: TERMS.card.quadBoundary,
+      // 🔴 R1017 三司终裁：标准理论消耗摘要
+      muSummaryTitle: TERMS.card.muSummaryTitle,
+      muSummaryNote: TERMS.card.muSummaryNote,
+      muOpenBtn: TERMS.card.muOpenBtn,
+      muAligned: TERMS.card.muAligned,
+      muDiff: TERMS.card.muDiff,
+      muUnavailable: TERMS.card.muUnavailable,
       // R883：四象限前置条件一行提示（点它去建卡/关联页）
       quadPrereqLine: TERMS.card.quadPrereqLine,
       quadTableTitle: TERMS.card.quadTableTitle,
@@ -1216,7 +1223,23 @@ Page({
       ? String(TERMS.card.reviewFreeMore).replace('{n}', String(d.free_ranked_total))
       : '';
 
+    // 🔴 R1017：阶段标准理论食材消耗摘要（免费档只给总额标量，会员档给原料明细与差异入口）
+    const mu = (d && d.material_usage) || null;
+    const totalFen = (d && (d.tier === 'free' ? d.theoretical_total_fen : (d.totals && d.totals.costFen))) || 0;
+    const materialUsageSummary = {
+      totalYuan: (totalFen / 100).toFixed(2),
+      hasDetail: !!(mu && mu.rows && mu.rows.length),
+      status: (d && d.material_usage_status) || '',
+      statusText: mu ? (mu.aligned ? TERMS.card.muAligned
+        : String(TERMS.card.muDiff).replace('{x}', ((Math.abs(mu.diffFen || 0)) / 100).toFixed(2))) : TERMS.card.muUnavailable,
+      varianceText: (mu && mu.variance)
+        ? ('实际 ' + (mu.variance.actualFen / 100).toFixed(2) + ' 元 · 差异 '
+          + ((mu.variance.diffFen >= 0 ? '+' : '') + (mu.variance.diffFen / 100).toFixed(2)) + ' 元')
+        : '',
+    };
+
     this.setData({
+      materialUsageSummary,
       // 🔴 R926e（李老师第三次报同一症状，根因在此）：**这一行原在这里**。
       //   实测抓到中间帧：t=8544ms 时 `loading=false` 但 `bills=[]` —— 
       //   ⇒ wxml 的 `wx:if="{{!bills.length || menuImportOpen}}"` 先按"没账单"渲染**整块导入区**
@@ -2633,6 +2656,11 @@ Page({
 
   // 「去映射」= 去建缺失的成本卡（未匹配菜品没有对应卡 ⇒ 建了卡即自动匹配）
   goMap() { wx.navigateTo({ url: '/subpkg/biz/card/index' }); },
+  // 🔴 R1017：进入独立「原料消耗明细」报表页（沿用本页当前期间口径）
+  goMaterialUsage() {
+    const m = this.data.month || '';
+    wx.navigateTo({ url: '/pages/m3/materialusage/index' + (m ? ('?month=' + encodeURIComponent(m)) : '') });
+  },
   // 🔴 R913h（修 R913e 的副作用）：未匹配菜品原本有 51 行清单 + 逐行 picker，极简化时整块删了，
   //   但 js 仍在算 unmatched（39 处）⇒ 页面一个字都不显示 = **静默少算**（红线 17 同族）。
   //   现在改成：主页一行提示 + 两次 showActionSheet 逐道关联，不新建页面、不占首屏。

@@ -33,6 +33,8 @@ const { toMonth } = common.utilTime;
 // 🔴 R232f：算法层已外提到 service.js（纯函数 · 零 db）⇒ 6 处口径首次可被独立复算。
 //   本文件只负责：鉴权 → 付费墙 → 取数 → 调 service → 返回。
 const { buildDishReview, buildTakeawayReview, splitSales, mergeTotals, computeCoverage, filterByRange, coverageStats, calcWeightedMenuPct, buildFreeTop } = require('./service');
+// 🔴 R1017 三司终裁：阶段标准理论消耗的原料级展开（纯函数 · 全桶守恒 · 标差不强平）
+const { expandMaterialUsage } = require('./materialUsage');
 
 exports.main = async (event) => {
   const ctx = cloud.getWXContext();
@@ -170,6 +172,59 @@ exports.main = async (event) => {
   const truncatedFlag = !!(salesRes.truncated || cardsRes.truncated);
   const reqId = (event && event.client_request_id) || '';
 
+  // ===== 4d. R1017 原料级标准理论消耗展开（全桶守恒；读失败不阻断菜级主结果）=====
+  //   虚拟半成品官方按快照节点守恒；套餐子卡按 sub_version 锁版本递归；独立防环。
+  let materialUsage = null;
+  try {
+    const [lineRes, matRes, swRes] = await Promise.all([
+      da.listAll('shop_cost_card_line', { shop_id: shopId }),
+      da.listAll('shop_material', { shop_id: shopId }),
+      da.list('shop_switch', { shop_id: shopId, switch_key: 'inventory_switch' }),
+    ]);
+    const linesByRowId = new Map();
+    for (const ln of ((lineRes && lineRes.data) || [])) {
+      const k = String(ln.cost_card_row_id || '');
+      if (!k) continue;
+      if (!linesByRowId.has(k)) linesByRowId.set(k, []);
+      linesByRowId.get(k).push(ln);
+    }
+    const materialsById = new Map();
+    for (const m of ((matRes && matRes.data) || [])) {
+      if (m && m.material_id) materialsById.set(String(m.material_id), m);
+    }
+    const cardsByCodeVersion = new Map();
+    const latestByCode = new Map();
+    for (const c of cards) {
+      if (!c || !c.card_code) continue;
+      const id = String(c._id || c.id || c.row_id || '');
+      const doc = Object.assign({}, c, { _id: id });
+      cardsByCodeVersion.set(String(c.card_code) + '#' + (c.version || 0), doc);
+      const cur = latestByCode.get(String(c.card_code));
+      if (!cur || (Number(c.version) || 0) > (Number(cur.version) || 0)) latestByCode.set(String(c.card_code), doc);
+    }
+    // 实际消耗只取「本月已建档 + 库存开关开」的增值税口径（期初+采购−期末）；否则 null
+    let actualConsumeFen = null;
+    const swOn = !!(swRes && swRes.data && swRes.data[0] && String(swRes.data[0].value) === 'true');
+    if (swOn && (rangeTo || rangeFrom)) {
+      const month = toMonth(rangeTo || rangeFrom);
+      const acctRes = await da.list('shop_monthly_account', { shop_id: shopId, month: month });
+      const acct = (acctRes && acctRes.data && acctRes.data[0]) || null;
+      const inv = acct && acct.inventory;
+      if (inv) actualConsumeFen = (Number(inv.openingFen) || 0) + (Number(inv.purchaseFen) || 0) - (Number(inv.closingFen) || 0);
+    }
+    const expandedRanked = ranked.slice();
+    if (takeawayResult.by_platform) {
+      for (const p of Object.keys(takeawayResult.by_platform)) {
+        const pr = takeawayResult.by_platform[p] && takeawayResult.by_platform[p].ranked;
+        if (Array.isArray(pr)) expandedRanked.push(...pr);
+      }
+    }
+    materialUsage = expandMaterialUsage(expandedRanked, {
+      cardsByCodeVersion, latestByCode, linesByRowId, materialsById,
+      costTotalFen: totals.costFen, actualConsumeFen,
+    });
+  } catch (e) { materialUsage = null; }
+
   // ===== A8 免费档（tier='free'）=====
   //   只回「销量榜 Top10 + 覆盖率 + 未匹配清单」，**剥掉 totalCostFen / grossFen / marginPct**。
   //   ⚠️ 排序**不能沿用 ranked 的毛利降序** —— 那等于用排序把「谁毛利高」泄出去。
@@ -229,6 +284,8 @@ exports.main = async (event) => {
       coverageC: coverage.coverageC,
       buffet: coverage.buffet,
       truncated: truncatedFlag,
+      // 🔴 R1017：免费档只给「全店阶段标准理论消耗总额」一个聚合标量，不泄逐菜/逐原料明细
+      theoretical_total_fen: totals.costFen,
       // 🔴 R729：加权口径（聚合标量，非逐菜明细）。pct=null 时前端必须明示原因，绝不静默回落售价口径。
       weighted_menu_pct: weighted.pct,
       weighted_reason: weighted.reason,
@@ -269,6 +326,9 @@ exports.main = async (event) => {
     // 🔴 R913v：qty<=0 但有销售额的菜（没算进四象限，必须说出来，否则像丢数据）
     zero_qty: dineZeroQty || [],
     totals,                 // 🔴 R254：全渠道合计（堂食 + 各外卖平台），不再是「仅堂食」
+    // 🔴 R1017 三司终裁：原料级标准理论消耗 + 全桶守恒 + 理论 vs 实际差异（仅会员档）
+    material_usage: materialUsage,
+    material_usage_status: materialUsage ? 'ready' : 'unavailable',
     // R272：覆盖率 C 档口径 + 自助餐人均食材成本（分母剔除零售、自助计分子；自助另走人均成本）
     coverageA: coverage.coverageA,
     coverageC: coverage.coverageC,

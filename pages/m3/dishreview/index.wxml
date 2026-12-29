@@ -235,6 +235,17 @@
       <!-- 🔴 R876：命名定「堂食量利四象限」+ 边界前置（只堂食，外卖/团购不纳入、不代表全店盈利） -->
       <view class="quad-boundary">{{t.quadBoundary}}</view>
 
+      <!-- 🔴 R1017 三司终裁：阶段标准理论食材消耗摘要（非实际出库；会员档可进独立原料明细报表） -->
+      <view class="mu-sum" wx:if="{{materialUsageSummary && materialUsageSummary.totalYuan !== '0.00'}}">
+        <view class="mu-sum-hd">{{t.muSummaryTitle}} · ¥{{materialUsageSummary.totalYuan}}</view>
+        <view class="mu-sum-note">{{t.muSummaryNote}}</view>
+        <view class="mu-sum-foot">
+          <text class="mu-sum-st">{{materialUsageSummary.statusText}}</text>
+          <text class="mu-sum-var" wx:if="{{materialUsageSummary.varianceText}}">{{materialUsageSummary.varianceText}}</text>
+        </view>
+        <button class="mu-sum-btn" wx:if="{{tier === 'full' && materialUsageSummary.hasDetail}}" bindtap="goMaterialUsage">{{t.muOpenBtn}}</button>
+      </view>
+
       <!-- 🔴 R913aa（三司会诊定稿·豆包方案）：全局砍菜候选池 —— 放在四象限**之前**。
            为什么在这里：老板进来第一件事是「我这菜单该撤哪几道」，不是「看四个格子」。
            为什么不用全店四象限替代：全店混比会误杀高毛利小众品（精酿/无糖甜品在品类内是潜力菜、

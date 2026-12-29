@@ -60,13 +60,29 @@ const EXPENSE_ITEMS = [
   { item_key: 'expense_other_misc', item_name: '其他支出', amountFen: 0 },
 ];
 
-// 原料库 5 条（S3 同口径；购买单位斤、换算 500g、出成率%）
+// 原料库 20 条（原 5 条 S3 锚点口径一字不动，新增 15 条真实中餐常用原料让老板可试算）
 const MATERIALS = [
   { key: 'chicken', name: '鸡胸肉', unit: '斤', purchase_price_fen: 1500, convert_factor: 500, yield_pct: 90 },
   { key: 'peanut', name: '花生米', unit: '斤', purchase_price_fen: 1000, convert_factor: 500, yield_pct: 100 },
   { key: 'chili', name: '干辣椒', unit: '斤', purchase_price_fen: 2000, convert_factor: 500, yield_pct: 100 },
   { key: 'aromatics', name: '葱姜蒜', unit: '斤', purchase_price_fen: 500, convert_factor: 500, yield_pct: 100 },
   { key: 'oil', name: '调料油', unit: '斤', purchase_price_fen: 1000, convert_factor: 500, yield_pct: 100 },
+  // 🔴 R1017：真实川湘小炒店常用原料（价格/换算 realism，供团购套餐与四象限试算）
+  { key: 'pork_belly', name: '五花肉', unit: '斤', purchase_price_fen: 2800, convert_factor: 500, yield_pct: 90 },
+  { key: 'chicken_leg', name: '鸡腿肉', unit: '斤', purchase_price_fen: 1900, convert_factor: 500, yield_pct: 85 },
+  { key: 'fish', name: '巴沙鱼片', unit: '斤', purchase_price_fen: 1600, convert_factor: 500, yield_pct: 90 },
+  { key: 'chili_green', name: '青椒', unit: '斤', purchase_price_fen: 600, convert_factor: 500, yield_pct: 85 },
+  { key: 'green_bean', name: '四季豆', unit: '斤', purchase_price_fen: 700, convert_factor: 500, yield_pct: 85 },
+  { key: 'tomato', name: '番茄', unit: '斤', purchase_price_fen: 450, convert_factor: 500, yield_pct: 90 },
+  { key: 'potato', name: '土豆', unit: '斤', purchase_price_fen: 300, convert_factor: 500, yield_pct: 85 },
+  { key: 'egg', name: '鸡蛋', unit: '斤', purchase_price_fen: 700, convert_factor: 500, yield_pct: 100 },
+  { key: 'tofu', name: '嫩豆腐', unit: '盒', purchase_price_fen: 350, convert_factor: 300, yield_pct: 100 },
+  { key: 'rice', name: '大米', unit: '斤', purchase_price_fen: 350, convert_factor: 500, yield_pct: 100 },
+  { key: 'douban', name: '郫县豆瓣酱', unit: '桶', purchase_price_fen: 1800, convert_factor: 1000, yield_pct: 100 },
+  { key: 'soy', name: '生抽', unit: '桶', purchase_price_fen: 1200, convert_factor: 5000, yield_pct: 100 },
+  { key: 'scallion', name: '香葱', unit: '斤', purchase_price_fen: 500, convert_factor: 500, yield_pct: 85 },
+  { key: 'soup_base', name: '紫菜蛋花汤料', unit: '包', purchase_price_fen: 400, convert_factor: 200, yield_pct: 100 },
+  { key: 'pack_box', name: '打包盒', unit: '个', purchase_price_fen: 60, convert_factor: 1, yield_pct: 100 },
 ];
 
 // 成本卡 3 张（mode A 单份；quantity 单位 g；净料成本快照由原料库实时派生）
@@ -103,9 +119,82 @@ const CARDS = [
       { material: 'oil', quantity: 15 },
     ],
   },
+  // 🔴 R1017：新增 9 张真实川湘菜馆菜品卡（构成团购套餐的子卡，全部引用型可试算）
+  {
+    card_code: 'demo_huiguo', name: '回锅肉', category: '热菜',
+    loss_pct: 5, aux_fen: 40, price_fen: 3400,
+    lines: [
+      { material: 'pork_belly', quantity: 160 }, { material: 'chili_green', quantity: 60 },
+      { material: 'douban', quantity: 20 }, { material: 'aromatics', quantity: 20 }, { material: 'oil', quantity: 15 },
+    ],
+  },
+  {
+    card_code: 'demo_nongjia', name: '农家小炒肉', category: '热菜',
+    loss_pct: 5, aux_fen: 40, price_fen: 3200,
+    lines: [
+      { material: 'pork_belly', quantity: 150 }, { material: 'chili_green', quantity: 80 },
+      { material: 'douban', quantity: 15 }, { material: 'aromatics', quantity: 20 },
+      { material: 'soy', quantity: 10 }, { material: 'oil', quantity: 15 },
+    ],
+  },
+  {
+    card_code: 'demo_mapo', name: '麻婆豆腐', category: '热菜',
+    loss_pct: 3, aux_fen: 30, price_fen: 2200,
+    lines: [
+      { material: 'tofu', quantity: 300 }, { material: 'pork_belly', quantity: 40 },
+      { material: 'douban', quantity: 25 }, { material: 'chili', quantity: 5 },
+      { material: 'aromatics', quantity: 15 }, { material: 'oil', quantity: 15 },
+    ],
+  },
+  {
+    card_code: 'demo_siji', name: '干煸四季豆', category: '素菜',
+    loss_pct: 4, aux_fen: 25, price_fen: 2200,
+    lines: [
+      { material: 'green_bean', quantity: 220 }, { material: 'chili', quantity: 8 },
+      { material: 'aromatics', quantity: 20 }, { material: 'oil', quantity: 25 },
+    ],
+  },
+  {
+    card_code: 'demo_fanqie', name: '番茄炒蛋', category: '素菜',
+    loss_pct: 3, aux_fen: 20, price_fen: 2000,
+    lines: [
+      { material: 'tomato', quantity: 200 }, { material: 'egg', quantity: 120 },
+      { material: 'aromatics', quantity: 15 }, { material: 'oil', quantity: 20 },
+    ],
+  },
+  {
+    card_code: 'demo_rice', name: '米饭', category: '主食',
+    loss_pct: 0, aux_fen: 10, price_fen: 300,
+    lines: [{ material: 'rice', quantity: 150 }],
+  },
+  {
+    card_code: 'demo_soup', name: '紫菜蛋花汤', category: '汤类',
+    loss_pct: 0, aux_fen: 10, price_fen: 800,
+    lines: [
+      { material: 'soup_base', quantity: 20 }, { material: 'egg', quantity: 30 },
+      { material: 'scallion', quantity: 10 },
+    ],
+  },
+  {
+    card_code: 'demo_lajiji', name: '辣子鸡', category: '热菜',
+    loss_pct: 6, aux_fen: 50, price_fen: 3800,
+    lines: [
+      { material: 'chicken_leg', quantity: 220 }, { material: 'chili', quantity: 30 },
+      { material: 'peanut', quantity: 30 }, { material: 'aromatics', quantity: 20 }, { material: 'oil', quantity: 30 },
+    ],
+  },
+  {
+    card_code: 'demo_shuizhu', name: '水煮鱼片', category: '热菜',
+    loss_pct: 5, aux_fen: 50, price_fen: 4800,
+    lines: [
+      { material: 'fish', quantity: 220 }, { material: 'douban', quantity: 25 },
+      { material: 'chili', quantity: 15 }, { material: 'chili_green', quantity: 50 }, { material: 'oil', quantity: 30 },
+    ],
+  },
 ];
 
 // 套餐样例（M3.16 引用型成本卡：套餐行喂给同一个 calcCostCard）
+// 🔴 R1017：COMBOS[0] 锚点原样不动；新增 3 个点评/抖音常见川湘菜馆**团购套餐**，全部引用子卡构成
 const COMBOS = [
   {
     card_code: 'demo_combo_a',
@@ -114,6 +203,45 @@ const COMBOS = [
     subs: [
       { card_code: 'demo_gongbao', quantity: 1 },
       { card_code: 'demo_peanut', quantity: 1 },
+    ],
+  },
+  {
+    card_code: 'demo_groupon_2',
+    name: '双人经典川菜套餐（宫保鸡丁+鱼香肉丝+麻婆豆腐+米饭2+紫菜蛋花汤）',
+    price_fen: 6800,
+    subs: [
+      { card_code: 'demo_gongbao', quantity: 1 },
+      { card_code: 'demo_yuxiang', quantity: 1 },
+      { card_code: 'demo_mapo', quantity: 1 },
+      { card_code: 'demo_rice', quantity: 2 },
+      { card_code: 'demo_soup', quantity: 1 },
+    ],
+  },
+  {
+    card_code: 'demo_groupon_3',
+    name: '三人招牌聚餐套餐（回锅肉+农家小炒肉+干煸四季豆+番茄炒蛋+汤+米饭3）',
+    price_fen: 9800,
+    subs: [
+      { card_code: 'demo_huiguo', quantity: 1 },
+      { card_code: 'demo_nongjia', quantity: 1 },
+      { card_code: 'demo_siji', quantity: 1 },
+      { card_code: 'demo_fanqie', quantity: 1 },
+      { card_code: 'demo_soup', quantity: 1 },
+      { card_code: 'demo_rice', quantity: 3 },
+    ],
+  },
+  {
+    card_code: 'demo_groupon_4',
+    name: '四人欢聚宴（辣子鸡+水煮鱼片+回锅肉+鱼香肉丝+凉拌花生米+汤+米饭4）',
+    price_fen: 15800,
+    subs: [
+      { card_code: 'demo_lajiji', quantity: 1 },
+      { card_code: 'demo_shuizhu', quantity: 1 },
+      { card_code: 'demo_huiguo', quantity: 1 },
+      { card_code: 'demo_yuxiang', quantity: 1 },
+      { card_code: 'demo_peanut', quantity: 1 },
+      { card_code: 'demo_soup', quantity: 1 },
+      { card_code: 'demo_rice', quantity: 4 },
     ],
   },
 ];
@@ -134,9 +262,50 @@ const DIAG_FACTS = {
   member_ratio_pct: 28,
 };
 
-// 示范店摊销台账：默认空（不造假历史/假摊销，首页与沙盘保持 9,160 / 47,345.45 的既有闭合口径）；
-//   老板可在真实「摊销台账 / 新增资产」页自己加一笔，月度真实利润与资产页当场真算。
-const ASSETS = [];
+// 🔴 R1017：示范店摊销台账（真实中餐店 3 笔固定资产，月合计 366,667 分 = 3,666.67 元，
+//   在「摊销台账 / 新增资产」与月报「摊销来源」可见可改；加摊销后仍为盈利店）
+const ASSETS = [
+  { id: 'demo_asset_fitout', name: '门店装修（80㎡）', value_fen: 12000000, total_value: 12000000,
+    start_month: '2026-02', total_months: 60, mode: 'amort' },
+  { id: 'demo_asset_hood', name: '油烟净化与灶具', value_fen: 3600000, total_value: 3600000,
+    start_month: '2026-04', total_months: 36, mode: 'amort' },
+  { id: 'demo_asset_fridge', name: '冷藏操作台与冰柜', value_fen: 2400000, total_value: 2400000,
+    start_month: '2026-05', total_months: 36, mode: 'amort' },
+];
+
+// 🔴 R1017：示范店四象限阶段销量样例（堂食 pos + 外卖 meituan，含 1 条未匹配菜演示「不归零」）
+const SALES_ROWS = [
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '宫保鸡丁', qty: 42, amount: 117600 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '鱼香肉丝', qty: 36, amount: 93600 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '回锅肉', qty: 30, amount: 102000 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '农家小炒肉', qty: 28, amount: 89600 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '麻婆豆腐', qty: 25, amount: 55000 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '干煸四季豆', qty: 22, amount: 48400 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '番茄炒蛋', qty: 20, amount: 40000 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '辣子鸡', qty: 18, amount: 68400 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '水煮鱼片', qty: 16, amount: 76800 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '凉拌花生米', qty: 24, amount: 28800 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '米饭', qty: 210, amount: 63000 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '紫菜蛋花汤', qty: 40, amount: 32000 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '双人经典川菜套餐', qty: 12, amount: 81600 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '三人招牌聚餐套餐', qty: 6, amount: 58800 },
+  { biz_date: '2026-07-01', platform: 'pos', dish_key: '四人欢聚宴', qty: 3, amount: 47400 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '宫保鸡丁', qty: 22, amount: 57200 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '鱼香肉丝', qty: 18, amount: 43200 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '回锅肉', qty: 15, amount: 46500 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '农家小炒肉', qty: 14, amount: 42000 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '麻婆豆腐', qty: 12, amount: 24000 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '干煸四季豆', qty: 10, amount: 20000 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '番茄炒蛋', qty: 9, amount: 16200 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '辣子鸡', qty: 8, amount: 28000 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '水煮鱼片', qty: 7, amount: 31500 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '凉拌花生米', qty: 11, amount: 12100 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '米饭', qty: 95, amount: 28500 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '紫菜蛋花汤', qty: 18, amount: 14400 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '双人经典川菜套餐', qty: 9, amount: 59400 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '三人招牌聚餐套餐', qty: 4, amount: 38400 },
+  { biz_date: '2026-07-15', platform: 'meituan', dish_key: '时令青菜', qty: 6, amount: 10800 },
+];
 
 const TARGET_PROFIT_FEN = 1500000; // 目标月利润 15,000 元
 const VAR_RATE_PCT = 45;            // 综合变动率 45%（食材 35% + 营销 10%）
@@ -160,10 +329,11 @@ function createInitialState() {
     staffCount: 4,
     bizType: 'dining',
     cityTier: 'tier23',
-    switches: { inventorySwitchOn: false, amortizeSwitchOn: true },
+    switches: { inventorySwitchOn: true, amortizeSwitchOn: true },
     takeawayParams: '',
-    inventory: { openingFen: 0, purchaseFen: 0, closingFen: 0 },
-    stockTakeDone: false,
+    // R1017：期初 18,000 + 采购 24,000 − 期末 20,000 = 本月实际食材消耗 22,000（与 DIRECT_CONSUME_FEN 同口径）
+    inventory: { openingFen: 1800000, purchaseFen: 2400000, closingFen: 2000000 },
+    stockTakeDone: true,
     isArchive: false,
     archivedAt: 0,
     monthCleared: false,
@@ -174,6 +344,7 @@ function createInitialState() {
     materials: clone(MATERIALS),
     cards: clone(CARDS),
     combos: clone(COMBOS),
+    salesRows: clone(SALES_ROWS),
     targetProfitFen: TARGET_PROFIT_FEN,
     diagFacts: clone(DIAG_FACTS),
     pinnedCards: null,
@@ -368,11 +539,19 @@ const ANCHORS = {
   combo_margin_pct: 42.63,
   combo_customer_save_fen: 1600,
   sandboxTargetDailyFen: 248727,
+  // 🔴 R1017：加摊销+盘点后示范店仍是盈利店（真实利润 5,493.33 元 > 0）
+  amortizeFen: 366667,
+  realProfitFen: 549333,
+  materialCount: 20,
+  cardCount: 12,
+  comboCount: 4,
+  salesRowsCount: 30,
 };
 
 // 引擎快照自检：任一锚点漂移立即返回失败明细，供门禁 fail-closed
 function verifyAnchors() {
-  const r = calcAll(createInitialState());
+  const st0 = createInitialState();
+  const r = calcAll(st0);
   const actual = {
     incomeTotalFen: r.monthly.incomeTotalFen,
     expenseTotalFen: r.monthly.expenseTotalFen,
@@ -392,6 +571,12 @@ function verifyAnchors() {
     combo_gross_fen: r.combos[0].gross_profit_fen,
     combo_margin_pct: r.combos[0].gross_margin_pct,
     combo_customer_save_fen: r.combos[0].insight.customerSaveFen,
+    amortizeFen: r.monthly.amortizeFen,
+    realProfitFen: r.monthly.totalFactorRealProfitFen,
+    materialCount: st0.materials.length,
+    cardCount: st0.cards.length,
+    comboCount: st0.combos.length,
+    salesRowsCount: st0.salesRows.length,
   };
   const st2 = createInitialState();
   st2.expenseItems.find((x) => x.item_key === RENT_KEY).amountFen += 200000;

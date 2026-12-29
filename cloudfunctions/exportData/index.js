@@ -129,6 +129,30 @@ function loadExcelJS() {
   try { return require('exceljs'); } catch (e) { return null; }
 }
 
+// 🔴 R1017：品牌 logo 单源（缩至 160px PNG 的 base64，插图失败自动降级纯文字署名）
+const LOGO_B64 = require('./logo_b64');
+
+// 🔴 R1017：老表没传 widths 时，按表头 + 前 30 行自动估列宽，老板不用自己拖列
+function inferWidths(s) {
+  if (Array.isArray(s.widths) && s.widths.length) return s.widths;
+  const rows = [s.header].concat((s.rows || []).slice(0, 30));
+  const max = {};
+  for (const row of rows) {
+    (row || []).forEach((v, c) => {
+      if (v == null || v === '') return;
+      const w = textWidth(v) + 2;
+      if (!max[c] || w > max[c]) max[c] = w;
+    });
+  }
+  return Object.keys(max).map((k) => Math.min(56, Math.max(10, max[k])));
+}
+function isMoneyCol(label) {
+  return /元|金额|价格|单价|成本|毛利|营收|收入|费用|利润|摊销|余额/.test(String(label || ''));
+}
+function isPctCol(label) {
+  return /%|率|占比|比例/.test(String(label || ''));
+}
+
 // 单元格值：数字/布尔原样（Excel 才能排序求和），其余转文本
 function cellValue(v) {
   if (typeof v === 'number' && isFinite(v)) return v;
@@ -170,8 +194,8 @@ async function xlsxSheetsBase64(sheets) {
         views: [{ state: 'frozen', ySplit: Math.max(0, Number(s.headerRow) || 0) + 1 }],
       });
 
-      // 列宽（不传则给个能看的下限）
-      const widths = Array.isArray(s.widths) ? s.widths : [];
+      // 列宽（R1017：老表没传 widths 时按内容自动估宽，不再一律默认 14/32）
+      const widths = inferWidths(s);
       const colCount = Math.max(
         (Array.isArray(s.header) ? s.header.length : 0),
         ...(s.rows || []).map((r) => (Array.isArray(r) ? r.length : 0)),
@@ -179,6 +203,14 @@ async function xlsxSheetsBase64(sheets) {
       for (let c = 0; c < colCount; c++) {
         ws.getColumn(c + 1).width = Number(widths[c]) > 0 ? Number(widths[c]) : DEFAULT_WIDTH;
       }
+      // 金额/百分比列按列头识别（只改显示格式，不改数值本身）
+      const hdr = Array.isArray(s.header) ? s.header : ((s.rows || [])[Number(s.headerRow) || 0] || []);
+      const moneyCols = {};
+      const pctCols = {};
+      hdr.forEach((h, c) => {
+        if (isPctCol(h)) pctCols[c] = true;
+        else if (isMoneyCol(h)) moneyCols[c] = true;
+      });
       const wrapSet = {};
       (Array.isArray(s.wrapCols) ? s.wrapCols : []).forEach((c) => { wrapSet[Number(c)] = true; });
       const titleSet = {};
@@ -218,6 +250,16 @@ async function xlsxSheetsBase64(sheets) {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
           } else if (titleSet[ri]) {
             cell.font = { bold: true, size: 16 };
+          } else {
+            // R1017：金额/百分比列右对齐 + 千分位；斑马纹让长表不串行
+            if (typeof cell.value === 'number') {
+              if (moneyCols[ci]) { cell.numFmt = '#,##0.00'; cell.alignment = { vertical: 'top', horizontal: 'right' }; }
+              else if (pctCols[ci]) { cell.numFmt = '#,##0.00'; cell.alignment = { vertical: 'top', horizontal: 'right' }; }
+            }
+            const isData = ri > (Number(s.headerRow) || 0) && !titleSet[ri];
+            if (isData && (ri % 2 === 1)) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF7F9FC' } };
+            }
           }
         });
       });
@@ -267,6 +309,14 @@ async function xlsxSheetsBase64(sheets) {
           if (need > lines) lines = need;
         }
         if (lines > 1) row.height = lines * LINE_HEIGHT + LINE_PAD;
+      }
+
+      // 🔴 R1017：署名页嵌「餐饮智算」logo（放表格右侧空列，不挪动任何单元格坐标；插图失败降级纯文字）
+      if (s.logo && LOGO_B64) {
+        try {
+          const imgId = wb.addImage({ base64: LOGO_B64, extension: 'png' });
+          ws.addImage(imgId, { tl: { col: colCount + 1, row: 0 }, ext: { width: 64, height: 64 } });
+        } catch (e) { /* 插图失败不阻断导出 */ }
       }
 
       // 打印重复标题行（跨页每页都带表头）
@@ -354,6 +404,8 @@ function buildAboutRows(c) {
     ['数据来源', '全部来自你自己填写的测算参数；未做任何外部取值、未编造任何数字'],
     ['继续测算', '微信搜一搜「餐饮智算」'],
     ['口径说明', '单位：元；毛利率/占比为百分比数值；空值一律显示「—」，不填 0（0 与「没填」含义不同）'],
+    ['导出格式', '本文件为 Excel(.xlsx)，手机上点右上角「…」可保存或转发到微信；不用自己调列宽、排版'],
+    ['导入格式', '原料进价表：Excel 整块复制粘贴，或点「从微信聊天选表」选 CSV/TXT（Excel 请「另存为 → CSV UTF-8」）；销售表支持 xlsx / xls / csv'],
     ['免责', '本表为经营测算参考，不构成经营决策建议'],
   ];
 }
@@ -1003,6 +1055,8 @@ exports.main = async (event) => {
       name: '关于本表',
       header: ['项目', '内容'],
       rows: buildAboutRows({ shopName: shopName, stamp: stamp }),
+      widths: [18, 92],
+      logo: true,
     };
     // 🔴 R924：写入器已是 async（exceljs）⇒ **必须 await**。
     //   不 await 会把 Promise 当 content 返回给前端 ⇒ 前端 base64 解码失败；

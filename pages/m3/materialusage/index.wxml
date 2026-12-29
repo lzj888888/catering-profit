@@ -1,0 +1,68 @@
+<!-- pages/m3/materialusage/index.wxml —— R1017 三司终裁 · 原料级标准理论消耗独立报表 -->
+<view class="mu-page">
+  <view class="mu-hero">
+    <view class="mu-title">{{t.title}}</view>
+    <view class="mu-lead">{{t.lead}}</view>
+    <view class="mu-range" wx:if="{{rangeText}}">{{rangeText}}</view>
+    <view class="mu-range" wx:if="{{truncatedText}}">{{truncatedText}}</view>
+  </view>
+
+  <view class="mu-kpi" wx:if="{{!loading}}">
+    <view class="mu-kpi-r"><text class="mu-kpi-k">{{t.theoryTotal}}</text><text class="mu-kpi-v">¥{{theoryYuan}}</text></view>
+    <view class="mu-kpi-r" wx:if="{{hasVariance}}">
+      <text class="mu-kpi-k">{{t.actualTotal}}</text><text class="mu-kpi-v">¥{{actualYuan}}</text>
+    </view>
+    <view class="mu-kpi-r" wx:if="{{hasVariance}}">
+      <text class="mu-kpi-k">{{t.variance}}</text><text class="mu-kpi-v">{{varianceText}}</text>
+    </view>
+    <view class="mu-kpi-note">{{variance.note}}</view>
+    <view class="mu-kpi-note" wx:if="{{!hasVariance}}">{{t.needInventory}}</view>
+    <view class="mu-status" wx:if="{{statusText}}">{{statusText}}</view>
+  </view>
+
+  <view class="mu-card" wx:if="{{!loading && rows.length}}">
+    <view class="mu-card-hd">{{t.colName}} · {{t.colCost}}</view>
+    <view class="mu-tr mu-th">
+      <text class="mu-c1">{{t.colName}}</text>
+      <text class="mu-c2">{{t.colQty}}</text>
+      <text class="mu-c3">{{t.colCost}}</text>
+      <text class="mu-c4">{{t.colPct}}</text>
+    </view>
+    <view class="mu-tr" wx:for="{{rows}}" wx:key="material_id">
+      <view class="mu-c1">
+        <view class="mu-name">{{item.name}}</view>
+        <view class="mu-from" wx:if="{{item.dishHint}}">{{t.colFrom}}：{{item.dishHint}}</view>
+      </view>
+      <text class="mu-c2">{{item.qtyText}}</text>
+      <text class="mu-c3">¥{{item.costYuan}}</text>
+      <text class="mu-c4">{{item.pctText}}</text>
+    </view>
+  </view>
+
+  <view class="mu-card" wx:if="{{!loading && virtualRows.length}}">
+    <view class="mu-card-hd">{{t.virtualTitle}}</view>
+    <view class="mu-note">{{t.virtualNote}}</view>
+    <view class="mu-tr mu-th">
+      <text class="mu-c1">{{t.colName}}</text>
+      <text class="mu-c2">{{t.colQty}}</text>
+      <text class="mu-c3">{{t.colCost}}</text>
+      <text class="mu-c4">{{t.colFrom}}</text>
+    </view>
+    <view class="mu-tr" wx:for="{{virtualRows}}" wx:key="material_id">
+      <text class="mu-c1">{{item.name}}</text>
+      <text class="mu-c2">{{item.qtyText}}</text>
+      <text class="mu-c3">¥{{item.costYuan}}</text>
+      <text class="mu-c4">{{item.dishHint}}</text>
+    </view>
+  </view>
+
+  <view class="mu-card" wx:if="{{!loading && buckets}}">
+    <view class="mu-card-hd">{{t.bucketTitle}}</view>
+    <view class="mu-tr"><text class="mu-c1">{{t.bucketManual}}</text><text class="mu-c3">¥{{buckets.manualYuan}}</text></view>
+    <view class="mu-tr"><text class="mu-c1">{{t.bucketAux}}</text><text class="mu-c3">¥{{buckets.auxYuan}}</text></view>
+    <view class="mu-tr"><text class="mu-c1">{{t.bucketUnresolved}}</text><text class="mu-c3">¥{{buckets.unresolvedYuan}}</text></view>
+  </view>
+
+  <view class="mu-empty" wx:if="{{!loading && !rows.length && !virtualRows.length}}">{{t.empty}}</view>
+  <button class="mu-back" bindtap="goBack">{{t.back}}</button>
+</view>
