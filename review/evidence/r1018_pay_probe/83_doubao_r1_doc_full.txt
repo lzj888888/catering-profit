@@ -1,0 +1,348 @@
+「能算什么」showcase 页・视觉重构方案 v1.0
+日期：2026-12-29
+页面：微信小程序「餐饮智算」→ 能算什么（showcase）
+硬约束：只用 深蓝 #1E3A5F / 米白 #FFFDF8 / 描金 #B77A2A / 米底 #F7F2E6；文案不改原意、不加功能承诺；正文 ≥28rpx；触区 ≥88rpx；375pt 窄屏。
+
+0. 总设计方向：把整页做成一册「6 页提案」
+概念名：一本账・六页纸
+整页像一份递到老板手里的品牌提案，每一屏都是一个 "页"：
+页
+区块
+角色
+主视觉锚点
+01
+首屏 Hero
+封面
+两行大字 +「算账」底下一条描金短横线
+02
+示范店横条
+入口卡
+半叠在 Hero 底边上的白卡（-48rpx 上移）
+03
+致餐饮老板的一封信
+内页・信笺
+信笺卡 + 居中的金色上下细线「金句」
+04
+如果你是这几种情况
+内页・自查清单
+深蓝「方印」序号 01–05，竖向排列
+05
+三个模块卡
+内页・目录
+左侧 6rpx 描金竖条 + 模块标签
+06
+末屏入口
+封底
+深蓝通栏 + 金色实底主按钮
+
+三条贯穿全页的规则
+金只做 "线与点"：眉标短线、序号印章、卡片竖条、金句上下线、按钮 —— 描金在整页的面积占比 ≤5%，多了就俗。
+深蓝只做标题和深色块：H1/H2、序号方印、末屏；正文一律 rgba (30,58,95,.72–.82)。
+每个区块固定三件套：眉标（金色小标 + 一段 32rpx 短金线）→ 标题（44rpx 深蓝粗）→ 内容；右上角放页码「03 / 06」，整页像翻 PPT。
+
+1. 设计 Token（WXSS 变量，直接可用）
+page {
+  --navy: #1E3A5F;
+  --cream: #FFFDF8;
+  --sand: #F7F2E6;
+  --gold: #B77A2A;
+  --gold-soft: rgba(183, 122, 42, .28);   /* 描金 28%：分割线、描边 */
+  --gold-light: #E3C08A;                   /* 描金浅调：深蓝底上的小字 */
+  --ink-2: rgba(30, 58, 95, .72);          /* 次文字 */
+  --ink-3: rgba(30, 58, 95, .50);          /* 辅助文字/页码 */
+  --line: rgba(30, 58, 95, .08);           /* 浅卡描边 */
+  --shadow: 0 8rpx 24rpx rgba(30, 58, 95, .06);
+
+  background: var(--sand);
+  color: var(--navy);
+  font-size: 30rpx;
+  line-height: 1.8;
+}
+
+只用 4 个基色的透明度 / 浅调，不引入新色相。若低版本基础库不支持 CSS 变量，把 var () 替换成上面字面量即可。
+字号层级（rpx）
+层级
+字号 / 行高 / 字重
+用在哪
+H1 Hero
+80 / 1.15 / 800
+「懂餐饮 / 更懂算账」
+H2 区标题
+44 / 1.3 / 700
+「致餐饮老板的一封信」等
+H3 卡片标题
+34–36 / 1.4 / 700
+5 个场景标题、模块名
+金句
+36 / 1.6 / 700
+信件居中金句、首段引文
+正文
+30 / 1.8–1.9 / 400
+所有段落
+辅助
+28 / 1.6 / 400
+副标题、说明、标签
+眉标 / 页码
+28 / letter-spacing 4rpx
+「一封信」「03 / 06」
+装饰大字
+160–320 / 800
+信头大引号、Hero 水印「账」（≤4% 透明度）
+
+留白节奏（8rpx 栅格）：8 / 16 / 24 / 32 / 40 / 48 / 64 / 96
+页面左右边距：32rpx
+区块与区块之间：96rpx；眉标→标题 16rpx；标题→内容 32rpx
+卡片内边距：32rpx（信笺卡 48rpx 40rpx）
+卡片之间：20rpx
+圆角：信笺 / 大卡 24rpx；横条卡 / 列表卡 20rpx；模块卡 / 序号方印 16rpx；标签 12rpx
+触区：可点卡片最小高度 120rpx，按钮 96rpx，列表项 ≥96rpx
+
+2. 逐屏重构方案
+01・首屏 Hero（封面）
+主视觉：深蓝通栏，顶部按 env(safe-area-inset-top) + 120rpx 留出胶囊安全区；右下角一个 320rpx 的「账」字水印（color: rgba(255,253,248,.04)，纯装饰）。
+布局：
+顶行：左「餐饮智算・能算什么」眉标（28rpx，rgba (255,253,248,.6)，字距 4rpx）；右「01 / 06」。
+主标：两行 80rpx 白字，「更懂算账」四个字下面压一条 8rpx×180rpx 描金短横（::after）。
+副标：30rpx，rgba (255,253,248,.78)，1.8 行高，限 2–3 行。
+三个描金标签：不再是三个小药丸并列，改成三等分「细框小舱」：每格 flex:1、高 88rpx、1rpx solid rgba(183,122,42,.55) 描边、12rpx 圆角、底色 rgba(255,253,248,.06)，文字 28rpx #F3E7D3，格间距 16rpx。
+底部居中留一个「往下看 ↓」28rpx 提示（可选，非功能承诺）。
+间距：顶部 200rpx → 眉标 → 56rpx → 主标 → 32rpx → 副标 → 56rpx → 标签 → 120rpx 底。
+编号 / 图形：右上页码 01/06；水印字；金色下划线。
+为什么：首屏只干一件事 —— 让老板 2 秒记住「懂餐饮 / 更懂算账」；标签从 "三个药丸" 变 "三格描金栏"，秩序感和 PPT 封面色块一致。
+02・示范店横条（叠在 Hero 底边的卡片）
+主视觉：一张白卡从 Hero 底边向上叠 48rpx（margin-top: -48rpx），形成 "从封面翻到内页" 的层次。
+布局（左右结构，整卡可点）：
+左：64rpx 圆形深蓝底图标，里面一个金色「▸」或「示」字（28rpx）。
+中：主文 32rpx 700 深蓝「先到示范店看一遍，改个数看结果」；次文 28rpx rgba (.6)「样例数据不进你的店」。
+右：「进入 ›」28rpx 描金 + chevron。
+卡片样式：#FFFDF8 底、1rpx solid rgba(183,122,42,.3) 描边、20rpx 圆角、padding: 28rpx 32rpx、min-height: 128rpx、box-shadow: 0 8rpx 24rpx rgba(30,58,95,.08)。
+间距：外层左右 32rpx、margin-top:-48rpx；卡片下方到下一屏 96rpx。
+03・致餐饮老板的一封信（信笺内页）
+主视觉：一张 24rpx 圆角的「信笺」白卡，右上角落一个 160rpx 的淡金大引号「“」（Georgia，rgba (183,122,42,.14)）。
+版式（四段 → 四个视觉角色，文案一字不改）：
+原文
+角色
+版式
+流水看着不少，月底一算钱却不知去哪
+首段引文
+36rpx 700 深蓝，左侧 6rpx 描金竖条，padding-left:24rpx
+很多老板觉得算不算都差不多
+正文
+30rpx 正文，rgba (.82)
+算清账不是为了记账，是为了少漏钱、少做错决定
+金句（视觉锚点）
+36rpx 700 居中，上下各一条 1rpx 描金细线，上下留 32rpx
+账有数了，拍板不用靠感觉；填几次数，手机上随时翻……
+收束正文
+30rpx 正文；只把「拍板不用靠感觉」用底部 40% 金色荧光笔高亮（linear-gradient(transparent 62%, rgba(183,122,42,.22) 62%)）
+署名
+落款
+右对齐 32rpx 600；前面接一条 40rpx 描金短横
+
+卡片：#FFFDF8 底、1rpx solid rgba(183,122,42,.28)、圆角 24rpx、padding: 48rpx 40rpx 40rpx；卡内段落间距 28rpx。
+编号 / 图形：眉标「一封信」（描金 28rpx + 短线 32rpx）；右上「03 / 06」；大引号；上 / 下金线。
+间距：区块上 96rpx；标题组下 32rpx；卡片内 48/40。
+04・如果你是这几种情况，用得上（自查清单）
+主视觉：5 张横向白卡，左侧各一枚 72rpx 深蓝方印（16rpx 圆角，内写 30rpx 金色序号 01–05），形成一条纵向 "编号节奏"。
+布局：单列五张（375 窄屏不硬做双列，正文 30rpx 会挤）：
+序号方印 72×72，flex: none，与文字间距 24rpx。
+右：标题 34rpx 700 深蓝；描述 30rpx rgba (.7) 1.65 行高（文案沿用原页面）。
+第 5 张（「随时看并交数」）反色成深蓝底卡片、字米白、序号印章换描金底，作为清单收尾的 "重音"。
+卡片：白卡 #FFFDF8、1rpx solid rgba(30,58,95,.08)、圆角 20rpx、padding: 28rpx 32rpx、margin-bottom: 20rpx、min-height: 128rpx。
+编号 / 图形：眉标「对号入座」+ 短线；右上「04 / 06」；5 个方印序号。
+可选加强：卡片左侧 20rpx 处一条 1rpx 描金竖线贯穿 5 张卡（时间轴感），序号方印压在竖线上 —— v1 先不做，等反馈。
+间距：区块上 96rpx；标题组下 32rpx；卡间 20rpx。
+05・三个模块卡（月度盈利核算 / 经营盈亏沙盘 / 菜品成本毛利核算）
+主视觉：三张「目录卡」，每张左侧 6rpx 描金竖条，右侧一个「›」。
+布局（单列三张，不挤三列）：
+顶部小标「模块一 / 二 / 三」（28rpx 描金，字距 2rpx）
+标题 36rpx 700 深蓝
+说明（原页面那句）30rpx 正文
+右侧 chevron 32rpx 描金（若可点）
+卡片：#FFFDF8、1rpx solid rgba(183,122,42,.25)、border-left: 6rpx solid #B77A2A、圆角 16rpx、padding: 32rpx 32rpx 32rpx 40rpx、margin-bottom: 20rpx、最小高度 140rpx。
+编号 / 图形：眉标「三个模块」+ 短线；右上「05 / 06」。
+间距：区块上 96rpx；卡间 20rpx。
+06・末屏入口（封底）
+主视觉：深蓝通栏回到封面，首尾呼应；底部 calc(64rpx + env(safe-area-inset-bottom))。
+布局：居中或左对齐：
+顶部小标「06 / 06」或「现在就开始」
+主标题 48rpx 800 米白（沿用原文案）
+副文 30rpx rgba (255,253,248,.75) 1.7 行高
+主按钮：描金实底 #B77A2A，米白字 32rpx 700，高 96rpx，圆角 16rpx，左右满宽（32rpx 边距）
+次按钮（如有）：透明底 + 1rpx solid rgba(183,122,42,.6) 描金边、米白字
+间距：区块上 96rpx；内边距 96/40/64；按钮上 56rpx。
+编号 / 图形：页码收尾；按钮是整页唯一实金色块。
+
+3. WXML / WXSS 结构（可直接落地）
+3.1 区块头（每屏复用）
+<view class="sec-head">
+  <view>
+    <view class="sec-eyebrow">一封信</view>
+    <view class="sec-title">致餐饮老板的一封信</view>
+  </view>
+  <view class="sec-no">03 / 06</view>
+</view>
+
+.sec { padding: 0 32rpx; margin-top: 96rpx; }
+.sec-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32rpx; }
+.sec-eyebrow { display: flex; align-items: center; gap: 12rpx; font-size: 28rpx; color: #B77A2A; letter-spacing: 4rpx; }
+.sec-eyebrow::before { content: ""; width: 32rpx; height: 2rpx; background: #B77A2A; }
+.sec-title { margin-top: 16rpx; font-size: 44rpx; font-weight: 700; line-height: 1.3; color: #1E3A5F; }
+.sec-no { font-size: 28rpx; color: rgba(30, 58, 95, .35); letter-spacing: 2rpx; }
+
+3.2 首屏 Hero
+<view class="hero">
+  <view class="hero-top">
+    <text class="hero-eyebrow">餐饮智算 · 能算什么</text>
+    <text class="hero-no">01 / 06</text>
+  </view>
+  <view class="hero-title">
+    <view>懂餐饮</view>
+    <view class="hero-line">更懂<text class="hero-underline">算账</text></view>
+  </view>
+  <view class="hero-sub">收银管收钱，我们帮你算清经营账。不用换收银软件，多一个算账助手。</view>
+  <view class="hero-tags">
+    <view class="hero-tag">不算流水，算真账</view>
+    <view class="hero-tag">不用懂会计</view>
+    <view class="hero-tag">手机随时算</view>
+  </view>
+  <view class="hero-watermark">账</view>
+</view>
+
+.hero { position: relative; overflow: hidden; background: #1E3A5F;
+  padding: calc(env(safe-area-inset-top) + 120rpx) 40rpx 120rpx; }
+.hero-top { display: flex; justify-content: space-between; font-size: 28rpx; letter-spacing: 4rpx; color: rgba(255,253,248,.6); }
+.hero-title { margin-top: 56rpx; font-size: 80rpx; font-weight: 800; line-height: 1.15; color: #FFFDF8; }
+.hero-underline { position: relative; }
+.hero-underline::after { content: ""; position: absolute; left: 0; bottom: 4rpx;
+  width: 100%; height: 8rpx; background: #B77A2A; border-radius: 4rpx; }
+.hero-sub { margin-top: 32rpx; font-size: 30rpx; line-height: 1.8; color: rgba(255,253,248,.78); }
+.hero-tags { display: flex; gap: 16rpx; margin-top: 56rpx; }
+.hero-tag { flex: 1; height: 88rpx; display: flex; align-items: center; justify-content: center;
+  font-size: 28rpx; color: #F3E7D3; background: rgba(255,253,248,.06);
+  border: 1rpx solid rgba(183,122,42,.55); border-radius: 12rpx; }
+.hero-watermark { position: absolute; right: -30rpx; bottom: -60rpx;
+  font-size: 320rpx; font-weight: 800; line-height: 1; color: rgba(255,253,248,.04); pointer-events: none; }
+
+3.3 示范店卡（叠在 Hero 底边）
+<view class="demo-wrap">
+  <view class="demo-card" bindtap="onDemoTap">
+    <view class="demo-ico">示</view>
+    <view class="demo-body">
+      <view class="demo-title">先到示范店看一遍，改个数看结果</view>
+      <view class="demo-sub">样例数据不进你的店</view>
+    </view>
+    <view class="demo-arrow">进入 ›</view>
+  </view>
+</view>
+
+.demo-wrap { position: relative; z-index: 2; margin-top: -48rpx; padding: 0 32rpx; }
+.demo-card { display: flex; align-items: center; gap: 24rpx; min-height: 128rpx;
+  padding: 28rpx 32rpx; background: #FFFDF8; border: 1rpx solid rgba(183,122,42,.3);
+  border-radius: 20rpx; box-shadow: 0 8rpx 24rpx rgba(30,58,95,.08); }
+.demo-ico { flex: none; width: 64rpx; height: 64rpx; border-radius: 50%; background: #1E3A5F;
+  color: #E3C08A; font-size: 28rpx; display: flex; align-items: center; justify-content: center; }
+.demo-body { flex: 1; }
+.demo-title { font-size: 32rpx; font-weight: 700; color: #1E3A5F; line-height: 1.4; }
+.demo-sub { margin-top: 6rpx; font-size: 28rpx; color: rgba(30,58,95,.6); }
+.demo-arrow { flex: none; font-size: 28rpx; color: #B77A2A; }
+
+3.4 信件卡
+<view class="sec">
+  <view class="sec-head">
+    <view>
+      <view class="sec-eyebrow">一封信</view>
+      <view class="sec-title">致餐饮老板的一封信</view>
+    </view>
+    <view class="sec-no">03 / 06</view>
+  </view>
+
+  <view class="letter">
+    <view class="letter-quote-mark">“</view>
+    <view class="letter-lead">流水看着不少，月底一算钱却不知去哪。</view>
+    <view class="letter-p">很多老板觉得算不算都差不多。</view>
+    <view class="letter-pull">算清账不是为了记账，<br/>是为了少漏钱、少做错决定。</view>
+    <view class="letter-p">账有数了，<text class="letter-mark">拍板不用靠感觉</text>；填几次数，手机上随时翻，像身边多了个懂算账的帮手，小白也能把账看明白。</view>
+    <view class="letter-sign">—— 餐饮智算</view>
+  </view>
+</view>
+
+.letter { position: relative; overflow: hidden; padding: 48rpx 40rpx 40rpx;
+  background: #FFFDF8; border: 1rpx solid rgba(183,122,42,.28); border-radius: 24rpx; }
+.letter-quote-mark { position: absolute; top: -20rpx; right: 28rpx;
+  font-family: Georgia, serif; font-size: 160rpx; line-height: 1; color: rgba(183,122,42,.14); }
+.letter-lead { padding-left: 24rpx; border-left: 6rpx solid #B77A2A;
+  font-size: 36rpx; font-weight: 700; line-height: 1.6; color: #1E3A5F; }
+.letter-p { margin-top: 28rpx; font-size: 30rpx; line-height: 1.9; color: rgba(30,58,95,.82); }
+.letter-pull { margin: 40rpx 0; padding: 32rpx 0; text-align: center;
+  border-top: 1rpx solid rgba(183,122,42,.3); border-bottom: 1rpx solid rgba(183,122,42,.3);
+  font-size: 36rpx; font-weight: 700; line-height: 1.6; color: #1E3A5F; }
+.letter-mark { background: linear-gradient(transparent 62%, rgba(183,122,42,.22) 62%); }
+.letter-sign { margin-top: 40rpx; text-align: right; font-size: 32rpx; font-weight: 600; color: #1E3A5F; }
+.letter-sign::before { content: ""; display: inline-block; width: 40rpx; height: 1rpx;
+  background: #B77A2A; vertical-align: middle; margin-right: 12rpx; }
+
+3.5 「适合谁」5 张场景卡
+<view class="sec">
+  <view class="sec-head">
+    <view>
+      <view class="sec-eyebrow">对号入座</view>
+      <view class="sec-title">如果你是这几种情况，用得上</view>
+    </view>
+    <view class="sec-no">04 / 06</view>
+  </view>
+
+  <view class="who">
+    <view class="who-item {{index === 4 ? 'is-dark' : ''}}"
+          wx:for="{{scenes}}" wx:key="no">
+      <view class="who-no">{{item.no}}</view>
+      <view class="who-main">
+        <view class="who-title">{{item.title}}</view>
+        <view class="who-desc" wx:if="{{item.desc}}">{{item.desc}}</view>
+      </view>
+    </view>
+  </view>
+</view>
+
+.who-item { display: flex; gap: 24rpx; align-items: flex-start;
+  min-height: 128rpx; padding: 28rpx 32rpx; margin-bottom: 20rpx;
+  background: #FFFDF8; border: 1rpx solid rgba(30,58,95,.08); border-radius: 20rpx; }
+.who-item:last-child { margin-bottom: 0; }
+.who-no { flex: none; width: 72rpx; height: 72rpx; border-radius: 16rpx;
+  display: flex; align-items: center; justify-content: center;
+  background: #1E3A5F; color: #E3C08A; font-size: 30rpx; font-weight: 700; letter-spacing: 1rpx; }
+.who-title { font-size: 34rpx; font-weight: 700; line-height: 1.4; color: #1E3A5F; }
+.who-desc { margin-top: 8rpx; font-size: 30rpx; line-height: 1.65; color: rgba(30,58,95,.7); }
+
+/* 第 5 张反色重音 */
+.who-item.is-dark { background: #1E3A5F; border-color: #1E3A5F; }
+.who-item.is-dark .who-no { background: #B77A2A; color: #FFFDF8; }
+.who-item.is-dark .who-title { color: #FFFDF8; }
+.who-item.is-dark .who-desc { color: rgba(255,253,248,.78); }
+
+3.6 模块卡 & 末屏按钮
+.mod-card { position: relative; padding: 32rpx 32rpx 32rpx 40rpx; margin-bottom: 20rpx;
+  background: #FFFDF8; border: 1rpx solid rgba(183,122,42,.25);
+  border-left: 6rpx solid #B77A2A; border-radius: 16rpx; }
+.mod-tag { font-size: 28rpx; color: #B77A2A; letter-spacing: 2rpx; }
+.mod-title { margin-top: 8rpx; font-size: 36rpx; font-weight: 700; color: #1E3A5F; }
+.mod-desc { margin-top: 8rpx; font-size: 30rpx; line-height: 1.7; color: rgba(30,58,95,.7); }
+
+.cta { margin-top: 96rpx; padding: 96rpx 40rpx calc(64rpx + env(safe-area-inset-bottom));
+  background: #1E3A5F; color: #FFFDF8; }
+.cta-title { font-size: 48rpx; font-weight: 800; line-height: 1.35; }
+.cta-sub { margin-top: 24rpx; font-size: 30rpx; line-height: 1.7; color: rgba(255,253,248,.75); }
+.cta-btn { margin-top: 56rpx; height: 96rpx; border-radius: 16rpx;
+  display: flex; align-items: center; justify-content: center;
+  background: #B77A2A; color: #FFFDF8; font-size: 32rpx; font-weight: 700; }
+
+
+4. 验收清单（改完拿这 8 条对）
+只用 4 个基色（+ 透明度 / 浅调），没有新色相；
+每屏都有「眉标 + 短金线 + 标题 + 页码」四件套；
+正文字号 ≥30rpx（最小辅助 28rpx）；
+所有可点区 ≥ 88rpx，示范店卡 ≥120rpx；
+描金面积 ≤5%：只有线、序号、竖条、按钮；
+区块之间 96rpx、页面左右 32rpx，全局对齐一条线；
+信件：首段引文 + 居中金句 + 落款，三层节奏一眼能看到；
+「适合谁」：5 张卡，01–05 深蓝方印，第 5 张反色。

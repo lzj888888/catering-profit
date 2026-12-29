@@ -35,16 +35,20 @@
       <text class="sc-demo-go">›</text>
     </view>
     <view class="sc-letter">
+      <!-- 🔴 R1019-v2（桌面豆包共创）：眉标 + 短金线 + 标题，无页码 -->
+      <view class="sc-eyebrow">{{letter.eyebrow}}</view>
       <view class="sc-letter-cap">{{letter.cap}}</view>
-      <view class="sc-letter-p" wx:for="{{letter.paras}}" wx:key="index">
+      <view class="sc-letter-p {{index === 0 ? 'sc-letter-lead' : (index === 2 ? 'sc-letter-pull' : '')}}"
+        wx:for="{{letter.paras}}" wx:key="index">
         <text class="sc-letter-strong" wx:if="{{item.strong}}">{{item.strong}}</text>
         <text>{{item.text}}</text>
       </view>
       <view class="sc-letter-sign">{{letter.sign}}</view>
     </view>
 
-    <!-- 🔴 R1019：对号入座信息卡（PPT 式编号行，紧接信件、不打断信的语气） -->
+    <!-- 🔴 R1019-v2：对号入座信息卡（深蓝方印序号，5 张纯展示卡不可点） -->
     <view class="sc-fit">
+      <view class="sc-eyebrow">{{fit.eyebrow}}</view>
       <view class="sc-fit-cap">{{fit.cap}}</view>
       <view class="sc-fit-item" wx:for="{{fit.items}}" wx:key="no">
         <text class="sc-fit-no">{{item.no}}</text>

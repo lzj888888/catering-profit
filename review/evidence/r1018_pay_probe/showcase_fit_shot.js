@@ -10,7 +10,7 @@ const D = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/evidence/r1018_pay
       wx.pageScrollTo({ scrollTop: 920, duration: 0 });
     });
     await new Promise((r) => setTimeout(r, 900));
-    await mp.screenshot({ path: D + '/61_showcase_fit.png' });
+    await mp.screenshot({ path: D + '/93_showcase_v2_fit.png' });
     console.log('SHOT OK');
   } finally {
     await mp.disconnect();

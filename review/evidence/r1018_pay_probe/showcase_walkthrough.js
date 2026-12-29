@@ -10,7 +10,7 @@ const D = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit/review/evidence/r1018_pay
       const p = getCurrentPages().slice(-1)[0];
       return { cap: p.data.fit.cap, items: p.data.fit.items.length, letterParas: p.data.letter.paras.length };
     });
-    await mp.screenshot({ path: D + '/60_showcase_top.png' });
+    await mp.screenshot({ path: D + '/92_showcase_v2_top.png' });
     console.log('SHOWCASE', JSON.stringify(d));
   } finally {
     await mp.disconnect();
