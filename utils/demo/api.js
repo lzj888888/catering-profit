@@ -5,6 +5,8 @@
 // 未接的云函数一律抛「示范店暂不支持该操作」，页面按既有 toastError 正常提示。
 const store = require('./store');
 const seed = require('./seed');
+// 🔴 R1017：与生产 cloudfunctions/getDishReview/materialUsage.js 逐字节同源镜像
+const { expandMaterialUsage } = require('./materialUsage');
 const indicatorRef = require('./cx_indicatorRef');
 const diagAssemble = require('./diag/assemble.js');
 const diagActions = require('./diag/actions.js');
@@ -1027,7 +1029,47 @@ function getDishReview(payload) {
   const dates = Array.from(new Set(rows.map((r) => r.biz_date))).sort();
   const matchedAmt = totals.amountFen - dine.unmatched.concat(...Object.values(byPlatform).map((x) => x.unmatched))
     .reduce((s, x) => s + x.amountFen, 0);
+  // 🔴 R1017：示范店本地展开到真实原料（与生产同一纯函数），让「原料明细与理论vs实际」当场可测
+  const cardsByCodeVersion = new Map();
+  const latestByCode = new Map();
+  const linesByRowId = new Map();
+  (st.cards || []).forEach((c, idx) => {
+    const rowId = 'demo_row_' + idx + '_' + c.card_code;
+    const cost = (calc.cards || []).find((x) => x.card_code === c.card_code) || {};
+    const doc = Object.assign({}, c, { _id: rowId, total_cost: Number(cost.unit_cost_fen) || 0,
+      version: (st.versions && st.versions[c.card_code]) || 1 });
+    cardsByCodeVersion.set(String(c.card_code) + '#' + doc.version, doc);
+    latestByCode.set(String(c.card_code), doc);
+    linesByRowId.set(rowId, (c.lines || []).map((ln) => ({
+      line_type: 1, input_type: 1, material_id: ln.material,
+      material_name: (((st.materials || []).find((m) => m.key === ln.material)) || {}).name || ln.material,
+      quantity: Number(ln.quantity) || 0, net_unit_cost: Number(ln.net_wan) || 0,
+    })));
+  });
+  (calc.combos || []).forEach((cb, idx) => {
+    const rowId = 'demo_combo_row_' + idx + '_' + cb.card_code;
+    const doc = { card_code: cb.card_code, _id: rowId, version: 1, aux_fen: 0,
+      total_cost: Number(cb.unit_cost_fen) || 0 };
+    cardsByCodeVersion.set(String(cb.card_code) + '#1', doc);
+    latestByCode.set(String(cb.card_code), doc);
+    linesByRowId.set(rowId, (cb.subs || []).map((s) => {
+      const sub = (calc.cards || []).find((x) => x.card_code === s.card_code) || {};
+      return { line_type: 2, input_type: 1, sub_card_ref: s.card_code, sub_version: 1,
+        quantity: Number(s.quantity) || 0, net_unit_cost: Math.round((Number(sub.unit_cost_fen) || 0) * 1e2) };
+    }));
+  });
+  const materialsById = new Map((st.materials || []).map((m) => [m.key, { material_id: m.key, name: m.name, is_virtual: false }]));
+  const allRanked = dine.ranked.concat(...Object.values(byPlatform).map((x) => x.ranked || []));
+  const inv = st.inventory || {};
+  const actualConsumeFen = (st.switches && st.switches.inventorySwitchOn)
+    ? ((Number(inv.openingFen) || 0) + (Number(inv.purchaseFen) || 0) - (Number(inv.closingFen) || 0)) : null;
+  const materialUsage = expandMaterialUsage(allRanked, {
+    cardsByCodeVersion, latestByCode, linesByRowId, materialsById,
+    costTotalFen: totals.costFen, actualConsumeFen,
+  });
   return {
+    material_usage: materialUsage,
+    material_usage_status: 'ready',
     shop_id: DEMO_SHOP_ID, tier: 'full',
     mapping: [],
     range: { from: dates[0] || '', to: dates[dates.length - 1] || '', days: dates.length,

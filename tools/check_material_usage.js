@@ -147,6 +147,21 @@ console.log('===== R1017 原料级标准理论消耗展开守卫 =====');
     'r2.diff=' + (r2.variance && r2.variance.diffFen));
 }
 
+// T10 制作损耗摊入桶（真跑抓出的第四类桶：单份成本 ÷(1−loss%) 的差额单列保守恒）
+{
+  const c = Object.assign(card('dish1', 'row_dish1'), { total_cost: 1050 });
+  const r = expandMaterialUsage([{ card_code: 'dish1', name: '含损耗菜', qty: 2, totalCostFen: 2100 }], ctxOf({
+    latestByCode: new Map([['dish1', c]]),
+    linesByRowId: new Map([['row_dish1', [line({ material_id: 'chicken', material_name: '鸡胸肉', quantity: 100, net_unit_cost: 1000 })]]]),
+    materialsById: new Map([['chicken', mat('chicken', '鸡胸肉')]]),
+    costTotalFen: 2100,
+  }));
+  check('T10 制作损耗摊入单列成桶（÷(1−loss%) 差额，不摊进某种原料）',
+    r.rows.length === 1 && r.rows[0].costFen === 2000 && r.buckets.lossFen === 100
+    && r.aligned === true && r.diffFen === 0,
+    'leaf=' + r.buckets.leafFen + ' loss=' + r.buckets.lossFen);
+}
+
 // T8 云端接线与付费边界：会员档给原料级+差异，免费档只给总额标量
 {
   const fs = require('fs');

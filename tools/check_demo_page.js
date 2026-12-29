@@ -77,9 +77,10 @@ const enginePairs = [
   ['utils/demo/diag/brief.js', 'cloudfunctions/getDiagnosis/brief.js'],
   ['utils/demo/diag/cx_diagnosisEngine.js', 'cloudfunctions/getDiagnosis/cx_diagnosisEngine.js'],
   ['utils/demo/diag/cx_indicatorRef.js', 'cloudfunctions/getDiagnosis/cx_indicatorRef.js'],
+  ['utils/demo/materialUsage.js', 'cloudfunctions/getDishReview/materialUsage.js'],
 ];
 const same = enginePairs.filter(([a, b]) => read(a) && read(a) === read(b));
-judge('E3-②', same.length === 10, '十份前端引擎/诊断纯函数与生产逐字节一致（' + same.length + '/10）');
+judge('E3-②', same.length === 11, '十一份前端引擎/诊断纯函数与生产逐字节一致（' + same.length + '/11）');
 judge('E3-③', seed.ANCHORS.sandbox_break_even_fen === 4734545 && seed.ANCHORS.operationRefProfitFen === 916000,
   '月度 9,160 与沙盘 47,345.45 同店同账闭合');
 
@@ -619,8 +620,11 @@ const platSum = Object.values((drR.takeaway && drR.takeaway.by_platform) || {})
 judge('R1017-C', drR.tier === 'full' && drR.totals.costFen > 0
   && drR.totals.costFen === sumRank(drR.dine_in) + platSum
   && drR.unmatched.length === 1 && drR.unmatched[0].dish_key === '时令青菜'
-  && drR.range.days === 2,
-  '示范店四象限可测：阶段总成本守恒（菜级=堂食+外卖）、1 条未匹配单列不归零、覆盖 2 天');
+  && drR.range.days === 2
+  && drR.material_usage && drR.material_usage.aligned === true
+  && drR.material_usage.rows.length > 5 && drR.material_usage.variance !== null,
+  '示范店四象限可测：菜级守恒 + 原料级全桶守恒（' + (drR.material_usage && drR.material_usage.rows.length)
+  + ' 种原料）+ 理论vs实际差异 + 1 条未匹配单列');
 
 console.log('\n===== 示范店 1:1 守卫结果：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) bad.forEach((b) => console.log('   ❌ ' + b));

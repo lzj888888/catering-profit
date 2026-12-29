@@ -2078,6 +2078,7 @@ const TERMS = {
     muBucketTitle: '其他成本桶',
     muBucketManual: '手工行',
     muBucketAux: '辅料桶',
+    muBucketLoss: '制作损耗摊入（损耗系数产生的差额）',
     muBucketUnresolved: '未解析子卡',
     muEmpty: '这段时间还没有可展开的原料明细，先导入销量表并建好成本卡',
     muBack: '返回菜品复盘',

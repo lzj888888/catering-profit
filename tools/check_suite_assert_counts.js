@@ -250,7 +250,7 @@ const CASES = [
   //   失效有**两个方向**：关多了（连形态 A/C 一起关 ⇒ 复盘没输入，页面上看不出）
   //   与关少了（开关被改回 true ⇒ 账单又能落库）。
   { key: 'check_hub_guide', rel: 'tools/check_hub_guide.js' },  // 25 条（R263：枢纽页引导/分层/空状态；G2 空状态严格 === 0；R704 加 G7；R706 把「三步走独立块」折叠成卡片序号徽章 —— G1 改守徽章三态、G4 改守①②③顺序与首卡归属、G7 改为「不许有第二套入口 hub-flow/hub-quick」、新增 G8 徽章必须由 stepFlags 驱动（静态 ✓ 判红））
-  { key: 'check_material_usage', rel: 'tools/check_material_usage.js' },  // 9 条（R1017 三司终裁）
+  { key: 'check_material_usage', rel: 'tools/check_material_usage.js' },  // 10 条（R1017 三司终裁 + 制作损耗桶）
   { key: 'check_export_delivery', rel: 'tools/check_export_delivery.js' },  // 68 条（R1017 +3）（R265 导出投递 25 + R266 报表内容 18：E11 摊销在场 / E12~E14 表上加减对得上账 / E15~E16 摊销来源台账 / E18 两个开关状态）
   { key: 'check_page_card_width', rel: 'tools/check_page_card_width.js' },
   // R351：wxml class ↔ wxss 选择器集合比对。为什么值得受守：它守的是「用了但没定义样式」

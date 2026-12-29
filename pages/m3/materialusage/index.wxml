@@ -61,6 +61,7 @@
     <view class="mu-tr"><text class="mu-c1">{{t.bucketManual}}</text><text class="mu-c3">¥{{buckets.manualYuan}}</text></view>
     <view class="mu-tr"><text class="mu-c1">{{t.bucketAux}}</text><text class="mu-c3">¥{{buckets.auxYuan}}</text></view>
     <view class="mu-tr"><text class="mu-c1">{{t.bucketUnresolved}}</text><text class="mu-c3">¥{{buckets.unresolvedYuan}}</text></view>
+    <view class="mu-tr"><text class="mu-c1">{{t.bucketLoss}}</text><text class="mu-c3">¥{{buckets.lossYuan}}</text></view>
   </view>
 
   <view class="mu-empty" wx:if="{{!loading && !rows.length && !virtualRows.length}}">{{t.empty}}</view>

@@ -37,7 +37,9 @@ function expandMaterialUsage(ranked, ctx) {
   const mats = c.materialsById || new Map();
   const leaves = new Map();         // material_id → {material_id, name, qtyBase, costFen, dishes:Set}
   const snapshots = new Map();      // 虚拟半成品快照节点（官方守恒桶）
-  const buckets = { leafFen: 0, virtualSnapshotFen: 0, unresolvedComboFen: 0, manualFen: 0, auxFen: 0 };
+  const buckets = { leafFen: 0, virtualSnapshotFen: 0, unresolvedComboFen: 0, manualFen: 0, auxFen: 0, lossFen: 0 };
+  const bucketSum = () => buckets.leafFen + buckets.virtualSnapshotFen + buckets.unresolvedComboFen
+    + buckets.manualFen + buckets.auxFen + buckets.lossFen;
   const simulation = [];            // 穿透当前配方模拟视图（仅展示，不进守恒）
   let depthTruncated = 0;
   let cycleHits = 0;
@@ -71,6 +73,7 @@ function expandMaterialUsage(ranked, ctx) {
     if (visited.has(key)) { cycleHits += 1; return; }
     const nextVisited = new Set(visited);
     nextVisited.add(key);
+    const before = bucketSum();
 
     const aux = Number(card.aux_fen) || 0;
     if (aux > 0) buckets.auxFen += Math.round(multiplier * aux);
@@ -115,6 +118,10 @@ function expandMaterialUsage(ranked, ctx) {
       }
       addLeaf(ln.material_id, qty * multiplier, lineFen, dishName);
     }
+    // 🔴 制作损耗摊入桶：成本卡单份成本 = (明细 + 辅料) ÷ (1 − loss_pct)，
+    //   差额属于「制作损耗/舍入」，不是某一种原料，单列以保证全桶守恒（真跑抓出的第四类桶）。
+    const expected = Number(card.total_cost) > 0 ? Math.round(multiplier * Number(card.total_cost)) : 0;
+    if (expected > 0) buckets.lossFen += expected - (bucketSum() - before);
   }
 
   for (const r of (ranked || [])) {
@@ -134,8 +141,7 @@ function expandMaterialUsage(ranked, ctx) {
     dishHint: Array.from(x.dishes).filter(Boolean).slice(0, 5).join('、'),
   })).sort((a, b) => b.costFen - a.costFen);
 
-  const sumBuckets = buckets.leafFen + buckets.virtualSnapshotFen + buckets.unresolvedComboFen
-    + buckets.manualFen + buckets.auxFen;
+  const sumBuckets = bucketSum();
   const costTotalFen = Number(c.costTotalFen) || 0;
   const diffFen = costTotalFen - sumBuckets;
   const aligned = costTotalFen === 0 ? true : (Math.abs(diffFen) / costTotalFen < TOLERANCE);
