@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>卤菜成本卡全流程演示（按锅补料 · 不滚累计）</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Microsoft YaHei", "SimSun", sans-serif; font-size: 10.5pt; line-height: 1.65; color: #222; }
+  h1 { font-size: 16pt; margin: 0 0 8px; }
+  h2 { font-size: 12.5pt; margin: 16px 0 6px; border-bottom: 1px solid #bbb; padding-bottom: 3px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.8pt; }
+  th, td { border: 1px solid #999; padding: 5px 7px; vertical-align: top; }
+  th { background: #f0f0f0; text-align: left; }
+  ul, ol { margin: 5px 0 5px 18px; padding: 0; }
+  li { margin: 3px 0; }
+  .note { background: #fff8e1; border-left: 3px solid #d89b00; padding: 6px 9px; margin: 7px 0; }
+  .flow { text-align: center; font-size: 11pt; margin: 10px 0; font-weight: bold; }
+  .small { font-size: 9pt; color: #555; }
+</style>
+</head>
+<body>
+<h1>卤菜成本卡全流程演示（起汤底价 + 本锅续料 · R1023 统一口径）</h1>
+
+<p>先回答核心问题：<strong>续料以后，成本会不会越滚越乱？</strong> 不会——关键不是把「这锅汤一辈子能卤多少斤」反复估准，而是<strong>不滚累计分母</strong>：起汤只算一次底价，以后每锅的续料直接算在当锅批卡里。分子分母都是当锅确定值，成本自然不漂移。</p>
+
+<p class="flow">起汤建底价卡 → 每锅卤制（底价 + 本锅续料） → 同步售卖卡 → 换汤收尾</p>
+
+<h2>一、先分清：起汤一次估，续料每锅实</h2>
+<table>
+<tr><th>确定值（来自单据或称重）</th><th>只需估一次 / 按次摊</th></tr>
+<tr>
+<td>原料进价、起汤实际投料、每锅下锅生货斤数、出锅熟货斤数、<strong>本锅实际补料金额</strong></td>
+<td><strong>起汤时预计这锅汤总共能卤多少斤生货（150 斤，只估这一次）</strong>、出成率（鸡爪 85% / 猪蹄 75%）、每份卖多少克（200g）、香辛料包按 2～4 锅摊一次</td>
+</tr>
+</table>
+<p><strong>行业三条硬约束（防漂移的关键）</strong>：① 汤重恒定——蒸发就补水，冻肉带水汤变多就烧浓或撇掉多余清液；② 每锅下货量固定——不超过卤水重的 2/3～3/4（8 斤卤水最多卤 6 斤肉）；③ 续料按本锅卤货量等比补——盐、糖、味精、老卤膏每锅按比例补，香辛料包用 2～4 次再补/换一次。</p>
+
+<h2>二、阶段 0：先把原料档案建好（底座）</h2>
+<p>先建原料：生鸡爪、生猪蹄、猪棒骨、鸡架、香料包、盐、姜。每条填<strong>真实进价</strong>和单位换算（1 斤＝500g）。这些是确定值，后面所有计算都挂在这上面。</p>
+
+<h2>三、阶段 1：起汤，建一次「五香卤水料」底价卡</h2>
+<ol>
+<li>新建成本卡 → 选模板「五香卤水料」→ 模式自动是 <strong>B（批量预制）</strong>。</li>
+<li>明细行示例（金额是演示）：猪棒骨 3000g、鸡架 1500g、水 30000ml（单价填 0）、姜葱 400g、起汤香料包 300g → <strong>起汤总成本 450 元</strong>（确定值）。模板已不含「周期续料合计」行。</li>
+<li><strong>产出按自家预估填（模板默认 600 份；示例按一锅卤 50 斤 × 3 锅估 150 斤，就填 150）</strong>——1 份＝1 斤生货起汤底价，这个数只估这一次。</li>
+<li>保存 → 系统自动生成虚拟原料「五香卤水料」＝<strong>3 元/斤生货</strong>。<strong>这张卡建一次，以后续料不再回头改它</strong>（不累加成本、不反复改分母）。</li>
+</ol>
+
+<h2>四、阶段 2：每锅卤制 = 起汤底价 + 本锅续料费</h2>
+<p>卤鸡爪批卡（模板「卤鸡爪」5 行骨架）：生鸡爪 15000g ＋ 卤水料 <strong>30 份</strong>（起汤底价 90 元）＋ <strong>本锅续料费</strong> ＋ 盐姜；产出熟货 25.5 斤（出成 85%）。卤猪蹄批卡：生猪蹄 9000g ＋ 卤水料 <strong>18 份</strong>（54 元）＋ <strong>本锅续料费</strong> ＋ 盐姜；产出 13.5 斤。</p>
+<ul>
+<li><strong>本锅续料费怎么填</strong>：按本锅货量等比补小料（盐/糖/生抽/老卤膏），再把香辛料包按次摊销（如 150 元料包 ÷ 3 锅 = 50 元/锅），把本锅实际金额填进「本锅续料费」这一行（元/斤生货摊）。</li>
+<li>再建两张<strong>售卖卡</strong>：「卤鸡爪·200g」「卤猪蹄·200g」，引用上面批卡生成的虚拟原料，售价填在售卖卡上。</li>
+</ul>
+<div class="note">与火锅同一口径：火锅是一次炒料/炼油按实际产出摊成每斤价，打锅按锅引用；卤水是起汤底价按预计总斤摊一次，续料按锅实填。两者都是<strong>按本批实际发生分摊，不滚累计预估</strong>。</div>
+
+<h2>五、阶段 3：续料不回改起汤卡，只填下一锅的续料费</h2>
+<p>下一锅补了料，<strong>不要</strong>去把卤水卡改成「累计 550 元 ÷ 新预估 200 斤」——那会让分母越滚越大、还容易把「新增斤数」和「累计斤数」填混。只要：</p>
+<ol>
+<li>起汤底价仍是 3 元/斤（建一次不动）；</li>
+<li>把这一锅实际补的小料 + 料包摊销填进这锅批卡的「本锅续料费」；</li>
+<li>保存批卡后同步对应售卖卡（快照机制，不同步新成本不进账）。</li>
+</ol>
+<p>只要守住「汤重恒定 + 每锅下货 ≤ 汤重 2/3～3/4」，本锅补料就随本锅货量等比变化，每锅汤料成本稳定，不需要预估未来总斤数。</p>
+
+<h2>六、换汤收尾与月度核对</h2>
+<ol>
+<li><strong>换汤收尾</strong>：这锅汤倒掉/换新时，把起汤卡剩余未摊完的成本一次进最后一锅，老卡归档、新汤起新卡，账干净归零、不带到下一锅。</li>
+<li><strong>月末只核一次</strong>：看「理论 vs 实际」差异，超 3 个百分点再查三件事——汤重有没有恒定、每锅下货有没有超汤重 2/3、料包有没有按次摊销；<strong>不逐锅改标准价</strong>。</li>
+<li><strong>把预估变成确定</strong>：每次出锅称熟货实际斤数，跟批卡产出对不上就改出成率再同步；起汤时的 150 斤只在换汤时回头校准一次。</li>
+</ol>
+<p class="small">打印口径：默认打印机 HP LaserJet Pro MFP M125-M126 PCLmS；如需换打印机请在打印对话框中选择。</p>
+</body>
+</html>
