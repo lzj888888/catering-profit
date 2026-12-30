@@ -206,6 +206,16 @@ Page({
     reverse: null,  // 第三段：填活动后毛利率反算（R761）
     effect: null,   // 第四段：活动效果评估（R764）
     show: {},
+    // 🔴 R1022：真算示范（可整块摘除；只填本页表单，不写库）
+    caseOpen: false,
+    tCase: {
+      title: t.promoCaseTitle,
+      open: t.promoCaseOpen,
+      close: t.promoCaseClose,
+      fill: t.promoCaseFill,
+      body: t.promoCaseBody,
+      note: t.promoCaseNote,
+    },
   },
 
   onLoad() {
@@ -279,6 +289,24 @@ Page({
   // 🔴 R896nzj：直接打折的「我知道折扣直接填」折叠开关
   toggleDirectDiscount() {
     this.setData({ showDirectDiscount: !this.data.showDirectDiscount });
+  },
+
+  // 🔴 R1022：展开/收起真算示范
+  toggleCase() { this.setData({ caseOpen: !this.data.caseOpen }); },
+  // 一键填入满 100 减 20 这组真算数字（只改本页表单，不写任何店铺数据）
+  fillCase() {
+    const idx = KINDS.findIndex((k) => k.key === 'threshold');
+    const rule = Object.assign({}, this.data.rule, {
+      threshold: '100', cut: '20', avgPrice: '120', mode: 'once',
+    });
+    this.setData({
+      kindIndex: idx >= 0 ? idx : 1, kind: 'threshold',
+      show: this.showOf('threshold'), rule,
+      marginPct: '55', revenueYuan: '120', avgPriceYuan: '120',
+      expectedRevenueYuan: '143.48', days: '3',
+      caseOpen: false,
+    }, () => this.recalc());
+    wx.pageScrollTo({ scrollTop: 0, duration: 300, fail() {} });
   },
 
   onModeChange(e) {

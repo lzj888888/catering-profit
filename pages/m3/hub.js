@@ -60,6 +60,7 @@ Page({
       icoTakeaway: TERMS.hub.icoTakeaway,
       icoGroupon: TERMS.hub.icoGroupon,
       icoPromo: TERMS.hub.icoPromo,
+      // 🔴 R1022：活动轻工具入口名已与页面标题统一为「折扣活动试算」
       promoTitle: TERMS.hub.promoTitle,
       promoSub: TERMS.hub.promoSub,
       icoReview: TERMS.hub.icoReview,

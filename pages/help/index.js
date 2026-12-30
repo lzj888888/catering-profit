@@ -25,19 +25,48 @@ Page({
       hasDataTitle: HP.hasDataTitle,
       hasDataDesc: HP.hasDataDesc,
       faqTitle: HP.faqTitle,
+      // 🔴 R1022：卤菜案例块（独立、可整块摘除，不写库、不改引擎）
+      lucaiTitle: HP.lucaiTitle,
+      lucaiBadge: HP.lucaiBadge,
+      lucaiCore: HP.lucaiCore,
+      lucaiFixTitle: HP.lucaiFixTitle,
+      lucaiFix: HP.lucaiFix,
+      lucaiEstTitle: HP.lucaiEstTitle,
+      lucaiEst: HP.lucaiEst,
+      lucaiSteps: HP.lucaiSteps,
+      lucaiTip: HP.lucaiTip,
+      lucaiGo: HP.lucaiGo,
+      lucaiClose: HP.lucaiClose,
     },
     steps: HP.steps,
     tabs: HP.tabs,
     faqItems: HP.faqItems,
+    faqGroups: HP.faqGroups,
     faqOpen: false,
+    faqGroupIdx: -1,
+    caseOpen: false,
     hasData: false,
   },
 
   onLoad(options) {
     this.setData({ hasData: !!(options && options.hasData === '1') });
+    // 成本卡 / FAQ 点「看完整例子」过来：直接定位到卤菜案例块
+    if (options && options.case === 'lucai') {
+      this.setData({ faqOpen: true, faqGroupIdx: 1, caseOpen: true });
+      setTimeout(() => {
+        wx.createSelectorQuery().select('#hp-lucai').boundingClientRect((r) => {
+          if (r && r.top) wx.pageScrollTo({ scrollTop: Math.max(0, r.top - 20), duration: 0 });
+        }).exec();
+      }, 150);
+    }
   },
 
   onToggleFaq() { this.setData({ faqOpen: !this.data.faqOpen }); },
+  onToggleGroup(e) {
+    const idx = Number((e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.idx));
+    this.setData({ faqGroupIdx: this.data.faqGroupIdx === idx ? -1 : idx });
+  },
+  onToggleCase() { this.setData({ caseOpen: !this.data.caseOpen }); },
 
   // 四步与常见卡壳里的跳转按钮：目标均为非 tabBar 页，统一 navigateTo
   onGoUrl(e) {

@@ -494,6 +494,36 @@ else no('S2-⑤', 'bodyOf 取错了方法体（调用与定义同名时取到调
 if (inputWxml && foldFacts(inputWxml).branchCount >= 2) ok('S4-①', '真实 input.wxml 扫出 ' + foldFacts(inputWxml).branchCount + ' 个 takeaway 分支（elifConds 有效）');
 else no('S4-①', '真实 input.wxml 未扫到 2 个 takeaway 分支 ⇒ 折叠判据在空集上判定');
 
+// R1022：可插拔案例 + 15 条 FAQ + 折扣活动试算真算示范（三条独立可摘除块）
+{
+  const rd = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const hj = rd('pages/help/index.js'), hw = rd('pages/help/index.wxml');
+  const cj = rd('subpkg/biz/card/edit.js'), cw = rd('subpkg/biz/card/edit.wxml');
+  const pj = rd('subpkg/tools/promo/index.js'), pw = rd('subpkg/tools/promo/index.wxml');
+  const tm = rd('miniprogram/i18n/terms.js'), app = JSON.parse(rd('app.json'));
+  const grpBlock = tm.slice(tm.indexOf('faqGroups: ['), tm.indexOf('lucaiTitle:'));
+  const urls = (grpBlock.match(/url: '\/[^']+'/g) || []).map((x) => x.slice(6, -1).split('?')[0].replace(/^\//, ''));
+  const faqCount = (grpBlock.match(/\{ q: '/g) || []).length;
+  const registered = app.pages.concat(...(app.subPackages || app.subpackages || []).map((s) => s.pages.map((p) => s.root + '/' + p)));
+  const badUrls = urls.filter((u) => u && !registered.includes(u));
+  if (faqCount === 15 && badUrls.length === 0 && /faqGroups/.test(hj) && /onToggleGroup/.test(hw)
+      && /常见问题 · 15 条/.test(tm)) ok('R1022-①', '帮助页 15 条分组 FAQ 且全部跳转目标为真实页');
+  else no('R1022-①', 'FAQ 条数/跳转/两层折叠不自洽：faqCount=' + faqCount + ' badUrls=' + badUrls.join(','));
+
+  if (/goLucaiCase/.test(cj) && /bindtap="goLucaiCase"/.test(cw)
+      && /id="hp-lucai"/.test(hw) && /caseOpen/.test(hj)
+      && /hp-lc-/.test(rd('pages/help/index.wxss')) && /tpl-case/.test(rd('subpkg/biz/card/edit.wxss'))
+      && /只读示范/.test(tm)) ok('R1022-②', '卤菜案例两处纯跳转入口 + 独立样式前缀，可整块摘除');
+  else no('R1022-②', '卤菜案例入口或独立样式前缀缺失');
+
+  if (/promoTitle: '折扣活动试算'/.test(tm)
+      && /navigationBarTitleText": "折扣活动试算"/.test(rd('subpkg/tools/promo/index.json'))
+      && /fillCase\(\)/.test(pj) && /catchtap="fillCase"/.test(pw)
+      && /promoCaseBody:/.test(tm) && !/api\.call|saveCostCard/.test(pj))
+    ok('R1022-③', '活动页定名折扣活动试算 + 真算示范一键填入且不写库');
+  else no('R1022-③', '活动页名称或一键填入示范未落地');
+}
+
 // S5 断言条数下界（本守卫自带 21 条；被改小即转红）
 const TOTAL = pass + fail;
 if (TOTAL >= 20) ok('S5-①', '本轮断言 ' + TOTAL + ' 条 ≥ 20（判据集合被改小即转红）');

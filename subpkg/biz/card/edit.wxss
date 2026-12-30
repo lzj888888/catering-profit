@@ -343,6 +343,21 @@
 .alias-warn-t { display: block; font-size: 28rpx; color: #B45309; line-height: 1.55; }
 .alias-warn-t + .alias-warn-t { margin-top: 6rpx; }
 
+/* 🔴 R1022：卤菜案例入口（独立类，可整块摘除；热区 ≥88rpx、字号 ≥28rpx） */
+.tpl-case {
+  display: flex;
+  align-items: center;
+  min-height: 88rpx;
+  margin: 8rpx 0 0;
+  padding: 0 24rpx;
+  background: #FFFDF8;
+  border: 1rpx solid #E8D8BC;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+
 /* R926z：批量产出量单位选择（份/斤/两/克/毫升）——只占单位宽度，别被 .field picker 拉满一行 */
 .form .field .batch-unit-pick { flex: 0 0 auto; margin-left: 12rpx; }
 .form .field .batch-unit-pick .picker { min-width: 96rpx; text-align: center; }

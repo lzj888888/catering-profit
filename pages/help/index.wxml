@@ -41,17 +41,51 @@
     <view class="hp-tab-v">{{item.desc}}</view>
   </view>
 
-  <!-- 🔴 R1002：常见卡壳（默认收起，点开给答案 + 一键跳对应页） -->
+  <!-- 🔴 R1022：常见卡壳原地扩为 4 组 15 条（两层折叠，默认收起，点开给答案 + 一键跳对应页） -->
   <view class="hp-faq-head" bindtap="onToggleFaq" hover-class="none">
     <text>{{t.faqTitle}}</text>
     <text class="hp-faq-arrow">{{faqOpen ? '▴' : '▾'}}</text>
   </view>
   <view class="hp-faq-body" wx:if="{{faqOpen}}">
-    <view class="hp-faq-item" wx:for="{{faqItems}}" wx:key="q">
-      <view class="hp-faq-q">{{item.q}}</view>
-      <view class="hp-faq-a">{{item.a}}</view>
-      <view class="hp-faq-go" wx:if="{{item.btn}}" data-url="{{item.url}}" bindtap="onGoUrl" hover-class="none">{{item.btn}}</view>
+    <view class="hp-faq-grp" wx:for="{{faqGroups}}" wx:for-index="gi" wx:key="name">
+      <view class="hp-faq-gh" data-idx="{{gi}}" bindtap="onToggleGroup" hover-class="none">
+        <text>{{item.name}}（{{item.items.length}}）</text>
+        <text class="hp-faq-arrow">{{faqGroupIdx === gi ? '▴' : '▾'}}</text>
+      </view>
+      <view wx:if="{{faqGroupIdx === gi}}">
+        <view class="hp-faq-item" wx:for="{{item.items}}" wx:for-item="qa" wx:key="q">
+          <view class="hp-faq-q">{{qa.q}}</view>
+          <view class="hp-faq-a">{{qa.a}}</view>
+          <view class="hp-faq-go" wx:if="{{qa.btn}}" data-url="{{qa.url}}" bindtap="onGoUrl" hover-class="none">{{qa.btn}}</view>
+        </view>
+      </view>
     </view>
+  </view>
+
+  <!-- 🔴 R1022：卤菜建卡完整例子（只读示范，可整块摘除；成本卡入口与 FAQ 均直达此处） -->
+  <view class="hp-lc" id="hp-lucai" wx:if="{{caseOpen}}">
+    <view class="hp-lc-head" bindtap="onToggleCase" hover-class="none">
+      <view class="hp-lc-title">{{t.lucaiTitle}}</view>
+      <text class="hp-lc-close">{{t.lucaiClose}} ▴</text>
+    </view>
+    <view class="hp-lc-body">
+      <view class="hp-lc-badge">{{t.lucaiBadge}}</view>
+      <view class="hp-lc-core">{{t.lucaiCore}}</view>
+      <view class="hp-lc-two">
+        <view class="hp-lc-col"><view class="hp-lc-ct">{{t.lucaiFixTitle}}</view><view class="hp-lc-cv">{{t.lucaiFix}}</view></view>
+        <view class="hp-lc-col"><view class="hp-lc-ct">{{t.lucaiEstTitle}}</view><view class="hp-lc-cv">{{t.lucaiEst}}</view></view>
+      </view>
+      <view class="hp-lc-step" wx:for="{{lucaiSteps}}" wx:key="no">
+        <text class="hp-lc-no">{{item.no}}</text>
+        <view class="hp-lc-sbd"><view class="hp-lc-st">{{item.title}}</view><view class="hp-lc-sx">{{item.text}}</view></view>
+      </view>
+      <view class="hp-lc-tip">{{t.lucaiTip}}</view>
+      <view class="hp-lc-go" data-url="/subpkg/biz/card/index" bindtap="onGoUrl" hover-class="none">{{t.lucaiGo}}</view>
+    </view>
+  </view>
+  <view class="hp-lc-open" wx:else bindtap="onToggleCase" hover-class="none">
+    <text>{{t.lucaiTitle}}</text>
+    <text class="hp-faq-arrow">▾</text>
   </view>
 
   <!-- 底部：按状态分叉（没账先看示范店 / 有账去录本月） -->

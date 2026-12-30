@@ -7,6 +7,17 @@
 
   <view class="pw-intro">{{t.promoIntro}}</view>
 
+  <!-- 🔴 R1022：真算示范（默认收起；一键填入只改本页表单，不写店铺账，可整块摘除） -->
+  <view class="pw-case-head" bindtap="toggleCase" hover-class="none">
+    <text>{{tCase.title}}</text>
+    <text class="pw-case-arrow">{{caseOpen ? '▴' : '▾'}}</text>
+  </view>
+  <view class="pw-case-body" wx:if="{{caseOpen}}">
+    <view class="pw-case-txt">{{tCase.body}}</view>
+    <view class="pw-case-note">{{tCase.note}}</view>
+    <view class="pw-case-btn" catchtap="fillCase" hover-class="none">{{tCase.fill}}</view>
+  </view>
+
   <!-- ================= 第一段（主）：这个活动相当于几折 ================= -->
   <view class="pw-sec">{{t.promoSecConvert}}</view>
 

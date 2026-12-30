@@ -502,8 +502,10 @@ Page(guardCardReadOnly({
     // 🔴 R731：模板**已套用**标记 —— 有它才有「清除」入口。
     //   为什么必须有：套用会把 lines 整块换成模板行（applyTplToCard），原状是**不可撤销**的
     //   ⇒ 老板误点一次只能退出重进（连已填的菜名/价格一起丢）。改前页面没有任何撤销口。
-    tplApplied: false,
-    tplAppliedName: '',   // 已套用的模板菜名（提示语里显示是哪道）
+      tplApplied: false,
+      tplAppliedName: '',   // 已套用的模板菜名（提示语里显示是哪道）
+      // 🔴 R1022：卤菜案例入口（纯跳转，可整块摘除；不改模板逻辑）
+      lucaiCaseEntry: TERMS.card.helpPage.lucaiTitle + ' ›',
     // 🔴 R675：品类默认模板（catOptions/catPicked/catYieldDefault/catLabel）与
     //   燃气分摊（energyOn/energyFen）、估算卡横幅（hasPreset/estBanner）**全部删除**。
     //   原因见 edit.wxml 顶部注释。出净率改由模板行自带 + 选原料时按原料自动带出。
@@ -1434,6 +1436,7 @@ Page(guardCardReadOnly({
   },
   // 真机反馈：改第 N 道菜的原料必须回列表页最顶部 ⇒ 编辑页给直达入口
   goMaterial() { wx.navigateTo({ url: '/subpkg/biz/material/index' }); },
+  goLucaiCase() { wx.navigateTo({ url: '/pages/help/index?case=lucai' }); },
   // R626：团购价移到团购页填 —— 这里只负责把他送过去（路由与 hub 完全一致）
   goGrouponPage() { wx.navigateTo({ url: '/subpkg/biz/groupon/index' }); },
 
