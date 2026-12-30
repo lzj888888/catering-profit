@@ -59,8 +59,38 @@ check('第二锅同量混卤：三张批卡仍 617 / 550 / 235，零漂移',
   r2.every((r, i) => r.material_total_fen === r1[i].material_total_fen));
 
 // 旧法反例
-check('旧法反例：累计 550÷200=2.75 跳变；误把 100÷新增50=11.00 虚高',
+check('旧法反例：累计 550÷200=2.75 跳变；550÷新增50=11.00 虚高',
   Math.abs(550 / 200 - 2.75) < 1e-9 && Math.abs(550 / 50 - 11) < 1e-9);
+
+// ⑦ 文案自校验：terms.js 里每一条「N 斤 × M 元 ⇒ 金额」「合计 X 元」都必须乘得对（防文案算错）
+const { TERMS } = require('../../miniprogram/i18n/terms.js');
+const LEDGER = TERMS.card.helpPage.lucaiLedger;
+const num = (s) => Number(String(s).replace(/[,，]/g, ''));
+let mulChecks = 0, mulBad = [];
+LEDGER.forEach((blk) => {
+  let sum = 0;
+  blk.rows.forEach((r) => {
+    const m = /([\d.]+)\s*斤\s*×\s*([\d.]+)\s*元/.exec(r.label);
+    const v = /([\d,.]+)\s*元/.exec(r.val);
+    if (m && v) {
+      mulChecks++;
+      const goods = Number(m[1]) * Number(m[2]);
+      if (Math.abs(goods - num(v[1])) > 1e-6) mulBad.push(`${blk.title} :: ${r.label} = ${goods}，文案写 ${v[1]}`);
+    }
+    if (v) sum += num(v[1]);
+  });
+  const rm = /(?:合计|起汤)\s*([\d,.]+)\s*元/.exec(blk.result);
+  if (rm && /合计|起汤/.test(blk.result) && !/÷/.test(rm[0])) {
+    const hope = num(rm[1]);
+    if (Math.abs(sum - hope) > 1e-6 && sum > 0) mulBad.push(`${blk.title} :: 行合计 ${sum}，文案写 ${hope}`);
+  }
+});
+check('文案乘法自校验：斤×元 与 合计 全部对得上（共 ' + mulChecks + ' 条乘法）',
+  mulBad.length === 0, mulBad.join(' | ') || '无错');
+const soupBlk = LEDGER[0];
+const soupSum = soupBlk.rows.reduce((a, r) => a + num((/([\d,.]+)\s*元/.exec(r.val) || [0, 0])[1]), 0);
+check('起汤卡 6 笔投料合计 = 450 元（10×22 + 6×12 + 1.2×10 + 0.8×150 + 26 + 0）',
+  soupSum === 450 && /450\s*元\s*÷\s*150/.test(soupBlk.result), 'sum=' + soupSum);
 
 console.log('\n===== R1029：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) process.exit(1);
