@@ -195,6 +195,14 @@
   check('E3 当前配置下 getEnv() 返回真实环境 ID', goodRes.ok,
     goodRes.ok ? JSON.stringify(goodRes.envId) : goodRes.why);
 
+  // 🔴 R963/R1021：代码保护（防反编译/防抄袭）必须在**上传时**开启，发布后不能补开。
+  //   唯一上传通道 tools/upload_miniprogram.js 必须硬开 codeProtect:true + uglifyFileName:true，
+  //   否则某个版本会裸奔上线且只能重新上传新版本补救。
+  const up = fs.readFileSync(path.join(ROOT, 'tools', 'upload_miniprogram.js'), 'utf8');
+  check('E4 CI 上传通道硬开代码保护（codeProtect:true + uglifyFileName:true，上传时生效）',
+    /codeProtect:\s*true/.test(up) && /uglifyFileName:\s*true/.test(up),
+    '上传时开启，发布后不可补开');
+
   console.log('\n===== 环境就绪守卫结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
   if (failN) {
     bad.forEach((b) => console.log('   ❌ ' + b));
