@@ -1,0 +1,293 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#F6F3EC;color:#3A332B}
+view,text{display:block}
+.wrap{padding:12px 0 16px}
+
+.hp-page {
+  min-height: 100vh;
+  background: #F6F3EC;
+  padding-bottom: calc(24.00px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+
+.hp-hero { background: #1E3A5F; padding: 22.00px 20.00px 20.00px; }
+.hp-title {
+  font-size: 23.00px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+.hp-lead {
+  margin-top: 8.00px;
+  font-size: 15.00px;
+  line-height: 1.65;
+  color: #D5E2EF;
+}
+
+
+.hp-step {
+  display: flex;
+  align-items: flex-start;
+  margin: 10.00px 16.00px 0;
+  padding: 14.00px 14.00px 13.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8E2D8;
+  border-radius: 9.00px;
+}
+.hp-step-no {
+  flex: 0 0 auto;
+  width: 32.00px;
+  font-size: 20.00px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #E3D5BC;
+}
+.hp-step-bd { flex: 1; min-width: 0; }
+.hp-step-t { font-size: 17.00px; font-weight: 600; color: #1E3A5F; line-height: 1.35; }
+.hp-step-m {
+  margin-top: 4.00px;
+  font-size: 14.00px;
+  line-height: 1.65;
+  color: #4A433B;
+}
+
+
+.hp-sec-title {
+  margin: 22.00px 20.00px 3.00px;
+  font-size: 15.00px;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+.hp-tab {
+  display: flex;
+  align-items: baseline;
+  margin: 0 16.00px;
+  padding: 11.00px 14.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8E2D8;
+  border-top: none;
+}
+.hp-tab:first-of-type { border-top: 0.50px solid #E8E2D8; border-radius: 9.00px 9.00px 0 0; }
+.hp-tab:last-of-type { border-radius: 0 0 9.00px 9.00px; }
+.hp-tab-k {
+  flex: 0 0 75.00px;
+  font-size: 15.00px;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+.hp-tab-v {
+  flex: 1;
+  font-size: 14.00px;
+  line-height: 1.6;
+  color: #6B6157;
+}
+
+
+.hp-go {
+  margin: 22.00px 16.00px 0;
+  min-height: 46.00px;
+  line-height: 46.00px;
+  padding: 0;
+  background: #1E3A5F;
+  color: #FFFDF8;
+  font-size: 16.00px;
+  font-weight: 500;
+  border-radius: 7.00px;
+}
+.hp-go::after { border: none; }
+.hp-foot {
+  margin: 10.00px 20.00px 0;
+  font-size: 14.00px;
+  line-height: 1.6;
+  color: #8C8175;
+  text-align: center;
+}
+
+
+.hp-branch {
+  margin: 14.00px 16.00px 0;
+  padding: 14.00px 15.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8E2D8;
+  border-left: 4.00px solid #1E3A5F;
+  border-radius: 9.00px;
+}
+.hp-branch.has { border-left-color: #B77A2A; }
+.hp-branch-title { font-size: 17.00px; font-weight: 600; color: #1E3A5F; line-height: 1.4; }
+.hp-branch-desc { margin-top: 5.00px; font-size: 14.00px; line-height: 1.65; color: #6B6157; }
+.hp-branch-btn { margin-top: 8.00px; font-size: 15.00px; font-weight: 600; color: #1E3A5F; }
+.hp-step-go {
+  display: flex;
+  align-items: center;
+  min-height: 44.00px;
+  margin-top: 7.00px;
+  padding: 0 6.00px;
+  border-top: 0.50px solid #F0EAE0;
+  font-size: 15.00px;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+.hp-faq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48.00px;
+  margin: 18.00px 16.00px 0;
+  padding: 0 14.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8E2D8;
+  border-radius: 9.00px;
+  font-size: 15.00px;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+.hp-faq-arrow { font-size: 16.00px; color: #1E3A5F; }
+.hp-faq-body {
+  margin: 6.00px 16.00px 0;
+  padding: 4.00px 14.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8E2D8;
+  border-radius: 9.00px;
+}
+.hp-faq-item { padding: 10.00px 0; border-bottom: 0.50px solid #F0EAE0; }
+.hp-faq-item:last-child { border-bottom: none; }
+.hp-faq-q { font-size: 15.00px; font-weight: 600; color: #1E3A5F; line-height: 1.4; }
+.hp-faq-a { margin-top: 4.00px; font-size: 14.00px; line-height: 1.65; color: #4A433B; }
+.hp-faq-go {
+  display: flex;
+  align-items: center;
+  min-height: 44.00px;
+  font-size: 14.00px;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+
+
+.hp-faq-grp { border-top: 0.50px solid #E8E2D8; }
+.hp-faq-grp:first-child { border-top: none; }
+.hp-faq-gh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44.00px;
+  font-size: 15.00px;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+.hp-lc-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48.00px;
+  margin: 12.00px 16.00px 0;
+  padding: 0 14.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8D8BC;
+  border-radius: 9.00px;
+  font-size: 15.00px;
+  font-weight: 600;
+  color: #1E3A5F;
+}
+.hp-lc {
+  margin: 12.00px 16.00px 0;
+  background: #FFFDF8;
+  border: 0.50px solid #E8D8BC;
+  border-radius: 9.00px;
+  overflow: hidden;
+}
+.hp-lc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48.00px;
+  padding: 0 14.00px;
+  border-bottom: 0.50px solid #EDE6D8;
+}
+.hp-lc-title { flex: 1; padding-right: 8.00px; font-size: 16.00px; font-weight: 700; color: #1E3A5F; line-height: 1.4; }
+.hp-lc-close { flex: none; font-size: 14.00px; color: #6B6157; }
+.hp-lc-body { padding: 12.00px 14.00px 6.00px; }
+.hp-lc-badge {
+  display: inline-block;
+  padding: 3.00px 8.00px;
+  background: #F4ECD8;
+  border-radius: 499.50px;
+  color: #8C5A16;
+  font-size: 14.00px;
+  font-weight: 600;
+}
+.hp-lc-core { margin-top: 8.00px; font-size: 14.00px; line-height: 1.7; color: #3A332B; }
+.hp-lc-pots { margin-top: 8.00px; }
+.hp-lc-pot {
+  margin-top: 9.00px;
+  padding: 7.00px 9.00px;
+  border-left: 3.00px solid #1E3A5F;
+  border-radius: 4.00px;
+  background: #F4F6FA;
+  font-size: 15.00px;
+  font-weight: 700;
+  color: #1E3A5F;
+  line-height: 1.4;
+}
+.hp-lc-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 6.00px 2.00px;
+  border-bottom: 0.50px solid #EDE6D8;
+  font-size: 14.00px;
+  line-height: 1.55;
+}
+.hp-lc-rl { flex: 1; padding-right: 8.00px; color: #3A332B; }
+.hp-lc-rv { flex: none; font-weight: 700; color: #1E3A5F; }
+.hp-lc-sum {
+  margin-top: 6.00px;
+  padding: 7.00px 8.00px;
+  border-radius: 5.00px;
+  background: #F4ECD8;
+  font-size: 14.00px;
+  font-weight: 700;
+  color: #6E4810;
+  line-height: 1.6;
+}
+.hp-lc-rule {
+  margin-top: 9.00px;
+  padding: 7.00px 8.00px;
+  border-left: 3.00px solid #B77A2A;
+  border-radius: 4.00px;
+  background: #FFF8E8;
+  font-size: 14.00px;
+  color: #6E4810;
+  line-height: 1.6;
+}
+.hp-lc-tip {
+  margin-top: 4.00px;
+  padding: 8.00px 9.00px;
+  background: #F7F9FC;
+  border-radius: 5.00px;
+  font-size: 14.00px;
+  line-height: 1.65;
+  color: #4A433B;
+}
+.hp-lc-go {
+  display: flex;
+  align-items: center;
+  min-height: 44.00px;
+  margin-top: 4.00px;
+  font-size: 15.00px;
+  font-weight: 700;
+  color: #1E3A5F;
+}
+
+</style></head><body><div class="wrap"><div class="hp-lc">
+  <div class="hp-lc-head"><div class="hp-lc-title">卤菜老汤怎么建卡？看两锅真账</div><span class="hp-lc-close"> ▴</span></div>
+  <div class="hp-lc-body">
+    <div class="hp-lc-badge">只读示范 · 样例数字不进你的店</div>
+    <div class="hp-lc-core">起汤只算一次底价，每锅只填本锅续料——两锅真账摆出来，就知道每个框填什么。</div>
+    <div class="hp-lc-pots"><div class="hp-lc-pot">起汤卡（建一次，续料不回头改）</div><div class="hp-lc-row"><text class="hp-lc-rl">猪棒骨 5 斤 × 22 元</text><text class="hp-lc-rv">220 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">鸡架 6 斤 × 12 元</text><text class="hp-lc-rv">72 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">姜葱 1.2 斤 × 10 元</text><text class="hp-lc-rv">12 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">起汤香料包 0.8 斤 × 150 元</text><text class="hp-lc-rv">120 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">料酒冰糖</text><text class="hp-lc-rv">26 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">水 30L（单价填 0）</text><text class="hp-lc-rv">0 元</text></div><div class="hp-lc-sum">起汤 450 元 ÷ 150 份 = 3.00 元/斤底价（1 份 = 1 斤生货，只估这一次）</div><div class="hp-lc-pot">第一锅：卤鸡爪 30 斤生货（套 5 行骨架）</div><div class="hp-lc-row"><text class="hp-lc-rl">生鸡爪 15000g（30 斤 × 15 元）</text><text class="hp-lc-rv">450 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">卤水料 30 份 × 3.00 元</text><text class="hp-lc-rv">90 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">本锅续料费（糖/生抽/老卤膏 38 + 料包 150÷3锅 50）</text><text class="hp-lc-rv">88 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">盐</text><text class="hp-lc-rv">3 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">姜</text><text class="hp-lc-rv">4 元</text></div><div class="hp-lc-sum">合计 635 元 ⇒ 出锅熟货 25.5 斤（出成 85%）⇒ 24.90 元/斤 ⇒ 同步「卤鸡爪·200g」= 9.96 元/份</div><div class="hp-lc-pot">第二锅：续汤再卤 30 斤（起汤卡不动）</div><div class="hp-lc-row"><text class="hp-lc-rl">生鸡爪仍是 30 斤</text><text class="hp-lc-rv">450 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">卤水料 30 份 × 3.00 元（起汤卡不动）</text><text class="hp-lc-rv">90 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">本锅续料费仍 95 元（88 + 盐 3 + 姜 4）</text><text class="hp-lc-rv">95 元</text></div><div class="hp-lc-sum">合计仍 635 元 ⇒ 24.90 元/斤 ⇒ 9.96 元/份，两锅一模一样、不漂移</div><div class="hp-lc-pot">换锅改卤猪蹄 18 斤（下货变，补料等比）</div><div class="hp-lc-row"><text class="hp-lc-rl">生猪蹄 9000g（18 斤 × 25 元）</text><text class="hp-lc-rv">450 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">卤水料 18 份 × 3.00 元</text><text class="hp-lc-rv">54 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">本锅续料费 53 + 盐 2 + 姜 2（按 18/30 等比）</text><text class="hp-lc-rv">57 元</text></div><div class="hp-lc-sum">合计 561 元 ⇒ 出锅 13.5 斤（出成 75%）⇒ 41.56 元/斤</div></div>
+    <div class="hp-lc-rule">守住三条：汤重恒定（蒸发补水、汤多烧浓）、每锅下货不超汤重 2/3～3/4、小料按本锅货量等比补、料包按 2～4 锅摊。</div>
+    <div class="hp-lc-tip">老办法反例：把累计 550 元改除以新预估 200 斤 ⇒ 底价跳到 2.75；误把 100 元只除新增 50 斤 ⇒ 虚高到 11.00 元/斤。换汤时把起汤卡剩余未摊成本一次进最后一锅、老卡归档；月末只看「理论 vs 实际」差异，超 3 个百分点再查汤重/下货量/料包摊销，不逐锅改标准价。火锅底料同一口径：一批炒料÷实际产出，打锅按锅引用。</div>
+    <div class="hp-lc-go">去建成本卡 ›</div>
+  </div>
+</div></div></body></html>

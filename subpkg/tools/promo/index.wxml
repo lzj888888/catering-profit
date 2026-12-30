@@ -16,6 +16,7 @@
     <view class="pw-case-txt">{{tCase.body}}</view>
     <view class="pw-case-note">{{tCase.note}}</view>
     <view class="pw-case-btn" catchtap="fillCase" hover-class="none">{{tCase.fill}}</view>
+    <view class="pw-case-sub" bindtap="goStress" hover-class="none">{{t.promoGoStress}} ›</view>
   </view>
 
   <!-- ================= 第一段（主）：这个活动相当于几折 ================= -->

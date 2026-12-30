@@ -218,28 +218,49 @@ view,text{display:block}
   font-weight: 600;
 }
 .hp-lc-core { margin-top: 8.00px; font-size: 14.00px; line-height: 1.7; color: #3A332B; }
-.hp-lc-two { display: flex; margin-top: 8.00px; border: 0.50px solid #EDE6D8; border-radius: 6.00px; overflow: hidden; }
-.hp-lc-col { flex: 1; padding: 8.00px 9.00px; }
-.hp-lc-col + .hp-lc-col { border-left: 0.50px solid #EDE6D8; }
-.hp-lc-ct { font-size: 14.00px; font-weight: 700; color: #1E3A5F; line-height: 1.4; }
-.hp-lc-cv { margin-top: 4.00px; font-size: 14.00px; line-height: 1.6; color: #4A433B; }
-.hp-lc-step { display: flex; align-items: flex-start; padding: 11.00px 0; border-top: 0.50px solid #F0EAE0; }
-.hp-lc-no {
-  flex: none;
-  width: 24.00px;
-  height: 24.00px;
-  line-height: 24.00px;
-  margin-right: 9.00px;
-  border-radius: 6.00px;
-  background: #1E3A5F;
-  color: #E3C08A;
-  text-align: center;
+.hp-lc-pots { margin-top: 8.00px; }
+.hp-lc-pot {
+  margin-top: 9.00px;
+  padding: 7.00px 9.00px;
+  border-left: 3.00px solid #1E3A5F;
+  border-radius: 4.00px;
+  background: #F4F6FA;
+  font-size: 15.00px;
+  font-weight: 700;
+  color: #1E3A5F;
+  line-height: 1.4;
+}
+.hp-lc-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 6.00px 2.00px;
+  border-bottom: 0.50px solid #EDE6D8;
+  font-size: 14.00px;
+  line-height: 1.55;
+}
+.hp-lc-rl { flex: 1; padding-right: 8.00px; color: #3A332B; }
+.hp-lc-rv { flex: none; font-weight: 700; color: #1E3A5F; }
+.hp-lc-sum {
+  margin-top: 6.00px;
+  padding: 7.00px 8.00px;
+  border-radius: 5.00px;
+  background: #F4ECD8;
   font-size: 14.00px;
   font-weight: 700;
+  color: #6E4810;
+  line-height: 1.6;
 }
-.hp-lc-sbd { flex: 1; min-width: 0; }
-.hp-lc-st { font-size: 15.00px; font-weight: 700; color: #1E3A5F; line-height: 1.4; }
-.hp-lc-sx { margin-top: 4.00px; font-size: 14.00px; line-height: 1.65; color: #4A433B; }
+.hp-lc-rule {
+  margin-top: 9.00px;
+  padding: 7.00px 8.00px;
+  border-left: 3.00px solid #B77A2A;
+  border-radius: 4.00px;
+  background: #FFF8E8;
+  font-size: 14.00px;
+  color: #6E4810;
+  line-height: 1.6;
+}
 .hp-lc-tip {
   margin-top: 4.00px;
   padding: 8.00px 9.00px;
@@ -262,18 +283,15 @@ view,text{display:block}
 </style></head><body><div class="wrap">
 <div class="hp-faq-head"><span>常见问题 · 15 条</span><span class="hp-faq-arrow">▴</span></div>
 <div class="hp-faq-body" style="margin:6px 16px 0"><div class="hp-faq-gh"><span>上手录账（4）</span>▾</div><div class="hp-faq-gh"><span>菜品与成本卡（4）</span>▴</div><div class="hp-faq-item"><div class="hp-faq-q">一道菜一份成本怎么算？</div><div class="hp-faq-a">建成本卡，把用的原料和用量填进去，系统按原料进价算出一份成本；售价减成本就是这份的毛利。</div><div class="hp-faq-go">去建成本卡 ›</div></div><div class="hp-faq-item"><div class="hp-faq-q">卤菜老汤怎么建卡？</div><div class="hp-faq-a">起汤卡算一次底价（起汤成本÷预计总可卤生货斤数），以后续料不回头改它；每锅补的小料和料包摊销加在当锅批卡里，按锅分摊、不滚累计。</div><div class="hp-faq-go">看完整例子 ›</div></div><div class="hp-faq-item"><div class="hp-faq-q">外卖品名跟店里对不上怎么办？</div><div class="hp-faq-a">进菜品复盘，在未匹配清单里一次挂钩到对应成本卡，不用改平台品名、也不用猜。</div><div class="hp-faq-go">去菜品复盘 ›</div></div><div class="hp-faq-item"><div class="hp-faq-q">原料改价了，旧成本卡要重算吗？</div><div class="hp-faq-a">原料进价改了，之后新算按新价；想让某张旧卡也用新价，进那张卡同步一下，历史账不被悄悄改写。</div><div class="hp-faq-go">去原料进价表 ›</div></div><div class="hp-faq-gh"><span>口径与数据（3）</span>▾</div><div class="hp-faq-gh"><span>会员与订单（4）</span>▾</div></div>
-<div class="hp-lc" style="margin-top:14px">
-  <div class="hp-lc-head"><div class="hp-lc-title">卤菜老汤怎么建卡？看一个完整例子</div><span class="hp-lc-close"> ▴</span></div>
+<div style="margin-top:14px"><div class="hp-lc">
+  <div class="hp-lc-head"><div class="hp-lc-title">卤菜老汤怎么建卡？看两锅真账</div><span class="hp-lc-close"> ▴</span></div>
   <div class="hp-lc-body">
     <div class="hp-lc-badge">只读示范 · 样例数字不进你的店</div>
-    <div class="hp-lc-core">核心是「起汤底价 + 本锅续料」两段，不滚累计分母：起汤底价 = 起汤总成本 ÷ 预计可卤生货斤数（建一次不再改）；每锅续料 = 本锅实际补的小料 + 料包摊销，分子分母都是当锅确定值，成本不漂移。先守住三条：汤重恒定、每锅下货不超过汤重 2/3～3/4、小料按本锅货量等比补。</div>
-    <div class="hp-lc-two">
-      <div class="hp-lc-col"><div class="hp-lc-ct">确定值（来自单据或称重）</div><div class="hp-lc-cv">原料进价、起汤实际投料、每锅下锅生货斤数、出锅熟货斤数、本锅实际补料金额</div></div>
-      <div class="hp-lc-col"><div class="hp-lc-ct">预估/决策值（老板自己定，后面可校准）</div><div class="hp-lc-cv">起汤时预计总共能卤多少斤生货（例 150 斤，只估这一次）、出成率（鸡爪 85%）、每份卖多少克（200g）；香辛料包按 2～4 锅摊一次</div></div>
-    </div>
-    <div class="hp-lc-step"><text class="hp-lc-no">0</text><div class="hp-lc-sbd"><div class="hp-lc-st">先把原料档案建好</div><div class="hp-lc-sx">建生鸡爪、生猪蹄、猪棒骨、鸡架、香料包、盐、姜，填真实进价和单位换算（1 斤 = 500g）。</div></div></div><div class="hp-lc-step"><text class="hp-lc-no">1</text><div class="hp-lc-sbd"><div class="hp-lc-st">起汤：建一次「五香卤水料」底价卡</div><div class="hp-lc-sx">选模板「五香卤水料」→ 模式 B（模板默认产出 600 份，按自家预估改）；示例估这锅汤能卤 150 斤生货就填 150 份、起汤成本 450 元 ⇒ 3 元/斤。这张卡建一次，续料时不再回头改它。</div></div></div><div class="hp-lc-step"><text class="hp-lc-no">2</text><div class="hp-lc-sbd"><div class="hp-lc-st">每锅卤制：起汤底价 + 本锅续料费</div><div class="hp-lc-sx">卤鸡爪批卡＝生鸡爪 15000g ＋ 卤水料 30 份（起汤底价 90 元）＋ 本锅续料费 ＋ 盐姜，产出熟货 25.5 斤（出成 85%）；卤猪蹄批卡＝生猪蹄 9000g ＋ 卤水料 18 份 ＋ 本锅续料费 ＋ 盐姜，产出 13.5 斤。续料费按本锅货量等比补小料，料包按 2～4 锅摊一次（如 150 元料包 ÷ 3 锅 = 50 元/锅），把本锅实际金额填进「本锅续料费」这一行。</div></div></div><div class="hp-lc-step"><text class="hp-lc-no">3</text><div class="hp-lc-sbd"><div class="hp-lc-st">续料不改起汤卡，汤重和下货量稳住</div><div class="hp-lc-sx">下一锅照旧只填自己的「本锅续料费」，起汤底价 3 元/斤不变。汤重保持恒定（蒸发就补水、汤多了烧浓或撇掉多余清液），每锅下货不超过汤重 2/3～3/4，补料比例才稳、成本才不漂移。</div></div></div><div class="hp-lc-step"><text class="hp-lc-no">4</text><div class="hp-lc-sbd"><div class="hp-lc-st">同步售卖卡才生效</div><div class="hp-lc-sx">保存卤制批卡后，同步对应的「卤鸡爪·200g」「卤猪蹄·200g」售卖卡——这是快照机制，不是 bug；不同步，新成本不进账。</div></div></div>
-    <div class="hp-lc-tip">换汤收尾：这锅汤倒掉/换新时，把起汤卡剩余未摊完的成本一次进最后一锅，老卡归档、新汤起新卡。月末只看「理论 vs 实际」差异，超 3 个百分点再查汤重是否恒定、每锅下货有没有超汤重 2/3、料包有没有按次摊销，不逐锅改标准价。火锅底料同样按「一批炒料/炼油 ÷ 实际产出 → 打锅按锅引用」，不滚累计预估。</div>
+    <div class="hp-lc-core">起汤只算一次底价，每锅只填本锅续料——两锅真账摆出来，就知道每个框填什么。</div>
+    <div class="hp-lc-pots"><div class="hp-lc-pot">起汤卡（建一次，续料不回头改）</div><div class="hp-lc-row"><text class="hp-lc-rl">猪棒骨 5 斤 × 22 元</text><text class="hp-lc-rv">220 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">鸡架 6 斤 × 12 元</text><text class="hp-lc-rv">72 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">姜葱 1.2 斤 × 10 元</text><text class="hp-lc-rv">12 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">起汤香料包 0.8 斤 × 150 元</text><text class="hp-lc-rv">120 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">料酒冰糖</text><text class="hp-lc-rv">26 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">水 30L（单价填 0）</text><text class="hp-lc-rv">0 元</text></div><div class="hp-lc-sum">起汤 450 元 ÷ 150 份 = 3.00 元/斤底价（1 份 = 1 斤生货，只估这一次）</div><div class="hp-lc-pot">第一锅：卤鸡爪 30 斤生货（套 5 行骨架）</div><div class="hp-lc-row"><text class="hp-lc-rl">生鸡爪 15000g（30 斤 × 15 元）</text><text class="hp-lc-rv">450 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">卤水料 30 份 × 3.00 元</text><text class="hp-lc-rv">90 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">本锅续料费（糖/生抽/老卤膏 38 + 料包 150÷3锅 50）</text><text class="hp-lc-rv">88 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">盐</text><text class="hp-lc-rv">3 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">姜</text><text class="hp-lc-rv">4 元</text></div><div class="hp-lc-sum">合计 635 元 ⇒ 出锅熟货 25.5 斤（出成 85%）⇒ 24.90 元/斤 ⇒ 同步「卤鸡爪·200g」= 9.96 元/份</div><div class="hp-lc-pot">第二锅：续汤再卤 30 斤（起汤卡不动）</div><div class="hp-lc-row"><text class="hp-lc-rl">生鸡爪仍是 30 斤</text><text class="hp-lc-rv">450 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">卤水料 30 份 × 3.00 元（起汤卡不动）</text><text class="hp-lc-rv">90 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">本锅续料费仍 95 元（88 + 盐 3 + 姜 4）</text><text class="hp-lc-rv">95 元</text></div><div class="hp-lc-sum">合计仍 635 元 ⇒ 24.90 元/斤 ⇒ 9.96 元/份，两锅一模一样、不漂移</div><div class="hp-lc-pot">换锅改卤猪蹄 18 斤（下货变，补料等比）</div><div class="hp-lc-row"><text class="hp-lc-rl">生猪蹄 9000g（18 斤 × 25 元）</text><text class="hp-lc-rv">450 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">卤水料 18 份 × 3.00 元</text><text class="hp-lc-rv">54 元</text></div><div class="hp-lc-row"><text class="hp-lc-rl">本锅续料费 53 + 盐 2 + 姜 2（按 18/30 等比）</text><text class="hp-lc-rv">57 元</text></div><div class="hp-lc-sum">合计 561 元 ⇒ 出锅 13.5 斤（出成 75%）⇒ 41.56 元/斤</div></div>
+    <div class="hp-lc-rule">守住三条：汤重恒定（蒸发补水、汤多烧浓）、每锅下货不超汤重 2/3～3/4、小料按本锅货量等比补、料包按 2～4 锅摊。</div>
+    <div class="hp-lc-tip">老办法反例：把累计 550 元改除以新预估 200 斤 ⇒ 底价跳到 2.75；误把 100 元只除新增 50 斤 ⇒ 虚高到 11.00 元/斤。换汤时把起汤卡剩余未摊成本一次进最后一锅、老卡归档；月末只看「理论 vs 实际」差异，超 3 个百分点再查汤重/下货量/料包摊销，不逐锅改标准价。火锅底料同一口径：一批炒料÷实际产出，打锅按锅引用。</div>
     <div class="hp-lc-go">去建成本卡 ›</div>
   </div>
-</div>
+</div></div>
 </div></body></html>

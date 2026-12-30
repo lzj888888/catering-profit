@@ -294,16 +294,18 @@ Page({
   // 🔴 R1022：展开/收起真算示范
   toggleCase() { this.setData({ caseOpen: !this.data.caseOpen }); },
   // 一键填入满 100 减 20 这组真算数字（只改本页表单，不写任何店铺数据）
+  // 🔴 R1028：填入压力测试同源真算例子（8000 / 55% / 每单80 → 直接打折 80→64 = 8折），
+  //   一键后三段结果与压力测试 8 折行一致（43.75% / 10057 元 / 158 单），只填本页表单、不写库。
   fillCase() {
-    const idx = KINDS.findIndex((k) => k.key === 'threshold');
+    const idx = KINDS.findIndex((k) => k.key === 'direct');
     const rule = Object.assign({}, this.data.rule, {
-      threshold: '100', cut: '20', avgPrice: '120', mode: 'once',
+      origPrice: '80', finalPrice: '64', avgPrice: '80',
     });
     this.setData({
-      kindIndex: idx >= 0 ? idx : 1, kind: 'threshold',
-      show: this.showOf('threshold'), rule,
-      marginPct: '55', revenueYuan: '120', avgPriceYuan: '120',
-      expectedRevenueYuan: '143.48', days: '3',
+      kindIndex: idx >= 0 ? idx : 0, kind: 'direct',
+      show: this.showOf('direct'), rule,
+      marginPct: '55', revenueYuan: '8000', avgPriceYuan: '80',
+      expectedRevenueYuan: '10057', days: '1',
       caseOpen: false,
     }, () => this.recalc());
     wx.pageScrollTo({ scrollTop: 0, duration: 300, fail() {} });
