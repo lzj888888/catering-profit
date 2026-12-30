@@ -71,6 +71,20 @@
     <view class="hp-lc-body">
       <view class="hp-lc-badge">{{t.lucaiBadge}}</view>
       <view class="hp-lc-core">{{t.lucaiCore}}</view>
+      <view class="hp-lc-two">
+        <view class="hp-lc-col"><view class="hp-lc-ct">{{t.lucaiFixTitle}}</view><view class="hp-lc-cv">{{t.lucaiFix}}</view></view>
+        <view class="hp-lc-col"><view class="hp-lc-ct">{{t.lucaiEstTitle}}</view><view class="hp-lc-cv">{{t.lucaiEst}}</view></view>
+      </view>
+      <view class="hp-lc-step" wx:for="{{lucaiSteps}}" wx:key="no">
+        <text class="hp-lc-no">{{item.no}}</text>
+        <view class="hp-lc-sbd">
+          <view class="hp-lc-st">{{item.title}}</view>
+          <view class="hp-lc-sx">{{item.how}}</view>
+          <view class="hp-lc-fill" wx:if="{{item.fill}}">{{item.fill}}</view>
+          <view class="hp-lc-out" wx:if="{{item.out}}">{{item.out}}</view>
+        </view>
+      </view>
+      <view class="hp-lc-sub">{{t.lucaiLedgerTitle}}</view>
       <view class="hp-lc-pots" wx:for="{{lucaiLedger}}" wx:key="title">
         <view class="hp-lc-pot">{{item.title}}</view>
         <view class="hp-lc-row" wx:for="{{item.rows}}" wx:for-item="r" wx:key="label">

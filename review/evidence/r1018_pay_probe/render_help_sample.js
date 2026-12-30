@@ -1,4 +1,4 @@
-// 按真实 terms.js + pages/help/index.wxss 渲染 R1028「两锅真账 + FAQ 分组」样图
+// 按真实 terms.js + pages/help/index.wxss 渲染 R1030「7 步实操 + 账本」样图
 const fs = require('fs');
 const { chromium } = require('C:/Users/lzj/.workbuddy/binaries/node/workspace/node_modules/playwright');
 const ROOT = 'C:/Users/lzj/WorkBuddy/Claw/catering-profit';
@@ -16,6 +16,14 @@ const faqHtml = HP.faqGroups.map((g, i) =>
     (qa.btn ? `<div class="hp-faq-go">${esc(qa.btn)}</div>` : '') + '</div>').join('') : '')
 ).join('');
 
+const stepsHtml = HP.lucaiSteps.map((s) =>
+  `<div class="hp-lc-step"><text class="hp-lc-no">${esc(s.no)}</text><div class="hp-lc-sbd">` +
+  `<div class="hp-lc-st">${esc(s.title)}</div><div class="hp-lc-sx">${esc(s.how)}</div>` +
+  (s.fill ? `<div class="hp-lc-fill">${esc(s.fill)}</div>` : '') +
+  (s.out ? `<div class="hp-lc-out">${esc(s.out)}</div>` : '') +
+  `</div></div>`
+).join('');
+
 const ledgerHtml = HP.lucaiLedger.map((pot) =>
   `<div class="hp-lc-pot">${esc(pot.title)}</div>` +
   pot.rows.map((r) =>
@@ -29,6 +37,12 @@ const lcBlock = `<div class="hp-lc">
   <div class="hp-lc-body">
     <div class="hp-lc-badge">${esc(HP.lucaiBadge)}</div>
     <div class="hp-lc-core">${esc(HP.lucaiCore)}</div>
+    <div class="hp-lc-two">
+      <div class="hp-lc-col"><div class="hp-lc-ct">${esc(HP.lucaiFixTitle)}</div><div class="hp-lc-cv">${esc(HP.lucaiFix)}</div></div>
+      <div class="hp-lc-col"><div class="hp-lc-ct">${esc(HP.lucaiEstTitle)}</div><div class="hp-lc-cv">${esc(HP.lucaiEst)}</div></div>
+    </div>
+    ${stepsHtml}
+    <div class="hp-lc-sub">${esc(HP.lucaiLedgerTitle)}</div>
     <div class="hp-lc-pots">${ledgerHtml}</div>
     <div class="hp-lc-rule">${esc(HP.lucaiRule)}</div>
     <div class="hp-lc-tip">${esc(HP.lucaiTip)}</div>

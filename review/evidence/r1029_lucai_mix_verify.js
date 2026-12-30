@@ -92,5 +92,16 @@ const soupSum = soupBlk.rows.reduce((a, r) => a + num((/([\d,.]+)\s*元/.exec(r.
 check('起汤卡 6 笔投料合计 = 450 元（10×22 + 6×12 + 1.2×10 + 0.8×150 + 26 + 0）',
   soupSum === 450 && /450\s*元\s*÷\s*150/.test(soupBlk.result), 'sum=' + soupSum);
 
+// ⑧ 实操步骤数字与引擎一致（L1029 值：617/550/235、1402、3.00、9.68/16.30/11.19）+ 续料拆分算得对
+const STEPS = TERMS.card.helpPage.lucaiSteps.map((x) => x.how + ' | ' + x.fill + ' | ' + x.out).join('\n');
+const wantDigits = ['617', '550', '235', '1,402', '3.00', '24.20', '40.74', '27.98', '9.68', '16.30', '11.19', '70', '42', '28', '25.5', '13.5', '8.4'];
+const miss = wantDigits.filter((d) => STEPS.indexOf(d) < 0);
+check('7 步实操文案含全部引擎真算数字（' + wantDigits.length + ' 项）', miss.length === 0, miss.join(',') || '齐全');
+check('续料拆分自校验：30×1.5=45、50÷60×30=25；18×1.5=27、50÷60×18=15；12×1.5=18、50÷60×12=10',
+  Math.abs(30 * 1.5 - 45) < 1e-9 && Math.abs(50 / 60 * 30 - 25) < 1e-9
+  && Math.abs(18 * 1.5 - 27) < 1e-9 && Math.abs(50 / 60 * 18 - 15) < 1e-9
+  && Math.abs(12 * 1.5 - 18) < 1e-9 && Math.abs(50 / 60 * 12 - 10) < 1e-9
+  && /45\s*\+\s*料包/.test(STEPS) && /27\s*\+\s*料包/.test(STEPS));
+
 console.log('\n===== R1029：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) process.exit(1);
