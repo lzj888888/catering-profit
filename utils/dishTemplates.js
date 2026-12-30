@@ -748,13 +748,19 @@ const TEMPLATES = [
     dish_name: '五香卤水料',
     mode: 'B',
     batch_unit: '份',
-    batch_output: 600,
+    batch_output: 150,
     lines: [
-      { line_name: '猪棒骨（起汤）', qty: 3000, unit: '克' },
-      { line_name: '鸡架（起汤）', qty: 1500, unit: '克' },
-      { line_name: '水（起汤用·单价可填0）', qty: 30000, unit: '毫升' },
-      { line_name: '姜葱（起汤去腥）', qty: 400, unit: '克' },
-      { line_name: '起汤香料包（八角桂皮香叶等）', qty: 300, unit: '克' },
+      // 🔴 R1033（有据可查的真实配方）：按公开川式五香卤水方（舌尖卤味 3443）缩到「20 斤卤水」：
+      //   高汤 25 斤（清水 50 斤 + 猪大棒骨 10 斤 + 鸡架 7.5 斤 + 姜 150g + 葱 200g 熬成）
+      //   香料包 305g（20 斤卤水原方）+ 糖色冰糖 300g + 首锅盐 200g（10g/斤卤水）
+      //   产出 150 份 = 1 份 1 斤生货产能（20 斤卤水每锅约下 12 斤货、这锅汤约用 12 锅）
+      { line_name: '猪大棒骨（起汤）', qty: 5000, unit: '克' },
+      { line_name: '鸡架（起汤）', qty: 3750, unit: '克' },
+      { line_name: '水（起汤用·单价可填0）', qty: 25000, unit: '毫升' },
+      { line_name: '姜葱（起汤去腥）', qty: 350, unit: '克' },
+      { line_name: '起汤香料包（八角桂皮香叶等）', qty: 305, unit: '克' },
+      { line_name: '冰糖（炒糖色）', qty: 300, unit: '克' },
+      { line_name: '盐（首锅·每斤卤水10g）', qty: 200, unit: '克' },
       // 🔴 R1023：续料不进起汤卡（避免滚累计分母），改在每锅卤制批卡里按本锅实际填一行
     ],
   },
@@ -765,7 +771,7 @@ const TEMPLATES = [
     lines: [
       { line_name: '牛腱子（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '卤水料（起汤底价·每斤生货摊）', qty: 1, unit: '份' },
-      { line_name: '本锅续料费（每斤生货摊·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
+      { line_name: '本锅续料费（整锅合计·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 10, unit: '克' },
       { line_name: '姜', qty: 10, unit: '克' },
     ],
@@ -777,7 +783,20 @@ const TEMPLATES = [
     lines: [
       { line_name: '鸡爪（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '卤水料（起汤底价·每斤生货摊）', qty: 1, unit: '份' },
-      { line_name: '本锅续料费（每斤生货摊·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
+      { line_name: '本锅续料费（整锅合计·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
+      { line_name: '盐（每斤约8~10g·按咸度改）', qty: 10, unit: '克' },
+      { line_name: '姜', qty: 10, unit: '克' },
+    ],
+  },
+  // 🔴 R1033（李老师 2026-12-31）：猪蹄是猪脚饭/卤味店常见品种，纯数据新增（同「生货1斤骨架」）
+  {
+    cat: 'other',
+    tpl_key: 'lu_zhuti',
+    dish_name: '卤猪蹄',
+    lines: [
+      { line_name: '猪蹄（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
+      { line_name: '卤水料（起汤底价·每斤生货摊）', qty: 1, unit: '份' },
+      { line_name: '本锅续料费（整锅合计·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 10, unit: '克' },
       { line_name: '姜', qty: 10, unit: '克' },
     ],
@@ -790,7 +809,7 @@ const TEMPLATES = [
     lines: [
       { line_name: '鸡蛋（生货1斤·约9个·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '卤水料（起汤底价·每斤生货摊）', qty: 1, unit: '份' },
-      { line_name: '本锅续料费（每斤生货摊·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
+      { line_name: '本锅续料费（整锅合计·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
       { line_name: '姜', qty: 5, unit: '克' },
     ],
@@ -802,7 +821,7 @@ const TEMPLATES = [
     lines: [
       { line_name: '豆干（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '卤水料（起汤底价·每斤生货摊）', qty: 1, unit: '份' },
-      { line_name: '本锅续料费（每斤生货摊·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
+      { line_name: '本锅续料费（整锅合计·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
       { line_name: '姜', qty: 5, unit: '克' },
     ],
@@ -814,7 +833,7 @@ const TEMPLATES = [
     lines: [
       { line_name: '莲藕（生货1斤·熟后按出成折算）', qty: 500, unit: '克' },
       { line_name: '卤水料（起汤底价·每斤生货摊）', qty: 1, unit: '份' },
-      { line_name: '本锅续料费（每斤生货摊·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
+      { line_name: '本锅续料费（整锅合计·按本锅实际补料+料包摊销）', qty: 1, unit: '份' },
       { line_name: '盐（每斤约8~10g·按咸度改）', qty: 8, unit: '克' },
       { line_name: '姜', qty: 5, unit: '克' },
     ],
