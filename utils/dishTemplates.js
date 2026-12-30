@@ -864,6 +864,34 @@ const TEMPLATES = [
       { line_name: '水', qty: 500, unit: '毫升' },
     ],
   },
+  // 🔴 R1024：冒菜 / 麻辣烫 —— 按锅 / 按碗实际发生分摊，不滚累计（与卤菜、火锅同一口径）
+  //   冒菜一锅汤：产出填「这锅实际出了几份」（确定值，数碗即可）⇒ 整批成本 ÷ 份数 = 每份汤底价
+  //   麻辣烫碗底料：单碗直接出成本；自选菜按 100g 折算另算，称重按斤分摊属换算边界
+  {
+    cat: 'other',
+    tpl_key: 'maocai_pot',
+    dish_name: '冒菜一锅汤',
+    mode: 'B',
+    batch_unit: '份',
+    batch_output: 20,
+    lines: [
+      { line_name: '冒菜底料（整锅用量·按自家改）', qty: 1000, unit: '克' },
+      { line_name: '水/高汤（单价可填0）', qty: 5000, unit: '毫升' },
+      { line_name: '红油（整锅用量）', qty: 200, unit: '克' },
+      { line_name: '盐/鸡精等调味（整锅用量）', qty: 100, unit: '克' },
+    ],
+  },
+  {
+    cat: 'other',
+    tpl_key: 'malatang_bowl',
+    dish_name: '麻辣烫碗底料',
+    lines: [
+      { line_name: '麻辣烫底料（每碗·按自家改）', qty: 20, unit: '克' },
+      { line_name: '红油（每碗）', qty: 15, unit: '克' },
+      { line_name: '芝麻酱/蒜水等碗底调味（每碗）', qty: 30, unit: '克' },
+      { line_name: '清汤/水（单价可填0）', qty: 300, unit: '毫升' },
+    ],
+  },
 ];
 
 /**

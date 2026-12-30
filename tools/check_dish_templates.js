@@ -328,5 +328,15 @@ ok('N-⑭ 🔴 有候选时页面**不清空也不自动套**，只给指路提�
 ok('N-⑮ 单字输入不猜（「面」「鸡」会命中一片，猜了就是误导）',
   suggestTemplates('面').length === 0 && suggestTemplates('鸡').length === 0);
 
+// 🔴 R1024：冒菜/麻辣烫两道轻量模板（按锅/按碗实际发生分摊，不滚累计）
+{
+  const pot = getT('maocai_pot'), bowl = getT('malatang_bowl');
+  ok('T-㉘ 冒菜一锅汤（mode B·产出=实际出份数）+ 麻辣烫碗底料（mode A·每碗），纯数据新增不滚累计',
+    !!pot && pot.mode === 'B' && pot.batch_unit === '份' && Number(pot.batch_output) > 0
+    && (pot.lines || []).length === 4 && pot.cat === 'other'
+    && !!bowl && bowl.mode !== 'B' && (bowl.lines || []).length === 4 && bowl.cat === 'other',
+    (pot ? '冒菜:' + pot.batch_output + pot.batch_unit : '缺冒菜') + ' / ' + (bowl ? '麻辣烫:4行' : '缺麻辣烫'));
+}
+
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failN + ' 失败 =====');
 process.exit(failN === 0 ? 0 : 1);
