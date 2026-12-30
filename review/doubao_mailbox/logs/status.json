@@ -1,0 +1,18 @@
+{
+  "updated_at": "2026-12-30T08:21:10",
+  "pending_tasks": [],
+  "done_tasks": [
+    "R1020"
+  ],
+  "last_capture": {
+    "task_id": "R1020",
+    "file": "R1020.md",
+    "hash": "fec7ca61e3be4822",
+    "bytes": 3656,
+    "mtime": "2026-12-30T07:22:43",
+    "captured_at": "2026-12-30T07:22:56",
+    "done_marker": true,
+    "chars": 1563
+  },
+  "total_captures": 1
+}

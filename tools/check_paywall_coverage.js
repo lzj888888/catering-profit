@@ -568,6 +568,17 @@ check('L9-⑩ 🔴 支付通道未就绪/SDK 失败须明确提示（禁误弹�
   && PAY_FN.indexOf('diagCategory') >= 0,
   `noParamsWin=${noParamsWin.length} payOkWin=${payOkWin.length}`);
 
+// 🔴 #166：权益查询读失败不得静默降成免费档（后端报错 + 前端沿用上次已确认的有效权益）
+const ENT_FN = read('cloudfunctions/payQueryEntitlement/index.js');
+const ENT_JS = read('utils/entitlement.js');
+check('L9-⑪ 🔴 权益读失败显式报错且前端不静默降级为免费档',
+  ENT_FN.indexOf('readFailed = true') >= 0
+  && ENT_FN.indexOf("if (readFailed) return fail('SYSTEM_ERROR'") >= 0
+  && ENT_JS.indexOf('lastKnownEnt = out') >= 0
+  && ENT_JS.indexOf('Number(c.expire_at) > Date.now()') >= 0
+  && ENT_JS.indexOf('stale: true') >= 0,
+  `ENT_FN=${ENT_FN.length} ENT_JS=${ENT_JS.length}`);
+
 // ⚠️ R69：本守卫的**最后一行必须**是「N 通过 / M 失败」收尾行 —— 收尾文案一律排在它**之前**。
 if (fails.length) console.log('失败项：' + fails.join(' | '));
 console.log(fails.length === 0

@@ -3,6 +3,7 @@
   <view class="mu-hero">
     <view class="mu-title">{{t.title}}</view>
     <view class="mu-lead">{{t.lead}}</view>
+    <view class="mu-channel">{{t.channelNote}}</view>
     <view class="mu-range" wx:if="{{rangeText}}">{{rangeText}}</view>
     <view class="mu-range" wx:if="{{truncatedText}}">{{truncatedText}}</view>
   </view>
@@ -54,6 +55,18 @@
       <text class="mu-c3">¥{{item.costYuan}}</text>
       <text class="mu-c4">{{item.dishHint}}</text>
     </view>
+    <view class="mu-sim-hd" bindtap="toggleSim" hover-class="none">
+      <text class="mu-sim-toggle">{{simExpanded ? t.simClose : t.simOpen}}</text>
+      <text class="mu-sim-title">{{t.simTitle}}</text>
+    </view>
+    <view class="mu-sim" wx:if="{{simExpanded}}">
+      <view class="mu-note">{{t.simNote}}</view>
+      <view class="mu-sim-empty" wx:if="{{!simRows.length}}">{{t.simEmpty}}</view>
+      <view class="mu-sim-item" wx:for="{{simRows}}" wx:key="index">
+        <view class="mu-sim-name">{{item.dish}} · {{item.virtual_name}}</view>
+        <view class="mu-sim-line">{{item.recipeText}}</view>
+      </view>
+    </view>
   </view>
 
   <view class="mu-card" wx:if="{{!loading && buckets}}">
@@ -65,5 +78,6 @@
   </view>
 
   <view class="mu-empty" wx:if="{{!loading && !rows.length && !virtualRows.length}}">{{t.empty}}</view>
+  <view class="mu-mapping" bindtap="goMapping" hover-class="none">{{t.mappingHint}}</view>
   <button class="mu-back" bindtap="goBack">{{t.back}}</button>
 </view>

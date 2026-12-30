@@ -199,5 +199,20 @@ console.log('===== R1017 原料级标准理论消耗展开守卫 =====');
     '摘要/跳转/注册齐');
 }
 
+// T12 R1020 穿透模拟视图前端接线 + 全渠道口径句 + 未匹配挂钩指引
+{
+  const fs = require('fs');
+  const pageJs = fs.readFileSync(path.join(__dirname, '../pages/m3/materialusage/index.js'), 'utf8');
+  const pageWxml = fs.readFileSync(path.join(__dirname, '../pages/m3/materialusage/index.wxml'), 'utf8');
+  const terms = fs.readFileSync(path.join(__dirname, '../miniprogram/i18n/terms.js'), 'utf8');
+  check('T12 穿透模拟视图默认收起接线 + 堂食/外卖口径句 + 未匹配挂钩指引',
+    /mu\.simulation \|\| \[\]/.test(pageJs)
+    && /toggleSim\(\)/.test(pageJs) && /simExpanded: false/.test(pageJs)
+    && /bindtap="toggleSim"/.test(pageWxml) && /wx:if="\{\{simExpanded\}\}"/.test(pageWxml)
+    && /t\.channelNote/.test(pageWxml) && /t\.mappingHint/.test(pageWxml)
+    && /muChannelNote:/.test(terms) && /muSimNote:/.test(terms) && /muMappingHint:/.test(terms),
+    'simulation 前端接线在场');
+}
+
 console.log('\n===== R1017 守卫：' + pass + ' 通过 / ' + bad.length + ' 失败 =====');
 if (bad.length) { bad.forEach((b) => console.log('   ❌ ' + b)); process.exit(1); }

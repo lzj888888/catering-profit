@@ -213,7 +213,7 @@
 }
 .sc-fit-bd { flex: 1; min-width: 0; }
 .sc-fit-tag { color: #1E3A5F; font-size: 34rpx; font-weight: 700; line-height: 1.4; }
-.sc-fit-desc { margin-top: 8rpx; color: #6B6157; font-size: 28rpx; line-height: 1.65; }
+.sc-fit-desc { margin-top: 8rpx; color: #6B6157; font-size: 30rpx; line-height: 1.65; }
 
 /* ---------- ③ 三个模块 ---------- */
 .sc-module { padding: 68rpx 36rpx 0; }

@@ -4,6 +4,7 @@
 .mu-title { font-size: 36rpx; font-weight: 700; }
 .mu-lead { font-size: 28rpx; line-height: 1.55; color: #DCE8F4; margin-top: 10rpx; }
 .mu-range { font-size: 28rpx; color: #F4E3C8; margin-top: 10rpx; }
+.mu-channel { font-size: 28rpx; color: #F4E3C8; margin-top: 10rpx; font-weight: 600; }
 .mu-kpi { margin-top: 18rpx; padding: 20rpx 24rpx; background: #fff; border-radius: 12rpx; }
 .mu-kpi-r { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10rpx; }
 .mu-kpi-k { font-size: 28rpx; color: #6C6256; }
@@ -20,6 +21,15 @@
 .mu-c3 { flex: 1; text-align: right; line-height: 1.5; }
 .mu-c4 { flex: 1.2; text-align: right; line-height: 1.5; }
 .mu-name { font-weight: 600; }
-.mu-from { font-size: 28rpx; color: #8C8175; line-height: 1.5; margin-top: 4rpx; }
-.mu-empty { margin-top: 24rpx; padding: 30rpx; text-align: center; font-size: 28rpx; color: #8C8175; background: #fff; border-radius: 12rpx; }
+.mu-from { font-size: 28rpx; color: #6B6157; line-height: 1.5; margin-top: 4rpx; }
+.mu-sim-hd { display: flex; align-items: center; min-height: 88rpx; margin-top: 8rpx; padding: 12rpx 0; border-top: 1rpx dashed #C8D6E5; }
+.mu-sim-toggle { padding: 8rpx 18rpx; border: 1rpx solid #1e3a5f; border-radius: 999rpx; color: #1e3a5f; font-size: 28rpx; line-height: 1.4; }
+.mu-sim-title { margin-left: 16rpx; color: #1e3a5f; font-size: 28rpx; font-weight: 600; }
+.mu-sim { padding: 16rpx 18rpx; margin-top: 6rpx; background: #F4F7FB; border-radius: 10rpx; }
+.mu-sim-empty { font-size: 28rpx; color: #6B6157; line-height: 1.5; }
+.mu-sim-item { padding: 12rpx 0; border-top: 1rpx solid #E2EAF4; }
+.mu-sim-name { font-size: 28rpx; font-weight: 600; color: #1e3a5f; line-height: 1.5; }
+.mu-sim-line { margin-top: 4rpx; font-size: 28rpx; color: #3A332B; line-height: 1.55; }
+.mu-mapping { margin-top: 20rpx; padding: 20rpx 24rpx; background: #FFFDF8; border: 1rpx solid #E4D8BE; border-radius: 10rpx; color: #8C5A16; font-size: 28rpx; line-height: 1.5; }
+.mu-empty { margin-top: 24rpx; padding: 30rpx; text-align: center; font-size: 28rpx; color: #6B6157; background: #fff; border-radius: 12rpx; }
 .mu-back { margin: 24rpx 0 40rpx; min-height: 88rpx; line-height: 88rpx; font-size: 28rpx; color: #1e3a5f; background: #fff; border: 1rpx solid #C8D6E5; border-radius: 10rpx; }

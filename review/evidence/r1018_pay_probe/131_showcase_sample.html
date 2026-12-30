@@ -1,0 +1,382 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#F7F2E6;color:#3A332B}
+view,text{display:block}
+.sc-letter-wrap{padding:0 18px}
+
+.sc-page {
+  min-height: 100vh;
+  background: #F7F2E6;
+  padding-bottom: calc(24.00px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+
+.sc-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 22.00px 20.00px 50.00px;
+  background:
+    radial-gradient(120% 90% at 88% 0%, rgba(240, 179, 107, 0.20) 0%, rgba(240, 179, 107, 0) 58%),
+    linear-gradient(160deg, #274C79 0%, #1E3A5F 52%, #162C49 100%);
+}
+
+.sc-hero::after {
+  content: "";
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  bottom: -0.50px;
+  height: 38.00px;
+  background: #F7F2E6;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+.sc-hero-top { display: flex; align-items: center; }
+.sc-logo {
+  flex: none;
+  width: 42.00px;
+  height: 42.00px;
+  border-radius: 10.00px;
+}
+.sc-hero-brand { margin-left: 10.00px; }
+.sc-brand {
+  color: #FFFFFF;
+  font-size: 17.00px;
+  font-weight: 700;
+  letter-spacing: 1.00px;
+}
+.sc-brand-sub {
+  margin-top: 2.00px;
+  color: #9DB9D6;
+  font-size: 14.00px;
+}
+.sc-slogan {
+  margin-top: 40.00px;
+  color: #FFFFFF;
+  font-size: 44.00px;
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: 3.00px;
+}
+.sc-slogan-gold { color: #F0B36B; }
+.sc-hero-sub {
+  margin-top: 16.00px;
+  color: #D5E2EF;
+  font-size: 16.00px;
+  line-height: 1.7;
+}
+.sc-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 16.00px;
+}
+.sc-tag {
+  margin: 0 8.00px 6.00px 0;
+  padding: 4.00px 11.00px;
+  border: 0.50px solid rgba(240, 179, 107, 0.45);
+  border-radius: 499.50px;
+  color: #F3C892;
+  font-size: 14.00px;
+}
+.sc-hero-line {
+  height: 0.50px;
+  margin-top: 22.00px;
+  background: rgba(240, 179, 107, 0.24);
+}
+
+
+.sc-letter-wrap {
+  position: relative;
+  z-index: 2;
+  margin: 4.00px 18.00px 0;
+}
+
+.sc-demo-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54.00px;
+  margin-bottom: 10.00px;
+  padding: 10.00px 14.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #EDE6D8;
+  border-left: 4.00px solid #1E3A5F;
+  border-radius: 10.00px;
+}
+.sc-demo-bd { flex: 1; min-width: 0; }
+.sc-demo-t { font-size: 15.00px; font-weight: 600; color: #1E3A5F; line-height: 1.4; }
+.sc-demo-s { margin-top: 3.00px; font-size: 14.00px; color: #6B6157; line-height: 1.4; }
+.sc-demo-go { flex: none; margin-left: 8.00px; font-size: 20.00px; color: #1E3A5F; }
+
+.sc-eyebrow {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8.00px;
+  color: #8C5A16;
+  font-size: 14.00px;
+  font-weight: 600;
+  letter-spacing: 2.00px;
+}
+.sc-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 2.00px;
+  height: 14.00px;
+  margin-right: 7.00px;
+  border-radius: 1.00px;
+  background: #B77A2A;
+}
+.sc-letter {
+  padding: 22.00px 20.00px 18.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8D8BC;
+  border-radius: 12.00px;
+  box-shadow: 0 6.00px 16.00px rgba(30, 58, 95, 0.08);
+}
+.sc-letter-cap {
+  margin-bottom: 16.00px;
+  color: #1E3A5F;
+  font-size: 22.00px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.sc-letter-p {
+  margin-bottom: 12.00px;
+  color: #3A332B;
+  font-size: 15.00px;
+  line-height: 1.9;
+}
+.sc-letter-lead {
+  padding-left: 12.00px;
+  border-left: 3.00px solid #B77A2A;
+  color: #1E3A5F;
+  font-size: 17.00px;
+  font-weight: 700;
+  line-height: 1.65;
+}
+.sc-letter-pull {
+  margin: 16.00px 0;
+  padding: 14.00px 0;
+  border-top: 0.50px solid #D9A45C;
+  border-bottom: 0.50px solid #D9A45C;
+  font-size: 16.00px;
+  line-height: 1.8;
+}
+.sc-letter-strong {
+  color: #1E3A5F;
+  font-weight: 700;
+}
+.sc-letter-sign {
+  margin-top: 18.00px;
+  text-align: right;
+  color: #6B6157;
+  font-size: 14.00px;
+}
+
+
+.sc-fit {
+  margin-top: 12.00px;
+  padding: 18.00px 16.00px 8.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #E8D8BC;
+  border-radius: 12.00px;
+  box-shadow: 0 6.00px 16.00px rgba(30, 58, 95, 0.08);
+}
+.sc-fit-cap {
+  margin-bottom: 12.00px;
+  color: #1E3A5F;
+  font-size: 22.00px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.sc-fit-item {
+  display: flex;
+  align-items: flex-start;
+  min-height: 64.00px;
+  padding: 14.00px 0;
+  margin-bottom: 10.00px;
+  border-top: 0.50px solid #EDE6D8;
+}
+.sc-fit-item:last-child { margin-bottom: 0; }
+.sc-fit-no {
+  flex: none;
+  width: 28.00px;
+  height: 28.00px;
+  line-height: 28.00px;
+  margin-right: 10.00px;
+  text-align: center;
+  border-radius: 8.00px;
+  background: #1E3A5F;
+  color: #E3C08A;
+  font-size: 14.00px;
+  font-weight: 700;
+}
+.sc-fit-bd { flex: 1; min-width: 0; }
+.sc-fit-tag { color: #1E3A5F; font-size: 17.00px; font-weight: 700; line-height: 1.4; }
+.sc-fit-desc { margin-top: 4.00px; color: #6B6157; font-size: 15.00px; line-height: 1.65; }
+
+
+.sc-module { padding: 34.00px 18.00px 0; }
+.sc-mod-head {
+  display: flex;
+  align-items: baseline;
+  padding: 0 4.00px 12.00px;
+  border-bottom: 0.50px solid #E5DCCB;
+}
+.sc-mod-no {
+  flex: none;
+  margin-right: 10.00px;
+  color: #D9C7A6;
+  font-size: 27.00px;
+  line-height: 1;
+  font-weight: 800;
+}
+.sc-mod-name {
+  flex: none;
+  color: #1E3A5F;
+  font-size: 18.00px;
+  font-weight: 800;
+  letter-spacing: 1.00px;
+}
+.sc-mod-tag {
+  margin-left: auto;
+  color: #8C8175;
+  font-size: 14.00px;
+}
+.sc-mod-card {
+  margin-top: 14.00px;
+  padding: 4.00px 16.00px;
+  background: #FFFDF8;
+  border: 0.50px solid #EDE6D8;
+  border-radius: 16.00px;
+  box-shadow: 0 4.00px 14.00px rgba(122, 78, 18, 0.04);
+}
+.sc-pt {
+  display: flex;
+  padding: 14.00px 0;
+  border-bottom: 0.50px solid #F3EDE1;
+}
+.sc-pt:last-child { border-bottom: 0; }
+.sc-pt-tick {
+  flex: none;
+  width: 22.00px;
+  height: 22.00px;
+  margin: 2.00px 10.00px 0 0;
+  border-radius: 50%;
+  background: #FBF0DF;
+  color: #B77A2A;
+  font-size: 14.00px;
+  line-height: 22.00px;
+  font-weight: 800;
+  text-align: center;
+}
+.sc-pt-bd { flex: 1; min-width: 0; }
+.sc-pt-title {
+  color: #1E3A5F;
+  font-size: 15.00px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.sc-pt-desc {
+  margin-top: 3.00px;
+  color: #6B6157;
+  font-size: 14.00px;
+  line-height: 1.6;
+}
+
+
+.sc-cta {
+  position: relative;
+  margin-top: 32.00px;
+  padding: 32.00px 20.00px 28.00px;
+  border-radius: 24.00px 24.00px 0 0;
+  background:
+    radial-gradient(110% 70% at 90% 100%, rgba(240, 179, 107, 0.16) 0%, rgba(240, 179, 107, 0) 60%),
+    linear-gradient(180deg, #24466F 0%, #1E3A5F 55%, #162C49 100%);
+}
+
+.sc-cta::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 6.00px;
+  border-radius: 24.00px 24.00px 0 0;
+  background: linear-gradient(180deg, rgba(247, 242, 230, 0.28), rgba(247, 242, 230, 0));
+  pointer-events: none;
+}
+.sc-cta-title {
+  color: #FFFFFF;
+  font-size: 22.00px;
+  font-weight: 800;
+  letter-spacing: 1.00px;
+}
+.sc-cta-sub {
+  margin: 7.00px 0 18.00px;
+  color: #9DB9D6;
+  font-size: 14.00px;
+  line-height: 1.6;
+}
+.sc-cta-btn {
+  display: flex;
+  align-items: center;
+  margin-top: 12.00px;
+  padding: 14.00px;
+  min-height: 44.00px;
+  box-sizing: border-box;
+  background: rgba(247, 242, 230, 0.08);
+  border: 0.50px solid rgba(240, 179, 107, 0.30);
+  border-radius: 12.00px;
+}
+.sc-cta-bd { flex: 1; min-width: 0; }
+.sc-cta-lab {
+  color: #FFFFFF;
+  font-size: 16.00px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.sc-cta-desc {
+  margin-top: 3.00px;
+  color: #B9CEE4;
+  font-size: 14.00px;
+  line-height: 1.55;
+}
+.sc-cta-go {
+  flex: none;
+  margin-left: 12.00px;
+  color: #F0B36B;
+  font-size: 20.00px;
+}
+.sc-demo {
+  display: inline-block;
+  margin-top: 16.00px;
+  padding: 0 4.00px;
+  min-height: 44.00px;
+  line-height: 44.00px;
+  font-size: 15.00px;
+  color: #F0E3C6;
+  border-bottom: 0.50px solid rgba(240, 227, 198, 0.45);
+}
+.sc-cta-foot {
+  margin-top: 20.00px;
+  color: #7E9AB8;
+  font-size: 14.00px;
+  line-height: 1.7;
+}
+
+</style></head><body>
+<div class="sc-letter-wrap" style="padding-top:14px">
+  <div class="sc-letter">
+    <div class="sc-eyebrow">一封信</div>
+    <div class="sc-letter-cap">致餐饮老板的一封信</div>
+    <view class="sc-letter-p sc-letter-lead">开一家店，起早贪黑。流水看着不少，月底一算，钱却不知去哪了。</view><view class="sc-letter-p">很多老板不是不想算，是觉得「算不算都差不多」，也没那个空。</view><view class="sc-letter-p sc-letter-pull"><text class="sc-letter-strong">算清账，不是为了记账，是为了少漏钱、少做错决定：</text>卖得多却不赚的菜早一步调整，原料多耗一点下月就能收住，房租、人工压不压得住，签合同前先看清。</view><view class="sc-letter-p">账有数了，涨价、上活动、开分店，你拍板就不用靠感觉。不用懂会计，也不用天天记流水——填几次数，手机上随时翻，像身边多了个懂算账的帮手，小白也能把账看明白。</view>
+    <div class="sc-letter-sign">—— 餐饮智算</div>
+  </div>
+  <div class="sc-fit">
+    <div class="sc-eyebrow">对号入座</div>
+    <div class="sc-fit-cap">如果你是这几种情况，用得上</div>
+    <view class="sc-fit-item"><text class="sc-fit-no">01</text><view class="sc-fit-bd"><view class="sc-fit-tag">怕麻烦 · 没时间</view><view class="sc-fit-desc">身边没专业财务：这个月到底剩多少、买进的料和用掉的料对不对得上，填几次数就有数。</view></view></view><view class="sc-fit-item"><text class="sc-fit-no">02</text><view class="sc-fit-bd"><view class="sc-fit-tag">在意财务隐私</view><view class="sc-fit-desc">又想找人帮着录：账只存在你自己的微信云账号里，不向第三方提供；请员工帮录菜品和原料成本，他也看不到你的营业额和利润。</view></view></view><view class="sc-fit-item"><text class="sc-fit-no">03</text><view class="sc-fit-bd"><view class="sc-fit-tag">想控成本 · 怕浪费</view><view class="sc-fit-desc">哪道菜在白忙、哪样料多耗了、损耗有没有超标，早看出来早收一手。</view></view></view><view class="sc-fit-item"><text class="sc-fit-no">04</text><view class="sc-fit-bd"><view class="sc-fit-tag">要拍板 · 做活动</view><view class="sc-fit-desc">选新店址、算前期投入；满减打几折还有没有赚头、盈亏平衡点和毛利率怎么变，改一个数当场重算，近几个月的走势也在。</view></view></view><view class="sc-fit-item"><text class="sc-fit-no">05</text><view class="sc-fit-bd"><view class="sc-fit-tag">随时看 · 交数</view><view class="sc-fit-desc">手机随时翻每道菜和每月的账，报表能导出发给合伙人或会计；想做诊断，基础数据也现成。</view></view></view>
+  </div>
+</div>
+</body></html>

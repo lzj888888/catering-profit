@@ -7,9 +7,13 @@
 const api = require('./api.js');
 const { FREE_ACCESS_MODE } = require('./featureFlags.js');
 
+// 🔴 #166：同一会话内记住上次**已确认**的权益，云函数抖动时不清零成免费档。
+//   只作前端展示兜底；任何付费能力的云端函数仍逐次实时查 shop_entitlement，绝不误放权。
+let lastKnownEnt = null;
+
 /**
  * 拉取当前权益（payQueryEntitlement）。
- * @returns {Promise<{expire_at:number, is_active:boolean, source:string, days_left:number}>}
+ * @returns {Promise<{expire_at:number, is_active:boolean, source:string, days_left:number, stale?:boolean}>}
  */
 async function fetchEntitlement() {
   // 🔴 免费期（R603）：售卖关闭 ⇒ 付费域一律视为已开通。
@@ -20,13 +24,25 @@ async function fetchEntitlement() {
     return { expire_at: 0, is_active: true, source: 'free_mode', days_left: 0 };
   }
   const shopId = (getApp && getApp().globalData && getApp().globalData.shop_id) || '';
-  const d = await api.call('payQueryEntitlement', { shop_id: shopId });
-  return {
-    expire_at: Number(d.expire_at) || 0,
-    is_active: !!d.is_active,
-    source: d.source || '',
-    days_left: Number(d.days_left) || 0,
-  };
+  try {
+    const d = await api.call('payQueryEntitlement', { shop_id: shopId });
+    const out = {
+      expire_at: Number(d.expire_at) || 0,
+      is_active: !!d.is_active,
+      source: d.source || '',
+      days_left: Number(d.days_left) || 0,
+    };
+    lastKnownEnt = out;
+    return out;
+  } catch (e) {
+    // 只在「上次确实有效且未过期」时沿用，避免把免费用户误抬成付费，也避免已过期权益被续命
+    const c = lastKnownEnt;
+    if (c && c.is_active && Number(c.expire_at) > Date.now()) {
+      console.warn('[entitlement] 查询失败，沿用上次已确认权益：', e && e.code);
+      return Object.assign({}, c, { stale: true });
+    }
+    return { expire_at: 0, is_active: false, source: '', days_left: 0, stale: true };
+  }
 }
 
 /**

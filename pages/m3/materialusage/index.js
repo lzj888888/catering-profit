@@ -21,6 +21,13 @@ Page({
       colFrom: TERMS.card.muColFrom,
       virtualTitle: TERMS.card.muVirtualTitle,
       virtualNote: TERMS.card.muVirtualNote,
+      channelNote: TERMS.card.muChannelNote,
+      simTitle: TERMS.card.muSimTitle,
+      simNote: TERMS.card.muSimNote,
+      simOpen: TERMS.card.muSimOpen,
+      simClose: TERMS.card.muSimClose,
+      simEmpty: TERMS.card.muSimEmpty,
+      mappingHint: TERMS.card.muMappingHint,
       bucketTitle: TERMS.card.muBucketTitle,
       bucketManual: TERMS.card.muBucketManual,
       bucketAux: TERMS.card.muBucketAux,
@@ -42,6 +49,8 @@ Page({
     statusText: '',
     rows: [],
     virtualRows: [],
+    simRows: [],
+    simExpanded: false,
     buckets: null,
     hasVariance: false,
     variance: null,
@@ -76,6 +85,11 @@ Page({
         qtyText: String(r.qtyBase),
         costYuan: (r.costFen / 100).toFixed(2),
       }));
+      // R1020 穿透模拟视图：后端已算 simulation，只做展示；不进守恒桶、不改账
+      const simRows = (mu && mu.simulation || []).map((s) => Object.assign({}, s, {
+        recipeText: ((s && s.current_recipe) || [])
+          .map((x) => (x.material_name || x.material_id) + ' × ' + x.quantity).join('、'),
+      }));
       const v = mu && mu.variance;
       this.setData({
         loading: false,
@@ -90,6 +104,7 @@ Page({
           : String(this.data.t.diff).replace('{x}', (Math.abs(mu.diffFen || 0) / 100).toFixed(2))) : '',
         rows,
         virtualRows,
+        simRows,
         buckets: mu && mu.buckets ? {
           manualYuan: (mu.buckets.manualFen / 100).toFixed(2),
           auxYuan: (mu.buckets.auxFen / 100).toFixed(2),
@@ -103,6 +118,10 @@ Page({
       this.setData({ loading: false, errText: '' });
     }
   },
+
+  toggleSim() { this.setData({ simExpanded: !this.data.simExpanded }); },
+
+  goMapping() { wx.redirectTo({ url: '/pages/m3/dishreview/index' }); },
 
   goBack() { wx.navigateBack({ delta: 1 }); },
 });
