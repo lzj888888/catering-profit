@@ -120,15 +120,16 @@ for (const t of luTpls) {
   const names = (t.lines || []).map((l) => l.line_name);
   const hasBase = (t.lines || []).some((l) => Number(l.qty) === 500 && l.unit === '克' && /生货1斤/.test(l.line_name));
   const hasOpt = names.some((n) => /酱油|老抽|生抽|糖色|冰糖/.test(n));
-  // 🔴 R926ab：原「老汤 200ml + 卤料包 10g」并成 1 行「卤水料（每斤生货摊·含老汤+香料包）」1份
-  //   （行业口径：一锅卤水料成本÷可卤总斤数；元/份才是老板能填的价）
-  const luLine = (t.lines || []).filter((l) => /卤水料（每斤生货摊/.test(l.line_name));
-  const hasLu = luLine.length === 1 && Number(luLine[0].qty) === 1 && luLine[0].unit === '份'
-    && /含老汤\+香料包/.test(luLine[0].line_name);
-  const noOld = !names.some((n) => /老汤（按锅摊|卤料包（按摊/.test(n));
-  if (!(hasBase && !hasOpt && hasLu && noOld)) luNaughty.push(t.tpl_key + '(base=' + hasBase + ',opt=' + hasOpt + ',lu=' + hasLu + ',noOld=' + noOld + ')');
+  // 🔴 R1023（行业实操统一）：起汤底价 + 本锅续料两段走，不滚累计分母
+  const luLine = (t.lines || []).filter((l) => /卤水料（起汤底价·每斤生货摊/.test(l.line_name));
+  const refillLine = (t.lines || []).filter((l) => /本锅续料费（每斤生货摊/.test(l.line_name));
+  const hasLu = luLine.length === 1 && Number(luLine[0].qty) === 1 && luLine[0].unit === '份';
+  const hasRefill = refillLine.length === 1 && Number(refillLine[0].qty) === 1 && refillLine[0].unit === '份';
+  const rows5 = (t.lines || []).length === 5;
+  const noOld = !names.some((n) => /老汤（按锅摊|卤料包（按摊|周期续料合计|含老汤\+香料包/.test(n));
+  if (!(hasBase && !hasOpt && hasLu && hasRefill && rows5 && noOld)) luNaughty.push(t.tpl_key + '(base=' + hasBase + ',opt=' + hasOpt + ',lu=' + hasLu + ',refill=' + hasRefill + ',rows5=' + rows5 + ',noOld=' + noOld + ')');
 }
-ok('T-㉔ 卤菜模板统一「生货1斤·500g基准」、卤水料按每斤生货摊（1份·含老汤+香料包）、不预填可选调味',
+ok('T-㉔ 卤菜模板统一「生货1斤·500g基准 + 起汤底价 + 本锅续料费」5行骨架、不滚累计分母、不预填可选调味',
   luTpls.length >= 5 && luNaughty.length === 0,
   luNaughty.length ? luNaughty.join(', ') : luTpls.map((t) => t.tpl_key).join(','));
 
@@ -155,18 +156,18 @@ ok('T-㉖b 反恒真：旧名「自制牛油锅底（炒一桶打12锅）」命�
 const lsl = getT('wuxiang_lushuiliao');
 const lslLines = (lsl && lsl.lines) || [];
 const lslNames = lslLines.map((l) => l.line_name);
-ok('T-㉗ 🔴 五香卤水料模板（可选）：mode B、产出单位份（1份=1斤生货摊费）、只含起汤参考 + 续料合计行（≤8行不臃肿）',
+ok('T-㉗ 🔴 五香卤水料模板（可选）：mode B、产出单位份（1份=1斤生货起汤底价）、纯起汤参考不含续料（续料按锅走，不滚累计分母）',
   !!lsl && lsl.mode === 'B' && lsl.batch_unit === '份' && Number(lsl.batch_output) > 0
-  && lslLines.length >= 5 && lslLines.length <= 8
+  && lslLines.length === 5
   && lslNames.some((n) => /起汤/.test(n))
-  && lslNames.some((n) => /周期续料合计/.test(n)) && lslLines.some((l) => /周期续料合计/.test(l.line_name) && Number(l.qty) === 1),
+  && !lslNames.some((n) => /续料/.test(n)),
   lsl ? (lsl.tpl_key + ':' + lsl.batch_output + lsl.batch_unit + '/' + lslLines.length + '行') : '缺 wuxiang_lushuiliao');
 const hintNow = (require(path.join(ROOT, 'miniprogram/i18n/terms.js')).TERMS.card.templateHint) || '';
 // 🔴 R926ag（李老师真机）：txt模板区那句 hint 原来一长串（卤菜/火锅/五香卤水料都塞进去，
 //   用不到那些菜的店看半天）⇒ 精简成一句。细节靠行名自解释 + 五香卤水料模板本身在库（按需搜得到）。
 ok('T-㉗b 模板提示精简为一句（≤60字，只有「仅供参考、按自家实际调整」），细节靠行名自解释+五香卤水料在库',
   hintNow.length <= 60 && /仅供参考/.test(hintNow) && /按自家实际调整/.test(hintNow)
-  && luTpls.some((t) => (t.lines || []).some((l) => /卤水料（每斤生货摊/.test(l.line_name)))
+  && luTpls.some((t) => (t.lines || []).some((l) => /卤水料（起汤底价·每斤生货摊/.test(l.line_name)))
   && !!lsl,
   'hint=' + hintNow.length + '字');
 
