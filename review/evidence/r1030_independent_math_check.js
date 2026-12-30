@@ -97,6 +97,17 @@ ck('第二锅文案仍 617/550/235', /仍 617 \/ 550 \/ 235/.test(text) || /617 
 ck('文案不含「5 斤 × 22」错误', !/5\s*斤\s*×\s*22/.test(text), 'true');
 ck('文案不含「100 元只除」旧表述', !/100\s*元\s*只除/.test(text), 'true');
 
+
+// ⑨ 术语口径：不得出现系统不存在的「售卖卡」；第4步须给出真实规格区/复制独立卡/称重边界
+const step4 = HP.lucaiSteps[4];
+ck('文案不含不存在的「售卖卡」', !text.includes('售卖卡'), 'true');
+ck('第4步含「每100g」「这一份多少克」「规格试算」「复制成独立卡」',
+  ['每100g', '这一份多少克', '规格试算', '复制成独立卡'].every((k) => step4.how.includes(k)), 'true');
+ck('第4步标明克重自填与按斤/按两产出',
+  /150g\/350g\/1斤/.test(step4.how) && /产出单位直接选「斤」或「两」/.test(step4.how), 'true');
+ck('称重边界已写入规则',
+  HP.lucaiRule.includes('不按每单实际克数自动扣减') && HP.lucaiRule.includes('每100g成本×当月售出斤数'), 'true');
+
 const bad = rowsOut.filter((x) => x.startsWith('❌'));
 console.log(rowsOut.join('\n'));
 console.log('\n总计 ' + rowsOut.length + ' 项，失败 ' + bad.length + ' 项');
