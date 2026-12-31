@@ -36,6 +36,8 @@ Page({
       lucaiLedgerTitle: HP.lucaiLedgerTitle,
       lucaiRule: HP.lucaiRule,
       lucaiTip: HP.lucaiTip,
+      lucaiSpiceTitle: HP.lucaiSpiceTitle,
+      lucaiSpice: HP.lucaiSpice,
       lucaiGo: HP.lucaiGo,
       lucaiClose: HP.lucaiClose,
     },

@@ -93,6 +93,11 @@
         </view>
         <view class="hp-lc-sum">{{item.result}}</view>
       </view>
+      <!-- 🔴 R1033：起汤香料包 300g 的 14 味配比（有据可查，别让方子丢了） -->
+      <view class="hp-lc-spice">
+        <view class="hp-lc-spt">{{t.lucaiSpiceTitle}}</view>
+        <view class="hp-lc-spx">{{t.lucaiSpice}}</view>
+      </view>
       <view class="hp-lc-rule">{{t.lucaiRule}}</view>
       <view class="hp-lc-tip">{{t.lucaiTip}}</view>
       <view class="hp-lc-go" data-url="/subpkg/biz/card/index" bindtap="onGoUrl" hover-class="none">{{t.lucaiGo}}</view>

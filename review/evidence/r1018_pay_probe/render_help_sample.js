@@ -44,6 +44,7 @@ const lcBlock = `<div class="hp-lc">
     ${stepsHtml}
     <div class="hp-lc-sub">${esc(HP.lucaiLedgerTitle)}</div>
     <div class="hp-lc-pots">${ledgerHtml}</div>
+    <div class="hp-lc-spice"><div class="hp-lc-spt">${esc(HP.lucaiSpiceTitle)}</div><div class="hp-lc-spx">${esc(HP.lucaiSpice)}</div></div>
     <div class="hp-lc-rule">${esc(HP.lucaiRule)}</div>
     <div class="hp-lc-tip">${esc(HP.lucaiTip)}</div>
     <div class="hp-lc-go">${esc(HP.lucaiGo)}</div>
