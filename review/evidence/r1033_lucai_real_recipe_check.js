@@ -172,8 +172,9 @@ ck('香料包 14 味逐项相加 = 300g', SPICE.reduce((a, x) => a + x[1], 0), 3
 ck('香料包配比块 14 味与克数全部写在文案里',
   SPICE.every(([n, g]) => HP.lucaiSpice.includes(n + ' ' + g + 'g')), true);
 ck('香料包配比与起汤模板用量一致（300g）', /共 300g/.test(HP.lucaiSpice) && (lsl.lines || []).some((l) => /香料包/.test(l.line_name) && l.qty === 300), true);
-ck('FAQ 分组名平白化（怎么录账 / 菜品与成本卡 / 算账规矩 / 会员与付款）',
-  HP.faqGroups.map((g) => g.name).join('/'), '怎么录账/菜品与成本卡/算账规矩/会员与付款');
+ck('FAQ 分组名保持原状（上手录账 / 菜品与成本卡 / 口径与数据 / 会员与订单）',
+  HP.faqGroups.map((g) => g.name).join('/'), '上手录账/菜品与成本卡/口径与数据/会员与订单');
+ck('卤菜案例不含数据来源/外链标注', !/来源|公开|http|mylucai|CCTV/i.test(text), true);
 ck('文案不再有旧的 305g / 331.8 / 338.32 / 364.20 口径',
   !/305g/.test(text) && !/331\.8/.test(text) && !/338\.32/.test(text) && !/364\.20/.test(text), true);
 
