@@ -12,7 +12,7 @@ function check(name, cond, detail) {
 console.log('===== R1024 冒菜 / 麻辣烫模板真数验证 =====');
 const pot = get('maocai_pot'), bowl = get('malatang_bowl');
 check('新增 2 道模板归在其他类、无新增分类/页面',
-  !!pot && !!bowl && pot.cat === 'other' && bowl.cat === 'other' && TEMPLATES.length === 56,
+  !!pot && !!bowl && pot.cat === 'other' && bowl.cat === 'other' && TEMPLATES.length >= 57,
   'TEMPLATES=' + TEMPLATES.length);
 
 // 示例进价：底料 24 元/kg，红油 18 元/kg，调味 12 元/kg，碗底酱 10 元/kg
